@@ -69,7 +69,7 @@ public class TerminalModelTests
         t.Feed("\x1B[3B\x1B[4C\x1B[A\x1B[2D");
         Assert.Equal((2, 2), (t.CursorRow, t.CursorCol));
         t.Feed("\x1B[99;99H");
-        Assert.Equal((24, 79), (t.CursorRow, t.CursorCol));
+        Assert.Equal((29, 79), (t.CursorRow, t.CursorCol));
         t.Feed("\x1B[12G\x1B[7d");
         Assert.Equal((6, 11), (t.CursorRow, t.CursorCol));
     }
@@ -135,7 +135,7 @@ public class TerminalModelTests
         string? reply = null;
         t.Reply += r => reply = r;
         t.Feed("\x1B[999;999H\x1B[6n");
-        Assert.Equal("\x1B[25;80R", reply);
+        Assert.Equal("\x1B[30;80R", reply);
     }
 
     [Fact]
@@ -283,5 +283,31 @@ public class TerminalScrollbackTests
         Assert.False(t[0, 3].Inverse);
         Assert.False(t[0, 3].Underline);
         Assert.True(t[0, 3].Bold);
+    }
+
+    [Fact]
+    public void MouseIsReportedOnlyWhenTheProgramAsks()
+    {
+        var t = new TerminalModel();
+        Assert.Null(t.MouseReport(0, 3, 4));
+        t.Feed("\x1B[?1000h\x1B[?1006h");
+        Assert.Equal(TerminalModel.MouseMode.Clicks, t.Mouse);
+        Assert.Equal("\x1B[<0;5;4M", t.MouseReport(0, 3, 4));
+        Assert.Equal("\x1B[<0;5;4m", t.MouseReport(0, 3, 4, release: true));
+        Assert.Equal("\x1B[<64;1;1M", t.MouseReport(64, 0, 0));
+        Assert.Null(t.MouseReport(65, 0, 0, release: true));
+        Assert.Null(t.MouseReport(0, 5, 6, motion: true));    // drags only with 1002
+        t.Feed("\x1B[?1002h");
+        Assert.Equal("\x1B[<32;7;6M", t.MouseReport(0, 5, 6, motion: true));
+        t.Feed("\x1B[?1006l");                               // xterm's original encoding
+        Assert.Equal("\x1B[M !!", t.MouseReport(0, 0, 0));
+        Assert.Equal("\x1B[M#!!", t.MouseReport(0, 0, 0, release: true));
+        t.Feed("\x1B[?1002;1006l");
+        Assert.Equal(TerminalModel.MouseMode.Off, t.Mouse);
+        Assert.False(t.SgrMouse);
+        Assert.Null(t.MouseReport(0, 0, 0));
+        t.Feed("\x1B[?1000h");
+        t.Clear();                                             // a new session: no mouse
+        Assert.Equal(TerminalModel.MouseMode.Off, t.Mouse);
     }
 }

@@ -24,7 +24,7 @@ namespace Hopper6502.Emu;
 /// <item>Loopback (MCR bit 4): the transmitter feeds the receiver, CTS / DSR / RI / DCD read
 /// RTS / DTR / OUT1 / OUT2, and nothing goes to or comes from the host.</item>
 /// </list>
-/// Not modelled: parity, framing and break errors, the LSR FIFO-error bit, DMA mode signals.
+/// A BREAK from the host (<see cref="SendBreak"/>) is a 0 byte with LSR BI set. Not modelled: parity and framing errors, the LSR FIFO-error bit, DMA mode signals.
 /// </summary>
 public sealed class Uart16C550 : ISerialPort
 {
@@ -38,7 +38,7 @@ public sealed class Uart16C550 : ISerialPort
     public const int RegData = 0, RegIer = 1, RegIir = 2, RegFcr = 2, RegLcr = 3, RegMcr = 4, RegLsr = 5, RegMsr = 6, RegScr = 7;
 
     /// <summary>Line status register bits.</summary>
-    public const byte LsrDataReady = 0x01, LsrOverrun = 0x02, LsrThrEmpty = 0x20, LsrTransmitterEmpty = 0x40;
+    public const byte LsrDataReady = 0x01, LsrOverrun = 0x02, LsrBreak = 0x10, LsrThrEmpty = 0x20, LsrTransmitterEmpty = 0x40;
 
     /// <summary>Interrupt enable register bits.</summary>
     public const byte IerReceivedData = 0x01, IerThrEmpty = 0x02, IerLineStatus = 0x04, IerModemStatus = 0x08;
@@ -62,6 +62,7 @@ public sealed class Uart16C550 : ISerialPort
     private byte ier, lcr, mcr, fcr, scr, dll, dlm;
     private byte lastReceived;
     private bool overrun;
+    private volatile bool breakReceived;
     private bool thrInterrupt;
     private byte modemDeltas;
     private bool shifting;
@@ -76,7 +77,7 @@ public sealed class Uart16C550 : ISerialPort
     private bool hostClearToSend = true;
 
     /// <summary>A UART on a board with a CPU clock (for character times in CPU cycles).</summary>
-    public Uart16C550(long cpuClockHz = 14_000_000, long crystalHz = CrystalHz)
+    public Uart16C550(long cpuClockHz = 14_745_600, long crystalHz = CrystalHz)
     {
         if (cpuClockHz <= 0) throw new ArgumentOutOfRangeException(nameof(cpuClockHz));
         if (crystalHz <= 0) throw new ArgumentOutOfRangeException(nameof(crystalHz));
@@ -193,6 +194,7 @@ public sealed class Uart16C550 : ISerialPort
             int value = 0;
             if (ReceiveLevel > 0) value |= LsrDataReady;
             if (overrun) value |= LsrOverrun;
+            if (breakReceived) value |= LsrBreak;
             if (transmitFifo.Count == 0) value |= LsrThrEmpty;
             if (transmitFifo.Count == 0 && !shifting) value |= LsrTransmitterEmpty;
             return (byte)value;
@@ -236,6 +238,23 @@ public sealed class Uart16C550 : ISerialPort
         }
     }
 
+    /// <summary>
+    /// A BREAK received: a 0 byte goes into the receive FIFO, at once and ahead of the host's queue,
+    /// with LSR bit 4 (BI) set until LSR is read, as a 16550 flags a line held at space for longer
+    /// than a character.
+    /// </summary>
+    public bool SendBreak()
+    {
+        if (Loopback) return true;
+        lock (queueLock)
+        {
+            if (receiveFifo.Count < (FifosEnabled ? FifoDepth : 1)) receiveFifo.Enqueue(0);
+            else { overrun = true; OverrunCount++; }
+        }
+        breakReceived = true;
+        return true;
+    }
+
     /// <inheritdoc/>
     public void ClearReceiveQueue()
     {
@@ -254,6 +273,7 @@ public sealed class Uart16C550 : ISerialPort
         transmitFifo.Clear();
         overrun = false;
         thrInterrupt = false;
+        breakReceived = false;
         modemDeltas = 0;
         shifting = false;
         arriving = false;
@@ -288,6 +308,7 @@ public sealed class Uart16C550 : ISerialPort
             case RegLsr:
                 byte status = LineStatus;
                 overrun = false;
+                breakReceived = false;
                 return status;
             case RegMsr:
                 byte modem = ModemStatus;
@@ -396,7 +417,7 @@ public sealed class Uart16C550 : ISerialPort
     /// <summary>The highest-priority enabled interrupt's IIR code, or <see cref="IirNone"/>.</summary>
     private byte PendingInterrupt()
     {
-        if ((ier & IerLineStatus) != 0 && overrun) return IirLineStatus;
+        if ((ier & IerLineStatus) != 0 && (overrun || breakReceived)) return IirLineStatus;
         if ((ier & IerReceivedData) != 0)
         {
             int level = ReceiveLevel;

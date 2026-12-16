@@ -43,6 +43,7 @@ unit Parse
     const string tEnd      = "}|";
     const string tUsesZp   = "uses \"/usr/include/c/czp\"|";
     const string tUsesMath = "uses \"/usr/include/c/cmath\"|";
+    const string tUsesMath32 = "uses \"/usr/include/c/cmath32\"|";
     const string tUsesPrint = "uses \"/usr/include/c/cprint\"|";
     const string tUsesRun  = "uses \"/usr/include/c/cruntime\"|";
     const string tUsesFloat = "uses \"/usr/include/c/cfloat\"|";
@@ -108,6 +109,14 @@ unit Parse
         {
             LDA #(tUsesMath % 256)
             LDY #(tUsesMath / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.Uses
+        AND #Gen.uMath32
+        if (NZ)
+        {
+            LDA #(tUsesMath32 % 256)
+            LDY #(tUsesMath32 / 256)
             Gen.Fmt();
         }
         LDA Gen.Uses
@@ -203,7 +212,9 @@ unit Parse
     const string tBias     = "SEC|LDA ZP.IDXL|SBC #%n|STA %d|";
     const string tBias2    = "LDA ZP.IDXH|SBC #%n|STA %d|";
     const string tMethodEnd = "}|";
-    const string tBreakSP  = "TSX|STX PRuntime.prBreakSP|";
+    // the stack, for a break's way out, and PRuntime.Break the BIOS's break handler
+    // (Address.BreakVector, 0x0643): Ctrl+C or the NMI button sends the program there
+    const string tBreakSP  = "TSX|STX PRuntime.prBreakSP|LDA #(PRuntime.Break %% 256)|STA 0x0643|LDA #(PRuntime.Break / 256)|STA 0x0644|";
 
     // The program's statements: Hopper(), which first starts the frames and takes the arrays
     mainBody()
@@ -212,7 +223,7 @@ unit Parse
         LDY #(tHopper / 256)
         Gen.Fmt();
         INC AsmOut.depth
-        LDA #(tBreakSP % 256)               // the stack, for a break's way out
+        LDA #(tBreakSP % 256)
         LDY #(tBreakSP / 256)
         LDX #Gen.uPas
         Gen.Call();
@@ -243,7 +254,6 @@ unit Parse
     // "}" and the method's strings
     endMethod()
     {
-        Gen.BreakStub();
         DEC AsmOut.depth
         LDA #(tMethodEnd % 256)
         LDY #(tMethodEnd / 256)
@@ -1361,7 +1371,6 @@ unit Parse
         LDY #(tMethod / 256)
         Gen.Fmt();
         INC AsmOut.depth
-        Gen.BreakCheck();                   // a recursion can be broken too
         LDA FrameNext
         if (NZ)
         {
@@ -1878,6 +1887,8 @@ unit Parse
             elementT();
             PLA
             STA Gen.tVal0
+            LDA Loops.trackY
+            STA Gen.tVal1                   // not 0: [p], Y
             Gen.LToD();
             storeD();
             return;
@@ -2306,9 +2317,7 @@ unit Parse
         LDA Gen.FmtLabelH
         TAX
         Gen.PullLabel();
-        PHX
-        Gen.JumpChecked();                  // to T, unless Ctrl+C
-        PLX
+        Gen.Jump();                         // to T
         STX Gen.FmtLabelH
         LDA pTemp
         STA Gen.FmtLabelL
@@ -2321,7 +2330,6 @@ unit Parse
         Scanner.Next();
         Gen.NewLabel();                     // T: the top
         Gen.PlaceLabel();
-        Gen.BreakCheck();
         Gen.PushLabel();
         loop
         {
@@ -2340,10 +2348,10 @@ unit Parse
     const string tForEq    = "LDA %a|CMP %b|BNE %l|";
     const string tForEqEnd = "LDA %a|CMP %b|BEQ %l|";
     const string tForInc   = "INC %a|";
-    const string tForInc2  = "INC %a|BNE +8|INC ";
-    const string tForDec2  = "LDA %a|BNE +8|DEC ";
+    const string tForInc2  = "INC %a|BNE +2|INC ";
+    const string tForDec2  = "LDA %a|BNE +2|DEC ";
     const string tForDec   = "DEC %a|";
-    const string tForHi    = "%a|BBR0 ZP.FLAGS, +3|JMP PRuntime.Break|";  // each 256th step: Ctrl+C?
+    const string tForHi    = "%a|";
 
     const byte fVar  = 0x7B;              // forStatement, once its statement is compiled
     const byte fType = 0x7C;
@@ -2491,6 +2499,15 @@ unit Parse
         PHA
         LDA #Scanner.kDo
         Expect();
+        TSX
+        LDA 0x0104, X
+        STA fDir                            // (for Loops.ForPointer: the direction and the limit)
+        LDA Gen.dKind
+        STA fLk
+        LDA Gen.dVal0
+        STA fL0
+        LDA Gen.dVal1
+        STA fL1
         Loops.ForPointer();                 // a pointer for a[v], if the loop may keep one
         // the stack: the variable, its type, the direction, the limit's kind and value (2)
         forOperands();
@@ -2687,6 +2704,13 @@ unit Parse
                 }
             }
         }
+        Loops.ForIsY();
+        if (C)
+        {
+            forYStep();
+        }
+        else
+        {
         // the step
         STZ Gen.fmtK
         LDA pTemp
@@ -2760,6 +2784,7 @@ unit Parse
             LDY #(tForNe / 256)
             Gen.Fmt();
         }
+        }
         // done: the variable is the limit, as Turbo Pascal leaves it
         LDA fDir
         CMP #Scanner.kTo
@@ -2803,6 +2828,29 @@ unit Parse
         STA Gen.FmtLabelH
         Gen.PlaceLabel();                   // E:
         SEC
+    }
+
+    // A Y loop's step (Loops.ForY): the variable steps only if the statement reads it, then
+    // Y, and at its wrap the page, back to T until the end
+    forYStep()
+    {
+        LDA Loops.yPlain
+        if (NZ)
+        {
+            STZ Gen.fmtK
+            LDA #(tForInc2 % 256)
+            LDY #(tForInc2 / 256)
+            Gen.Fmt();
+            INC Gen.fmtK
+            LDA #(tForHi % 256)
+            LDY #(tForHi / 256)
+            Gen.Fmt();
+        }
+        LDA fT
+        STA Gen.FmtLabelL
+        LDA fT+1
+        STA Gen.FmtLabelH
+        Loops.ForYStep();
     }
 
     // "LDA var|CMP limit|BEQ E" for byte fmtK

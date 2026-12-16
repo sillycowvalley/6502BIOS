@@ -23,6 +23,9 @@ public partial class MainView
     private DebugMap? debugMap;
     private AppletUploader? uploader;
     private AssemblyResult? lastBuild;
+    private Hopper6502.Hopper.Compiler.HopperResult? lastHopper;
+    private HopperDebugger? hopperDebug;
+    private LineKey? pendingHopperRunTo;
     private string? lastProgram;
     private int seenStops;
     private long lastPaneRefresh;
@@ -38,6 +41,12 @@ public partial class MainView
 
     /// <summary>The last build, for tests.</summary>
     internal AssemblyResult? LastBuild => lastBuild;
+
+    /// <summary>The last Hopper program built (F7 on a .hs), or null.</summary>
+    internal Hopper6502.Hopper.Compiler.HopperResult? LastHopperBuild => lastHopper;
+
+    /// <summary>The running Hopper program's debugger, or null.</summary>
+    internal HopperDebugger? HopperDebug => hopperDebug;
 
     /// <summary>The console's screen.</summary>
     internal TerminalModel Console => Terminal.Model;
@@ -144,6 +153,7 @@ public partial class MainView
         string? program = doc != null ? ProgramFor(doc) : lastProgram;
         foreach (var d in documents) d.Highlighter.ErrorLine = 0;
         messages.Clear();
+        ShowMessagesTab();
         if (program == null)
         {
             Report("There is no program to build: open a file whose first word is 'program' (a unit is built through its program).", MessageLevel.Error);
@@ -151,6 +161,12 @@ public partial class MainView
         }
         if (doc != null && doc.Path != null && doc.OwnerProgram == null && !SamePath(doc.Path, program)) doc.OwnerProgram = program;
         lastProgram = program;
+        if (HopperBuild.IsHopper(program))
+        {
+            BuildHopper(program);
+            return null;
+        }
+        lastHopper = null;
         Report($"Building {Path.GetFileName(program)}…");
         AssemblyResult result;
         try
@@ -187,6 +203,107 @@ public partial class MainView
         RefreshBreakpointMarks();
         if (listingTab != null) ShowListing(activate: false);
         return result;
+    }
+
+    /// <summary>Compiles a Hopper program (a .hs): its messages, and <see cref="LastHopperBuild"/> when it builds.</summary>
+    private Hopper6502.Hopper.Compiler.HopperResult? BuildHopper(string program)
+    {
+        Report($"Building {Path.GetFileName(program)} with the Hopper compiler…");
+        lastBuild = null;
+        Hopper6502.Hopper.Compiler.HopperResult result;
+        try
+        {
+            result = HopperBuild.Build(program, TextOf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Build failed: {ex.Message}", MessageLevel.Error);
+            lastHopper = null;
+            return null;
+        }
+        foreach (var m in result.Messages)
+            Report(new MessageItem(m.ToString(), m.Place?.File, m.Place?.Line ?? 0, m.Place?.Column ?? 0, MessageLevel.Error));
+        if (!result.Success)
+        {
+            Report($"Build failed: {result.Messages.Count} error(s). Double-click an error to go to it.", MessageLevel.Error);
+            lastHopper = null;
+            if (result.Messages.FirstOrDefault()?.Place is { } place)
+                GoTo(place.File, Math.Max(1, place.Line), Math.Max(1, place.Column), markError: true);
+            return null;
+        }
+        lastHopper = result;
+        Report(HopperBuild.Summary(result, program));
+        RefreshBreakpointMarks();
+        return result;
+    }
+
+    /// <summary>
+    /// Builds a Hopper program and runs it on a fresh v2 board: the BIOS boots from the card,
+    /// on which hvm and hvmf (built from the repository) and the program have been written, and
+    /// <c>hvm name</c> is typed at its prompt.
+    /// </summary>
+    private bool StartHopper(string program, bool debugging, bool stopAtEntry = false)
+    {
+        if (Settings.Board == BoardModel.V3)
+        {
+            Report("A Hopper program runs on the v2 board (its CompactFlash card): choose Debug → Board → Hopper SBC v2.", MessageLevel.Error);
+            return false;
+        }
+        Build();
+        var result = lastHopper;
+        if (result == null || !SamePath(lastProgram ?? "", program)) return false;
+        var bios = LoadBios();
+        if (bios == null) return false;
+        var vms = HopperBuild.VirtualMachines(TextOf);
+        if (vms.Count < 2)
+        {
+            Report("hvm and hvmf (Applets/Hopper/VM) were not found or do not build: a Hopper program needs them.", MessageLevel.Error);
+            return false;
+        }
+        var board = new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread);
+        var shell = BoardShell;
+        string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
+        string name = shell.ProgramName(declared);
+        try
+        {
+            board.LoadRom(bios.Image, bios.Origin);
+            board.LoadCard(Settings.CardFile);
+            if (board.DiskNeedsFormat) FillBlankCard(board);
+            foreach (var (vm, build) in vms) board.WriteCardFile("/bin/" + vm, build.Image, CardWriter.Executable);
+            board.WriteCardFile("/" + name, result.Program!.ToBytes(), CardWriter.VMProgram);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            board.Dispose();
+            Report($"Could not set up the board: {ex.Message}", MessageLevel.Error);
+            return false;
+        }
+        board.Reset();
+        session = board;
+        BoardText.Text = BoardConfig.DescribeV2();
+        ShowBoardChoice();
+        seenStops = board.StopCount;
+        debugMap = new DebugMap(bios.Build);
+        hopperDebug = new HopperDebugger(result);
+        board.Hopper = hopperDebug;
+        if (stopAtEntry) hopperDebug.BeginStep(StepKind.Into);   // F10/F11 from design: stop at the first line
+        if (pendingHopperRunTo is { } runTo) hopperDebug.RunToLine = runTo;
+        Terminal.Model.Clear();
+        Mode = debugging || stopAtEntry ? DebugMode.Debugging : DebugMode.RunningFree;
+        SyncBreakpoints();
+        frozenProfile = new List<ProfileRow>();
+        if (Profiling) StartProfiler();
+        Settings.AppletArguments.TryGetValue(program, out string? arguments);
+        uploader = new AppletUploader("hvm", "", arguments: string.IsNullOrWhiteSpace(arguments) ? name : name + " " + arguments.Trim(), shell: shell);
+        copyDescription = null;
+        board.FullSpeed = true;     // the boot goes at the host's pace; the program then runs at the chosen speed
+        bool usesFloat = (result.Program!.Flags & 1) != 0;
+        Report($"Booting the BIOS ({Path.GetFileName(bios.Source)}, the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz, card {Path.GetFileName(Settings.CardFile)}), " +
+               $"with hvm and hvmf in /bin and {name} on the card, then running hvm {name}{(usesFloat ? " (it goes on to hvmf: the program uses float)" : "")}…");
+        board.Run();
+        Terminal.Focus();
+        UpdateView();
+        return true;
     }
 
     // ---- Starting and stopping ----
@@ -240,6 +357,9 @@ public partial class MainView
             return false;
         }
         StopSession();
+        var active = ActiveDocument;
+        if ((active != null ? ProgramFor(active) : lastProgram) is { } chosen && HopperBuild.IsHopper(chosen))
+            return StartHopper(chosen, debugging, stopAtEntry);
         var result = Build();
         if (result == null) return false;
         string program = lastProgram!;
@@ -329,7 +449,7 @@ public partial class MainView
             if (uploader.FormatFirst) Report(v3 ? "The emulated flash holds no file system: it is formatted first." : "The emulated CompactFlash card is not formatted: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
             string where = v3 ? $"the {board.BoardName}, flash {Path.GetFileName(Settings.FlashFile)}"
-                : $"the {board.BoardName} at {board.ClockHz / 1_000_000} MHz, card {Path.GetFileName(Settings.CardFile)}";
+                : $"the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz, card {Path.GetFileName(Settings.CardFile)}";
             Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {shell.ProgramFile(name)} ({result.Size} bytes) with {shell.Hex(name)}…");
         }
         else
@@ -339,7 +459,7 @@ public partial class MainView
             board.FullSpeed = Settings.FullSpeed;
             Report(v3
                 ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} (flash {Path.GetFileName(Settings.FlashFile)}){(debugging ? " under the debugger" : "")}."
-                : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {board.ClockHz / 1_000_000} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}.");
+                : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}.");
         }
         if (stopAt is ushort target) board.RunTo(target);
         else board.Run();
@@ -430,6 +550,7 @@ public partial class MainView
             session.Dispose();
             session = null;
         }
+        hopperDebug = null;
         uploader = null;
         StopInstall();
         Mode = DebugMode.Design;
@@ -467,7 +588,8 @@ public partial class MainView
         SyncBreakpoints();
         SetCurrentLine(null);
         Mode = DebugMode.Debugging;
-        session.Step(kind, debugMap);
+        if (HopperStopped) session.StepHopper(kind);
+        else session.Step(kind, debugMap);
         UpdateView();
     }
 
@@ -476,6 +598,11 @@ public partial class MainView
         var doc = ActiveDocument;
         if (doc?.Path == null) return;
         int line = doc.Editor.TextArea.Caret.Line;
+        if (HopperBuild.IsHopper(doc.Path) && (Mode == DebugMode.Design || hopperDebug != null))
+        {
+            RunHopperToCursor(doc, line);
+            return;
+        }
         if (Mode == DebugMode.Design)
         {
             // build first to know the address, then start with a stop there
@@ -502,6 +629,36 @@ public partial class MainView
         UpdateView();
     }
 
+    /// <summary>Ctrl+F10 in a Hopper source: runs (or starts and runs) until the program enters the line, or the next with code.</summary>
+    private void RunHopperToCursor(SourceDocument doc, int line)
+    {
+        if (Mode == DebugMode.Design)
+        {
+            Build();
+            if (lastHopper == null) return;
+            if (HopperDebugger.LineWithCode(lastHopper, doc.Path!, line) is not int at)
+            {
+                Report($"There is no code at or below line {line} of {doc.FileName}.", MessageLevel.Warning);
+                return;
+            }
+            pendingHopperRunTo = new LineKey(doc.Path!, at);
+            Start(debugging: true);
+            pendingHopperRunTo = null;
+            return;
+        }
+        if (Mode != DebugMode.Paused || session == null || lastHopper == null) return;
+        if (HopperDebugger.LineWithCode(lastHopper, doc.Path!, line) is not int target)
+        {
+            Report($"There is no code at or below line {line} of {doc.FileName}.", MessageLevel.Warning);
+            return;
+        }
+        SyncBreakpoints();
+        SetCurrentLine(null);
+        Mode = DebugMode.Debugging;
+        session.RunHopperTo(new LineKey(doc.Path!, target));
+        UpdateView();
+    }
+
     // ---- The board's progress, from the timer ----
 
     private void PumpSession()
@@ -510,7 +667,7 @@ public partial class MainView
         var bytes = session.TakeOutput();
         if (bytes.Count > 0)
         {
-            Terminal.Model.Feed(bytes);
+            consoleTools.Received(bytes);
             if (cardInstall != null && cardInstall.Running)
             {
                 foreach (byte b in bytes)
@@ -542,6 +699,12 @@ public partial class MainView
                         ? $"Copied {copyDescription}."
                         : $"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("saved", StringComparison.OrdinalIgnoreCase)) ?? uploader.ResultText}");
                     copyDescription = null;
+                    UpdateView();
+                }
+                else if (uploader.Stage == UploadStage.Running && uploader.OnCard)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    Report($"Started {uploader.RunCommand}.");
                     UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Running)
@@ -578,8 +741,13 @@ public partial class MainView
         var cpu = session.Snapshot();
         Mode = DebugMode.Paused;
         var line = debugMap?.LineAt(cpu.PC);
-        string where = line is { } l ? $"{Path.GetFileName(l.Path)} line {l.Line}" : $"0x{cpu.PC:X4} (no source)";
         string method = debugMap?.MethodAt(cpu.PC)?.Name is { } m ? $" in {m}" : "";
+        if (HopperStopped && hopperDebug!.CurrentLine is { } hopperLine)
+        {
+            line = hopperLine;
+            method = hopperDebug.MethodAt(hopperDebug.CurrentOffset) is { } hm ? $" in {hm}" : "";
+        }
+        string where = line is { } l ? $"{Path.GetFileName(l.Path)} line {l.Line}" : $"0x{cpu.PC:X4} (no source)";
         string why = reason switch
         {
             StopReason.Breakpoint => "Breakpoint",
@@ -593,6 +761,7 @@ public partial class MainView
         if (reason == StopReason.Halted) Report($"The CPU executed STP at 0x{cpu.PC:X4}{method}: the program has ended. Shift+F5 stops, Ctrl+Shift+F5 restarts.");
         SetCurrentLine(line, bringIntoView: true);
         UpdatePanes();
+        ShowMachineTab();
         SpeedText.Text = "Paused";
         UpdateView();
     }
@@ -655,7 +824,9 @@ public partial class MainView
         {
             // put it where the code is (a blank line or comment moves to the next line with code)
             var map = debugMap ?? (lastBuild != null ? new DebugMap(lastBuild, biosCache?.Build) : null);
-            int at = map?.BreakpointAddress(doc.Path, line)?.Line ?? line;
+            int at = HopperBuild.IsHopper(doc.Path)
+                ? (lastHopper != null ? HopperDebugger.LineWithCode(lastHopper, doc.Path, line) ?? line : line)
+                : map?.BreakpointAddress(doc.Path, line)?.Line ?? line;
             if (!lines.Remove(at)) lines.Add(at);
         }
         if (lines.Count == 0) Settings.Breakpoints.Remove(doc.Path);
@@ -679,9 +850,23 @@ public partial class MainView
         }
     }
 
+    /// <summary>
+    /// True when a Hopper program is stopped in its own code (at an hvm dispatch, or wherever Break
+    /// All caught it while the debugger was tracking it): its source line is where it is.
+    /// </summary>
+    private bool HopperStopped =>
+        session != null && hopperDebug?.CurrentLine != null &&
+        (session.Snapshot().PC == HopperDebugger.DispatchAddress || (session.LastStop == StopReason.BreakAll && hopperDebug.Tracking));
+
+    /// <summary>The breakpoints in Hopper sources (.hs).</summary>
+    private List<LineKey> HopperBreakpointLines() =>
+        Settings.Breakpoints.Where(b => HopperBuild.IsHopper(b.Key)).SelectMany(b => b.Value.Select(line => new LineKey(b.Key, line))).ToList();
+
     /// <summary>Gives the board the addresses of the breakpoints (none when running without debugging).</summary>
     private void SyncBreakpoints()
     {
+        if (session != null && hopperDebug != null)
+            session.SyncHopper(Mode == DebugMode.RunningFree ? Array.Empty<LineKey>() : HopperBreakpointLines(), tracking: Mode != DebugMode.RunningFree);
         if (session == null || debugMap == null) return;
         if (Mode == DebugMode.RunningFree)
         {
@@ -786,12 +971,13 @@ public partial class MainView
         else Report($"The board is the {HopperBoard.NameOf(board)}.");
     }
 
-    private void OnClockChanged(object? sender, RoutedEventArgs e) => ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : 14);
+    private void OnClockChanged(object? sender, RoutedEventArgs e) =>
+        ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : ReferenceEquals(sender, Clock10Menu) ? 10 : 14);
 
-    /// <summary>Debug → Clock (v2): 14 or 8 MHz.</summary>
+    /// <summary>Debug → Clock (v2): 14, 10 or 8 MHz.</summary>
     internal void ChooseClock(int megahertz)
     {
-        Settings.V2ClockMHz = megahertz == 8 ? 8 : 14;
+        Settings.V2ClockMHz = megahertz is 8 or 10 ? megahertz : 14;
         ShowBoardChoice();
         if (session != null && session.HasCard && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
             Report("The clock takes effect the next time the program starts.");
@@ -799,7 +985,7 @@ public partial class MainView
 
     private void OnFastJumper(object? sender, RoutedEventArgs e) => ChooseFastJumper(FastJumperMenu.IsChecked);
 
-    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 MHz always has it).</summary>
+    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 and 10 MHz always have it).</summary>
     internal void ChooseFastJumper(bool fitted)
     {
         Settings.V2FastJumper = fitted;
@@ -814,7 +1000,8 @@ public partial class MainView
         bool v2 = Settings.Board == BoardModel.V2;
         BoardV2Menu.IsChecked = v2;
         BoardV3Menu.IsChecked = Settings.Board == BoardModel.V3;
-        Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
+        Clock14Menu.IsChecked = Settings.V2ClockMHz is not (8 or 10);
+        Clock10Menu.IsChecked = Settings.V2ClockMHz == 10;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
         FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
         FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
@@ -824,7 +1011,7 @@ public partial class MainView
         long clock = session?.ClockHz ?? (model == BoardModel.V3 ? HopperSbcV3.ClockHzRated : Settings.V2ClockHz);
         bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
-        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
+        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {HopperSbcV2.Megahertz(clock)} MHz{jumper}";
         if (!RealBoard.IsVisible) ConsoleGroup.Header = $"Console (the board's serial port, {HopperSbcV2.BaudRate} baud)";
         SetTitle(TitleFor(ActiveDocument));
     }
@@ -1311,6 +1498,7 @@ public partial class MainView
 
     private void OnTerminalSend(byte[] bytes)
     {
+        if (consoleTools.Busy) return;                   // XMODEM has the line
         if (session == null)
         {
             SetStatus("The board is not running: F5 or Ctrl+F5 starts the program.");
@@ -1335,15 +1523,9 @@ public partial class MainView
             SetStatus("The board is not running: F5 or Ctrl+F5 starts the program.");
             return;
         }
-        var bytes = TerminalModel.PasteBytes(text);
+        var bytes = TerminalModel.PasteBytes(text, Terminal.Model.Extended);
         session.Send(bytes);
         SetStatus($"Pasting {bytes.Length} characters at the serial port's pace (the BIOS's XON/XOFF is honoured).");
-    }
-
-    private void OnClearConsole(object? sender, RoutedEventArgs e)
-    {
-        Terminal.Model.Clear();
-        Terminal.Refresh();
     }
 
     // ---- Panes: registers, call stack, memory, zero page ----
@@ -1360,7 +1542,9 @@ public partial class MainView
         }
         var cpu = session.Snapshot();
         RegistersText.Text = RegistersDescription(cpu, session.ClockHz);
-        if (debugMap != null)
+        if (HopperStopped && !session.Running)
+            CallStackList.ItemsSource = hopperDebug!.CallStack(a => session.ReadMemory(a, 1)[0]).Select(f => new StackItem(f)).ToList();
+        else if (debugMap != null)
             CallStackList.ItemsSource = session.CallStack(debugMap).Select(f => new StackItem(f)).ToList();
         MemoryText.Text = HexDump(memoryAddress, 256);
         ZeroPageText.Text = ZeroPageDescription();

@@ -25,11 +25,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hopper6502.Emu\Hopper6502.Emu.csproj" />
     <ProjectReference Include="..\..\src\Hopper6502.Asm\Hopper6502.Asm.csproj" />
+    <ProjectReference Include="..\..\src\Hopper6502.Hopper\Hopper6502.Hopper.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- the IDE console's VT100 model (UI-free), to read full-screen applets such as turbo -->
     <Compile Include="..\..\src\Hopper6502.Ui\Core\TerminalModel.cs" Link="TerminalModel.cs" />
+    <Compile Include="..\..\src\Hopper6502.Ui\Core\ReggieKeys.cs" Link="ReggieKeys.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,25 @@
+.TH XD 1
+.SH NAME
+xd \- print a file in hex
+.SH SYNOPSIS
+.B xd
+.I path
+.SH DESCRIPTION
+.B xd
+prints the file in hex, 16 bytes to a line, each line led by its offset:
+.PP
+.nf
+0000: 4C 23 0B 00 48 65 6C 6C 6F 00 A9 0D 20 0A 0B 60
+.fi
+.PP
+so a file on the card can be checked byte for byte.
+.SH "SEE ALSO"
+.BR cat (1)
+.SH DIAGNOSTICS
+.B "file not found"
+when
+.I path
+is not there;
+.B "filename expected"
+with no
+.IR path .

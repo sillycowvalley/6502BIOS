@@ -18,6 +18,10 @@ public sealed class RealBoardPanel : UserControl
     private readonly ComboBox ports = new() { MinWidth = 110 };
     private readonly Button connect = new() { Content = "Connect", MinWidth = 90 };
     private readonly TerminalView terminal = new();
+
+    /// <summary>The real board's console.</summary>
+    internal TerminalView Terminal => terminal;
+    private readonly ConsoleTools tools;
     private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock biosVersion = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Foreground = Avalonia.Media.Brushes.DimGray };
     private readonly List<Button> transferButtons = new();
@@ -90,8 +94,13 @@ public sealed class RealBoardPanel : UserControl
 
         terminal.Send += bytes =>
         {
-            if (transfer != null && transfer.Running) return;      // keys would break the transfer
+            if (transfer != null && transfer.Running || tools.Busy) return;      // keys would break the transfer
             Write(bytes);
+        };
+        tools = new ConsoleTools(terminal, Write, () => 0, () => { });
+        terminal.BreakRequested += () =>
+        {
+            if (transfer == null || !transfer.Running) link?.SendBreak();   // at once, ahead of what is queued
         };
         terminal.Model.Reply += text => Write(Encoding.ASCII.GetBytes(text));
         terminal.CopyRequested += async () =>
@@ -106,7 +115,7 @@ public sealed class RealBoardPanel : UserControl
             string? text = clipboard == null ? null : await clipboard.GetTextAsync();
             if (string.IsNullOrEmpty(text) || link == null) return;
             if (transfer != null && transfer.Running) return;      // keys would break the transfer
-            var bytes = TerminalModel.PasteBytes(text);
+            var bytes = TerminalModel.PasteBytes(text, terminal.Model.Extended);
             Write(bytes);                                           // RTS/CTS holds the PC when the board falls behind
             status.Text = $"Pasted {bytes.Length} characters.";
         };
@@ -182,6 +191,7 @@ public sealed class RealBoardPanel : UserControl
 
     private void Disconnect(string? message)
     {
+        tools.StopLog();
         transfer = null;
         hexSend = null;
         upload = null;
@@ -233,7 +243,7 @@ public sealed class RealBoardPanel : UserControl
                 if (!transfer.Running) Finish();
                 continue;
             }
-            terminal.Model.Feed(b);
+            tools.Received(new[] { b });
             if (upload != null && !upload.Finished)
             {
                 string? reply = upload.OnOutput(((char)b).ToString());

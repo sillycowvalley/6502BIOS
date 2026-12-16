@@ -1,0 +1,162 @@
+; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
+; (fixed point, 50 = 1). The same work as C/Samples/mandel.c and Benchmarks/Mandelbrot.asm:
+; prints the picture. Time it with the shell's time: `time mandel`.
+;
+;     for (y = -12; y <= 12; y++) {
+;         for (x = -49; x <= 29; x++) {
+;             c = x * 229 / 100;
+;             d = y * 416 / 100;
+;             a = c;
+;             b = d;
+;             n = 0;
+;             while (n < 16) {
+;                 q = b / 50;
+;                 s = b - q * 50;
+;                 t = (a * a - b * b) / 50 + c;
+;                 b = 2 * (a * q + a * s / 50) + d;
+;                 a = t;
+;                 p = a / 50;
+;                 q = b / 50;
+;                 if (p * p + q * q >= 5) {
+;                     break;
+;                 }
+;                 n++;
+;             }
+;             putchar(n < 16 ? glyphs[n] : ' ');
+;         }
+;         putchar('\n');
+;     }
+;
+; The variables are locals (signed ints). Every multiplication and division the listing
+; writes is a MUL or DIV (signed, checked, truncated toward zero, as TinyBasic's / is); 2 * is
+; an add.
+.CONST
+    WriteChar       0
+    WriteLn         2
+    N               0
+    A               1
+    B               2
+    C               3
+    D               4
+    P               5
+    Q               6
+    S               7
+    T               8
+    X               9
+    Y               10
+
+.DATA
+    byte GLYPHS 46, 44, 39, 126, 61, 43, 58, 59, 42, 37, 38, 36, 79, 88, 66, 35
+
+.MAIN
+    ENTER 11
+    PUSHI -12           ; for (y = -12; y <= 12; y++)
+    STL Y
+yLoop:
+    PUSHI -49           ; for (x = -49; x <= 29; x++)
+    STL X
+xLoop:
+    PUSHL X             ; a = c = x * 229 / 100
+    PUSHI 229
+    MUL
+    PUSHIB 100
+    DIV
+    DUP
+    STL C
+    STL A
+    PUSHL Y             ; b = d = y * 416 / 100
+    PUSHI 416
+    MUL
+    PUSHIB 100
+    DIV
+    DUP
+    STL D
+    STL B
+    PUSHI0              ; n = 0
+    STL N
+iterate:
+    PUSHL N             ; while (n < 16)
+    PUSHIB 16
+    JGE plot
+    PUSHL B             ; q = b / 50
+    PUSHIB 50
+    DIV
+    STL Q
+    PUSHL B             ; s = b - q * 50
+    PUSHL Q
+    PUSHIB 50
+    MUL
+    SUB
+    STL S
+    PUSHL A             ; t = (a * a - b * b) / 50 + c
+    DUP
+    MUL
+    PUSHL B
+    DUP
+    MUL
+    SUB
+    PUSHIB 50
+    DIV
+    PUSHL C
+    ADD
+    STL T
+    PUSHL A             ; b = 2 * (a * q + a * s / 50) + d
+    PUSHL Q
+    MUL
+    PUSHL A
+    PUSHL S
+    MUL
+    PUSHIB 50
+    DIV
+    ADD
+    DUP
+    ADD
+    PUSHL D
+    ADD
+    STL B
+    PUSHL T             ; a = t
+    DUP
+    STL A
+    PUSHIB 50           ; p = a / 50
+    DIV
+    STL P
+    PUSHL B             ; q = b / 50
+    PUSHIB 50
+    DIV
+    STL Q
+    PUSHL P             ; if (p * p + q * q >= 5) break
+    DUP
+    MUL
+    PUSHL Q
+    DUP
+    MUL
+    ADD
+    PUSHIB 5
+    JGE plot
+    INCL N              ; n++
+    JMPB iterate
+plot:
+    PUSHL N             ; putchar(n < 16 ? glyphs[n] : ' ')
+    PUSHIB 16
+    JGE blank
+    PUSHA GLYPHS
+    PUSHL N
+    ADDU
+    READB
+    JMPB show
+blank:
+    PUSHIB 32
+show:
+    SYS WriteChar
+    INCL X              ; x++, while (x <= 29)
+    PUSHL X
+    PUSHIB 29
+    LE
+    JNZ xLoop
+    SYS WriteLn
+    INCL Y              ; y++, while (y <= 12)
+    PUSHL Y
+    PUSHIB 12
+    LE
+    JNZ yLoop
+    RET 11

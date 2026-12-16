@@ -23,15 +23,29 @@ fails too (its exit status, see
 .BR sh (1));
 not after a Ctrl-C.
 .PP
+The board's user LED (GPIO pin 0) is on while the command runs:
+.B time
+turns it on just before it reads the start and off just after it reads
+the end, so the LED takes nothing from the time. It goes off after a
+Ctrl-C too.
+.PP
 The BIOS runs one program at a time, so
 .B time
-does not wait for the command: it chains two quiet lines (see
+does not wait for the command: it chains three quiet lines (see
 .BR sh (1)),
-the command and then
+the command,
 .BI "time \-r " start
-with the time it started, in hex; that line is
+with the time it started, in hex, and
+.BR "!time \-o" .
+The second line is
 .B time
-again, which prints the difference.
+again, which prints the difference and turns the LED off. The third
+starts with
+.BR ! ,
+so a break keeps it: it turns the LED off after a Ctrl-C, and lines
+waiting after
+.B time
+then still run.
 A command that chains lines of its own, such as
 .BR "cc \-r" ,
 is timed to its end.

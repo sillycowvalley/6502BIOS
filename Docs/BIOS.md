@@ -10,17 +10,17 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,795 bytes | 391 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,922 bytes | 264 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.4**, shown at boot as `system ready 1.4`. The version is
+**Version.** The v2 BIOS is version **1.7**, shown at boot as `system ready 1.7`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.4`), to compare with the board's banner. The v3 BIOS has no version.
+(`Repository BIOS 1.7`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -32,17 +32,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths and the directory filter) | 3,343 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,208 |
+| `File` (the file system, folders, paths and the directory filter) | 3,295 |
+| `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,310 |
 | `Heap` | 746 |
 | `CFile` | 496 |
-| `Messages` | 421 |
+| `Messages` | 425 |
 | `CompactFlash` (with its read loop, copied to RAM) | 372 |
 | `Shell` (its own methods and data) | 229 |
-| `SysCalls` | 160 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 712 |
+| `SysCalls` (with a break's delivery at a call's return) | 188 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 749 |
 | `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
-| **Total** | **7,795** (391 bytes left below the vectors) |
+| **Total** | **7,922** (264 bytes left below the vectors) |
 
 ## Source
 
@@ -67,8 +67,10 @@ What the ROM holds (bytes, code and data):
 
 Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K` and `HOPPER_BIOS` (the reset code seeds
 the dispatch vector). Every feature is always built in: there are no optional parts to switch off.
-The assembler's board symbols `CPU_14MHZ` or `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set
-the timer period. The assembler has no `#elif`, so such choices are written as nested `#if` / `#else`.
+The assembler's board symbols `CPU_14MHZ`, `CPU_10MHZ` or `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set
+the timer period; `CPU_10MHZ` also sets the CF time-out's poll count. The board page offers the
+14, 10 and 8 MHz builds; which one a board takes is in
+[HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md#slower-parts-and-other-clocks). The assembler has no `#elif`, so such choices are written as nested `#if` / `#else`.
 
 ## Start-up
 
@@ -77,11 +79,11 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
 
 1. copies the ROM (`0xE000`-`0xFFFF`) onto the RAM underneath (reads come from the ROM, writes go
    to the RAM) and drives VIA PB7 high: the ROM is switched off, the identical RAM copy carries on
-   and the board makes it read-only (about 19 ms at 14 MHz, 25 ms at 8 MHz);
+   and the board makes it read-only (about 18 ms at 14.7456 MHz, 25 ms at 8 MHz);
 2. clears `FLAGS`, `LastError` and the command line;
 3. resets the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS, receive
    interrupt) and the receive buffer;
-4. starts VIA timer 1 in free-run mode (1 ms: 14000 cycles at 14 MHz, 8000 at 8 MHz) and clears the ticks;
+4. starts VIA timer 1 in free-run mode (1 ms: 14746 cycles at 14.7456 MHz, 10000 at 10 MHz, 8000 at 8 MHz) and clears the ticks;
 5. sets the top of RAM to `0xE000` (the BIOS's copy is above it) and makes the heap (`0x0B00` to the top of RAM);
 6. looks for the card (the board has no card detect: with no card the status reads `0xFF`, or the
    device register does not keep `0xE0`), sets it to 8-bit transfers (SET FEATURES `0x01`) and
@@ -106,7 +108,25 @@ addresses (`JMP [handlers, X]`). Afterwards it restores Y and does `TAX`, so for
 
 `IRQ()` saves A and X. If VIA timer 1 has fired it clears the flag (reading `T1CL`) and
 increments the 32-bit `TICK0`-`TICK3`. Then it services the UART. The board ORs the VIA's and the
-UART's interrupts onto IRQ. `NMI()` sets the break flag. Both handlers change `FLAGS` only with
+UART's interrupts onto IRQ. `NMI()` saves A and X and sets the break flag.
+
+**Breaks.** Ctrl-C (in the UART's service) and the NMI call `Args.Break`: it sets the break flag,
+marks the break for the program's handler (`BreakPending`, `0x0645`, bit 7) and drops the chained
+lines up to a `!` line. If the program has a break handler (`Address.BreakVector`,
+[API.md](API.md#break-handler)), the break is delivered by whichever comes first:
+
+- `deliver()`, at the end of `NMI()` and of `IRQ()` (when `BreakPending` is set: 7 cycles a tick
+  otherwise): if the interrupted PC is the program's (`0x0B00`-`0xDFFF`; not the BIOS above
+  `0xE000`, nor FileLoad's loop in page 6), it rewrites the stacked return address to the
+  handler and the stacked `P` to 0, so `RTI` lands there with interrupts on and binary mode;
+- `SystemCallDispatcher`, after the handler has returned (7 cycles a call otherwise): it
+  returns to the handler instead, through `toHandler`, which pushes the same frame and does
+  `RTI`.
+
+Either clears the vector and `BreakPending`, so the handler runs once. An NMI inside `IRQ()` sees
+the BIOS's PC and leaves the break to `IRQ()`'s own end. The shell clears `BreakPending` before it
+calls a program and the vector when the program returns (and at reset); SerialWaitForChar and
+IsBreak clear `BreakPending` when they hand the break to the program. Both handlers change `FLAGS` only with
 `TSB`, and the main line changes the shared bits only with `TSB`/`TRB`; these read-modify-write
 instructions cannot be interrupted half way, so no flag update is ever lost.
 
@@ -157,9 +177,9 @@ a program leaves behind, or a load that fails part way, survives into the next c
 
 `CompactFlash.asm` drives the card in 8-bit True IDE mode on ZP `0xE0`-`0xE7` (`/CS0` only),
 one sector per command, 16-bit LBA (`LBA2` = 0, device `0xE0`). Every command waits for BSY to
-clear (a poll count of about 2 s at 14 MHz, as interrupts may be off at boot) and checks ERR and
+clear (a poll count of about 2 s at 14.7456 and at 10 MHz, as interrupts may be off at boot) and checks ERR and
 DRQ; a failure is `EEPROMError` (`disk error`). Reading a sector costs about 21 cycles a byte at
-14 MHz with the board's 7 wait states per CF access. The file system above it keeps one
+14.7456 MHz with the board's 7 wait states per CF access. The file system above it keeps one
 512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
 and moves data through `FileDataBuffer` 256 bytes at a time ([FileSystem.md](FileSystem.md)).
 
@@ -238,7 +258,7 @@ It differs in these ways:
 | Time | Ticks read atomically; `TimeDelay` correct across the counter wrap |
 | GPIO | Pins above 15 are refused with `NumericOverflow`; PB7 (the ROM switch) is left alone |
 | Heap | Fails with `OutOfMemory` instead of hanging; size overflow detected; `MemFree(0)` safe; bad and double frees detected; memory cleared |
-| Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-insensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad`, `FileSize` and the folder calls |
+| Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-sensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad`, `FileSize` and the folder calls |
 | Maths | Integer maths (but LongPrint) in `Applets/System/Long.asm` and floats in `Applets/System/Float.asm`, not in the ROM |
 | `NextStream` | At the end of a file leaves `TransferLength` unchanged (readers compare their position with it) |
 | Shell | Backspace clears the line buffer; HEX records checked (length, checksum, digits, contiguous addresses) |
@@ -246,7 +266,7 @@ It differs in these ways:
 ## Tests
 
 `tests/Hopper6502.Bios.Tests` assembles the BIOS for v2, boots it on the emulated v2 board
-(`HopperSbcV2`, 14 MHz with its wait states, a 32 MB card) and drives the serial console
+(`HopperSbcV2`, 14.7456 MHz with its wait states, a 32 MB card) and drives the serial console
 (`BoardConsole`, `BiosMachine`). `CfDisk` reads and writes the CompactFlash format directly.
 
 - `SysCallTests` and `FloatTests` run every system call through the test applet
@@ -268,7 +288,7 @@ It differs in these ways:
   assemble. It prints the cycles `time` adds.
 - `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
   `mv`, `cp`, `cat`, `df`, `time`) from `/bin`.
-- `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
+- `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 10 and 8 MHz, with the 1 ms tick at each; without a card, unformatted), the RAM copy's write protection,
   every shell command, `format`, `hex` uploads (including CC, larger than 32 KB, and the RTS/CTS pause
   with nothing lost), the file system's limits and failures (disk full, 1024 entries, half-sector
   saves, a save cut off by a power failure and an abandoned upload freed at the next call, a card
@@ -285,35 +305,38 @@ It differs in these ways:
 
 ## Speed
 
-`BenchmarkTests` measures emulated CPU cycles (14 MHz, wait states included, exact and
+`BenchmarkTests` measures emulated CPU cycles (14.7456 MHz, wait states included, exact and
 repeatable) from a command's Enter to the next prompt, and fails if a figure grows by more than 10%.
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 227,092 | 16.2 ms |
-| `ls` of a folder of 20 entries (sorted, in columns) | 449,655 | 32.1 ms |
-| `ls` of a folder of 100 entries | 2,087,872 | 149.1 ms |
-| `ls -l` of a folder of 100 entries | 2,981,586 | 213.0 ms |
-| Load `/bin/cc` (7.4 KB) | 178,121 | 12.7 ms |
-| Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
-| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,712,014 | 193.7 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 2,807,040 | 200.5 ms |
-| Run the compiled `hello` | 54,409 | 3.9 ms |
-| `vasm vhello` | 320,615 | 22.9 ms |
-| `vasm vsieve` (Sieve.vma, 148 lines) | 874,549 | 62.5 ms |
-| `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 155,937 | 11.1 ms |
-| `systest MATH` (Long maths) | 1,427,237 | 101.9 ms |
-| `systest HEAP` (heap stress) | 42,352,862 | 3,025 ms |
-| `systest CFILE` (fputc, fwrite, fgetc, fread) | 501,872 | 35.8 ms |
-| `edit`: open a 1.6 KB file | 1,301,215 | 92.9 ms |
-| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 3,910,051 | 279.3 ms |
-| `hex` upload of SYSTEST (15,242 characters) | 19,310,527 | 1,379 ms |
+| `ls -l /bin` (6 files) | 236,876 | 16.1 ms |
+| `ls` of a folder of 20 entries (sorted, in columns) | 465,061 | 31.5 ms |
+| `ls` of a folder of 100 entries | 2,171,215 | 147.2 ms |
+| `ls -l` of a folder of 100 entries | 3,112,795 | 211.1 ms |
+| Load `/bin/cc` (9.2 KB) | 217,587 | 14.8 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 900,491 | 61.1 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 3,065,899 | 207.9 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,148,249 | 213.5 ms |
+| Run the compiled `hello` | 66,715 | 4.5 ms |
+| `vasm vhello` | 310,121 | 21.0 ms |
+| `vasm vsieve` (Sieve.vma, 148 lines) | 876,494 | 59.4 ms |
+| `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 158,822 | 10.8 ms |
+| `hasm hhello` (Hopper bytecode) | 330,509 | 22.4 ms |
+| `hasm hsieve` (Sieve.hsa, 109 lines) | 787,776 | 53.4 ms |
+| `hvm hhello` (a Hopper program; loading hvm, 13 KB, is most of it) | 312,763 | 21.2 ms |
+| `systest MATH` (Long maths) | 1,495,642 | 101.4 ms |
+| `systest HEAP` (heap stress) | 42,386,101 | 2,874 ms |
+| `systest CFILE` (fputc, fwrite, fgetc, fread) | 503,675 | 34.2 ms |
+| `edit`: open a 1.6 KB file | 1,343,315 | 91.1 ms |
+| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 4,331,891 | 293.8 ms |
+| `hex` upload of SYSTEST (18,910 characters) | 25,136,670 | 1,705 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
 so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
 lookups of a name that is not there without reading the card at all
 ([FileSystem.md](FileSystem.md#directory-filter)): on a card with `/bin` and `/usr` installed, a
-command that is not there takes 41,238 cycles instead of 441,269 and a program typed in another
+command that is not there takes 42,493 cycles instead of 441,269 and a program typed in another
 folder than `/bin` (looked for there first) is found about 200,000 cycles sooner. Programs typed without a `/` are looked for in the
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:
@@ -331,10 +354,10 @@ Where the time goes, and what keeps it down:
 - **System calls.** IDs are even, so the dispatcher indexes its table with X directly.
 - **Maths.** LongPrint divides by 10 a byte at a time and skips leading zero bytes. The
   integer maths applets call is their own native code ([API.md](API.md#32-bit-integer-maths)).
-- **The serial line.** The UART paces output at 115200 baud (1,215 cycles a character at
-  14 MHz). WriteChar fills the 16550's 16-byte FIFO, so work overlaps the line, but `ls`, MATH and
+- **The serial line.** The UART paces output at 115200 baud (1,280 cycles a character at
+  14.7456 MHz). WriteChar fills the 16550's 16-byte FIFO, so work overlaps the line, but `ls`, MATH and
   EDIT's screen drawing stay bound by it. `hex` sends 128-byte records (the characters alone take
-  14.9 million of its cycles) and ends at the last line's LF.
+  20.6 million of its cycles) and ends at the last line's LF.
 
 ## v3
 
@@ -355,7 +378,7 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
 
 - One real board and card run the shell, Install /bin, edit, cc and the benchmarks. The
   emulated card accepts a transfer held open between system calls; the real one does not, so
-  the BIOS never leaves one open. The 14 MHz build and other CF cards (busy times, SET
+  the BIOS never leaves one open. The 14.7456 MHz build and other CF cards (busy times, SET
   FEATURES 0x01 support) still need testing.
 - A program built before the system call IDs were doubled is not refused: its old IDs reach
   other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.

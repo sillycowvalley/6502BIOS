@@ -91,6 +91,24 @@ public sealed class ComPortLink : ISerialLink
     public bool IsOpen => port.IsOpen && failure == null;
 
     /// <summary>
+    /// A BREAK: the line held at space for 5 ms (<see cref="SerialPort.BreakState"/>), at once, ahead of
+    /// what is queued and whatever CTS says, as Reggie Terminal's SerialLine sends it.
+    /// </summary>
+    public void SendBreak()
+    {
+        try
+        {
+            port.BreakState = true;
+            Thread.Sleep(5);
+            port.BreakState = false;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            failure = ex.Message;
+        }
+    }
+
+    /// <summary>
     /// Queues bytes for the board and returns at once; they go out in order (pausing while the
     /// board holds CTS off). Throws IOException if an earlier write failed (the port stopped
     /// working, or the board held CTS off for 5 s).

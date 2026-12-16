@@ -1,0 +1,155 @@
+<!doctype html>
+<!--
+  Source of HopperSBCv2_BOM.pdf, beside it: the Hopper SBC v2's bill of materials on one A4 page,
+  from HopperSBCv2.md (Parts) and HopperSBCv2_Bring_Up.md (stage 1: the sockets, headers and
+  jumpers). BomTests checks that every part HopperSBCv2.md lists is here.
+  Edit this file, then print it again: in Edge or Chrome, open this file, Ctrl+P, Destination
+  "Save as PDF", Paper size A4, Margins None, Background graphics on; save over
+  HopperSBCv2_BOM.pdf. (Headless, the same: Chromium's page.pdf, A4, background printed, no
+  margins.)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hopper SBC v2: bill of materials</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 8.6pt "Liberation Sans", Arial, sans-serif; color: #1a1f2b; }
+  .page { width: 210mm; height: 297mm; padding: 7mm 11mm; overflow: hidden; }
+  header { background: #0f1b2d; color: #fff; padding: 3mm 4mm; border-radius: 2mm; display: flex; justify-content: space-between; align-items: baseline; }
+  header h1 { margin: 0; font-size: 15pt; }
+  header h1 span { color: #fde68a; font-weight: normal; }
+  header p { margin: 0; font-size: 9pt; color: #b9c6dc; }
+  h2 { font-size: 9.5pt; margin: 2.2mm 0 0.8mm; padding-left: 2mm; border-left: 1.2mm solid #4a6fa5; text-transform: uppercase; letter-spacing: 0.3pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 7.5pt; color: #5b6472; font-weight: bold; border-bottom: 0.4mm solid #4a6fa5; padding: 0.5mm 1.5mm; }
+  td { padding: 0.42mm 1.5mm; border-bottom: 0.2mm solid #dde2ea; vertical-align: top; }
+  td.q { width: 9mm; text-align: right; font-weight: bold; }
+  td.r { width: 36mm; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 7.8pt; }
+  td.n { color: #5b6472; font-size: 7.9pt; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
+  .note { margin-top: 1.5mm; font-size: 8pt; color: #5b6472; }
+  .note b { color: #1a1f2b; }
+  table.speed td.s { text-align: center; font-weight: bold; }
+  table.speed td.no { text-align: center; color: #b42318; font-weight: bold; }
+  table.speed th.s { text-align: center; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Hopper SBC v2 <span>&middot; bill of materials</span></h1>
+    <p>every part through-hole &middot; one board</p>
+  </header>
+
+  <h2>Chips</h2>
+  <table>
+    <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Package, note</th></tr>
+    <tr><td class="q">1</td><td class="r">U1</td><td>W65C02S6TPG-14 (CPU)</td><td class="n">DIP-40</td></tr>
+    <tr><td class="q">2</td><td class="r">U2, U3</td><td>CY7C199-15 (32K SRAM)</td><td class="n">DIP-28, 0.3"</td></tr>
+    <tr><td class="q">1</td><td class="r">U4</td><td>AT28C64B-15 (8K EEPROM, the BIOS)</td><td class="n">DIP-28, in the ZIF socket</td></tr>
+    <tr><td class="q">2</td><td class="r">U5, U6</td><td>GAL22V10D-7LP</td><td class="n">DIP-24, 0.3"; programmed HSBC2_DEC (U5), HSBC2_STB (U6)</td></tr>
+    <tr><td class="q">1</td><td class="r">U7</td><td>W65C22S6TPG-14 (VIA)</td><td class="n">DIP-40</td></tr>
+    <tr><td class="q">1</td><td class="r">U8</td><td>TL16C550CN (UART)</td><td class="n">DIP-40</td></tr>
+    <tr><td class="q">1</td><td class="r">U9</td><td>DS1813-15 (reset)</td><td class="n">TO-92</td></tr>
+    <tr><td class="q">(1)</td><td class="r">U10</td><td>74AHCT14</td><td class="n">DIP-14, 0.3"; only for an external clock: leave it out</td></tr>
+  </table>
+
+  <h2>Clocks</h2>
+  <table>
+    <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Package, note</th></tr>
+    <tr><td class="q">1</td><td class="r">X1</td><td>14.7456 MHz oscillator can</td><td class="n">DIP-14 or DIP-8 footprint, in six turned-pin receptacles</td></tr>
+    <tr><td class="q">1</td><td class="r">X1 (bring-up)</td><td>8 MHz oscillator can</td><td class="n">the same footprint; the first boot runs at 8 MHz</td></tr>
+    <tr><td class="q">1</td><td class="r">Y1</td><td>1.8432 MHz crystal (W&uuml;rth 830003033B)</td><td class="n">the UART's clock</td></tr>
+  </table>
+
+  <div class="cols">
+    <div>
+      <h2>Resistors</h2>
+      <table>
+        <tr><th>Qty</th><th>Ref</th><th>Value</th></tr>
+        <tr><td class="q">1</td><td class="r">R1</td><td>3k3</td></tr>
+        <tr><td class="q">8</td><td class="r">R2, R5, R6, R10-R14</td><td>10k</td></tr>
+        <tr><td class="q">2</td><td class="r">R3, R4</td><td>4k7</td></tr>
+        <tr><td class="q">3</td><td class="r">R7, R8, R9</td><td>470 R</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Capacitors</h2>
+      <table>
+        <tr><th>Qty</th><th>Ref</th><th>Value</th></tr>
+        <tr><td class="q">11</td><td class="r">C1-C9, C14, C15</td><td>100 nF</td></tr>
+        <tr><td class="q">2</td><td class="r">C12, C13</td><td>15 pF C0G</td></tr>
+        <tr><td class="q">1</td><td class="r">C11</td><td>100 uF electrolytic</td></tr>
+        <tr><td class="q">0</td><td class="r">C10</td><td class="n">not fitted (pads stay empty)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>LEDs and buttons</h2>
+      <table>
+        <tr><th>Qty</th><th>Ref</th><th>Part</th></tr>
+        <tr><td class="q">1</td><td class="r">D1</td><td>LED, red (power)</td></tr>
+        <tr><td class="q">1</td><td class="r">D2</td><td>LED, green (user)</td></tr>
+        <tr><td class="q">1</td><td class="r">D3</td><td>LED, yellow (CF)</td></tr>
+        <tr><td class="q">3</td><td class="r">SW1, SW2, SW3</td><td>push button (reset, NMI, user)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Sockets</h2>
+      <table>
+        <tr><th>Qty</th><th>For</th><th>Socket</th></tr>
+        <tr><td class="q">3</td><td class="r">U1, U7, U8</td><td>DIP-40, 0.6"</td></tr>
+        <tr><td class="q">2</td><td class="r">U2, U3</td><td>DIP-28, 0.3"</td></tr>
+        <tr><td class="q">2</td><td class="r">U5, U6</td><td>DIP-24, 0.3"</td></tr>
+        <tr><td class="q">1</td><td class="r">U10</td><td>DIP-14, 0.3"</td></tr>
+        <tr><td class="q">1</td><td class="r">U4</td><td>ZIF-28</td></tr>
+        <tr><td class="q">6</td><td class="r">X1</td><td>turned-pin receptacle</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>Headers, jumpers, connectors</h2>
+  <table>
+    <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Use</th></tr>
+    <tr><td class="q">1</td><td class="r">H1</td><td>pin header 1 x 6</td><td class="n">FTDI cable</td></tr>
+    <tr><td class="q">1</td><td class="r">H2</td><td>pin header 1 x 4</td><td class="n">I2C: GND, +5V, SCL, SDA</td></tr>
+    <tr><td class="q">2</td><td class="r">H3, H4</td><td>pin header 1 x 10</td><td class="n">VIA port A, port B</td></tr>
+    <tr><td class="q">1</td><td class="r">H5</td><td>pin header 1 x 6</td><td class="n">CA1, CA2, CB1, CB2</td></tr>
+    <tr><td class="q">1</td><td class="r">H6</td><td>header 2 x 22, 2 mm, right angle</td><td class="n">IDE-44, for the CF adapter</td></tr>
+    <tr><td class="q">1</td><td class="r">H7</td><td>USB-B socket, right angle (XUNPU USB-B10-BRW, LCSC C720549)</td><td class="n">5 V power in</td></tr>
+    <tr><td class="q">1</td><td class="r">H8</td><td>pin header 1 x 40, 2.54 mm</td><td class="n">bus monitor</td></tr>
+    <tr><td class="q">1</td><td class="r">H12</td><td>pin header 1 x 2</td><td class="n">external clock in</td></tr>
+    <tr><td class="q">1</td><td class="r">J1</td><td>pin header 1 x 2</td><td class="n">FAST: fitted above 8 MHz</td></tr>
+    <tr><td class="q">2</td><td class="r">J2, J3</td><td>pin header 1 x 3</td><td class="n">power source; clock source</td></tr>
+    <tr><td class="q">3</td><td class="r">J1, J2, J3</td><td>jumper shunt, 2.54 mm</td><td class="n"></td></tr>
+  </table>
+
+  <h2>Off the board</h2>
+  <table>
+    <tr><th>Qty</th><th>Part</th><th>Note</th></tr>
+    <tr><td class="q">1</td><td>PCB</td><td class="n">from the Gerbers (HopperSBCv2.zip)</td></tr>
+    <tr><td class="q">1</td><td>CompactFlash-to-IDE-44 adapter (2 mm)</td><td class="n">on H6</td></tr>
+    <tr><td class="q">1</td><td>CompactFlash card, 32 MB or more</td><td class="n">the BIOS uses the first 32 MB</td></tr>
+    <tr><td class="q">1</td><td>FTDI USB serial cable, 5 V</td><td class="n">on H1: the console, and power</td></tr>
+    <tr><td class="q">(1)</td><td>USB A-to-B cable</td><td class="n">to power the board from H7 instead</td></tr>
+  </table>
+
+  <h2>Slower parts: which can, which BIOS</h2>
+  <table class="speed">
+    <tr><th>GALs (U5, U6, both the same)</th><th class="s">with CY7C199-15</th><th class="s">with CY7C199-35</th></tr>
+    <tr><td>GAL22V10D-7 or ATF22V10C-7 (as listed)</td><td class="s">14.7456 MHz* &middot; hopper-bios-14mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
+    <tr><td>GAL22V10D-10 or ATF22V10C-10</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
+    <tr><td>GAL22V10D-15 or ATF22V10C-15</td><td class="no">never</td><td class="no">never</td></tr>
+  </table>
+  <p class="note">Every pair also runs at 8 MHz with hopper-bios-8mhz.bin; a -15 GAL never does. * Above the W65C02S's 14 MHz
+  rating, proven on the author's board. <b>J1</b> fitted above 8 MHz. U2, U3: <b>0.3"</b> DIP-28 only. Why: HopperSBCv2.md.</p>
+
+  <p class="note"><b>Programming:</b> U4 takes hopper-bios-8mhz.bin for bring-up, then the BIOS for the can (above); U5 and U6 take
+  HSBC2_DEC.jed and HSBC2_STB.jed. All from the board page; the full notes: HopperSBCv2.md and the bring-up guide.</p>
+</div>
+</body>
+</html>

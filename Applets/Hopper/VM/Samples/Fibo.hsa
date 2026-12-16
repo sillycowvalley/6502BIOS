@@ -1,0 +1,58 @@
+; Fibonacci by its recursion (Hopper's Fibo.hs), the same work as Benchmarks/Fibo.asm:
+; Fibo(n) is n for n of 1 or less, and otherwise Fibo(n - 1) + Fibo(n - 2). The argument
+; is 16: Fibo(16) = 987, in 3193 calls (1596 that call twice and 1597 leaves), 16 deep.
+; Prints "Fibo (16) = 987". Time it with the shell's time: `time fibo`.
+;
+;     int fibo(int n)
+;     {
+;         if (n <= 1) {
+;             return n;
+;         }
+;         return fibo(n - 1) + fibo(n - 2);
+;     }
+;
+; As in Fibo.asm, every one of the 3193 calls is a CALL that returns with RET, n is the
+; argument (the frame's slot 0: no locals), and each leaf adds its n to one sum (a global),
+; so a call keeps nothing but its frame.
+.CONST
+    WriteString     1
+    WriteLn         2
+    WriteInt        3
+
+.GLOBALS
+    word SUM
+
+.DATA
+    FIBO "Fibo (16) = "
+
+.FUNC Fibo
+    ENTER 0
+    PUSHL 0             ; if (n <= 1)
+    PUSHI1
+    JGT node
+    PUSHG SUM           ; sum += n
+    PUSHL 0
+    ADD
+    STG SUM
+    RET 1
+node:
+    PUSHL 0             ; Fibo(n - 1)
+    PUSHI1
+    SUB
+    CALL Fibo
+    PUSHL 0             ; Fibo(n - 2)
+    PUSHIB 2
+    SUB
+    CALL Fibo
+    RET 1
+
+.MAIN
+    ENTER 0
+    PUSHIB 16
+    CALL Fibo
+    PUSHC FIBO
+    SYS WriteString
+    PUSHG SUM
+    SYS WriteInt
+    SYS WriteLn
+    RET 0

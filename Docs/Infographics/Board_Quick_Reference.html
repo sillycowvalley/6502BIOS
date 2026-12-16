@@ -121,7 +121,7 @@ ul.rules li::marker { color: var(--accent); }
     <div class="sub">A 65C02 with its CompactFlash card, UART and VIA mapped into zero page, the board the BIOS targets</div>
   </div>
   <div class="chips">
-    <div class="chip"><b>14 MHz</b> CPU (8 MHz bring-up)</div>
+    <div class="chip"><b>14.7456 MHz</b> CPU (8 MHz bring-up)</div>
     <div class="chip"><b>115200</b> baud, RTS/CTS</div>
     <div class="chip"><b>64K</b> RAM, 8K ROM copied</div>
     <div class="chip"><b>CompactFlash</b> file system</div>
@@ -135,7 +135,7 @@ ul.rules li::marker { color: var(--accent); }
         <table >
           <tr><th>Part</th><th>Does</th><th>Notes</th></tr>
           <tr><td class="k"><b>W65C02S6TPG-14</b></td><td>CPU</td><td>BIOS needs RMB/SMB/BBR/BBS: W65C02S or R65C02</td></tr>
-          <tr><td class="k"><b>2 x CY7C199-15</b></td><td>SRAM</td><td>32K each, 15 ns: no wait states at 14 MHz</td></tr>
+          <tr><td class="k"><b>2 x CY7C199-15</b></td><td>SRAM</td><td>32K each, 15 ns: no wait states at 14.7456 MHz</td></tr>
           <tr><td class="k"><b>AT28C64B-15</b></td><td>ROM</td><td>8K at <code>0xE000</code>, copied to RAM at reset</td></tr>
           <tr><td class="k"><b>2 x GAL22V10D-7LP</b></td><td>glue</td><td>GAL 1 decodes; GAL 2: strobes, wait states, IRQ</td></tr>
           <tr><td class="k"><b>W65C22S</b></td><td>VIA</td><td>GPIO, I2C (bit-banged), 1 ms timer, ROM switch</td></tr>
@@ -149,10 +149,11 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Clock</h2>
         <table >
           <tr><th>Can</th><th>Build with</th><th>Timer, 1 ms</th></tr>
-          <tr><td class="k"><b>14 MHz</b> (J1 FAST fitted)</td><td><code>CPU_14MHZ</code></td><td>14000 cycles</td></tr>
+          <tr><td class="k"><b>14.7456 MHz</b> (J1 FAST fitted)</td><td><code>CPU_14MHZ</code></td><td>14746 cycles</td></tr>
+          <tr><td class="k"><b>10 MHz</b> (slower parts, J1 fitted)</td><td><code>CPU_10MHZ</code></td><td>10000 cycles</td></tr>
           <tr><td class="k"><b>8 MHz</b> (bring-up)</td><td><code>CPU_8MHZ</code></td><td>8000 cycles</td></tr>
         </table>
-        <div class="note" style="margin-top:5px">Same socket for both cans. A jumper can take the clock from the Teensy adapter instead.</div>
+        <div class="note" style="margin-top:5px">Same socket for every can. A jumper can take the clock from the Teensy adapter instead.</div>
       </section>
 
       <section class="panel">
@@ -172,7 +173,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>W65C22</b></td><td><code>0xF0</code>–<code>0xFF</code> · ports, both timers, IRQ flags</td></tr>
           <tr><td class="k"><b>CompactFlash</b></td><td>32 MB image, kept in <code>CF.img</code></td></tr>
           <tr><td class="k"><b>Wait states</b></td><td>as GAL 2 counts them, in the cycle count</td></tr>
-          <tr><td class="k"><b>Clock</b></td><td>Debug → Clock (v2): 14 or 8 MHz, or Debug → Full Speed</td></tr>
+          <tr><td class="k"><b>Clock</b></td><td>Debug → Clock (v2): 14.7456, 10 or 8 MHz, or Debug → Full Speed</td></tr>
         </table>
       </section>
 
@@ -223,7 +224,7 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>Wait states <small>GAL 2 holds RDY low</small></h2>
         <table >
-          <tr><th>Device</th><th>14 MHz (FAST fitted)</th><th>8 MHz (FAST open)</th></tr>
+          <tr><th>Device</th><th>14.7456 MHz (FAST fitted)</th><th>8 MHz (FAST open)</th></tr>
           <tr><td class="k"><b>RAM</b></td><td>0</td><td>0</td></tr>
           <tr><td class="k"><b>CompactFlash</b></td><td>6 or 7</td><td>4 or 5</td></tr>
           <tr><td class="k"><b>UART</b></td><td>2 or 3</td><td>2 or 3</td></tr>
@@ -248,7 +249,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>Speed</b></td><td><b>115200</b> baud (1.8432 MHz crystal, divisor 1)</td></tr>
           <tr><td class="k"><b>Format</b></td><td>8 data bits, no parity, 1 stop bit</td></tr>
           <tr><td class="k"><b>Flow</b></td><td><b>RTS/CTS</b>, done by the 16550 itself</td></tr>
-          <tr><td class="k"><b>Terminal</b></td><td>VT100 · tick "implicit CR in every LF" · 80 x 25 or more for EDIT</td></tr>
+          <tr><td class="k"><b>Terminal</b></td><td>VT100 · tick "implicit CR in every LF" · 80 x 30 for EDIT</td></tr>
           <tr><td class="k"><b>Connector</b></td><td>FTDI 6-pin (5 V TTL-232R-5V)</td></tr>
           <tr><td class="k"><b>Receive</b></td><td>interrupt driven, 256-byte buffer</td></tr>
           <tr><td class="k"><b>Paused · resumed</b></td><td>at 240 bytes waiting · below 64</td></tr>

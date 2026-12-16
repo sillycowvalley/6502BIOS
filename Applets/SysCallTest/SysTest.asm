@@ -20,8 +20,9 @@ program SysTest
     // SYSTEST XSAVE      : FileExists and FileEntry in the middle of a save
     // SYSTEST FILL name n: saves n pieces of 256 bytes (n = 0-255) as name with AppendStream
     // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
-    // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
-    //                      ADD SUB MUL DIV TOLONG(first) LT EQ
+    // SYSTEST FLOAT [F]  : for each pair of floats in FLOATS.DAT prints
+    //                      ADD SUB MUL DIV TOLONG(first) LT EQ ADDTO SUBTO MULTO (into TOP);
+    //                      with F, the heap full first (Mul has no room for its tables)
     // SYSTEST FROMLONG   : for each long in FROMLONG.DAT prints Float.FromLong's result
     // SYSTEST FPRINT     : for each float and digit count (5 bytes) in FPRINT.DAT, Float.Print
     // Folders (v2): each prints C as 1 or 0 at the end of its line
@@ -44,6 +45,8 @@ program SysTest
     uses "../System/File"
     uses "../System/Serial"
     uses "../System/Float"
+    uses "../System/FloatMul"
+    uses "../System/FloatAdd"
 
     const byte slots    = 0x60;
     const byte ptrL     = slots + 0;
@@ -1484,6 +1487,9 @@ program SysTest
 
     floatTest()
     {
+        Args.Count();
+        CMP #3
+        if (C) { fillHeap(); }
         LDA #(nameFloats % 256) LDY #(nameFloats / 256) openData();
         if (NC) { return; }
         loop
@@ -1511,9 +1517,26 @@ program SysTest
             loadTable(); Float.LE(); printC();
             loadTable(); Float.GT(); printC();
             Float.LT(); printC();                   // GT left NEXT and TOP as they were
+            Print.Space();
+            loadTable(); PHY LDX # Float.ToTop FloatAdd.AddTo(); PLY LDX # ZP.TOP printLong(); Print.Space();
+            loadTable(); PHY LDX # Float.ToTop FloatAdd.SubTo(); PLY LDX # ZP.TOP printLong(); Print.Space();
+            loadTable(); PHY LDX # Float.ToTop FloatMul.MulTo(); PLY LDX # ZP.TOP printLong();
             Print.NewLine();
         }
         closeData();
+    }
+
+    // allocates 256 bytes at a time until the heap has no room
+    fillHeap()
+    {
+        loop
+        {
+            STZ ZP.ACCL
+            LDA #1
+            STA ZP.ACCH
+            Memory.Allocate();
+            if (NC) { break; }
+        }
     }
 
     // FROMLONG: Float.FromLong of each long in FROMLONG.DAT, as hex, then "S" if TOP changed

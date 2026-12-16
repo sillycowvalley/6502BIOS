@@ -2,12 +2,12 @@
 
 The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
 case-sensitive names, programs without an extension, and the current folder in the prompt.
-After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.0`) and the free memory
+After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.7`) and the free memory
 and disk space, then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
 (here a 32 MB card):
 
 ```
-system ready 1.4
+system ready 1.7
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -69,7 +69,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `echo [word...]` | Print the words, one space between them, then a line end |
 | `touch path...` | Make each file that is not there, empty. A file that is there is left as it is (there are no times to set); a folder is refused (`is a directory`) |
 | `cat path...` | Print each file |
-| `more path...` | Print each file a screen at a time: after 23 lines, when there is more, `--More--`: Enter for one more line, `q` (or `Q`, Ctrl-C, Ctrl-D) to stop, space or any other key for the next screen. A line wider than 80 characters counts as the lines it takes. Several files: each starts with its name between two lines of colons |
+| `more path...` | Print each file a screen at a time: after 28 lines, when there is more, `--More--` on the 29th: Enter for one more line, `q` (or `Q`, Ctrl-C, Ctrl-D) to stop, space or any other key for the next screen. A line wider than 80 characters counts as the lines it takes. Several files: each starts with its name between two lines of colons |
 | `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
 | `tail [-n count] path...` | Print the last lines of each file: 10, or `count` (`-5` is `-n 5`). Reads the file twice |
 | `wc path...` | Count the lines, words and bytes of each file (`      3       9      45 notes`); with several files a last line of totals (`total`). A word is a run of printing characters ended by a space, tab or line end; other control characters neither start nor end one. Ken's wc has no byte count |
@@ -78,8 +78,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `df` | The free space on the disk, in bytes |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
-| `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
-| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C. This is how the benchmarks are timed: `time sieve` |
+| `xd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
+| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C. The user LED (GPIO pin 0) is on while the command runs, off when it ends (after a Ctrl-C too). This is how the benchmarks are timed: `time sieve` |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
 A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `touch`, `cat`, `more`, `head`, `tail`, `wc`, `grep`, `du`) reports one that fails
@@ -95,14 +95,14 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hasm` and `hvm` (Hopper's bytecode and its VM: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `hc` (the Hopper compiler: `hc name` makes the program `name` from `name.hs`, through `hc2`, `hc3` and `hasm`, and `hc -r name` runs it too; [Hopper.md](Hopper.md#4-the-compiler-on-the-board)), `edit`, `he` (the editor for Hopper and Hopper Assembly: [HopperEditor.md](HopperEditor.md)), `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
 compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
+`/usr/src/vasm`, Hopper's bytecode samples in `/usr/src/hasm`, the Hopper samples and benchmarks in `/usr/src/hopper` (the library in `/usr/include/hopper`), the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
 pre-built images in `/usr/lib` ([AsmUnits.md](AsmUnits.md)) and the manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
 ## The manual
@@ -113,8 +113,8 @@ Every program in `/bin` has a page in the manual, and the shell's own commands a
 each section in turn unless one is given (`man 1 ls`).
 
 `man` formats the page for the 80-column VT100 console: lines filled to 78 columns, literals and
-names in bold, arguments underlined, headings in bold. It pages: after 23 lines `--More--` (in
-reverse video) waits on the 24th; space shows the next screen, Enter one more line, `q` or Ctrl-C
+names in bold, arguments underlined, headings in bold. It pages: after 28 lines `--More--` (in
+reverse video) waits on the 29th; space shows the next screen, Enter one more line, `q` or Ctrl-C
 stops. A name with no page gives `No manual entry for name.`
 
 ```
@@ -154,7 +154,8 @@ Any other first word is a program:
 When the program returns the shell re-creates the heap and closes any open file.
 
 The program reads its arguments with the `ArgCount` / `ArgGet` system calls.
-Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`.
+Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`; a program
+that set a break handler (cc's and pas's do) is sent to it ([API.md](API.md#break-handler)).
 
 ### Chained commands
 
@@ -166,7 +167,7 @@ assembler, so one command does both:
 /c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-sieve: 485 bytes
+sieve: 505 bytes
 /c $
 ```
 
@@ -185,7 +186,7 @@ Compiling hello.c
 Wrote hello.asm
 hello: 40 bytes
 Hello World!
-real 0.20
+real 0.19
 /c $
 ```
 
@@ -198,7 +199,7 @@ real 0.20
 | Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
 | Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
 | Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`). The next line can see the failure in the exit status (below) |
-| Break | Ctrl-C or the NMI button at any time while a program runs drops the waiting lines up to the first that starts with `!`, which is kept and runs (quiet, as `@`): a program's way back after a break. Without a `!` line every waiting line goes and nothing more runs. `turbo` chains its own line back as `!turbo -r ...` |
+| Break | Ctrl-C or the NMI button at any time while a program runs drops the waiting lines up to the first that starts with `!`, which is kept and runs (quiet, as `@`): a program's way back after a break. Without a `!` line every waiting line goes and nothing more runs. `turbo` chains its own line back as `!turbo -r ...`; `time` chains `!time -o` last, which turns the user LED off |
 
 ### Exit status
 

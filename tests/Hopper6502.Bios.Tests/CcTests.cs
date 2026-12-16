@@ -78,7 +78,7 @@ public class CcTests
                 if (name.Length > 15) continue;
                 byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
                 later.Add((diskFolder + "/" + name, source));
-                if (images && source.Length >= UnitImage.MinSource && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
+                if (images && UnitImage.WantsImage("/" + diskFolder + "/" + name, source.Length) && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
                 {
                     later.Add((UnitImage.ImagePath("/" + diskFolder + "/" + name)![1..], image));
                     listed.Add("/" + diskFolder + "/" + name);
@@ -137,7 +137,7 @@ public class CcTests
     [InlineData("if.c", "+")]
     [InlineData("Test.c", "... ... ... ")]
     [InlineData("Func.c", "Fibo(12)=144\n")]
-    [InlineData("Fibo.c", "Fibo(10) = 55\n")]
+    [InlineData("Fibo.c", "Fibo (16) = 987\n")]
     [InlineData("Loop.c", "\n10000\n")]
     [InlineData("Noel.c", "Noel's RetroLab Benchmark\n..........\n500500\n")]
     [InlineData("sieve.c", "10 iterations\n\n1899 primes\n")]
@@ -163,6 +163,65 @@ public class CcTests
         Assert.Equal(",,,,'                                                   %;+==~~'''',,,,,,,,,,,.", rows[12]);
         Assert.Equal(26, rows.Length);     // 25 rows, nothing after them
         Assert.Equal("", rows[25]);
+    }
+
+    /// <summary>
+    /// Recursion (tests/TestData/C/recursion.c): one, two and three parameters (char, int,
+    /// char*), each other's, in a loop, both sides of a + and arguments that are calls, with
+    /// variables in zero page saved around the calls that need them, and one function in a frame.
+    /// </summary>
+    [Fact]
+    public void Recursion()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "recursion.c")));
+        Build(m, "recursion");
+        string text = Run(m, "/c/recursion");
+        log.WriteLine(text);
+        Assert.Equal(
+            "down 210\n" +
+            "ack 9 44\n" +
+            "fill 1070 aj\n" +
+            "odd 67 even 116\n" +
+            "tree 201\n" +
+            "fib 233\n" +
+            "big 832040\n" +
+            "args 32 15\n", text);
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/recursion.asm"));
+        Assert.Contains("[CRuntime.FP], Y", asm);               // big() keeps a frame
+    }
+
+    /// <summary>
+    /// A recursion too deep for the 6502 stack (sum(200): 6 bytes a level) stops cleanly: a
+    /// recursive function in zero page checks the stack at its start, prints "stack full" and
+    /// returns from main as failed (exit status 2), and the board carries on. sum(20) fits.
+    /// </summary>
+    [Fact]
+    public void DeepRecursionStopsWithStackFull()
+    {
+        const string source = "int sum(int n) {\n    if (n == 0) { return 0; }\n    return n + sum(n - 1);\n}\nvoid main() {\n    printf(\"%d\\n\", sum(20));\n    printf(\"%d\\n\", sum(200));\n    printf(\"not here\\n\");\n}\n";
+        var m = Card(Sample("hello.c"), ("c/deep.c", source));
+        Build(m, "deep");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/deep.asm"));
+        Assert.Contains("        TSX\n        CPX #0x30\n", asm);
+        Assert.Equal("210\nstack full\n", Run(m, "/c/deep"));
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));          // the exit status: Failed
+        Build(m, "hello");                                  // the board carries on
+        Assert.Equal("Hello World!\n", Run(m, "/c/hello"));
+    }
+
+    /// <summary>Fibo.c's fibo(): n in zero page, pushed around the first call only, the second a jump.</summary>
+    [Fact]
+    public void FiboKeepsItsParameterInZeroPage()
+    {
+        var m = Card(Sample("Fibo.c"));
+        Build(m, "fibo");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/fibo.asm"));
+        Assert.DoesNotContain("CRuntime.FP", asm);              // no frame
+        Assert.Contains("        LDA 0x72\n        PHA\n        LDA 0x73\n        PHA\n", asm);
+        Assert.Contains("        DEC 0x72\n        cfibo();\n        PLA\n        STA 0x73\n        PLA\n        STA 0x72\n", asm);
+        Assert.Contains("        TSX\n        CPX #0x30\n", asm);  // room for another level?
+        Assert.Contains("        JMP L00\n", asm);
+        Assert.Equal("Fibo (16) = 987\n", Run(m, "/c/fibo"));
     }
 
     [Fact]
@@ -237,6 +296,50 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/ordered.c: pointer loops tested in order (steps other than 1, up and down,
+    /// <, <=, >, >=, the step last or not), over bounds that cross pages and end on every byte of
+    /// one. What it prints is worked out here, the program line for line with 16-bit ints.
+    /// </summary>
+    [Fact]
+    public void OrderedLoops()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "ordered.c")));
+        Build(m, "ordered");
+        string text = Run(m, "/c/ordered");
+        log.WriteLine(text);
+        Assert.Equal(OrderedLoopsPrints(), text);
+    }
+
+    private static string OrderedLoopsPrints()
+    {
+        var a = new byte[700];
+        short n = 0, t = 0, c = 0;
+        int k;
+        for (int b = 0; b < 600; b++)
+        {
+            for (int s = 2; s < 12; s += 3)
+            {
+                for (k = 1; k <= b; k += s) a[k] = 1;
+                n += (short)k;
+                for (k = 0; k < b; ) { a[k] = 2; k += s; t += (short)k; }
+                n += (short)k;
+                for (k = b; k >= 2; k -= s) a[k] = 6;
+                n += (short)k;
+            }
+            for (k = 1; k < b; k += 7) a[k] = 3;
+            n += (short)k;
+            for (k = b; k >= 3; k -= 5) a[k] = 4;
+            n += (short)k;
+            for (k = b + 50; k > 40; ) { a[k] = 5; k -= 6; t++; }
+            n += (short)k;
+            for (k = 3; k <= b; k += 256) a[k] = 7;
+            n += (short)k;
+        }
+        for (k = 0; k < 700; k++) c = (short)(c + c + c + a[k]);
+        return $"{n} {t} {c}\n";
+    }
+
+    /// <summary>
     /// tests/TestData/C/conds.c: &&, || and ! in if, else, while and for (as branches) and as values
     /// (0 or 1); the right side runs only when the left did not decide (i++ && f() ...); nested and
     /// negated comparisons; signed, char and long sides; constants.
@@ -300,6 +403,37 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/signs.c: the * / % whose sides cc knows are not negative (Applets/C/Signs.asm)
+    /// call CMath's unsigned routines, and only those: a negative dividend or divisor, a global, a
+    /// parameter and a counter its for's body stores still divide as C does, toward zero.
+    /// </summary>
+    [Fact]
+    public void UnsignedOnlyWhereKnownNotNegative()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "signs.c")));
+        Build(m, "signs");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/signs.asm"));
+        int Count(string call) => asm.Split(call).Length - 1;
+        Assert.Equal(1, Count("CMath.Div16U();"));
+        Assert.Equal(1, Count("CMath.Mod16U();"));
+        Assert.Equal(1, Count("CMath.Mul16U();"));
+        Assert.Equal(6, Count("CMath.Div16();"));
+        Assert.Equal(1, Count("CMath.Div16T();"));   // a dividend worked out in TOP stays there
+        Assert.Equal(3, Count("CMath.Mod16();"));
+        int q = 0, r = 0, p = 0;
+        for (int n = 0; n < 50; n++)
+            for (int k = 1; k <= 7; k++)
+            {
+                q += n / k;
+                r += n % k;
+                p = (short)(p + n * k);     // an int wraps
+            }
+        string text = Run(m, "/c/signs");
+        log.WriteLine(text);
+        Assert.Equal($"u {q} {r} {p}\ns -3 1 -3 -1\n-1 0 0 0 1 g -2 -1 p -4\nb 110\n", text);
+    }
+
+    /// <summary>
     /// tests/TestData/C/carry.c: int, long, global and char adds and subtracts of constants whose
     /// carry or borrow moves the high byte (x = x + c ends with if (C) { INC } or if (NC) { DEC }).
     /// </summary>
@@ -315,6 +449,45 @@ public class CcTests
             "sub 253 -5 32760 255\n" +
             "long 65537 16777216 -1 16777215\n" +
             "glob 300 char 4 loop 700\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/C/tail.c: a call to the function itself that is its last action (a return's
+    /// value, or a void function's last statement) is stores into its own frame and a JMP back to
+    /// its start. gcd's arguments swap, rot's rotate across three widths, sum keeps a local and
+    /// calls another function in an argument (300 deep: its frames would not fit the 1 KB block),
+    /// count is void; depth uses its call's result, so that stays a call.
+    /// </summary>
+    [Fact]
+    public void TailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail.c")));
+        Build(m, "tail");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail.asm"));
+        Assert.Equal(4, asm.Split("JMP L").Length - 1);         // gcd, rot, sum and count jump
+        Assert.Equal(2, asm.Split("cdepth();").Length - 1);     // depth calls itself, main calls it
+        string text = Run(m, "/c/tail");
+        log.WriteLine(text);
+        Assert.Equal("21 21 1\n373\n750\n1001\n100\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/C/tail2.c: a recursive function's last call to another function drops its
+    /// frame before the callee's arguments are stored, then calls and returns (asm makes that a
+    /// JMP). isEven and isOdd go 1000 deep (without tail calls the 6502 stack would overrun); big
+    /// and step pass on to each other with 9 and 6 parameter bytes, step to fin in zero page; pong
+    /// calls mark with a return after it; mix keeps a call that is not a tail call.
+    /// </summary>
+    [Fact]
+    public void GeneralTailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail2.c")));
+        Build(m, "tail2");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail2.asm"));
+        log.WriteLine(asm);
+        string text = Run(m, "/c/tail2");
+        log.WriteLine(text);
+        Assert.Equal("1 1 0\n203 410\n1094\n50\n", text);
     }
 
     /// <summary>
@@ -351,23 +524,32 @@ public class CcTests
     /// AST.PushIdx, PopIdx and PeekIdx (Applets/C/ast.asm) move the return address on the stack, so
     /// none may be reached by a jump or branch: in cc's optimised build a call that ends a method
     /// becomes a JMP (a tail call). Every reference to them in /bin/cc and /bin/cc2 must be a JSR.
+    /// The methods' code is read instruction by instruction (an operand byte is not an opcode).
     /// </summary>
     [Fact]
     public void IdxHelpersAreNotTailCalls()
     {
+        var length = new int[256];
+        foreach (string mnemonic in Hopper6502.Asm.Opcodes.AllMnemonics)
+            foreach (Hopper6502.Asm.Mode mode in Enum.GetValues<Hopper6502.Asm.Mode>())
+                if (Hopper6502.Asm.Opcodes.TryGet(mnemonic, mode, Hopper6502.Asm.CpuKind.Wdc65C02S, out byte opcode))
+                    length[opcode] = Hopper6502.Asm.Opcodes.Length(mode);
         foreach (var r in new[] { Builds.Applet("C/CC.asm"), Builds.Applet("C/CC2.asm") })
-        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx" })
+        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx", "AsmGen.pushChild" })
         {
             var helper = r.Methods.SingleOrDefault(x => x.Name == name && !x.IsInlined);
             if (helper == null) continue;       // not in this half
             int target = helper.Address;
-            for (int a = r.Origin; a < r.End - 2; a++)
+            foreach (var method in r.Methods.Where(x => !x.IsInlined))
             {
-                byte op = r.Memory[a];
-                bool jump = op == 0x4C && (r.Memory[a + 1] | r.Memory[a + 2] << 8) == target;
-                bool branch = (op == 0x80 || (op & 0x1F) == 0x10) && a + 2 + (sbyte)r.Memory[a + 1] == target;
-                var at = r.LineAt(a);
-                Assert.False(jump || branch, $"{name} reached by 0x{op:X2} at 0x{a:X4} ({at?.Path}:{at?.Line})");
+                for (int a = method.Address; a < method.Address + method.Size; a += Math.Max(1, length[r.Memory[a]]))
+                {
+                    byte op = r.Memory[a];
+                    bool jump = op == 0x4C && (r.Memory[a + 1] | r.Memory[a + 2] << 8) == target;
+                    bool branch = (op == 0x80 || (op & 0x1F) == 0x10) && a + 2 + (sbyte)r.Memory[a + 1] == target;
+                    var at = r.LineAt(a);
+                    Assert.False(jump || branch, $"{name} reached by 0x{op:X2} at 0x{a:X4} ({at?.Path}:{at?.Line})");
+                }
             }
         }
     }
@@ -421,7 +603,7 @@ public class CcTests
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 59; i++)
+        for (int i = 0; i < 58; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
@@ -429,6 +611,32 @@ public class CcTests
         log.WriteLine(text);
         Assert.Contains("big: ", text);
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/c/big.ast");
+    }
+
+    /// <summary>
+    /// tests/TestData/C/fsteps.c: ++ and -- on a float whose value is not used (cc makes f = f + 1.0),
+    /// on a local, a global, a parameter, in a for's next and under an if, and double as float.
+    /// A float's ++ whose value is used is still refused (not implemented).
+    /// </summary>
+    [Fact]
+    public void FloatSteps()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "fsteps.c")),
+            ("c/fvalue.c", "void main() {\n    float f;\n    float y;\n    f = 1.5;\n    y = f++;\n}\n"));
+        Build(m, "fsteps");
+        string text = Run(m, "/c/fsteps");
+        log.WriteLine(text);
+        Assert.Equal(
+            "inc 2.50\n" +
+            "dec 0.50\n" +
+            "global -1.00 twice 0.00\n" +
+            "loop 4.00 4\n" +
+            "0.5 1.5 2.5 next\n" +
+            "if 2.50\n", text);
+        text = Compile(m, "fvalue");
+        log.WriteLine(text);
+        Assert.Contains("Error: 0x0C", text);
+        Assert.DoesNotContain("Wrote", text);
     }
 
     [Fact]
@@ -559,6 +767,7 @@ public class CcTests
     [InlineData("forever", false)]
     [InlineData("forever", true)]
     [InlineData("zerostep", false)]
+    [InlineData("zerostep", true)]
     [InlineData("recurse", false)]
     [InlineData("recurse", true)]
     public void ABreakStopsTheProgram(string name, bool nmi)
@@ -570,7 +779,8 @@ public class CcTests
         var m = Card(Sample("hello.c"), ("c/" + name + ".c", source));
         Build(m, name);
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/" + name + ".asm"));
-        Assert.Contains("BBS0 0x00, Lbrk", asm);
+        Assert.Contains("STA 0x0644", asm);                 // cbreak() is the BIOS's break handler
+        Assert.DoesNotContain("BBS0", asm);                 // no check in the loops
         for (int run = 0; run < 2; run++)                   // and again: the board carries on
         {
             m.Mark();
@@ -585,13 +795,15 @@ public class CcTests
         }
     }
 
-    /// <summary>A program that does not loop or recurse has no break check and no cbreak().</summary>
+    /// <summary>Every program makes cbreak() its break handler, at cmain()'s start, and has no break check.</summary>
     [Fact]
-    public void AProgramWithoutLoopsHasNoBreakCheck()
+    public void EveryProgramSetsItsBreakHandler()
     {
         var m = Card(Sample("hello.c"));
         Build(m, "hello");
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/hello.asm"));
-        Assert.DoesNotContain("cbreak", asm);
+        Assert.Contains("cmain()\n    {\n        TSX\n        STX 0x66\n        LDA #(cbreak % 256)\n        STA 0x0643\n        LDA #(cbreak / 256)\n        STA 0x0644\n", asm);
+        Assert.Contains("cbreak()\n{\n    LDX 0x66\n    TXS\n}\n", asm);
+        Assert.DoesNotContain("BBS0", asm);
     }
 }

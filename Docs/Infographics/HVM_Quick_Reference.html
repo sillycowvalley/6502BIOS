@@ -1,0 +1,310 @@
+<!doctype html>
+<!--
+  Source of VM_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over VM_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hopper's hvm and hasm — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  table.op td.k { width: 190px; }
+  table.op td.k code { font-weight: bold; color: #0f1b2d; }
+  .op .o { color: #0369a1; font-weight: normal; }
+  .grp2 td:first-child { width: 96px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Hopper's hvm and hasm <span>· quick reference</span></h1>
+    <div class="sub">the bytecode Hopper programs run on, and its assembler: <b>name.hsa</b> &rarr; <b>hasm</b> &rarr; the Hopper program <b>name</b> &rarr; <b>hvm</b></div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>hasm</b> hello</div>
+    <div class="chip"><b>hvm</b> hello</div>
+    <div class="chip"><b>171</b> instructions · <b>41</b> services</div>
+    <div class="chip">source in <b>/usr/src/hasm</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Using hasm and hvm <small>typed at the <code>$</code> prompt</small></h2>
+        <table class="tight">
+          <tr><th>Type</th><th>Does</th></tr>
+          <tr><td class="k"><code>hasm hello</code></td><td>assembles <code>hello.hsa</code> (<code>.hsa</code> added if the name has no dot)</td></tr>
+          <tr><td class="k">&rarr; writes</td><td>the program <code>hello</code>, with the <b>VM flag</b>; prints <code>hello Created</code></td></tr>
+          <tr><td class="k"><code>hvm hello</code></td><td>loads the Hopper program and runs it</td></tr>
+          <tr><td class="k"><code>hello</code></td><td>the same: the shell runs <code>vm</code>, which hands it to <code>hvm</code></td></tr>
+          <tr><td class="k"><code>hvm hello a b</code></td><td>its arguments: <code>ArgGet</code> 0 = <code>hello</code>, 1 = <code>a</code>, 2 = <code>b</code></td></tr>
+          <tr><td class="k"><b>Ctrl+C</b></td><td>stops it wherever it is</td></tr>
+        </table>
+<pre class="crt" style="margin-top:6px"><span class="in">/ $ cd /usr/src/hasm</span>
+<span class="in">/usr/src/hasm $ hasm sieve</span>
+sieve Created
+<span class="in">/usr/src/hasm $ hvm sieve</span>
+10 iterations
+
+1899 primes</pre>
+        <div class="note" style="margin-top:5px"><b>Install /usr</b> puts the samples here, lower case: Hello, Blink, Sieve, Fibo, Mandel, Crunch (<code>Applets/Hopper/VM/Samples</code>). The IDE's <code>Hasm</code> writes the same bytes.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Messages</h2>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>hasm</b></td><td><code>Source Not Found</code> · <code>Out of memory</code> · <code>Failed Writing Output</code></td></tr>
+          <tr><td class="k"><b>source</b></td><td><code>"FOO" - OpCode expected on line 12</code>; also <code>Undefined symbol</code>, <code>Undefined label</code>, <code>Byte expected</code>, <code>Label out of reach</code>, <code>.MAIN required</code></td></tr>
+          <tr><td class="k"><b>hvm</b></td><td><code>usage: hvm name</code> · <code>file not found</code> · <code>Bad Binary</code> · <code>fault 0x0D at 0x0012</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>The .hsa source <small>one statement a line</small></h2>
+<pre class="crt" style="margin-top:3px"><b>.CONST</b>
+    SEVEN       7               <i>; a number, 'c' or a constant</i>
+<b>.DATA</b>
+    HELLO       "Hello\n"       <i>; a string literal (an object)</i>
+    <b>byte</b> TABLE  1, 2, SEVEN     <i>; bytes</i>
+    <b>word</b> WORDS  0x1234, -2      <i>; words</i>
+<b>.GLOBALS</b>
+    <b>word</b> COUNT                  <i>; one value</i>
+    <b>long</b> TOTAL                  <i>; or two</i>
+<b>.FUNC</b> Add                       <i>; Add(a, b) = a + b</i>
+    ENTER 0
+    PUSHL 1
+    PUSHL 0
+    ADD
+    RET1 2
+<b>.MAIN</b>                           <i>; the entry</i>
+    ENTER 0
+again:                          <i>; a label, this method's own</i>
+    PUSHIB 2
+    PUSHIB 3
+    CALL Add
+    SYS 3                       <i>; WriteInt</i>
+    RET 0</pre>
+        <table class="grp2 tight" style="margin-top:6px">
+          <tr><td class="k"><b>Sections</b></td><td>any order, any number of times; the image keeps the source's order</td></tr>
+          <tr><td class="k"><b>Numbers</b></td><td><code>42</code> · <code>-5</code> · <code>0x2A</code> · <code>'A'</code></td></tr>
+          <tr><td class="k"><b>Strings</b></td><td><code>\n \r \t</code>; <code>\</code> keeps any other character</td></tr>
+          <tr><td class="k"><b>Names</b></td><td>letters, digits, <code>_</code> and <code>.</code>; case matters</td></tr>
+          <tr><td class="k"><b>Operands</b></td><td>a name may come before its line; a constant may not</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>The machine</h2>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Values</b></td><td>16-bit slots: <code>bool byte char int uint</code>, addresses, objects; a <code>long</code> is two, its low word on top</td></tr>
+          <tr><td class="k"><b>PC</b></td><td>Y and <code>CODEH</code> (ZP <code>0x5A</code>): methods any length</td></tr>
+          <tr><td class="k"><b>Stack</b></td><td>X: <code>0xDA00</code> low bytes, <code>0xDB00</code> high; 255 values</td></tr>
+          <tr><td class="k"><b>Calls</b></td><td><code>0xDC00</code>-<code>0xDE00</code>: return address, caller's BP; 255 deep</td></tr>
+          <tr><td class="k"><b>Dispatch</b></td><td><code>JMP [0xDF00 + opcode]</code> from zero page: 22 cycles; <code>EXT n</code>: <code>JMP [0xD900 + n]</code></td></tr>
+          <tr><td class="k"><b>Pages</b></td><td><code>0xD900</code>-<code>0xDFFF</code> taken from the empty heap at start-up</td></tr>
+          <tr><td class="k"><b>Zero page</b></td><td><code>0x59</code>-<code>0x87</code>: the VM, its services, the loader</td></tr>
+        </table>
+        <div class="sub2">A frame</div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Call</b></td><td>push the arguments (the first deepest), <code>CALL M</code></td></tr>
+          <tr><td class="k"><b><code>ENTER n</code></b></td><td><i>n</i> locals, zeroed; <code>BP</code> = X; 32 values must stay free</td></tr>
+          <tr><td class="k"><b>Slots</b></td><td>local <i>i</i> at <code>BP+i</code>; argument <i>j</i> of <i>a</i> at <code>BP+n+(a-1-j)</code></td></tr>
+          <tr><td class="k"><b>Return</b></td><td><code>RET k</code> · <code>RET1 k</code> (one value) · <code>RET2 k</code> (a long): <i>k</i> = locals + arguments</td></tr>
+        </table>
+        <div class="sub2">Objects <small></small></div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Layout</b></td><td>count (2) · type (1 string, 2 array, 3 record, 4 list) · element type · length (2) · body</td></tr>
+          <tr><td class="k"><b>Strings</b></td><td>capacity (2), characters, a 0; literals live in the image, count 1</td></tr>
+          <tr><td class="k"><b>Holders</b></td><td><code>PUSHC PUSHLR PUSHGR</code> add one; <code>DROPR RELL STLR STGR</code> and the takers let go; at 0 it goes</td></tr>
+          <tr><td class="k"><b>Copy on write</b></td><td><code>ASETL ASETG RSETL RSETG</code> copy an array or record another variable holds</td></tr>
+        </table>
+        <div class="sub2">The program file</div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Header</b></td><td><code>'H' 'B'</code> · 1 · flags · image size · globals' size · entry · fixups (words)</td></tr>
+          <tr><td class="k"><b>Then</b></td><td>the image (data and code) · a word for each fixup: an offset the loader relocates</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Services <small><code>SYS n</code>: arguments from the stack, results to it</small></h2>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>0-2</b></td><td><code>WriteChar</code> (char) · <code>WriteString</code> (string) · <code>WriteLn</code></td></tr>
+          <tr><td class="k"><b>3-5</b></td><td><code>WriteInt</code> · <code>WriteUInt</code> · <code>WriteLong</code></td></tr>
+          <tr><td class="k"><b>6-8</b></td><td><code>IntToString</code> · <code>UIntToString</code> · <code>LongToString</code> &rarr; a string</td></tr>
+          <tr><td class="k"><b>9-11</b></td><td><code>ReadChar</code> &rarr; char · <code>IsAvailable</code> · <code>IsBreak</code> &rarr; bool</td></tr>
+          <tr><td class="k"><b>12-14</b></td><td><code>Millis</code> · <code>Seconds</code> &rarr; long · <code>Delay</code> (ms)</td></tr>
+          <tr><td class="k"><b>15-17</b></td><td><code>PinMode</code> (pin, mode) · <code>PinRead</code> (pin) &rarr; bool · <code>PinWrite</code> (pin, value)</td></tr>
+          <tr><td class="k"><b>18-19</b></td><td><code>ArgCount</code> · <code>ArgGet</code> (i) &rarr; string</td></tr>
+          <tr><td class="k"><b>20-22</b></td><td><code>Die</code> (code) · <code>Chain</code> (a command line) · <code>MemAvailable</code></td></tr>
+          <tr><td class="k"><b>23-26</b></td><td><code>FileExists</code> · <code>FileDelete</code> · <code>FileSize</code> (path) · <code>FileRename</code> (path, new)</td></tr>
+          <tr><td class="k"><b>27-30</b></td><td><code>FileOpen</code> &rarr; 1 · <code>FileCreate</code> &rarr; 2 · <code>FileRead</code> &rarr; byte · <code>FileReadLine</code> &rarr; string</td></tr>
+          <tr><td class="k"><b>31-34</b></td><td><code>FileAppendByte</code> · <code>FileAppendString</code> · <code>FileFlush</code> (closes) · <code>FileIsValid</code></td></tr>
+          <tr><td class="k"><b>35-39</b></td><td><code>DirExists</code> · <code>DirCreate</code> · <code>DirCount</code> · <code>DirName</code> (path, folders, i) · <code>CurrentDirectory</code></td></tr>
+          <tr><td class="k"><b>40</b></td><td><code>FloatToString</code> (float, digits) &rarr; string, in <b>hvmf</b></td></tr>
+        </table>
+        <div class="sub2">Faults <small>print <code>fault 0xNN at 0xOOOO</code>; the exit status Failed</small></div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>0x01 0x02 0x05</b></td><td>a list · array · string index out of range</td></tr>
+          <tr><td class="k"><b>0x04</b></td><td>division by zero</td></tr>
+          <tr><td class="k"><b>0x06 0x07</b></td><td>255 calls deep · the value stack full</td></tr>
+          <tr><td class="k"><b>0x0A 0x0C</b></td><td>no such service · out of memory</td></tr>
+          <tr><td class="k"><b>0x08</b></td><td>a cast out of range</td></tr>
+          <tr><td class="k"><b>0x0D</b></td><td>overflow: every <code>int uint long</code> sum and product is checked</td></tr>
+          <tr><td class="k"><b>0x0F 0x11</b></td><td>a delegate that holds none · the BIOS refused, a second open file</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel" style="flex:1">
+        <h2>Instructions <small><span class="o mono">b</span> byte · <span class="o mono">l</span> local · <span class="o mono">r</span> short jump · <span class="o mono">w</span> word · <span class="o mono">a</span> address</small></h2>
+        <table class="op tight">
+          <tr><td class="k"><code>PUSHI <span class="o">w</span> PUSHIB <span class="o">b</span></code></td><td>push a constant; <code>PUSHI0 PUSHI1 PUSHIM1</code></td></tr>
+          <tr><td class="k"><code>PUSHA <span class="o">a</span> PUSHC <span class="o">a</span></code></td><td>push an address · a string literal</td></tr>
+          <tr><td class="k"><code>PUSHL STL <span class="o">b</span></code></td><td>a local; <code>PUSHLL STLL</code> a long one</td></tr>
+          <tr><td class="k"><code>INCL DECL <span class="o">b</span></code></td><td>a local &plusmn; 1, checked; <code>INCLU DECLU</code> unsigned</td></tr>
+          <tr><td class="k"><code>PUSHG STG <span class="o">a</span></code></td><td>a global; <code>PUSHGL STGL</code> a long one</td></tr>
+          <tr><td class="k"><code>PUSHLR STLR <span class="o">b</span></code></td><td>an object in a local; <code>PUSHGR STGR <span class="o">a</span></code> in a global</td></tr>
+          <tr><td class="k"><code>DROPR · RELL <span class="o">b</span></code></td><td>let an object go: from the stack · from a local</td></tr>
+          <tr><td class="k"><code>PUSHLA PUSHRL STRL <span class="o">b</span></code></td><td><code>ref</code>: a local's slot · read · write through it</td></tr>
+          <tr><td class="k"><code>DROP DROP2 DUP SWAP</code></td><td>the stack</td></tr>
+          <tr><td class="k"><code>ADD SUB MUL DIV MOD NEG</code></td><td><code>int</code>, checked</td></tr>
+          <tr><td class="k"><code>ADDU SUBU MULU DIVU MODU</code></td><td><code>uint</code>, checked</td></tr>
+          <tr><td class="k"><code>ADDI ADDUI SUBI SUBUI <span class="o">b</span></code></td><td>add, take a small constant</td></tr>
+          <tr><td class="k"><code>AND OR XOR COM NOT SHL SHR</code></td><td>bits; a shift of 0-15</td></tr>
+          <tr><td class="k"><code>CHKB CHK15 CNVB</code></td><td>the top must fit a byte · 15 bits · a cast&rsquo;s byte</td></tr>
+          <tr><td class="k"><code>EQ NE LT LE GT GE</code></td><td>compare &rarr; bool; <code>LTU LEU GTU GEU</code> unsigned</td></tr>
+          <tr><td class="k"><code>JEQ JNE JLT JLE JGT JGE <span class="o">r</span></code></td><td>compare and jump; <code>JLTU JLEU JGTU JGEU</code></td></tr>
+          <tr><td class="k"><code>JMP JZ JNZ <span class="o">a</span></code></td><td>jump; <code>JMPB JZB JNZB <span class="o">r</span></code> short</td></tr>
+          <tr><td class="k"><code>CALL <span class="o">a</span> ENTER <span class="o">b</span></code></td><td>a call · a method's first instruction</td></tr>
+          <tr><td class="k"><code>RET RET1 RET2 <span class="o">b</span></code></td><td>return nothing · a value · a long</td></tr>
+          <tr><td class="k"><code>JLELI &hellip; <span class="o">l w r</span></code></td><td>a local against a constant, jump: <code>EQ NE LT LE GT GE</code>, <code>LTU LEU GTU GEU</code></td></tr>
+          <tr><td class="k"><code>ADDLL ADDULL PUSHL2 <span class="o">l l</span></code></td><td>a local += a local, checked · push two locals</td></tr>
+          <tr><td class="k"><code>MULLL DIVLL <span class="o">l l</span> DIVIB <span class="o">b</span></code></td><td>two locals &times; &divide;, pushed · the top &divide; a byte</td></tr>
+          <tr><td class="k"><code>INCJLELI <span class="o">l w r</span></code></td><td><code>INCL</code> then <code>JLELI</code> on the same local: a for loop&rsquo;s step and test</td></tr>
+          <tr><td class="k"><code>PADDI PSUBI <span class="o">l b</span></code></td><td>push a local &plusmn; a byte; <code>PADDUI PSUBUI</code> unsigned</td></tr>
+          <tr><td class="k"><code>AGETGL ASETGL <span class="o">a l</span></code></td><td>an element at a local index; <code>AGETLL ASETLL <span class="o">l l</span></code></td></tr>
+          <tr><td class="k"><code>SLEN SGET SCAT SCATC SEQ</code></td><td>strings: length · char · + · + char · ==</td></tr>
+          <tr><td class="k"><code>ANEW <span class="o">b</span> ACNT</code></td><td>a new array (1 bytes, 2 words) · its length</td></tr>
+          <tr><td class="k"><code>AGETL ASETL <span class="o">b</span></code></td><td>an element of the array in a local; <code>AGETG ASETG <span class="o">a</span></code> a global</td></tr>
+          <tr><td class="k"><code>SYS <span class="o">b</span></code></td><td>a service</td></tr>
+          <tr><td class="k"><code>ADDL SUBL MULL DIVL MODL NEGL</code></td><td><code>long</code> (these to <code>CALLI</code> are <code>EXT</code> and a byte)</td></tr>
+          <tr><td class="k"><code>EQL NEL LTL LEL GTL GEL</code></td><td>compare longs</td></tr>
+          <tr><td class="k"><code>WIDEN WIDENU NARROWI NARROWU</code></td><td><code>int uint</code> &harr; <code>long</code>, checked</td></tr>
+          <tr><td class="k"><code>BIOS PUSHZP STZP <span class="o">b</span></code></td><td>a BIOS call (A in, A and C out) · a zero page word</td></tr>
+          <tr><td class="k"><code>READB WRITEB READW WRITEW</code></td><td>memory</td></tr>
+          <tr><td class="k"><code>RNEW <span class="o">a</span> RGET <span class="o">b</span></code></td><td>a new record · a member; <code>RSETL <span class="o">l b</span> RSETG <span class="o">a b</span></code></td></tr>
+          <tr><td class="k"><code>LNEW LGET LSET LAPP <span class="o">b</span></code></td><td>a list: new · get · set · append; <code>LINS LREM LCLR</code> (a reference to its variable)</td></tr>
+          <tr><td class="k"><code>CALLI</code></td><td>a call through a delegate (a method&rsquo;s address); 0 faults 0x0F</td></tr>
+          <tr><td class="k"><code>FADD FSUB FMUL FDIV FNEG</code></td><td>float, in <b>hvmf</b>; <code>FEQ</code>&hellip;<code>FGE</code> <code>FFROML FTOL</code>; <code>FADDL FSUBL FMULL <span class="o">l</span></code> with a local</td></tr>
+          <tr><td class="k"><code>HALT</code></td><td>end the program (the entry's return does too)</td></tr>
+        </table>
+        <div class="sub2">A sample: Fibo</div>
+<pre class="crt" style="margin-top:3px"><b>.FUNC</b> Fibo                      <i>; n is the argument</i>
+    ENTER 0
+    PUSHL 0
+    PUSHI1
+    JGT node                    <i>; if (n &lt;= 1) sum += n</i>
+    PUSHG SUM
+    PUSHL 0
+    ADD
+    STG SUM
+    RET 1
+node:
+    PUSHL 0                     <i>; Fibo(n - 1)</i>
+    PUSHI1
+    SUB
+    CALL Fibo</pre>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The code: <span class="mono">Applets/Hopper/VM</span> (<span class="mono">Runtime.asm</span>, <span class="mono">Objects.asm</span>, <span class="mono">Services.asm</span>, <span class="mono">hvm.asm</span>, <span class="mono">hvmf.asm</span>, <span class="mono">hasm.asm</span>, <span class="mono">Parser.asm</span>) · the reference: <span class="mono">Applets/Hopper/VM/Docs/HVM.md</span> · pages: <span class="mono">man hasm</span>, <span class="mono">man hvm</span>, <span class="mono">man hvmf</span></span>
+  <span>Instructions, operands and messages as the code sets them</span>
+</footer>
+</body>
+</html>

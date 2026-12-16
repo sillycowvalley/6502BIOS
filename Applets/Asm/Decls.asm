@@ -1,6 +1,6 @@
 unit Decls
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // The declaration pass: walks the token store once and makes a declaration for every unit,
     // constant, string, array, enum member and method (as the IDE's DeclarationParser does).

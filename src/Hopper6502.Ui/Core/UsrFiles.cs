@@ -9,10 +9,14 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <summary>
 /// The sources that go in the v2 board's <c>/usr</c>: every C file in <c>Applets/C/Samples</c> and
 /// <c>Applets/C/Tools</c> in <c>/usr/src/c</c>, every VM assembly file (<c>.vma</c>) in
-/// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, the benchmarks
+/// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, every Hopper
+/// assembly file (<c>.hsa</c>) in <c>Applets/Hopper/VM/Samples</c> in <c>/usr/src/hasm</c>, the benchmarks
 /// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
 /// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, the Pascal benchmarks
-/// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, and the units asm's programs use:
+/// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, the Hopper samples and benchmarks
+/// (<c>Applets/Hopper/Samples/*.hs</c>, <c>Benchmarks/*.hs</c>) in <c>/usr/src/hopper</c>, the Hopper
+/// library (<c>Applets/Hopper/Source/System</c>) in <c>/usr/include/hopper/source/system</c> (the
+/// board's Hopper root is <c>/usr/include/hopper</c>, so <c>uses "/Source/System/IO"</c> finds it), and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
 /// runtime (<c>Applets/C/Runtime</c>, for cc's programs) in <c>/usr/include/c</c>, the Pascal runtime
@@ -32,8 +36,9 @@ public static class UsrFiles
     public static readonly string[] Folders =
     {
         "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",
+        "/usr/include/hopper", "/usr/include/hopper/source", "/usr/include/hopper/source/system",
         "/usr/lib", "/usr/lib/system", "/usr/lib/interface", "/usr/lib/c", "/usr/lib/pas",
-        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas",
+        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/hasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas", "/usr/src/hopper",
         "/usr/man", "/usr/man/man1",
     };
 
@@ -45,14 +50,18 @@ public static class UsrFiles
         ("Interface", ".asm", "/usr/include/interface"),
         ("Applets/C/Runtime", ".asm", "/usr/include/c"),
         ("Applets/Pascal/Runtime", ".asm", "/usr/include/pas"),
+        ("Applets/Hopper/Source/System", ".hs", "/usr/include/hopper/source/system"),
         ("Applets/C/Samples", ".c", "/usr/src/c"),
         ("Applets/C/Tools", ".c", "/usr/src/c"),
         ("Applets/VM/Samples", ".vma", "/usr/src/vasm"),
         ("Applets/VM/Tools", ".vma", "/usr/src/vasm"),
+        ("Applets/Hopper/VM/Samples", ".hsa", "/usr/src/hasm"),
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
         ("Applets/Pascal/Samples", ".pas", "/usr/src/pas"),
+        ("Applets/Hopper/Samples", ".hs", "/usr/src/hopper"),
+        ("Benchmarks", ".hs", "/usr/src/hopper"),
         ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
     };
 
@@ -116,7 +125,7 @@ public static class UsrFiles
         var listed = new List<string>();
         foreach (var (unit, path) in units)
         {
-            if (unit.Data.Length < UnitImage.MinSource) continue;   // quicker read from its source
+            if (!UnitImage.WantsImage(unit.Path, unit.Data.Length)) continue;   // quicker read from its source
             if (UnitImage.ImagePath(unit.Path) is not { } imagePath) continue;   // (a name that lost its .asm)
             var context = Context(root, path.Contains(Path.Combine("C", "Runtime"), StringComparison.Ordinal) ? "Applets/C/Runtime" : "Applets/System");
             byte[]? image = UnitImage.Build(path, unit.Data, context, out _, p => store.FileExists(p) ? Text(p) : null);

@@ -1,0 +1,73 @@
+.TH HASM 1
+.SH NAME
+hasm \- Hopper bytecode assembler
+.SH SYNOPSIS
+.B hasm
+.RB [ \-r ]
+.RB [ \-g ]
+.I name
+.SH DESCRIPTION
+.B hasm
+assembles the Hopper bytecode source
+.IR name .hsa
+(the
+.B .hsa
+is added when the name has no dot) into the Hopper program
+.IR name ,
+which
+.BR hvm (1)
+runs. The IDE's Hopper compiler writes the same program from Hopper source.
+It prints
+.IB name " Created"
+when done;
+.B \-r
+then runs it, chaining
+.B hvm
+.I name
+as a quiet line (see
+.BR sh (1)).
+.B \-g
+writes the line map
+.IR name .hsm
+from the comments
+.B hc3 \-g
+puts in the source
+.RB ( ";@f path"
+names a file,
+.RB ";@" "F L"
+says the instructions that follow come from line
+.I L
+of file
+.IR F );
+without
+.B \-g
+they are comments like any other.
+The language: sections
+.BR .CONST ,
+.BR .DATA ,
+.BR .GLOBALS ,
+.BI .FUNC " name"
+and
+.B .MAIN
+(the entry); one instruction a line, a label as
+.IB name : ,
+a comment after
+.BR ; .
+The Hopper samples are in
+.BR /usr/src/hasm .
+.SH EXAMPLE
+.nf
+/usr/src/hasm $ hasm sieve
+sieve Created
+/usr/src/hasm $ hvm sieve
+.fi
+.SH "SEE ALSO"
+.BR hvm (1),
+.BR vasm (1)
+.SH DIAGNOSTICS
+.BR "Source Not Found" ,
+.BR "Failed Writing Output" ,
+.BR "Out of memory" ,
+and errors in the source with their line
+.RB ( "Undefined symbol on line 12" );
+each leaves a failed exit status.

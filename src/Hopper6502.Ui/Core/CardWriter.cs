@@ -98,6 +98,33 @@ public sealed class CardWriter
         NewEntry(name, flags, parent, first, contents.Length);
     }
 
+    /// <summary>Removes a file, its sectors freed; nothing if there is none.</summary>
+    public void Delete(string path)
+    {
+        var (parent, name) = Resolve(path);
+        int entry = Find(name, parent);
+        if (entry < 0) return;
+        int at = EntryAt(entry);
+        if ((image[at + 16] & FolderFlag) != 0) throw new InvalidOperationException($"{path} is a folder.");
+        var seen = new HashSet<int>();
+        for (int sector = Word(at + 19); sector >= FirstData && sector < Volume && seen.Add(sector);)
+        {
+            int next = Table(sector);
+            SetTable(sector, 0);
+            SetWord(5, Word(5) + 1);
+            if (next == EndOfChain) break;
+            sector = next;
+        }
+        Array.Clear(image, at, 32);
+    }
+
+    /// <summary>Writes a file in place of any old one of that name.</summary>
+    public void Replace(string path, byte[] contents, byte flags)
+    {
+        Delete(path);
+        Write(path, contents, flags);
+    }
+
     private void NewEntry(string name, byte flags, int parent, int first, int length)
     {
         if (name.Length is 0 or > 15) throw new ArgumentException($"'{name}' is not a name the BIOS takes (1-15 characters).");

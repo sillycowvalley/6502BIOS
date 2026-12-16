@@ -1,6 +1,6 @@
 unit Writer
 {
-    friend Mku, Driver, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Mku, Driver, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // mku's image writer: a unit's pre-built image (Docs/AsmUnits.md), as the IDE's
     // UnitImage.Build makes it, from asm's own reading, declarations and code. mku (mku.asm) is
@@ -135,6 +135,7 @@ unit Writer
     const uint entryNo    = 0xCD85; // a folder's next entry (2)
     const uint folderAt   = 0xCD87; // the folder being listed (2)
     const uint hdr        = 0xCD89; // an image's header (9)
+    const uint cSize      = 0xCD92; // not zero: the folder is the C runtime's (5,000 bytes, UnitImage.MinCSource)
     const uint candBuf    = 0xCDA0; // each unit: 1 if its image is good, then its path, 0
     const uint candTop    = 0xCFF0;
 
@@ -1208,7 +1209,7 @@ unit Writer
         out();
         LDA #'U'
         out();
-        LDA #2                                // UnitImage.Version
+        LDA #3                                // UnitImage.Version
         out();
         LDX #0
         loop
@@ -1508,6 +1509,7 @@ unit Writer
         LDA # Gen.Pass.Emitting
         STA AZ.pass
         Gen.body();
+        Opt.Done();
         STZ inlineBody
         SEC
         LDA AZ.nodes
@@ -3085,14 +3087,15 @@ unit Writer
     const string cFolder   = "/usr/include/c";
     const string msgGood   = ": up to date\n";
 
-    // Each unit of at least 10,000 bytes in /usr/include's system, interface and c folders gets
-    // an image in /usr/lib if it has none that matches its source (one it cannot have goes, if
+    // Each unit of at least 10,000 bytes in /usr/include's system and interface folders, and of at
+    // least 5,000 in its c folder (UnitImage.WantsImage), gets an image in /usr/lib if it has none that matches its source (one it cannot have goes, if
     // there was one); then /usr/lib/images lists the units with images.
     Batch()
     {
         LDA #1
         STA batch
         STZ nCand
+        STZ cSize
         LDA #(candBuf % 256)
         STA candEnd
         LDA #(candBuf / 256)
@@ -3103,6 +3106,7 @@ unit Writer
         LDA #(intFolder % 256)
         LDY #(intFolder / 256)
         folder();
+        INC cSize
         LDA #(cFolder % 256)
         LDY #(cFolder / 256)
         folder();
@@ -3277,7 +3281,7 @@ unit Writer
         CMP #'U'
         if (NZ) { CLC return; }
         LDA hdr+2
-        CMP #2                                // UnitImage.Version (an older one is made again)
+        CMP #3                                // UnitImage.Version (an older one is made again)
         if (NZ) { CLC return; }
         Source.ReadByte();                    // past the symbols looked at
         STA AZ.t1
@@ -3382,7 +3386,7 @@ unit Writer
     }
 
     // A, Y = a folder: each file in it ending in ".asm" of at least 10,000 bytes (UnitImage.
-    // MinSource) goes in the list (0, its path, 0).
+    // MinSource), or 5,000 with cSize, goes in the list (0, its path, 0).
     folder()
     {
         STA folderAt
@@ -3416,11 +3420,22 @@ unit Writer
             ORA ZP.TOP3
             if (Z)
             {
-                LDA ZP.TOP0
-                CMP #(10000 % 256)
-                LDA ZP.TOP1
-                SBC #(10000 / 256)
-                if (NC) { continue; }         // below 10,000 bytes
+                LDA cSize
+                if (Z)
+                {
+                    LDA ZP.TOP0
+                    CMP #(10000 % 256)
+                    LDA ZP.TOP1
+                    SBC #(10000 / 256)
+                }
+                else
+                {
+                    LDA ZP.TOP0
+                    CMP #(5000 % 256)
+                    LDA ZP.TOP1
+                    SBC #(5000 / 256)
+                }
+                if (NC) { continue; }         // below 10,000 bytes (5,000)
             }
             // its name ends in ".asm"?
             LDY #0

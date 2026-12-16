@@ -20,8 +20,9 @@ unit PRuntime
     const byte prLength = prSlots+5;      // the characters it takes
     const byte prBreakSP = 0x6C;          // the stack as Hopper() started
 
-    // Ctrl+C or the NMI button (a loop's or a routine's check): back to the shell as Hopper()
-    // returns, the BIOS's break flag still set, so the shell drops the chain up to a '!' line
+    // The break handler (Address.BreakVector, which Hopper() sets): on Ctrl+C or the NMI button
+    // the BIOS sends the program here, wherever it is; back to the shell as Hopper() returns, the
+    // BIOS's break flag still set, so the shell drops the chain up to a '!' line
     Break()
     {
         LDX prBreakSP
@@ -106,18 +107,17 @@ unit PRuntime
         bios();
     }
 
-    // prMag = -prMag
+    // prMag = -prMag (X from 0xFC up to 0: INX keeps the borrow in C)
     negateMag()
     {
         SEC
-        LDX #0
+        LDX #0xFC
         loop
         {
             LDA #0
-            SBC prMag0, X
-            STA prMag0, X
+            SBC prMag0+4, X
+            STA prMag0+4, X
             INX
-            CPX #4
             if (Z) { break; }
         }
     }
@@ -216,14 +216,13 @@ unit PRuntime
         if (MI)
         {
             SEC
-            LDX #0
+            LDX #0xFC                       // up to 0: INX keeps the borrow in C
             loop
             {
                 LDA #0
-                SBC ZP.TOP0, X
-                STA ZP.TOP0, X
+                SBC ZP.TOP0+4, X
+                STA ZP.TOP0+4, X
                 INX
-                CPX #4
                 if (Z) { break; }
             }
         }

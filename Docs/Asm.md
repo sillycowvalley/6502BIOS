@@ -5,7 +5,7 @@ from source files on the card:
 
 ```
 / $ asm /h/Benchmarks/Sieve.asm
-/h/Benchmarks/Sieve: 316 bytes
+/h/Benchmarks/Sieve: 290 bytes
 / $ /h/Benchmarks/Sieve
 10 iterations
 ...
@@ -17,11 +17,12 @@ from source files on the card:
 | `asm source program` | Writes the program as `program` |
 | `asm -r source [program]` | Then runs the program, if it assembled: asm chains its name as a quiet line, `@name` ([Shell.md](Shell.md#chained-commands)). After an error nothing runs, and the exit status says it failed ([Shell.md](Shell.md#exit-status)) |
 
-The program is exactly what the IDE's assembler makes **without its optimiser**
-(`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:
-every method that is used, in the order it is first used from `Hopper()`, each with its own `RTS`,
-then the strings and arrays. It is a little larger and slower than the IDE's optimised build
-(Sieve: 316 bytes against 285).
+The program is exactly what the IDE's assembler makes with **the optimisations asm makes**
+(`AssemblerOptions.AsTheBoard`, [Assembler.md](Assembler.md#optimiser)), byte for byte: every
+method that is used, in the order it is first used from `Hopper()`, each optimised on its own
+([Optimiser](#optimiser)), then the strings and arrays. The IDE's own build also copies methods
+into their callers, so it is a little smaller, and faster where that saves a call in a loop
+(Sieve: 290 bytes against 285).
 
 ## The language it takes
 
@@ -31,13 +32,13 @@ The language of [Assembler.md](Assembler.md), as a BIOS applet (`HOPPER_BIOS_APP
 - `program`, `unit`, `uses "path"` (relative to the file, `.asm` added), `friend`;
 - `const` of every type, `string` (with `+`), arrays (`byte[]`, `uint[]` ...; strings inside give
   their characters), `enum` and `flags`;
-- methods, calls, `inline` methods (`noopt` is accepted; there is no optimiser);
+- methods, calls, `inline` methods, `noopt` methods (left as written);
 - `if` / `else if` / `else` on a flag or `BBSn`/`BBRn, zp`; `loop`, `break`, `continue`, `return`;
   `switch` on A, X or Y (compares and branches); labels, `Bxx label`, `BRA label`, `JMP label`;
 - every 65C02S instruction and addressing mode, `Bxx +n`/`-n`;
 - constant expressions: `+ - * / % << >> & | ^ && || == != < > <= >=`, unary `- ~ ! +`, parentheses;
 - `#define`, `#undef`, `#ifdef`, `#ifndef`, `#if` (`defined()`, `!`, `&&`, `||`), `#else`,
-  `#endif`, `#error`. The board's symbols are defined as the IDE defines them for v2 at 14 MHz
+  `#endif`, `#error`. The board's symbols are defined as the IDE defines them for v2 at 14.7456 MHz
   (`CPU_14MHZ`, `W65C22_VIA`, `UART_16C550`); `RELEASE` drops `BIT ZP.EmulatorPCL`.
 
 ## Files on the card
@@ -49,7 +50,7 @@ benchmarks and the samples (`Applets/Asm/Samples`) in `/usr/src/asm`, all in low
 ```
 / $ cd /usr/src/asm
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 316 bytes
+/usr/src/asm/sieve: 290 bytes
 /usr/src/asm $ sieve
 ```
 
@@ -72,9 +73,76 @@ A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
 (`uses "Buffer"` finds `buffer.asm`). Paths may hold `.` and `..`.
 
+## Optimiser
+
+asm optimises each method as the IDE's optimiser does (Hopper's 65opt rules), and the result is
+the IDE's, byte for byte (`AssemblerOptions.AsTheBoard`):
+
+| Rule | Written | Becomes |
+|---|---|---|
+| Branch over jump | `if (Z) { break; }`: `BNE +2`, `BRA out` | `BEQ out` |
+| Jump to a jump | `BRA end` ... `end: BRA top` | `BRA top` |
+| Jump to the next line | `BRA next` `next:` | nothing |
+| Jump to `RTS` | `BRA end` ... `end: RTS` | `RTS` |
+| Tail call | `JSR f` `RTS` | `JMP f` |
+| Code that can never run | a branch, jump, call or `RTS` after a jump or `RTS` | nothing |
+
+Branches and jumps start short and grow only where their label is out of reach. A loop that ends
+`if (Z) { break; }` ends with one branch back to its top.
+
+How: a method's first pass records a list of its labels, branches, jumps, calls and returns, with
+"other code" between them (one item for a run of instructions, with its size), 3 bytes an item,
+in the arena's free middle (given back once the method is written). The rules run on the list
+until nothing changes, as the IDE's do. The list then lays the method out, and the pass that
+writes the method makes what each item says, so asm passes over a method's body as often as it
+did without the optimiser. A `noopt` method,
+or one with a raw branch offset (`BNE +3`), is left as written; one that copies in an `inline`
+method with labels is sized by more passes over its body.
+
+Each benchmark built by asm, before (no optimiser) and now, beside the IDE's build (cycles at
+14.7456 MHz from the Enter to the prompt, and bytes):
+
+| Benchmark | Cycles before | Cycles now | IDE's cycles | Bytes before | Bytes now | IDE's bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Sieve | 11,352,867 | 10,587,323 | 10,587,057 | 316 | 290 | 285 |
+| Fibo | 120,556 | 120,520 | 120,520 | 96 | 92 | 92 |
+| Mandelbrot | 62,153,183 | 58,295,655 | 58,277,715 | 703 | 685 | 683 |
+| NRL | 2,071,882 | 1,948,791 | 1,436,130 | 253 | 237 | 214 |
+| Interface Age | 59,967,560 | 56,767,177 | 55,449,882 | 307 | 290 | 284 |
+
+Fibo is the IDE's build byte for byte; Sieve and Mandelbrot run within 0.03% of it.
+
+What each rule gives on these benchmarks, in cycles (taken in turn, in the order of the table:
+each figure is on top of the ones above it):
+
+| Rule | Sieve | Mandelbrot | NRL | Interface Age |
+|---|---:|---:|---:|---:|
+| Branch over jump | 520 K | 3.85 M | 10 K | 3.07 M |
+| Jump to a jump | 246 K | 6 K | 22 K | 181 K |
+| Jump to `RTS` | 0 | 0 | 0 | 0 |
+| Tail call | 21 | 0 | 90 K | 9 |
+| Code that can never run, jump to the next line | 36 | 18 | 36 | -53 K |
+
+The last row saves bytes everywhere; in Interface Age the code it removes moves a loop's branch
+across a page, which costs a cycle each time it is taken.
+
+They share one list, so each rule costs asm 30 to 130 bytes; the list and the layout cost the rest
+(asm grew by 1,431 bytes in all).
+
+What the IDE does that asm does not, and what it would give:
+
+- Copying a method into its callers: one of at most 4 bytes, or one with only one call
+  (`ProgramOptimiser`). This is most of what is left: NRL's loop calls `Long.Add` (0.51 M cycles,
+  26%), Interface Age 1.3 M (2%). asm compiles each method once, in order, and writes it before
+  it compiles the next, so a copy would need the caller compiled again.
+- A branch out of reach that goes to a jump in reach with the same target, and exits shared
+  between branches: a few bytes (Sieve's 5).
+- Instructions after a jump or `RTS` other than branches, jumps, calls and returns, and an
+  `inline` method's code, are kept as written (it may come from a pre-built image).
+
 ## Memory
 
-asm's code is 13,202 bytes, from 0x0B00 to 0x3E91. Its arena (the source's tokens, names and
+asm's code is 15,071 bytes, from 0x0B00 to 0x45DF. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -95,7 +163,7 @@ passes, which keep only the methods `Hopper()` reaches:
    It keeps the bodies of reached methods, and only the braces of the others.
 
 This adds pass 1's reading (about 65% more time), and only when one pass would not fit. The
-program is the same either way (`AsmTests.KeepsOnlyWhatIsReached`): the IDE's plain build also
+program is the same either way (`AsmTests.KeepsOnlyWhatIsReached`): the IDE's build also
 emits only the methods used, and every one of them is among those reached.
 
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
@@ -105,10 +173,13 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 33,462 | 33,694 | 33,266 | 33,498 |
-| `sieve.c` | 30,700 | 31,003 | 30,504 | 30,807 |
-| `snake.c` (and the OLED unit) | 10,974 | 12,126 | 13,607 | 14,759 |
-| `fmandel.c` (and Float and the OLED unit) | 9,466 | 15,553 | 13,912 | 16,692 |
+| `hello.c` | 31,608 | 31,910 | 31,368 | 31,702 |
+| `sieve.c` | 29,003 | 29,387 | 28,763 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,065 | 10,706 | 11,348 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,915 | not measured | 6,444 | not measured |
+
+The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
+`CMath32`; they have not been measured again.
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -122,7 +193,10 @@ lines) builds, and at 60 `cc` runs out of memory.
 - Not checked: private names used from another unit, names that mean different things in
   different units (the current unit's, else the first declared, is taken), instructions the CPU
   define does not have, immediate values over a byte.
-- Memory: CC and EDIT do not fit in the arena ([Memory](#memory)).
+- Memory: CC and EDIT do not fit in the arena ([Memory](#memory)). While a method is compiled, the
+  optimiser's list takes 3 bytes of the arena an item.
+- Optimiser: what the IDE does and asm does not ([Optimiser](#optimiser)): copying methods into
+  their callers (NRL is 36% slower than the IDE's build), stepping-stone jumps and shared exits.
 - An error found once a statement's last token is read (`break;` outside a loop, a mode the
   instruction lacks) is reported with the line after it.
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
@@ -133,26 +207,30 @@ lines) builds, and at 60 `cc` runs out of memory.
 `tests/Hopper6502.Bios.Tests/AsmTests.cs` runs asm on the emulated board for small programs (every
 statement, data, inline methods, long branches, switches, labels), the five benchmarks and the
 `/bin` commands (each with and without pre-built units), and compares each program with the IDE's
-build without the optimiser. `AsmImageTests.cs` does the same for the C samples and MandOled, and
-checks that an image is used only while its source and symbols match.
+build as asm makes it (`AsTheBoard`). `AsmImageTests.cs` does the same for the C samples and
+MandOled, and checks that an image is used only while its source and symbols match;
+`PasTests.cs` for the Pascal benchmarks that `pas` hands to asm.
 
 ## Speed
 
 `BenchmarkTests.Asm` times `asm` on the `.asm` that `cc` writes for two C samples (with the C
-runtime units it reads), from the Enter to the prompt, at 14 MHz. It fails if a figure grows by
+runtime units it reads), from the Enter to the prompt, at 14.7456 MHz. It fails if a figure grows by
 more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (4.6 KB, from `sieve.c`) | 4,330,362 | 0.31 s | 4,454,275 | 0.32 s |
-| `snake.asm` (32.5 KB, from `snake.c`) | 25,725,126 | 1.84 s | 21,809,464 | 1.56 s |
-| `fmandel.asm` (12.1 KB, from `fmandel.c`) | 23,672,507 | 1.69 s | 18,525,106 | 1.32 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,338,196 | 0.36 s | 5,465,734 | 0.37 s |
+| `snake.asm` (31.6 KB, from `snake.c`) | 31,462,906 | 2.13 s | 24,923,856 | 1.69 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 39,185,141 | 2.66 s | 30,935,436 | 2.10 s |
+
+The optimiser costs 13% to 18% of these (snake 26.7 M cycles, fmandel 23.8 M, sieve 4.45 M
+without it): recording the list, the rules and the layout.
 
 Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.79 s with its units beside it, and
-0.77 s with them only in `/usr/include` (with Long's image).
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.78 s with its units beside it, and
+0.76 s with them only in `/usr/include` (with Long's image).
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods

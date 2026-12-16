@@ -3,7 +3,7 @@ namespace Hopper6502;
 /// <summary>
 /// Writes the board page's release into a folder: bios.rom (BoardRelease.RomFile) and card.bin
 /// (the card packed, ImagePacking), which the page carries; and in files/ what the page's
-/// "Build your own" section offers: the BIOS ROM for 14 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
+/// "Build your own" section offers: the BIOS ROM for 14, 10 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
 /// files (zipped). Exit code 1, with the reasons, if it does not build.
 /// </summary>
 internal static class Program
@@ -30,17 +30,11 @@ internal static class Program
         string downloads = Path.Combine(output, "files");
         Directory.CreateDirectory(downloads);
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-14mhz.bin"), bios.Image);
-        var slow = Hopper6502.Asm.Assembler.Assemble(RomImage.FindDefaultBios(root)!, new Hopper6502.Asm.AssemblerOptions
-        {
-            ReadFile = p => File.Exists(p) ? File.ReadAllText(p) : null,
-            Defines = new List<string>(Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(2, 8_000_000)),
-        });
-        if (!slow.Success)
-        {
-            Console.Error.WriteLine($"Hopper6502.BoardImage: error: BIOS.asm at 8 MHz: {slow.Messages.FirstOrDefault(m => !m.IsWarning)}");
-            return 1;
-        }
-        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-8mhz.bin"), slow.Image);
+        var slow = BiosAt(root, 8_000_000);
+        var ten = BiosAt(root, 10_000_000);
+        if (slow == null || ten == null) return 1;
+        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-8mhz.bin"), slow);
+        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-10mhz.bin"), ten);
         string board = Path.Combine(root, "Boards", "HopperSBCv2");
         Zip(Path.Combine(downloads, "hopper-bringup-roms.zip"), Directory.GetFiles(Path.Combine(board, "BringUp"), "*.hex").Order().Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))));
         Zip(Path.Combine(downloads, "hopper-gal.zip"), Directory.GetFiles(Path.Combine(board, "GAL")).Order().Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))));
@@ -49,9 +43,10 @@ internal static class Program
         {
             ("README.txt", System.Text.Encoding.ASCII.GetBytes(KitchenSinkReadMe)),
             ("hopper-bios-14mhz.bin", bios.Image),
-            ("hopper-bios-8mhz.bin", slow.Image),
+            ("hopper-bios-10mhz.bin", ten),
+            ("hopper-bios-8mhz.bin", slow),
         };
-        foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
+        foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2_BOM.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
             sink.Add((name, File.ReadAllBytes(Path.Combine(board, name))));
         sink.Add(("HopperSBCv2_Bring_Up_Cheat_Sheet.png", File.ReadAllBytes(Path.Combine(board, "Infographics", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"))));
         foreach (string f in Directory.GetFiles(Path.Combine(board, "GAL")).Order()) sink.Add(("GAL/" + Path.GetFileName(f), File.ReadAllBytes(f)));
@@ -62,17 +57,32 @@ internal static class Program
         return 0;
     }
 
+    /// <summary>The v2 BIOS ROM built for a clock (8 or 10 MHz), or null after reporting why not.</summary>
+    private static byte[]? BiosAt(string root, long clockHz)
+    {
+        var result = Hopper6502.Asm.Assembler.Assemble(RomImage.FindDefaultBios(root)!, new Hopper6502.Asm.AssemblerOptions
+        {
+            ReadFile = p => File.Exists(p) ? File.ReadAllText(p) : null,
+            Defines = new List<string>(Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(2, clockHz)),
+        });
+        if (result.Success) return result.Image;
+        Console.Error.WriteLine($"Hopper6502.BoardImage: error: BIOS.asm at {clockHz / 1_000_000} MHz: {result.Messages.FirstOrDefault(m => !m.IsWarning)}");
+        return null;
+    }
+
     private const string KitchenSinkReadMe = """
         Hopper 6502 SBC v2: everything to build one and bring it up.
 
         HopperSBCv2.pdf                    the schematic
+        HopperSBCv2_BOM.pdf                the bill of materials, one page
         HopperSBCv2.zip                    the Gerber and drill files: send this zip to the PCB maker as it is
-        HopperSBCv2.md                     the board: parts list, memory map, timing
+        HopperSBCv2.md                     the board: parts, memory map, timing, in full
         HopperSBCv2_Bring_Up.md            the bring-up guide, stage by stage
         HopperSBCv2_Bring_Up_Cheat_Sheet.png  the bring-up on one page
         GAL/                               both GALs: .jed to program, .PLD the sources (stage 3)
         BringUp/                           the bring-up ROMs: Blink, BlinkStack, Echo and the rest (stages 4-6)
         hopper-bios-8mhz.bin               the BIOS ROM for the 8 MHz bring-up can (stage 7), 8K for 0xE000
+        hopper-bios-10mhz.bin              the BIOS ROM for a 10 MHz can (slower GALs or SRAMs; HopperSBCv2.md), J1 fitted
         hopper-bios-14mhz.bin              the BIOS ROM for the 14 MHz can with J1 fitted, 8K for 0xE000
         HopperSBCv2.epro2                  the board in EasyEDA, to change it
 

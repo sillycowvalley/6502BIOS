@@ -15,7 +15,7 @@ unit CRuntime
     const byte sysMemAllocateRaw = 0x82;
 
     const byte crtSlots  = 0x5A;
-    const byte FP        = crtSlots+0;   // the current frame
+    const byte FP        = crtSlots+0;   // the current frame (cc2 writes its moves as 0x5A, 0x5B)
     const byte FPL       = crtSlots+0;
     const byte FPH       = crtSlots+1;
     const byte stack     = crtSlots+2;   // the frames' block
@@ -26,6 +26,7 @@ unit CRuntime
     const uint stackSize = 1024;
 
     const string noStack = "out of memory\n";
+    const string stackFull = "stack full\n";
 
     // Allocates the frames' block. Out: C set if it could, else C clear (and it said so).
     Start()
@@ -57,6 +58,22 @@ unit CRuntime
         SEC
     }
 
+    // A recursion too deep for the 6502 stack (a recursive function in zero page checks it at its
+    // start): says so and returns from cmain(), with the stack it started with (0x66, as cbreak()),
+    // as failed (LastError = Failed, the exit status).
+    StackFull()
+    {
+        LDA #(stackFull % 256)
+        STA ZP.STRL
+        LDA #(stackFull / 256)
+        STA ZP.STRH
+        LDX #sysPrintString bios();
+        LDA #0x02
+        STA ZP.LastError
+        LDX 0x66
+        TXS
+    }
+
     // Frees the frames' block.
     Stop()
     {
@@ -67,7 +84,9 @@ unit CRuntime
         LDX #sysMemFree bios();
     }
 
-    // A function's start: makes room for A bytes of locals.
+    // Makes room for A bytes (main's arguments). A compiled function moves FP itself, inline:
+    // CLC, LDA FPL, ADC #n, STA FPL, then INC FPH on a carry (its end: up by its frame's n bytes)
+    // or DEC FPH on none (a call's arguments or its locals: down by 256 - n).
     Enter()
     {
         STA crtTemp
@@ -76,15 +95,6 @@ unit CRuntime
         SBC crtTemp
         STA FPL
         if (NC) { DEC FPH }
-    }
-
-    // A function's end: drops A bytes (its locals and arguments).
-    Leave()
-    {
-        CLC
-        ADC FPL
-        STA FPL
-        if (C) { INC FPH }
     }
 
     // TOP0-1 = the int at [FP] + Y

@@ -54,7 +54,60 @@ program VM
     const string msgFileNotFound = "File not found";
     const string msgOutOfMemory  = "Out of memory";
     const string msgBadBinary    = "Bad Binary";
+    const string handOnTo        = "@hvm";
     
+    // A Hopper program (Applets/Hopper/VM): the shell runs "@hvm" and the same arguments (quietly,
+    // as if typed) once vm returns
+    handOn()
+    {
+        LDY #0
+        loop
+        {
+            LDA handOnTo, Y
+            if (Z) { break; }
+            STA File.FileDataBuffer, Y
+            INY
+        }
+        LDA #1                           // each argument after vm's own name
+        loop
+        {
+            PHA
+            Args.GetArg();               // keeps Y
+            PLA
+            if (NC) { break; }
+            PHA
+            LDA #' '
+            STA File.FileDataBuffer, Y
+            INY
+            PHY
+            LDY #0                       // the argument's characters
+            loop
+            {
+                LDA [ZP.STR], Y
+                if (Z) { break; }
+                PLX                      // X: where it goes
+                STA File.FileDataBuffer, X
+                INX
+                PHX
+                INY
+                CPX #64
+                if (Z) { break; }        // too long: Chain refuses it
+            }
+            PLY
+            PLA
+            INC A
+            CPY #64
+            if (C) { break; }
+        }
+        LDA #0
+        STA File.FileDataBuffer, Y
+        LDA #(File.FileDataBuffer % 256)
+        STA ZP.STRL
+        LDA #(File.FileDataBuffer / 256)
+        STA ZP.STRH
+        Args.Chain();                    // C clear (too long): the BIOS's error
+    }
+
     getFilename() // the program's path, as typed (the shell gives "vm path ...")
     {
         // must be 256 bytes
@@ -244,6 +297,7 @@ program VM
             return;
         }
         // read the header
+        STZ functionCount            // 0xFF below: a Hopper program ('H' 'B'), for hvm
         loop
         {
             File.NextStream();
@@ -254,7 +308,21 @@ program VM
             
             ReadByte(); if (NC) { break; }
             CMP #'V'
-            if (NZ) { CLC break; }
+            if (NZ)
+            {
+                CMP #'H'
+                if (Z)
+                {
+                    ReadByte(); if (NC) { break; }
+                    CMP #'B'
+                    if (Z)
+                    {
+                        LDA #0xFF
+                        STA functionCount
+                    }
+                }
+                CLC break;
+            }
             ReadByte(); if (NC) { break; }
             CMP #'M'
             if (NZ) { CLC break; }
@@ -272,9 +340,18 @@ program VM
         }
         if (NC)
         {
-            LDA #(msgBadBinary / 256) STA ZP.STRH LDA #(msgBadBinary % 256) STA ZP.STRL
-            Print.String();
-            Print.NewLine();
+            LDA functionCount
+            CMP #0xFF
+            if (Z)
+            {
+                handOn();                // a Hopper program: hvm runs it
+            }
+            else
+            {
+                LDA #(msgBadBinary / 256) STA ZP.STRH LDA #(msgBadBinary % 256) STA ZP.STRL
+                Print.String();
+                Print.NewLine();
+            }
             CLC
         }
         PHP                          // C: a good header

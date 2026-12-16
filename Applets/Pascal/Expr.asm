@@ -839,6 +839,8 @@ unit Expr
         {
             // a pointer loop's a[v]: [p]
             STA Gen.dVal0
+            LDA Loops.trackY
+            STA Gen.dVal1                   // not 0: [p], Y
             ElementType();
             STA Gen.dType
             LDA #Gen.kInd
@@ -1790,9 +1792,9 @@ unit Expr
     const string tMul16   = "CMath.Mul16();|";
     const string tDiv16   = "CMath.Div16();|";
     const string tMod16   = "CMath.Mod16();|";
-    const string tMul32   = "CMath.Mul32();|";
-    const string tDiv32   = "CMath.Div32();|";
-    const string tMod32   = "CMath.Mod32();|";
+    const string tMul32   = "CMath32.Mul();|";
+    const string tDiv32   = "CMath32.Div();|";
+    const string tMod32   = "CMath32.Mod();|";
     const string tAddR    = "CFloat.Add();|";
     const string tSubR    = "CFloat.Sub();|";
     const string tMulR    = "CFloat.Mul();|";
@@ -1874,16 +1876,19 @@ unit Expr
         inlineOp();
     }
 
-    // the runtime does it: L into NEXT, D into TOP, then the call A, Y (CMath)
+    // the runtime does it: L into NEXT, D into TOP, then the call A, Y (CMath, CMath32 for a long)
     runtimeOp()
     {
         PHA
         PHY
         LDA exType
         Gen.Arrange();
+        LDX #Gen.uMath
+        LDA exType
+        CMP #Gen.tLong
+        if (Z) { LDX #Gen.uMath32 }
         PLY
         PLA
-        LDX #Gen.uMath
         Gen.Call();
         resultTop();
     }

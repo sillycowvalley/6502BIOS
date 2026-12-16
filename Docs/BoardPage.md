@@ -11,8 +11,8 @@ Three columns, as the Reggie-16 page:
 |------|------------|
 | Left | The contents: the infosheets (`Docs/Infographics`) in groups (Hopper 6502 SBC, Build your own board, BIOS, Programming, Benchmarks), and under Hopper 6502 SBC a tile with a photo of the board (from the first video's thumbnail) that opens the Hopper 6502 playlist on YouTube. Everything else the page offers is served from the page's own site: the repository is private. |
 | Middle | The chosen sheet, fitted to the pane's width. The wheel or a pinch zooms about the pointer, a drag moves it, a double-click or **Fit** fits it again. The icon at the top right opens the sheet full size in a tab of its own. |
-| Right | The machine: **Pause** / **Reset**, **14 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 25), and the monitor: the speed against a 14 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
-| Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14 MHz, the real board's clock. |
+| Right | The machine: **Pause** / **Reset**, **14.7456 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 30), and the monitor: the speed against a 14.7456 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
+| Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14.7456 MHz, the real board's clock. |
 | Recorder | An empty, see-through element with the id `RecorderConsole` (role img, labelled `RecorderConsole` too) sits over the console and moves with it (`ConsoleMarker`, `wwwroot/page.js`): TTLSim's video Recorder zooms to it, as to the Windows IDE's console. It takes no clicks or keys. |
 | Keys | As the IDE's console: Ctrl+C breaks, arrows, Home/End, PgUp/PgDn, Ins/Del, Esc, Tab, F1-F3, Ctrl+letters; Ctrl+Shift+C copies, Ctrl+Shift+V pastes. The browser keeps its own keys: F4-F12 (F5 reloads, F11 full screen, F12 the developer tools), Ctrl+Shift+R, Ctrl+T, Ctrl+W, Ctrl+N, Ctrl+Tab, Ctrl+Shift+I/J, Ctrl with plus, minus or 0, Alt+Left/Right; while the console does not have the focus, every key is the browser's. Ctrl+R and Ctrl+L go to the board while the console has the focus (EDIT's page up and find again), to the browser while it has not. EDIT's Ctrl+T, Ctrl+W and Ctrl+N do not reach the board here (Chrome never gives a page those). `BrowserKeys` (Core) decides, `wwwroot/page.js` (shared with the IDE in the browser) keeps those keys from Avalonia, which would otherwise keep every key. |
 
@@ -30,33 +30,48 @@ opens a tab.
 |-------|------------|------|
 | Kitchen sink (zip) | All of the below in one zip, with a README | built |
 | Bring-up guide | The bring-up infosheet, shown in the middle | `Boards/HopperSBCv2/Infographics` |
-| Parts list and notes (.md) | The board's description: parts, memory map, timing | `Boards/HopperSBCv2/HopperSBCv2.md` |
+| Parts list (PDF) | The bill of materials on one A4 page: every part, with quantities, sockets, headers and what goes off the board | `Boards/HopperSBCv2/HopperSBCv2_BOM.pdf`, printed from its HTML beside it |
 | Schematic (PDF) | The schematic | `Boards/HopperSBCv2/HopperSBCv2.pdf` |
 | Gerbers (zip) | The board's Gerber and drill files, to order the PCB | `Boards/HopperSBCv2/HopperSBCv2.zip` |
 | GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |
 | Bring-up ROMs (zip) | Blink, BlinkStack, Echo and the rest, for stages 4-6 | `Boards/HopperSBCv2/BringUp` |
-| BIOS, 14 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14 MHz can (J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
+| BIOS, 14.7456 MHz / 10 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14.7456 MHz can (J1 fitted), a 10 MHz can (slower parts, J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
 | EasyEDA source | `HopperSBCv2.epro2`, to change the board | `Boards/HopperSBCv2` |
 
 ## Your own board
 
-The panel under the monitor fills a real v2 board's card from this release over its USB serial
-port, in Chrome or Edge (Web Serial; other browsers say so and offer nothing). **Connect** (the
-browser asks which port), then **Install /bin**, then **Install /usr**: the same transfer as the
-IDE's Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
-through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card
-the page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card
-formatted (bring-up stage 8; the bring-up guide's Fill the card is this).
-Files already on the card stay. `ReleaseInstallTests` runs both installs against the emulated
+**Connect**, at the top right, reaches a real v2 board over its USB serial port, in Chrome or
+Edge (Web Serial; other browsers show "Connect a board: Chrome or Edge" there instead). The
+browser asks which port; the console becomes your board's (its text, your keys), with a fresh
+prompt. Everything round the console follows the machine it shows:
+
+| | Emulated board | Your board |
+|---|---|---|
+| Console's frame | blue | pale orange |
+| Top row | Pause, Reset, 14.7456 MHz, Flat out | (hidden) |
+| Row above the console | Drive: Refresh, Pave over (and the newer-release notice) | Your board's card: **Install /bin**, **Install /usr** |
+| Under the console | the drive's status line, then the monitor | the transfer panel: what is installing, then the outcome |
+
+Both views are the same size (each row keeps its place, shown or not), so the console stays put
+when you switch. While connected, **Emulated board | Your board** beside **Disconnect** (top right) switches
+between the two; the emulated board keeps running behind. **Disconnect** (or the port failing)
+brings the emulated board back. While an install types for your board, your keys are held.
+
+Install /bin, then Install /usr, fill the card from this release: the same transfer as the IDE's
+Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
+through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card the
+page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card formatted
+(bring-up stage 8; the bring-up guide's Fill the card is this). Files already on the card stay.
+`ReleaseInstallTests` runs both installs against the emulated
 board over its serial line and checks every file and flag against the release.
 
-![Your own board: connected, /bin installed, /usr installed](Images/board-page-real-board.png)
+![Your own board, connected: the orange frame, the switch and Disconnect at the top, the Install row and the transfer panel](Images/board-page-real-board.png)
 
 ## The drive
 
 | | |
 |---|---|
-| First visit | A fresh drive: `/bin` (every program in `Applets/Commands`, cc, cc2, asm, edit, int, vm, vasm, man, receive) and `/usr` (sources, unit images, man pages, benchmarks): the same files as the IDE's Install /bin and Install /usr. |
+| First visit | A fresh drive: `/bin` (every program in `Applets/Commands`, cc, cc2, asm, edit, int, vm, vasm, hvm, hasm, man, receive) and `/usr` (sources, unit images, man pages, benchmarks): the same files as the IDE's Install /bin and Install /usr. |
 | Kept | In this browser (IndexedDB, database `hopper6502-board`), saved about a second after the board writes. Clearing the browser's site data clears it. A private window may keep nothing: files last until the page closes. |
 | **Refresh** | Puts this release's `/bin` and `/usr` on the drive and restarts the board. Your own files stay. A release file you changed or deleted comes back as the release has it. |
 | Newer release | Each release has a stamp: a short hash of its BIOS ROM and its card, so it changes only when what Refresh puts on a drive changes. The drive keeps the stamp of the release that last filled its `/bin` and `/usr` (first boot, Refresh, Pave over; IndexedDB, beside the card). When the page's stamp differs (the page is always the newest release), or the drive has none (kept before stamps), a line above the console says a newer release is out, with a **Refresh** button; Refresh or Pave over hides it. `ReleaseStamp` (Core); tests in `BoardReleaseTests`. |

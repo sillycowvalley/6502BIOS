@@ -1,25 +1,133 @@
 .TH HD 1
 .SH NAME
-hd \- print a file in hex
+hd \- the Hopper debugger
 .SH SYNOPSIS
 .B hd
-.I path
+.I name
+.br
+.B hd
+.B \-l
+.I name
+.I offset
 .SH DESCRIPTION
 .B hd
-prints the file in hex, 16 bytes to a line, each line led by its offset:
+runs the Hopper program
+.I name
+and stops it at its source lines, from its line map
+.IR name .hsm,
+which
+.B hc \-g
+writes.
+It is
+.BR hvmf (1)
+with a front end: the program runs as it would there, its output on the same console.
+It stops before the first statement of the entry, shows the line as
+.IR path ( line ): " text"
+and asks at
+.BR "hd> " :
+.TP 10
+.B s
+step: on to the next line, into a method it calls
+.TP
+.B n
+next: on to the next line here or in a caller, over the methods it calls
+.TP
+.B o
+out: on to a line in the method that called this one
+.TP
+.B c
+continue: on to a breakpoint, or the end
+.TP
+.BI b " line"
+a breakpoint at that line of the file it stopped in (8 at most);
+.B b
+alone lists them
+.TP
+.BI d " line"
+the breakpoint at that line goes
+.TP
+.B l
+the lines around this one,
+.B >
+on this one (as many as the console has rows, less four)
+.TP
+.B w
+where: this line, then each caller's
+.TP
+.B g
+the globals, each word as
+.BI G n =0x hhhh
+(a long or a float takes two)
+.TP
+.B f
+the frame's first 8 slots,
+.BI L n =0x hhhh :
+its locals, then its arguments
+.TP
+.B q
+quit: the program ends here
 .PP
+Anything else shows the commands.
+A method's own line (its name) is not stopped at: a step into stops at its first statement.
+Without a map
+.B hd
+says
+.BI "no line map: hc -g " name
+and does not run it.
+.PP
+.B hd \-l
+prints the source line of the instruction at
+.I offset
+(hex, with or without
+.BR 0x )
+in
+.IR name ,
+as
+.IR path ( line ).
+The offset is the one a fault gives, just past the instruction's opcode or operand, so the
+line is that of the instruction at or before
+.I offset
+less one.
+.B hvm
+runs it for itself: after a fault in a program that has a line map, the fault's line comes
+under it.
+Nothing is printed when there is no map or the instruction has no line.
+.SH EXAMPLE
 .nf
-0000: 4C 23 0B 00 48 65 6C 6C 6F 00 A9 0D 20 0A 0B 60
+/usr/src/hopper $ hc -g steps
+steps Created
+/usr/src/hopper $ hd steps
+s step, n next, o out, c go, b/d line, l list, w where, g, f, q quit
+/usr/src/hopper/steps.hs(12):         count = 1;
+hd> n
+/usr/src/hopper/steps.hs(13):         int a = Twice(3);
+hd> s
+/usr/src/hopper/steps.hs(8):         return v + v;
+hd> w
+/usr/src/hopper/steps.hs(8)
+/usr/src/hopper/steps.hs(13)
+hd> c
+7
 .fi
-.PP
-so a file on the card can be checked byte for byte.
+.SH FILES
+.TP 16
+.IR name .hsm
+the program's line map
 .SH "SEE ALSO"
-.BR cat (1)
+.BR hc (1),
+.BR hvm (1),
+.BR xd (1)
 .SH DIAGNOSTICS
-.B "file not found"
+.BI "no line map: hc -g " name
 when
-.I path
+.IR name .hsm
 is not there;
-.B "filename expected"
-with no
-.IR path .
+.BI "no code on line " n
+for a breakpoint where no code starts;
+.B "8 breakpoints already"
+for a ninth;
+.B "(a file is open)"
+for the source while the program has a file open;
+the usage for anything else.
+Faults and Ctrl-C end the program as in
+.BR hvm .

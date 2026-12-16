@@ -85,6 +85,7 @@ unit Tokens
         3, Token.Int,      'i', 'n', 't',
         4, Token.Long,     'l', 'o', 'n', 'g',
         5, Token.Float,    'f', 'l', 'o', 'a', 't',
+        6, Token.Float,    'd', 'o', 'u', 'b', 'l', 'e',  // double: a float
         5, Token.Const,    'c', 'o', 'n', 's', 't',
         8, Token.Continue, 'c', 'o', 'n', 't', 'i', 'n', 'u', 'e',
         5, Token.Break,    'b', 'r', 'e', 'a', 'k',

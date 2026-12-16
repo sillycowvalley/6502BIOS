@@ -12,7 +12,7 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class BenchmarkTests
 {
-    private const double V2Hz = 14_000_000;
+    private const double V2Hz = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public BenchmarkTests(ITestOutputHelper log) { this.log = log; }
@@ -32,6 +32,18 @@ public class BenchmarkTests
         m.Disk.Write("vhello.vma", Sample("VM/Samples/Hello.vma"), false);
         m.Disk.Write("vsieve.vma", Sample("VM/Samples/Sieve.vma"), false);
         m.Disk.Write("text.txt", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
+        m.Boot();
+        return m;
+    }
+
+    /// <summary>Hopper's VM on a card of its own, so the old VM's card (and its figures) stay as they were.</summary>
+    private static BiosMachine HopperMachine()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("hhello.hsa", Sample("Hopper/VM/Samples/Hello.hsa"), false);
+        m.Disk.Write("hsieve.hsa", Sample("Hopper/VM/Samples/Sieve.hsa"), false);
         m.Boot();
         return m;
     }
@@ -70,7 +82,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (7.5 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (9.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
         // others keep the card they were recorded on (ls and loads walk the whole directory)
@@ -82,6 +94,10 @@ public class BenchmarkTests
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
         Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
+        var h = HopperMachine();
+        Report("hasm hhello", Measure(h, "hasm hhello"), Recorded.Hasm);
+        Report("hasm hsieve (Sieve.hsa, 109 lines)", Measure(h, "hasm hsieve"), Recorded.HasmSieve);
+        Report("hvm hhello (a Hopper program)", Measure(h, "hvm hhello"), Recorded.Hvm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
         Report("systest CFILE (fputc, fwrite, fgetc, fread)", Measure(m, "systest CFILE"), Recorded.CFile);
@@ -197,34 +213,37 @@ public class BenchmarkTests
         Assert.True(load <= Recorded.LoadVasm * 11 / 10, $"{load} cycles, recorded {Recorded.LoadVasm}");
     }
 
-    /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
+    /// <summary>The v2 figures in Docs/BIOS.md (14.7456 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 227_092;
-        public const long Ls20 = 449_655;
-        public const long Ls100 = 2_087_872;
-        public const long LsLong100 = 2_981_586;
-        public const long LoadCc = 178_121;
-        public const long Save32 = 900_914;
-        public const long CcHello = 2_715_556;
-        public const long CcHelloImages = 2_869_338;
-        public const long RunHello = 54_409;
-        public const long Vasm = 320_615;
-        public const long VasmSieve = 874_549;
-        public const long Vm = 155_937;
-        public const long Math = 1_427_237;
-        public const long Heap = 42_352_862;
-        public const long EditOpen = 1_301_215;
-        public const long EditSave = 3_910_051;
-        public const long CFile = 501_872;
-        public const long Hex = 19_310_527;
-        public const long LoadVasm = 609_731;
-        public const long AsmSieveC = 4_330_362;
-        public const long AsmSnakeC = 25_725_126;
-        public const long AsmFmandelC = 23_672_507;
-        public const long AsmSieveCImages = 4_454_275;
-        public const long AsmSnakeCImages = 21_809_464;
-        public const long AsmFmandelCImages = 18_525_106;
+        public const long Ls = 236_876;
+        public const long Ls20 = 465_061;
+        public const long Ls100 = 2_171_215;
+        public const long LsLong100 = 3_112_795;
+        public const long LoadCc = 217_587;
+        public const long Save32 = 900_491;
+        public const long CcHello = 3_065_899;
+        public const long CcHelloImages = 3_148_249;
+        public const long RunHello = 66_715;
+        public const long Vasm = 310_121;
+        public const long VasmSieve = 876_494;
+        public const long Vm = 158_822;
+        public const long Hasm = 330_509;
+        public const long HasmSieve = 787_776;
+        public const long Hvm = 312_763;
+        public const long Math = 1_495_642;
+        public const long Heap = 42_386_101;
+        public const long EditOpen = 1_343_315;
+        public const long EditSave = 4_331_891;
+        public const long CFile = 503_675;
+        public const long Hex = 25_136_670;
+        public const long LoadVasm = 611_348;
+        public const long AsmSieveC = 5_338_196;
+        public const long AsmSnakeC = 31_462_906;
+        public const long AsmFmandelC = 39_185_141;
+        public const long AsmSieveCImages = 5_465_734;
+        public const long AsmSnakeCImages = 24_923_856;
+        public const long AsmFmandelCImages = 30_935_436;
         public const long CcHelloCompile = 100_000_000;
         public const long CcSieve = 100_000_000;
         public const long CcMandel = 100_000_000;

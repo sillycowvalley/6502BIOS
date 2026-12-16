@@ -315,4 +315,20 @@ public class UartTests
         Assert.False(uart.FifosEnabled);
         Assert.Equal(0x01, uart.Read(Uart16C550.RegIir));
     }
+
+    [Fact]
+    public void ABreakIsAZeroByteWithBiSetAheadOfTheQueueAndFlowControl()
+    {
+        var uart = Configured(fcr: 0x01, mcr: 0x00);          // FIFOs on, RTS off: the host may not send
+        uart.Receive((byte)'a');
+        uart.Write(Uart16C550.RegIer, Uart16C550.IerLineStatus);
+        Assert.True(uart.SendBreak());
+        Assert.True(uart.Irq);                                 // a receiver line status interrupt
+        byte lsr = uart.Read(Uart16C550.RegLsr);
+        Assert.Equal(Uart16C550.LsrBreak | Uart16C550.LsrDataReady, lsr & (Uart16C550.LsrBreak | Uart16C550.LsrDataReady));
+        Assert.Equal(0, uart.Read(Uart16C550.RegLsr) & Uart16C550.LsrBreak);   // reading LSR clears BI
+        Assert.False(uart.Irq);
+        Assert.Equal(0, uart.Read(Uart16C550.RegData));
+        Assert.Equal(1, uart.PendingCount);                    // the queued 'a' still waits for RTS
+    }
 }

@@ -1,6 +1,6 @@
 unit Names
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // Names and declarations, in the arena's upper part (growing down from AZ.symStart).
     //

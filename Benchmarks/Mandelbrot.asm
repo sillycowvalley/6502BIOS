@@ -84,14 +84,17 @@ program Mandelbrot
     const string glyphs = ".,'~=+:;*%&$OXB#";
 
     // mR = mA * mB, the low 16 bits (the same for signed and unsigned operands).
-    // A negative multiplier is made positive by negating both, so the loop takes one pass
-    // for each bit of the multiplier's magnitude and stops when none is left.
-    // Munts: A, mA, mB
+    // Both are made positive (the sign kept for the end) and the smaller is the multiplier.
+    // Both under 256 (nearly every product here): 8 passes, the product built in A and mRL;
+    // else a pass for each bit of the multiplier, stopping when none is left.
+    // Munts: A, X, Y, mA, mB, dNeg
     multiply()
     {
-        LDA mBH
+        STZ dNeg
+        LDA mAH
         if (MI)
         {
+            DEC dNeg
             SEC
             LDA #0
             SBC mAL
@@ -99,6 +102,13 @@ program Mandelbrot
             LDA #0
             SBC mAH
             STA mAH
+        }
+        LDA mBH
+        if (MI)
+        {
+            LDA dNeg
+            EOR #0xFF
+            STA dNeg
             SEC
             LDA #0
             SBC mBL
@@ -107,33 +117,93 @@ program Mandelbrot
             SBC mBH
             STA mBH
         }
-        STZ mRL
-        STZ mRH
-        loop
+        // the smaller as the multiplier, mB
+        LDA mBH
+        CMP mAH
+        if (Z)
         {
             LDA mBL
-            ORA mBH
-            if (Z) { break; }
-            LSR mBH
-            ROR mBL
-            if (C)
+            CMP mAL
+        }
+        if (C)
+        {
+            LDX mAL
+            LDY mAH
+            LDA mBL
+            STA mAL
+            LDA mBH
+            STA mAH
+            STX mBL
+            STY mBH
+        }
+        LDA mAH
+        ORA mBH
+        if (Z)
+        {
+            // 8 x 8 bits: the product's high byte in A, its low byte shifted into mRL
+            LDA mBL
+            STA mRL
+            LDA #0
+            LDX #8
+            LSR mRL
+            loop
             {
-                CLC
-                LDA mRL
-                ADC mAL
-                STA mRL
-                LDA mRH
-                ADC mAH
-                STA mRH
+                if (C)
+                {
+                    CLC
+                    ADC mAL
+                }
+                ROR A
+                ROR mRL
+                DEX
+                if (Z) { break; }
             }
-            ASL mAL
-            ROL mAH
+            STA mRH
+        }
+        else
+        {
+            STZ mRL
+            STZ mRH
+            loop
+            {
+                LDA mBL
+                ORA mBH
+                if (Z) { break; }
+                LSR mBH
+                ROR mBL
+                if (C)
+                {
+                    CLC
+                    LDA mRL
+                    ADC mAL
+                    STA mRL
+                    LDA mRH
+                    ADC mAH
+                    STA mRH
+                }
+                ASL mAL
+                ROL mAH
+            }
+        }
+        LDA dNeg
+        if (NZ)
+        {
+            SEC
+            LDA #0
+            SBC mRL
+            STA mRL
+            LDA #0
+            SBC mRH
+            STA mRH
         }
     }
 
     // dN = dN / A, truncated toward zero; A is the divisor, 1 to 127 (here 50 or 100).
-    // A negative dividend is divided as its magnitude and the quotient negated.
-    // Munts: A, X, dD, dRem, dNeg
+    // A negative dividend is divided as its magnitude and the quotient negated. The remainder
+    // stays in A (under 128, so shifting it never carries out); when the dividend's high byte
+    // is under the divisor the quotient's high byte is 0 and the remainder starts as that
+    // byte: 8 passes, else 16.
+    // Munts: A, X, dD, dNeg
     divide()
     {
         STA dD
@@ -150,19 +220,40 @@ program Mandelbrot
             SBC dNH
             STA dNH
         }
-        STZ dRem
-        LDX #16
+        LDA dNH
+        CMP dD
+        if (C)
+        {
+            // the quotient's high byte first
+            LDX #8
+            LDA #0
+            loop
+            {
+                ASL dNH
+                ROL A
+                CMP dD
+                if (C)
+                {
+                    SBC dD
+                    INC dNH
+                }
+                DEX
+                if (Z) { break; }
+            }
+        }
+        else
+        {
+            STZ dNH
+        }
+        LDX #8
         loop
         {
             ASL dNL
-            ROL dNH
-            ROL dRem
-            LDA dRem
+            ROL A
             CMP dD
             if (C)
             {
                 SBC dD
-                STA dRem
                 INC dNL
             }
             DEX

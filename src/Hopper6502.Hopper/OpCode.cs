@@ -1,0 +1,151 @@
+namespace Hopper6502.Hopper;
+
+/// <summary>What follows an opcode in the bytecode.</summary>
+public enum Operand
+{
+    /// <summary>Nothing.</summary>
+    None,
+    /// <summary>One byte: a value 0-255, a frame offset, an element type, a service or BIOS call number.</summary>
+    Byte,
+    /// <summary>One signed byte: a jump from the byte after it.</summary>
+    Relative,
+    /// <summary>Two bytes, low first: a value.</summary>
+    Word,
+    /// <summary>Two bytes, low first: an address in the program, which the VM relocates as it loads it.</summary>
+    Address,
+    /// <summary>Two bytes: two locals' slots.</summary>
+    ByteByte,
+    /// <summary>An address (a global), then a byte (a local's slot).</summary>
+    AddressByte,
+    /// <summary>A byte (a local's slot), a word (a constant), a signed byte (a jump).</summary>
+    ByteWordRelative,
+}
+
+/// <summary>
+/// The Hopper VM's instructions: one even byte each (the VM dispatches through a page of
+/// addresses), then the operand. <c>Applets/Hopper/VM/OpCodes.asm</c> holds the same numbers for the VM
+/// and the board's vasm; <c>OpCodeTests</c> holds the two to each other.
+/// </summary>
+public enum OpCode : ushort
+{
+    HALT = 0x00,
+    PUSHI = 0x02, PUSHIB = 0x04, PUSHI0 = 0x06, PUSHI1 = 0x08, PUSHIM1 = 0x0A, PUSHA = 0x0C,
+    PUSHL = 0x0E, STL = 0x10, PUSHLL = 0x12, STLL = 0x14,
+    INCL = 0x16, INCLU = 0x18, DECL = 0x1A, DECLU = 0x1C,
+    PUSHG = 0x1E, STG = 0x20, PUSHGL = 0x22, STGL = 0x24,
+    PUSHLR = 0x26, STLR = 0x28, PUSHGR = 0x2A, STGR = 0x2C, DROPR = 0x2E, RELL = 0x30,
+    PUSHLA = 0x32, PUSHRL = 0x34, STRL = 0x36,
+    DROP = 0x38, DROP2 = 0x3A, DUP = 0x3C, SWAP = 0x3E,
+    ADD = 0x40, SUB = 0x42, MUL = 0x44, DIV = 0x46, MOD = 0x48, NEG = 0x4A,
+    ADDU = 0x4C, SUBU = 0x4E, MULU = 0x50, DIVU = 0x52, MODU = 0x54,
+    AND = 0x56, OR = 0x58, XOR = 0x5A, COM = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
+    ADDI = 0x64, ADDUI = 0x66, CHKB = 0x68, CHK15 = 0x6A,
+    EQ = 0x6C, NE = 0x6E, LT = 0x70, LE = 0x72, GT = 0x74, GE = 0x76,
+    LTU = 0x78, LEU = 0x7A, GTU = 0x7C, GEU = 0x7E,
+    JMP = 0x80, JZ = 0x82, JNZ = 0x84, JMPB = 0x86, JZB = 0x88, JNZB = 0x8A,
+    CALL = 0x8C, ENTER = 0x8E, RET = 0x90, RET1 = 0x92, RET2 = 0x94,
+    JEQLI = 0x96, JNELI = 0x98, JLTLI = 0x9A, JLELI = 0x9C, JGTLI = 0x9E, JGELI = 0xA0,
+    JLTULI = 0xA2, JLEULI = 0xA4, JGTULI = 0xA6, JGEULI = 0xA8,
+    ADDLL = 0xAA, ADDULL = 0xAC, AGETGL = 0xAE, ASETGL = 0xB0, AGETLL = 0xB2, ASETLL = 0xB4,
+    SLEN = 0xB6, SGET = 0xB8, SCAT = 0xBA, SCATC = 0xBC, SEQ = 0xBE,
+    ANEW = 0xC0, AGETL = 0xC2, ASETL = 0xC4, AGETG = 0xC6, ASETG = 0xC8, ACNT = 0xCA,
+    SYS = 0xCC, PUSHL2 = 0xCE, SUBI = 0xD0, SUBUI = 0xD2,
+    PADDI = 0xD4, PADDUI = 0xD6, PSUBI = 0xD8, PSUBUI = 0xDA, PUSHC = 0xDC,
+    JEQ = 0xDE, JNE = 0xE0, JLT = 0xE2, JLE = 0xE4, JGT = 0xE6, JGE = 0xE8,
+    JLTU = 0xEA, JLEU = 0xEC, JGTU = 0xEE, JGEU = 0xF0, CNVB = 0xF2,
+    MULLL = 0xF4, DIVLL = 0xF6, DIVIB = 0xF8, INCJLELI = 0xFA,
+    EXT = 0xFE,
+
+    // behind EXT: the opcode EXT, then the low byte of these, then the operand
+    ADDL = 0x102, SUBL = 0x104, MULL = 0x106, DIVL = 0x108, MODL = 0x10A, NEGL = 0x10C,
+    EQL = 0x10E, NEL = 0x110, LTL = 0x112, LEL = 0x114, GTL = 0x116, GEL = 0x118,
+    WIDEN = 0x11A, WIDENU = 0x11C, NARROWI = 0x11E, NARROWU = 0x120,
+    BIOS = 0x122, PUSHZP = 0x124, STZP = 0x126, READB = 0x128, WRITEB = 0x12A, READW = 0x12C, WRITEW = 0x12E,
+    RNEW = 0x130, RGET = 0x132, RSETL = 0x134, RSETG = 0x136,
+    LNEW = 0x138, LGET = 0x13A, LSET = 0x13C, LAPP = 0x13E, LINS = 0x140, LREM = 0x142, LCLR = 0x144, CALLI = 0x146,
+
+    // the float part's (hvmf only): a float is two values like a long
+    FADD = 0x148, FSUB = 0x14A, FMUL = 0x14C, FDIV = 0x14E, FNEG = 0x150,
+    FEQ = 0x152, FNE = 0x154, FLT = 0x156, FLE = 0x158, FGT = 0x15A, FGE = 0x15C, FFROML = 0x15E, FTOL = 0x160,
+    FADDL = 0x162, FSUBL = 0x164, FMULL = 0x166,
+}
+
+/// <summary>The services <c>SYS</c> calls, by number.</summary>
+public enum Service : byte
+{
+    WriteChar = 0, WriteString = 1, WriteLn = 2, WriteInt = 3, WriteUInt = 4, WriteLong = 5,
+    IntToString = 6, UIntToString = 7, LongToString = 8,
+    ReadChar = 9, IsAvailable = 10, IsBreak = 11,
+    Millis = 12, Seconds = 13, Delay = 14,
+    PinMode = 15, PinRead = 16, PinWrite = 17,
+    ArgCount = 18, ArgGet = 19, Die = 20, Chain = 21, MemAvailable = 22,
+    FileExists = 23, FileDelete = 24, FileSize = 25, FileRename = 26, FileOpen = 27, FileCreate = 28,
+    FileRead = 29, FileReadLine = 30, FileAppendByte = 31, FileAppendString = 32, FileFlush = 33, FileIsValid = 34,
+    DirExists = 35, DirCreate = 36, DirCount = 37, DirName = 38, CurrentDirectory = 39,
+    /// <summary>The float part's (hvmf only): a float and the digits after the point, its text.</summary>
+    FloatToString = 40,
+}
+
+/// <summary>Element types of <c>ANEW</c>.</summary>
+public enum ElementType : byte
+{
+    /// <summary>One byte an element: bool, byte, char.</summary>
+    Byte = 1,
+    /// <summary>Two bytes an element: int, uint, enums.</summary>
+    Word = 2,
+}
+
+/// <summary>The faults the VM stops a program with (Reggie-16 Hopper's codes).</summary>
+public enum Fault : byte
+{
+    ListIndex = 0x01, ArrayIndex = 0x02, DivisionByZero = 0x04, StringIndex = 0x05,
+    CallStackOverflow = 0x06, ValueStackOverflow = 0x07, Conversion = 0x08,
+    NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E, NoDelegate = 0x0F, Refused = 0x11,
+}
+
+/// <summary>Each opcode's operand.</summary>
+public static class OpCodes
+{
+    public static Operand OperandOf(OpCode op) => op switch
+    {
+        OpCode.PUSHI => Operand.Word,
+        OpCode.PUSHA or OpCode.PUSHC or OpCode.PUSHG or OpCode.STG or OpCode.PUSHGL or OpCode.STGL or OpCode.PUSHGR
+            or OpCode.STGR or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.CALL or OpCode.AGETG
+            or OpCode.ASETG or OpCode.RNEW => Operand.Address,
+        OpCode.JMPB or OpCode.JZB or OpCode.JNZB or OpCode.JEQ or OpCode.JNE or OpCode.JLT or OpCode.JLE
+            or OpCode.JGT or OpCode.JGE or OpCode.JLTU or OpCode.JLEU or OpCode.JGTU or OpCode.JGEU => Operand.Relative,
+        OpCode.JEQLI or OpCode.JNELI or OpCode.JLTLI or OpCode.JLELI or OpCode.JGTLI or OpCode.JGELI
+            or OpCode.JLTULI or OpCode.JLEULI or OpCode.JGTULI or OpCode.JGEULI or OpCode.INCJLELI => Operand.ByteWordRelative,
+        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.PUSHL2 or OpCode.RSETL
+            or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL => Operand.ByteByte,
+        OpCode.AGETGL or OpCode.ASETGL or OpCode.RSETG => Operand.AddressByte,
+        OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
+            or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
+            or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
+            or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
+            or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
+            or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL
+            or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR => Operand.Byte,
+        _ => Operand.None,
+    };
+
+    /// <summary>Whether the instruction is EXT and a second byte.</summary>
+    public static bool IsExtended(OpCode op) => (ushort)op > 0xFF;
+
+    /// <summary>The parts of an operand, in order.</summary>
+    public static Operand[] PartsOf(Operand operand) => operand switch
+    {
+        Operand.None => Array.Empty<Operand>(),
+        Operand.ByteByte => new[] { Operand.Byte, Operand.Byte },
+        Operand.AddressByte => new[] { Operand.Address, Operand.Byte },
+        Operand.ByteWordRelative => new[] { Operand.Byte, Operand.Word, Operand.Relative },
+        _ => new[] { operand },
+    };
+
+    /// <summary>The bytes an instruction takes, opcode (and EXT) included.</summary>
+    public static int SizeOf(OpCode op) => (IsExtended(op) ? 2 : 1)
+        + PartsOf(OperandOf(op)).Sum(p => p is Operand.Byte or Operand.Relative ? 1 : 2);
+
+    public static bool TryParse(string name, out OpCode op) =>
+        Enum.TryParse(name, ignoreCase: false, out op) && Enum.IsDefined(op) && name == op.ToString();
+}

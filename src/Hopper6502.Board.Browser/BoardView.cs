@@ -16,7 +16,7 @@ namespace Hopper6502;
 /// The board page, three columns: the contents on the left (the infosheets in groups, a link to
 /// the IDE, the YouTube playlist), the chosen sheet in the middle (<see cref="SheetView"/>), and
 /// the machine on the right: its controls, the console and a monitor panel. The board runs here,
-/// from the page's timer, at its own 14 MHz unless Flat out is chosen.
+/// from the page's timer, at its own 14.7456 MHz unless Flat out is chosen.
 /// </summary>
 public sealed class BoardView : UserControl
 {
@@ -36,12 +36,13 @@ public sealed class BoardView : UserControl
         {
             ("Kitchen sink (zip)", KitchenSink),
             ("Bring-up guide", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"),
-            ("Parts list and notes (.md)", "files/HopperSBCv2.md"),
+            ("Parts list (PDF)", "files/HopperSBCv2_BOM.pdf"),
             ("Schematic (PDF)", "files/HopperSBCv2.pdf"),
             ("Gerbers (zip)", "files/HopperSBCv2.zip"),
             ("GAL files (zip)", "files/hopper-gal.zip"),
             ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
-            ("BIOS, 14 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
+            ("BIOS, 14.7456 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
+            ("BIOS, 10 MHz (.bin)", "files/hopper-bios-10mhz.bin"),
             ("BIOS, 8 MHz (.bin)", "files/hopper-bios-8mhz.bin"),
             ("EasyEDA source", "files/HopperSBCv2.epro2"),
         }),
@@ -68,6 +69,7 @@ public sealed class BoardView : UserControl
         {
             ("Sieve", "Sieve_History.png"),
             ("Interface Age", "InterfaceAge_History.png"),
+            ("C compilers", "C_Compilers_Shootout.png"),
         }),
     };
 
@@ -91,7 +93,10 @@ public sealed class BoardView : UserControl
 
     private readonly BoardDrive drive;
     private readonly EmulatorSession session;
-    private readonly TerminalView terminal = new() { TerminalFontSize = 14, Margin = new Thickness(6) };
+    private readonly TerminalView terminal = new() { Margin = new Thickness(6), ShowStatus = false };
+
+    /// <summary>The console's mode, VT100 or Reggie (and ^C BREAK), in the chip under it.</summary>
+    private readonly TextBlock modeText = Text("VT100", 12, Muted);
     private readonly SheetView sheetView = new();
     private readonly TextBlock zoomText = new() { Width = 46, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#55524C") };
     private readonly Dictionary<string, Bitmap> bitmaps = new();
@@ -124,8 +129,15 @@ public sealed class BoardView : UserControl
         session.Reset();
         session.Run();
 
-        terminal.Send += bytes => session.Send(bytes);
-        terminal.Model.Reply += text => session.Send(text);
+        terminal.Model = emulatedConsole;
+        terminal.Send += OnConsoleKeys;
+        terminal.BreakRequested += () =>
+        {
+            if (!showingReal) session.SendBreak();
+            else if (realInstall is not { Running: true }) realLink?.SendBreak();
+        };
+        emulatedConsole.Reply += text => session.Send(text);
+        realConsole.Reply += text => WriteReal(System.Text.Encoding.ASCII.GetBytes(text));
         terminal.CopyRequested += async () =>
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(terminal.SelectedText);
@@ -134,11 +146,11 @@ public sealed class BoardView : UserControl
         terminal.PasteRequested += async () =>
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && await clipboard.GetTextAsync() is { Length: > 0 } text)
-                session.Send(TerminalModel.PasteBytes(text));
+                session.Send(TerminalModel.PasteBytes(text, terminal.Model.Extended));
         };
 
         (pauseChip, runChip) = (Chip("Pause", TogglePause), Chip("Reset", OnReset));
-        (clockChip, flatChip) = (Chip("14 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
+        (clockChip, flatChip) = (Chip("14.7456 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
         confirm = ConfirmPanel();
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("230,*,Auto") };
@@ -425,12 +437,19 @@ public sealed class BoardView : UserControl
         ToolTip.SetTip(refresh, "Puts this release's /bin and /usr on the drive. Your own files stay.");
         var pave = Chip("Pave over", () => ShowConfirm(true));
         ToolTip.SetTip(pave, "Wipes the drive back to a fresh one: your own files are lost.");
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Joined(pauseChip, runChip), Joined(clockChip, flatChip) } };
-        var driveRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0),
-            Children = { Text("Drive: kept in this browser", 14, Muted), refresh, pave },
-        };
+        emulatorControls.Children.Add(Joined(pauseChip, runChip));
+        emulatorControls.Children.Add(Joined(clockChip, flatChip));
+        consoleChoice.Children.Add(Joined(emulatedChip, realChip));
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { consoleChoice, connectSlot } };
+        var controls = new DockPanel { LastChildFill = false };
+        DockPanel.SetDock(emulatorControls, Dock.Left);
+        DockPanel.SetDock(right, Dock.Right);
+        controls.Children.Add(emulatorControls);
+        controls.Children.Add(right);
+        driveRow.Children.Add(Text("Drive: kept in this browser", 14, Muted));
+        driveRow.Children.Add(refresh);
+        driveRow.Children.Add(pave);
+        realButtons.Children.Add(Text("Your board's card:", 14, RealBoard));
         var noticeRefresh = Chip("Refresh", OnRefresh, 13);
         newerRelease = new Border
         {
@@ -443,23 +462,20 @@ public sealed class BoardView : UserControl
                 Children = { Text("A newer release is out: Refresh updates /bin and /usr (your files are kept).", 13.5, Gold), noticeRefresh },
             },
         };
-        var screen = new Border
-        {
-            Background = Brush("#0C0C0C"), BorderBrush = Chosen, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4),
-            Margin = new Thickness(0, 10, 0, 0), Child = terminal, HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        screen.Child = terminal;
         var termBar = new DockPanel { Margin = new Thickness(0, 5, 0, 0), LastChildFill = false };
         var vt = new Border
         {
             Background = Panel, BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 1),
-            Child = Text("VT100", 12, Muted),
+            Child = modeText,
         };
         DockPanel.SetDock(vt, Dock.Right);
         DockPanel.SetDock(status, Dock.Left);
         termBar.Children.Add(status);
         termBar.Children.Add(vt);
 
-        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, newerRelease, screen, termBar, MonitorPanel(), RealBoardPanel() } };
+        // Each view's rows share a cell with the other's, so switching never moves the console.
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, Shared(driveRow, realButtons), newerRelease, screen, termBar, Shared(monitorPanel, RealBoardPanel()) } };
         return new Border
         {
             Background = MachineBack,
@@ -468,52 +484,163 @@ public sealed class BoardView : UserControl
         };
     }
 
+    // ---- The console: the emulated board's, or your own board's once it is connected ----
+
+    private readonly TerminalModel emulatedConsole = new(), realConsole = new();
+    /// <summary>The console's switch, Emulated board | Your board, at the top beside Disconnect while connected.</summary>
+    private readonly StackPanel consoleChoice = new() { Orientation = Orientation.Horizontal, IsVisible = false };
+
+    /// <summary>Pause, Reset, 14.7456 MHz, Flat out: the emulated board's, hidden while the console shows yours.</summary>
+    private readonly StackPanel emulatorControls = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
+    private Border? emulatedChipField, realChipField;
+    private Border emulatedChip => emulatedChipField ??= Chip("Emulated board", () => ShowConsole(real: false), 13);
+    private Border realChip => realChipField ??= Chip("Your board", () => ShowConsole(real: true), 13);
+    private bool showingReal;
+
+    /// <summary>The console's frame: blue for the emulated board, pale orange for your own.</summary>
+    private readonly Border screen = new()
+    {
+        Background = Brush("#0C0C0C"), BorderBrush = Chosen, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4),
+        Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+    };
+
+    /// <summary>Your own board's colour: the console's frame and the chosen "Your board" while it shows.</summary>
+    private static readonly IBrush RealBoard = Brush("#F2A65A");
+
+    /// <summary>Shows a board's console: keys go to the board shown, and the other keeps running.</summary>
+    private void ShowConsole(bool real)
+    {
+        showingReal = real && realLink != null;
+        terminal.Model = showingReal ? realConsole : emulatedConsole;
+        terminal.ClearSelection();
+        terminal.InvalidateVisual();
+        consoleChoice.IsVisible = realLink != null;
+        SetChosen(emulatedChip, !showingReal);
+        SetChosen(realChip, showingReal);
+        if (showingReal)
+        {
+            realChip.Background = RealBoard;
+            realChip.BorderBrush = RealBoard;
+            ((TextBlock)realChip.Child!).Foreground = Brushes.Black;
+        }
+        screen.BorderBrush = showingReal ? RealBoard : Chosen;
+        ShowPanels();
+        terminal.Focus();
+    }
+
+    /// <summary>Keys from the console: to the board it shows (none to your board while an install types for it).</summary>
+    private void OnConsoleKeys(byte[] bytes)
+    {
+        if (!showingReal) session.Send(bytes);
+        else if (realInstall is not { Running: true }) WriteReal(bytes);
+    }
+
     // ---- The real board: Install /bin and Install /usr over Web Serial ----
 
     private ISerialLink? realLink;
     private ReceiveInstall? realInstall;
     private string realWhat = "";
     private readonly TextBlock realStatus = new() { FontSize = 13.5, Foreground = ContentsText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly StackPanel realButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly StackPanel realButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0), Opacity = 0, IsHitTestVisible = false };
+    private readonly StackPanel driveRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0) };
 
     /// <summary>
     /// Your own board on its USB serial port (Web Serial, Chrome and Edge): Install /bin and
     /// Install /usr from this release, as the IDE's Real Board Console does (ReleaseInstall).
     /// </summary>
+    private readonly Border connectSlot = new();
+    private Border realPanel = new();
+    private Control? monitorField;
+    private Control monitorPanel => monitorField ??= MonitorPanel();
+
+    /// <summary>
+    /// Your own board, once connected (Connect is at the top right): Install /bin and Install
+    /// /usr from this release, in place of the emulator's monitor, so it all fits without
+    /// scrolling.
+    /// </summary>
     private Control RealBoardPanel()
     {
-        var title = Text("YOUR OWN BOARD", 11.5, Muted, FontWeight.SemiBold);
+        var title = Text("YOUR BOARD (USB SERIAL)", 11.5, RealBoard, FontWeight.SemiBold);
         var help = new TextBlock
         {
-            Text = "Fill a real board's card from this release over its USB serial port: Connect, then Install /bin, then Install /usr (your files on it stay). The board at its prompt, the card formatted.",
+            Text = "Fill its card from this release with the buttons above the console: Install /bin, then Install /usr (your files on it stay). The board at its prompt, the card formatted.",
             FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left,
         };
-        ShowRealButtons();
-        if (!WebSerialLink.Available) realStatus.Text = "This browser cannot reach a serial port: use Chrome or Edge on a computer (Web Serial).";
-        return new Border
+        realPanel = new Border
         {
-            Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
-            BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
-            Child = new StackPanel { Children = { title, help, realButtons, realStatus } },
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14, 8), Background = Brush("#262A31"),
+            BorderBrush = RealBoard, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
+            Child = new StackPanel { Children = { title, help, realStatus } },
+            Opacity = 0, IsHitTestVisible = false,
         };
+        ShowRealButtons();
+        return realPanel;
     }
 
     private void ShowRealButtons()
     {
-        realButtons.Children.Clear();
-        if (!WebSerialLink.Available) return;
-        if (realLink == null)
+        while (realButtons.Children.Count > 1) realButtons.Children.RemoveAt(1);   // the label stays
+        bool connected = realLink != null;
+        ShowPanels();
+        if (!WebSerialLink.Available)
         {
-            realButtons.Children.Add(Chip("Connect", () => _ = ConnectReal()));
+            var note = Text("Connect a board: Chrome or Edge", 13, Muted);
+            ToolTip.SetTip(note, "This browser cannot reach a serial port (Web Serial): use Chrome or Edge on a computer.");
+            connectSlot.Child = note;
             return;
         }
-        bool busy = realInstall is { Running: true };
-        if (!busy)
+        if (!connected)
+        {
+            var connect = Chip("Connect", () => _ = ConnectReal());
+            ToolTip.SetTip(connect, "Your own board on its USB serial port: the console becomes its.");
+            connectSlot.Child = connect;
+            return;
+        }
+        var disconnect = Chip("Disconnect", DisconnectReal);
+        disconnect.Background = RealBoard;
+        disconnect.BorderBrush = RealBoard;
+        connectSlot.Child = disconnect;
+        if (realInstall is not { Running: true })
         {
             realButtons.Children.Add(Chip("Install /bin", () => StartReal("/bin")));
             realButtons.Children.Add(Chip("Install /usr", () => StartReal("/usr")));
         }
-        realButtons.Children.Add(Chip("Disconnect", DisconnectReal));
+        else realButtons.Children.Add(Text("installing…", 14, Muted));
+    }
+
+    /// <summary>
+    /// What sits round the console follows the machine it shows: the emulated board's drive row
+    /// (Refresh, Pave over, the newer-release notice), status line and monitor, or your board's Install row
+    /// and transfer panel.
+    /// </summary>
+    private void ShowPanels()
+    {
+        Show(driveRow, !showingReal);
+        Show(emulatorControls, !showingReal);
+        newerRelease.IsVisible = drive.Stamp.NewerRelease;
+        Show(newerRelease, !showingReal);
+        Show(monitorPanel, !showingReal);
+        Show(status, !showingReal);                                      // the emulated drive's news
+        Show(realButtons, showingReal);
+        Show(realPanel, showingReal);
+    }
+
+    /// <summary>
+    /// Shows or hides a part of one view without taking it out of the layout: it keeps its place,
+    /// so the two views are the same size and the console stays put when you switch.
+    /// </summary>
+    private static void Show(Control part, bool shown)
+    {
+        part.Opacity = shown ? 1 : 0;
+        part.IsHitTestVisible = shown;
+    }
+
+    /// <summary>Two parts in one cell, the emulated board's and yours: the cell is the taller one's height.</summary>
+    private static Grid Shared(Control emulated, Control real)
+    {
+        emulated.VerticalAlignment = VerticalAlignment.Top;
+        real.VerticalAlignment = VerticalAlignment.Top;
+        return new Grid { Children = { emulated, real } };
     }
 
     private async Task ConnectReal()
@@ -522,15 +649,18 @@ public sealed class BoardView : UserControl
         {
             realLink = await WebSerialLink.OpenAsync(HopperSbcV2.BaudRate);
             realLink.Received += OnRealReceived;
+            realConsole.Clear();
+            ShowConsole(real: true);
+            WriteReal("\r"u8.ToArray());                                   // a fresh prompt to show
             realStatus.Text = "Connected. Install /bin first (Install /usr needs its mkdir and receive).";
         }
         catch (OperationCanceledException)
         {
-            realStatus.Text = "No port chosen.";
+            status.Text = "No port chosen.";
         }
         catch (IOException ex)
         {
-            realStatus.Text = $"The port did not open: {ex.Message}";
+            status.Text = $"The port did not open: {ex.Message}";
         }
         ShowRealButtons();
     }
@@ -540,7 +670,8 @@ public sealed class BoardView : UserControl
         realLink?.Dispose();
         realLink = null;
         realInstall = null;
-        realStatus.Text = "Disconnected.";
+        status.Text = "Disconnected: the console is the emulated board's again.";
+        ShowConsole(real: false);
         ShowRealButtons();
     }
 
@@ -562,6 +693,7 @@ public sealed class BoardView : UserControl
 
     private void OnRealReceived(byte[] bytes)
     {
+        realConsole.Feed(bytes);
         if (realInstall is not { Running: true } install) return;
         foreach (byte b in bytes)
         {
@@ -587,10 +719,11 @@ public sealed class BoardView : UserControl
         }
         catch (IOException ex)
         {
-            realStatus.Text = $"The port failed: {ex.Message}";
+            status.Text = $"The port failed: {ex.Message}. The console is the emulated board's again.";
             realLink.Dispose();
             realLink = null;
             realInstall = null;
+            ShowConsole(real: false);
             ShowRealButtons();
         }
     }
@@ -599,12 +732,12 @@ public sealed class BoardView : UserControl
     private Control MonitorPanel()
     {
         var speedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26, Children = { rate, times, core } };
-        var counts = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,40,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 12, 0, 0) };
+        var counts = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,40,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 6, 0, 0) };
         void Cell(Control c, int row, int col)
         {
             Grid.SetRow(c, row);
             Grid.SetColumn(c, col);
-            c.Margin = new Thickness(0, 1, 14, 1);
+            c.Margin = new Thickness(0, 0, 14, 0);
             counts.Children.Add(c);
         }
         Cell(Text("Clocks", 14, Muted), 0, 0); Cell(clocks, 0, 1);
@@ -612,7 +745,7 @@ public sealed class BoardView : UserControl
         Cell(Text("Card writes", 14, Muted), 0, 3); Cell(cardWrites, 0, 3 + 1);
         Cell(Text("Drive free", 14, Muted), 1, 3); Cell(driveFree, 1, 4);
 
-        var flagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 14, 0, 0) };
+        var flagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (char f in "NV-BDIZC")
         {
             if (f == '-') continue;
@@ -624,18 +757,21 @@ public sealed class BoardView : UserControl
             flags[f] = chip;
             flagRow.Children.Add(chip);
         }
-        var regRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, Margin = new Thickness(0, 10, 0, 0) };
+        var regRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Center };
         foreach (string name in new[] { "A", "X", "Y", "SP", "PC" })
         {
             var value = Mono("");
             registers[name] = value;
             regRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Text(name, 14, Muted), value } });
         }
+        // The flags and the registers share a line (wrapping only in a narrow window), so the
+        // monitor stays short and the page keeps a good shape.
+        var cpuRow = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), Children = { flagRow, regRow } };
         return new Border
         {
-            Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14, 8), Background = Brush("#262A31"),
             BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
-            Child = new StackPanel { Children = { speedRow, counts, flagRow, regRow } },
+            Child = new StackPanel { Children = { speedRow, counts, cpuRow } },
         };
     }
 
@@ -703,8 +839,9 @@ public sealed class BoardView : UserControl
         session.Advance(EmulatorBudget);
         busyMs += (DateTime.UtcNow - started).TotalMilliseconds;
         var bytes = session.TakeOutput();
-        if (bytes.Count > 0) terminal.Model.Feed(bytes);
+        if (bytes.Count > 0) emulatedConsole.Feed(bytes);
         terminal.Refresh();
+        if (modeText.Text != terminal.ModeText) modeText.Text = terminal.ModeText;
         var now = DateTime.UtcNow;
         if (now - lastMonitor >= TimeSpan.FromMilliseconds(100)) UpdateMonitor(now);
         if (now - lastSaveCheck < TimeSpan.FromSeconds(1)) return;
@@ -755,7 +892,7 @@ public sealed class BoardView : UserControl
         shownMhz = shownMhz == 0 ? mhz : 0.8 * shownMhz + 0.2 * mhz;
         double board = session.ClockHz / 1e6;
         SetBold(rate, $"{shownMhz:0.00}", " MHz");
-        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0} MHz board");
+        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0.####} MHz board");
         SetBold(core, "core ", $"{monitorBusy * 100:0}%", " of the time");
     }
 
@@ -827,11 +964,11 @@ public sealed class BoardView : UserControl
         session.Pause();
         session.LoadCardImage(card);
         session.PowerCycle();
-        terminal.Model.Clear();
+        emulatedConsole.Clear();
         session.Run();
         savedWrites = -1;                                                // keep it at the next check
         _ = drive.FilledAsync();                                         // /bin and /usr are this release's now
-        newerRelease.IsVisible = drive.Stamp.NewerRelease;
+        ShowPanels();
         UpdateChips();
         terminal.Focus();
     }

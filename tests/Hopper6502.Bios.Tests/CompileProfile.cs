@@ -216,13 +216,13 @@ public sealed class CompileProfile
         finally { board.Transmitted -= OnByte; }
     }
 
-    private static string Cyc(long c) => $"{c,12:N0} ({c / 14_000.0,7:F1} ms)";
+    private static string Cyc(long c) => $"{c,12:N0} ({c / (HopperSbcV2.FastClockHz / 1000.0),7:F1} ms)";
 
     /// <summary>The profile as text: the split by part, then each program's methods, BIOS routines and hottest lines.</summary>
     public string Report(string title, int top = 40)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"## {title}: {Total:N0} cycles, {Total / 14_000_000.0:F3} s");
+        sb.AppendLine($"## {title}: {Total:N0} cycles, {Total / (double)HopperSbcV2.FastClockHz:F3} s");
         sb.AppendLine();
         sb.AppendLine("| Part | Own code | BIOS | Total | Share |");
         sb.AppendLine("|---|---:|---:|---:|---:|");

@@ -116,7 +116,11 @@ unit CompactFlash
     waitFor()
     {
         STA waitBits
-        LDA #40                         // 40 x 65536 polls: about 2 s at 14 MHz
+#if defined(CPU_10MHZ)
+        LDA #29                         // 29 x 65536 polls: about 2 s at 10 MHz
+#else
+        LDA #42                         // 42 x 65536 polls: about 2 s at 14.7456 MHz
+#endif
         STA ZP.TEMP
         LDX #0
         LDY #0

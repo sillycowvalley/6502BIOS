@@ -13,12 +13,16 @@ unit Time
     const uint period = 4000 - 2;
     #else
       #if defined(CPU_14MHZ)
-    const uint period = 14000 - 2;      // the v2 board at 14 MHz
+    const uint period = 14746 - 2;      // the v2 board's 14.7456 MHz can: 14745.6 cycles a ms, 27 ppm fast
       #else
         #if defined(CPU_6MHZ)
     const uint period = 6000 - 2;       // the v3 board at 6 MHz
         #else
+          #if defined(CPU_10MHZ)
+    const uint period = 10000 - 2;      // v2 with slower GALs or SRAMs (HopperSBCv2.md)
+          #else
     const uint period = 8000 - 2;       // CPU_8MHZ (v2 at bring-up)
+          #endif
         #endif
       #endif
     #endif

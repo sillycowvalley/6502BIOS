@@ -1,6 +1,6 @@
 .TH TURBO 1
 .SH NAME
-turbo \- edit, compile and run C and Pascal programs
+turbo \- edit, compile and run C, Pascal and Hopper programs
 .SH SYNOPSIS
 .B turbo
 .RI [ file ]
@@ -9,11 +9,14 @@ turbo \- edit, compile and run C and Pascal programs
 is a programming environment in the shape of Turbo Pascal 3's, after Ken's
 .BR turbo :
 a menu from which single keys edit a program with
-.BR edit (1),
+.BR edit (1)
+(a Hopper program with
+.BR he (1)),
 compile it with
-.BR cc (1)
-or
+.BR cc (1),
 .BR pas (1)
+or
+.BR hc (1)
 and run it.
 .PP
 It keeps two names.
@@ -34,7 +37,11 @@ is compiled by
 one whose name ends in
 .B .pas
 by
-.BR pas .
+.BR pas ,
+one whose name ends in
+.B .hs
+by
+.BR hc .
 A relative name is relative to the active directory, the shell's current folder.
 .PP
 A
@@ -45,7 +52,9 @@ Without one,
 takes up the work file and the main file it had when it last ended.
 It first shows its sign-on, which names Hopper 6502 Pascal for a
 .B .pas
-work file and Hopper 6502 C otherwise, and any key then brings up the menu:
+work file, Hopper 6502 Hopper for a
+.B .hs
+and Hopper 6502 C otherwise, and any key then brings up the menu:
 .PP
 .nf
      Active directory: /c
@@ -98,14 +107,20 @@ asks for the main file; an empty answer clears it.
 .B E
 runs
 .B edit
-on the work file.
+on the work file
+.RB ( he (1)
+when its name ends
+.B .asm
+or
+.BR .hs ).
 Ctrl+K D there saves the file and comes back to the menu, Ctrl+K Q comes back without saving.
 .TP
 .B C
 compiles the program into a program beside the source, named for it without its
-.B .c
+.BR .c ,
+.B .pas
 or
-.BR .pas :
+.BR .hs :
 /c/hello.c becomes /c/hello, which the shell runs as
 .B hello
 from /c.
@@ -120,7 +135,15 @@ or
 .B pas
 .IR source ,
 which runs
-.BR asm ;
+.BR asm ,
+or
+.B hc
+.IR source ,
+which runs
+.BR hc2 ,
+.B hc3
+and
+.BR hasm ;
 their lines show under the menu while they work.
 The report then stands under the menu, and the next key is a command:
 .sp
@@ -131,6 +154,9 @@ The report then stands under the menu, and the next key is a command:
 .fi
 .sp
 the program's length and the addresses it takes, in hex.
+A Hopper program is data for
+.BR hvm (1),
+so its report gives the length alone.
 .TP
 .B R
 runs the program, compiling it first when the source or the program may have changed: before
@@ -141,7 +167,9 @@ the first compile, after
 or
 .BR M ,
 and when the program is not there.
-The screen clears and the program runs in the active directory with no arguments.
+The screen clears and the program runs in the active directory with no arguments
+(a Hopper program through
+.BR hvm ).
 When it ends,
 .B "\-\- press a key \-\-"
 waits for a key before the menu comes back.
@@ -181,6 +209,17 @@ and when Escape is typed runs
 on the file with the cursor on that line.
 When the file is not the work file it becomes the work file (when no work file is set, it stays unset and
 E edits the main file).
+An error from
+.B hc
+names its file with its path, which may be a unit the program uses:
+.PP
+.nf
+     /usr/src/hopper/bad.hs(6): not known here Press <ESC>
+.fi
+.PP
+Escape opens
+.B he
+on that file and line; the work file and the main file stay as they are.
 Back at the menu the error stands in red under it until a command paints over it.
 An error from
 .B asm
@@ -237,9 +276,12 @@ makes /.turbo.err, empty.
 While it is there,
 .BR cc ,
 .BR cc2 ,
-.B pas
+.BR pas ,
+.BR asm ,
+.BR hc ,
+.B hc2
 and
-.B asm
+.B hc3
 also write their error line to it, and
 .B turbo
 reads it and removes it when the compile is over.
@@ -254,6 +296,15 @@ the C compiler
 /bin/pas
 the Pascal compiler
 .TP
+/bin/hc
+the Hopper compiler
+.TP
+/bin/he
+the Hopper editor
+.TP
+/bin/hvm
+Hopper's VM, which runs a Hopper program
+.TP
 /.turbo
 the work file, the main file, whether the program is built, and the error to show
 .TP
@@ -264,8 +315,11 @@ the compiler's error line
 the program, beside its source
 .SH "SEE ALSO"
 .BR edit (1),
+.BR he (1),
 .BR cc (1),
 .BR pas (1),
+.BR hc (1),
+.BR hvm (1),
 .BR sh (1)
 .SH DIAGNOSTICS
 Under the menu, besides those above:
@@ -278,7 +332,7 @@ or
 .B R
 with neither a work file nor a main file.
 .TP
-.B Not a .c or .pas file.
+.B Not a .c, .pas or .hs file.
 .B C
 or
 .B R

@@ -6,8 +6,9 @@ program Mku
     // the IDE makes, and lists the unit in /usr/lib/images. asm uses it in place of the unit's
     // source while the source and the symbols its conditions look at are unchanged. A unit
     // that cannot have one is left alone, and mku says why.
-    // mku: the same for every unit of at least 10,000 bytes in /usr/include's system, interface
-    // and c folders whose image is missing or does not match its source; then the list.
+    // mku: the same for every unit of at least 10,000 bytes in /usr/include's system and
+    // interface folders, and of at least 5,000 in its c folder, whose image is missing or does not
+    // match its source; then the list.
     // mku is asm (asm.asm) with MKU defined: the same units, and Writer, which writes the image.
 
     #define CPU_65C02S
@@ -27,6 +28,7 @@ program Mku
     uses "Source"
     uses "Decls"
     uses "Expr"
+    uses "Opt"
     uses "Gen"
     uses "Driver"
     uses "Writer"

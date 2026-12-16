@@ -82,13 +82,14 @@ public class MkuTests
     }
 
     [Theory]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 18_821_774)]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 18_541_753)]
-    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_301_258)]
-    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 15_841_512)]
-    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 9_980_993)]
-    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 6_420_664)]
-    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 8_900_923)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 20_961_993)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 20_661_903)]
+    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_941_265)]
+    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_401_605)]
+    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_080_962)]
+    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 6_140_597)]
+    [InlineData("Applets/C/Runtime/CMath32.asm", "usr/include/c/cmath32", false, 5_260_498)]
+    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_400_854)]
     public void MakesTheIdesImage(string repoPath, string boardPath, bool images, long recorded)
     {
         byte[] expected = IdeImage(repoPath);
@@ -232,7 +233,7 @@ public class MkuTests
     public void AsmBuildsTheSameWithImagesMkuMade(string sample)
     {
         // the C runtime's and System's images made on the board by mku, listed as Install /usr
-        // lists them: the program is the IDE's plain build, as with the IDE's images
+        // lists them: the program is the IDE's build as the board makes it, as with the IDE's images
         string name = Path.GetFileNameWithoutExtension(sample);
         var units = new[] { "usr/include/system/float", "usr/include/system/long", "usr/include/system/screen", "usr/include/interface/zeropage", "usr/include/c/cmath", "usr/include/c/coled" };
         var made = Card(false);
@@ -251,7 +252,7 @@ public class MkuTests
         long start = m.Cycles;
         Assert.Contains(name + ": ", CcTests.Compile(m, name));
         log.WriteLine($"cc and asm {name}.c, with mku's images: {m.Cycles - start:N0} cycles");
-        Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
+        Assert.Equal(Hex(AsmImageTests.BoardOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
     }
 
     // ---- mku with no unit: every large unit in /usr/include, its image in /usr/lib, and /usr/lib/images ----
@@ -276,11 +277,11 @@ public class MkuTests
         var m = Card(false);
         var (text, cycles) = Run(m, "mku");
         Assert.Equal(Images(Card(true)), Images(m));
-        Assert.True(cycles <= 69_766_689L * 11 / 10, $"{cycles:N0} cycles");
+        Assert.True(cycles <= 78_007_298L * 11 / 10, $"{cycles:N0} cycles");
         // then every image is up to date: nothing is built again
         var (again, checkedCycles) = Run(m, "mku");
-        Assert.Equal(6, again.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
-        Assert.True(checkedCycles <= 12_781_341L * 11 / 10, $"{checkedCycles:N0} cycles");
+        Assert.Equal(7, again.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
+        Assert.True(checkedCycles <= 13_701_557L * 11 / 10, $"{checkedCycles:N0} cycles");
         Assert.Equal(Images(Card(true)), Images(m));
     }
 
@@ -302,7 +303,7 @@ public class MkuTests
         m.Boot();
         var (text, _) = Run(m, "mku");
         Assert.Contains("/usr/lib/system/long.u: ", text);
-        Assert.Equal(5, text.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
+        Assert.Equal(6, text.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
         Assert.Equal(Images(installed), Images(m));
     }
 
@@ -320,7 +321,7 @@ public class MkuTests
     // ---- format 2: what an image depends on ----
 
     private const string UsesLong = "program P\n{\n#define CPU_65C02S\nuses \"/usr/include/system/definitions\"\nuses \"/usr/include/system/long\"\nHopper()\n{\nLong.Add();\nLong.Mul();\n}\n}\n";
-    private const string UsesCMath = "program P\n{\n#define CPU_65C02S\nuses \"/usr/include/c/czp\"\nuses \"/usr/include/c/cmath\"\nHopper()\n{\nCMath.Mul16();\nCMath.Div32();\n}\n}\n";
+    private const string UsesCMath = "program P\n{\n#define CPU_65C02S\nuses \"/usr/include/c/czp\"\nuses \"/usr/include/c/cmath\"\nHopper()\n{\nCMath.Mul16();\nCMath.Div16();\n}\n}\n";
 
     [Theory]
     [InlineData("/usr/include/interface/zeropage.asm", "const byte NEXT0                = 0x16;", "const byte NEXT0                = 0x66;", UsesLong, "long")]
@@ -328,7 +329,7 @@ public class MkuTests
     public void AnImageWhoseUnitsChangedIsNotTrusted(string changed, string from, string to, string program, string unit)
     {
         // a unit the image took values from changed on the card after Install /usr: asm reads the
-        // unit's source (the program is the IDE's plain build of the sources as they are now), and
+        // unit's source (the program is the IDE's build, as the board makes it, of the sources as they are now), and
         // mku makes the image again
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
@@ -343,7 +344,7 @@ public class MkuTests
         m.Disk.Write("t/p.asm", Encoding.ASCII.GetBytes(program), false);
         m.Boot();
         Assert.Contains("p: ", Run(m, "asm /t/p.asm").Text);
-        Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
+        Assert.Equal(Hex(AsmImageTests.BoardOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
         var (text, _) = Run(m, "mku");
         Assert.Contains($"/{unit}.u: ", text);
         Assert.DoesNotContain($"/{unit}.u: up to date", text);
@@ -368,7 +369,7 @@ public class MkuTests
         m.Disk.Write("t/p.asm", Encoding.ASCII.GetBytes(UsesLong), false);
         m.Boot();
         Assert.Contains("p: ", Run(m, "asm /t/p.asm").Text);
-        Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
+        Assert.Equal(Hex(AsmImageTests.BoardOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
         var (text, _) = Run(m, "mku");
         Assert.Contains("/usr/lib/system/long.u: 2", text);
         Assert.Equal(Hex(IdeImage("Applets/System/Long.asm")), Hex(m.Disk.Read("usr/lib/system/long.u")));

@@ -41,7 +41,7 @@ public class TurboOnTheReleaseCardTests
     {
         using var board = Boot();
         Type(board, $"cd {folder}\r", "$ ");
-        Type(board, $"turbo {source}\r", "Console 80x25");
+        Type(board, $"turbo {source}\r", "Console 80x30");
         Type(board, " ", "Free: ");
         Type(board, "C", "Code:  ");
         string screen = board.Terminal.ScreenText();

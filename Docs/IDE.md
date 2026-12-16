@@ -2,7 +2,7 @@
 
 A Windows program for writing, building and debugging Hopper Assembly for the
 [Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
-its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14 MHz) and
+its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14.7456 MHz) and
 the 3.3 V **Hopper 6502 SBC v3**. Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
@@ -37,19 +37,24 @@ The IDE reopens the files that were open when it last closed.
 
 ## The window
 
+The Console takes the right of the window, its full height. On the left, Source sits over two tabs:
+**Messages**, and **Machine** (Registers, Call Stack and Memory side by side). When the debugger
+stops (a breakpoint, a step, Break All) Machine comes forward; a build, or an error or warning,
+brings Messages forward. Click either tab at any time.
+
 | Part | What it shows |
 |------|---------------|
 | **Source** | One tab per open file. Click left of a line number (or press F9) for a breakpoint. |
-| **Console** | The board's serial port, 80 x 25, as a VT100 terminal. Click in it and type. |
-| **Messages** | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
-| **Registers** | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
-| **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
-| **Memory** | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
+| **Console** | The board's serial port, 80 x 30, as a VT100 terminal and the Reggie terminal ([the console](#the-console)). Click in it and type. |
+| **Messages** (tab) | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
+| **Registers** (Machine tab) | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
+| **Call Stack** (Machine tab) | The method the program is in and the methods that called it. Double-click a line to go there. |
+| **Memory** (Machine tab) | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
 
-The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14 MHz`; at 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
+The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14.7456 MHz`; at 10 and 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
 board too (`(SBC v2)` or `(SBC v3)`).
-Drag the bar above Messages to give the bottom panes more or less room.
+Drag the bar between Source and the tabs below it to give either more room.
 
 ## Files (File menu)
 
@@ -110,6 +115,12 @@ HEX, what the BIOS `HEX` command takes), `Name.bin` (the bytes of the image) and
 listing) beside the program after each good build. Save .hex is on until you untick it; the other
 two are off.
 
+A **Hopper program** (a `.hs` file whose first word is `program`, [Hopper.md](Hopper.md)) is
+built by the IDE's Hopper compiler instead: F7 compiles it, with the units its `uses` name found
+under the Hopper root (the nearest folder above it that holds `Source/System/System.hs`, else the
+repository's `Applets/Hopper`), and Messages says how large it is and whether it uses `float`.
+Errors are listed and the first opened, as for assembly; nothing is written beside it.
+
 **View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
 its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
 refreshes it. Double-click a line of code to go to its source line; the × on the tab, Ctrl+F4 or a
@@ -138,6 +149,12 @@ middle-click closes it.
   them (`NRLBenchmark` becomes `nrlbenchmark`); Messages says so when a longer name is shortened.
   On v3 it is upper case and at most 9, as `NAME.COM` (13 characters), with `HEX NAME`.
 
+A **Hopper program** runs the same way whatever the Run Mode, on the v2 board: the IDE writes
+`hvm` and `hvmf` (built from `Applets/Hopper/VM`) into `/bin` on the emulated card and the program
+at its root, boots the BIOS and types `hvm name` (and the program's arguments) at the prompt; a
+program that uses `float` goes on to `hvmf` by itself. After it ends it stays on the card, and
+typing its name runs it again.
+
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
 each program: `hello` makes the IDE type `vm hello`, `hello.c` makes it type `cc hello.c`.
 
@@ -158,12 +175,12 @@ Every applet, sample and tool is tested on the v2 BIOS.
 
 | | Hopper 6502 SBC v2 |
 |---|---|
-| Clock | 14 MHz, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14 MHz always has it) |
+| Clock | 14.7456 MHz (the board's can), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14.7456 and 10 MHz always have it) |
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
-| Wait states | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
-| Assembler symbols | `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Assembler symbols | `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 
 Builds use the chosen board's symbols, so one source can serve both boards with `#ifdef HOPPER_V3`.
@@ -221,8 +238,8 @@ path, `bin/ls`; `HF3` in the v3 flash).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `xd`, `time`, `man`) and the
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hasm`, `hvm`, `hc` (and `hc2` and `hc3`, which `hc` runs), `edit`, `he`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -247,18 +264,21 @@ the board, to compile, assemble or read there:
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
+| `/usr/src/hasm` | every `.hsa` file in `Applets\Hopper\VM\Samples` (Hopper bytecode, for `hasm`) |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
+| `/usr/src/hopper` | the Hopper samples (`Applets\Hopper\Samples\*.hs`) and benchmarks (`Benchmarks\*.hs`) ([Hopper.md](Hopper.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
+| `/usr/include/hopper` | the board's Hopper root: the library (`Applets\Hopper\Source\System\*.hs`) in `source/system`, so `uses "/Source/System/IO"` finds it ([Hopper.md](Hopper.md)) |
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
-Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
-COled) gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
+Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage), and
+each C runtime unit of at least 5,000 bytes (CMath, CMath32, COled), gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
 gets `/usr/lib/system/float.u`), built here with the IDE's assembler: sources in `/usr/include`,
 compiled libraries in `/usr/lib`, as on Unix. `/usr/lib/images` lists the units that have images. On the board, `mku` makes the same images
 (and `mku` with no unit makes every missing or stale one and the list again), so a unit changed
@@ -280,7 +300,7 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 20.4 s of the board's time for some 387 KB (sent as hex,
+with the next Install /usr. It takes about 25 s of the board's time for some 462 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
@@ -308,7 +328,7 @@ and Install /usr send (`PackedTransfer` in `src/Hopper6502.Ui/Core`):
   and stops. The line is idle while each file is saved, which costs about 8% of the time (on the
   real board add the USB round trip, a few ms, per file).
 
-Where the time goes, in the board's cycles at 14 MHz (the tests' `InstallBinAndUsrPutEveryFileOnTheCard`
+Where the time goes, in the board's cycles at 14.7456 MHz (the tests' `InstallBinAndUsrPutEveryFileOnTheCard`
 prints them): the line at 115200 baud carries about 11,500 bytes a second, and that is most of it
 (75% to 80%); the pauses while the board writes each file to the card are 20% to 25%; typing
 commands and waiting for prompts is about 1%. Hex doubled every byte, so packing and sending bytes as they are gives 2.4 times
@@ -318,12 +338,12 @@ commands and waiting for prompts is about 1%. Hex doubled every byte, so packing
 it too holds the file in RAM and saves it only once the `.` arrives. Copy File to Board and Send
 File to SBC use it.
 
-Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in the three languages,
+Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in four languages,
 doing the same work: `blink.c`, `sieve.c`, `mandel.c` and `crunch.c` in `/usr/src/c` (`cc sieve`),
 `blink.asm`, `sieve.asm`, `fibo.asm`, `mandelbrot.asm` and `crunch.asm` in `/usr/src/asm`
 (`asm sieve.asm sieve`), `blink.vma`, `sieve.vma`, `fibo.vma`, `mandel.vma` and `crunch.vma` in
-`/usr/src/vasm` (`vasm sieve`); then type the name
-in that folder. Their times are in `Benchmarks\README.md`.
+`/usr/src/vasm` (`vasm sieve`), and the same five as `.hsa` in `/usr/src/hasm` (`hasm sieve`); then
+type the name in that folder (`hvm sieve` for Hopper's). Their times are in `Benchmarks\README.md`.
 
 ### Using the applets
 
@@ -366,7 +386,7 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.4`):
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.7`):
    compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
@@ -411,6 +431,20 @@ open: close Tera Term first.
 - Where the program stopped is shown by a yellow arrow and a yellow line; its file is opened if it
   is not open (a BIOS file, say).
 
+A **Hopper program** is debugged in its own source, with the same keys. F5 runs it on `hvm` and
+stops at a breakpoint on a `.hs` line (in the program or in a unit it uses); F10, F11, Shift+F11
+and Ctrl+F10 step and run by Hopper lines, Step Over running a Hopper method call whole; F10 or
+F11 when nothing is running stops at the program's first line. The status bar names the line and
+the method (`Breakpoint: Debug.hs line 15 in Hopper.`), and **Call Stack** lists the Hopper methods
+the program is in, newest first. Registers, Memory and Disassembly still show the 6502 running
+`hvm`. Ctrl+F5 runs it with breakpoints ignored.
+
+It needs nothing from `hvm` or the BIOS: the IDE keeps the compiler's line map (the source line of
+each byte of the program) in memory, stops the 6502 at `hvm`'s dispatch, where every Hopper
+instruction begins, and works out the Hopper program counter and the call depth from `hvm`'s zero
+page and call stack. Under F5 it looks at every Hopper instruction, so the program runs slower
+than under Ctrl+F5, which runs `hvm` untouched.
+
 ## The console
 
 Click in the Console and type: keys go to the board's serial port (115200 baud on v2;
@@ -432,9 +466,103 @@ Lines that scroll off the top are kept (the last 1000): turn the mouse wheel, or
 Shift+Page Up and Shift+Page Down, to read them; a note at the top right says how far back you
 are, and typing returns to the live screen.
 
-Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
-selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
-the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the emulator's console and the Real Board Console.
+A program on the board can ask for the mouse, as in xterm: `ESC[?1000h` for clicks and the wheel,
+`ESC[?1002h` for drags as well (`l` turns either off), and `ESC[?1006h` for the SGR encoding
+(`ESC[<b;col;rowM` on a press and a move, ending `m` on a release; b is 0 left, 1 middle,
+2 right, 64 wheel up, 65 wheel down, plus 32 for a move with the button held; without 1006
+xterm's original `ESC[M` and three bytes). While it has the mouse, clicks, the wheel and drags
+in the Console go to the board; hold Shift to select or scroll back as usual. A reset gives the
+mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead. The Hopper editor `he` uses the Reggie terminal here, and xterm's reporting on a terminal that is
+not the Reggie terminal ([HopperEditor.md](HopperEditor.md#the-terminal)).
+
+Drag to select: the selection is copied to the clipboard as the button comes up (as in Tera Term),
+and a key or a click clears it. **Ctrl+Shift+C** copies the selection (or the whole screen when
+nothing is selected); **Ctrl+Shift+V**, or the right button, pastes. Pasted text goes as typed, at
+the serial port's pace, waiting while the BIOS holds RTS off; with the Reggie extensions on a line's
+end goes as Enter's key and a tab as Tab's. **Shift+right-click** opens the menu: Copy, Paste and
+Clear, in the emulator's console and the Real Board Console, and the line's tools, as Reggie Terminal
+has them:
+
+- **Send File…** sends a text file as typed, each line ended by CR alone whether the file has CR LF
+  or LF, every other byte as it is, at the line's pace (`cat > name`, or the BIOS's hex upload). The
+  status line counts what is left; **Stop Sending** drops the rest.
+- **Send XMODEM…** and **Receive XMODEM…**: type the board's command first (on v3 `RX name` or
+  `TX name`), then choose the file. XMODEM-CRC, as the v3 BIOS speaks it; while it runs the board's bytes are the
+  protocol's and keys are not sent; **Cancel XMODEM** ends it with two CANs. A file received ends at
+  the first Ctrl+Z of the padding.
+- **Log to File…** writes every byte the board sends from then on, escapes and all (offered as
+  `hopper-` and the date and time), until **Stop Log** or a disconnect; **Clear Log** empties it so it
+  holds only what follows. **Timestamp Log Lines** (remembered) starts each line with the local time
+  its first byte arrived, to the millisecond, and two spaces (`10:56:10.974  `).
+
+The console looks like the Reggie video card: 80 x 30 cells of 8 x 16 dots in the card's own font
+(`Fonts/VIDFONT_R16.txt`, a modified version of Terminus 8 x 16 by Dimitar Zhekov under the SIL Open
+Font License 1.1; its licence, `VIDFONT_R16_OFL.txt`, goes beside every build), each dot 1 to 4 of
+the display's pixels square, so every dot is the same size and its edges sharp. Bold widens each
+glyph a dot, underline is the cell's bottom row. The cursor is Hopper's: a bar two dots wide at the
+cell's left edge, the cell's ground inverted, blinking 538 ms on and 538 ms off and shown at once
+after any change. Under the screen a status line says the mode at its right, **VT100** or
+**Reggie**, and **, ^C BREAK** after it while Ctrl+C goes as a BREAK. The Real Board Console keeps
+its screen and mode across Disconnect and Connect, as a terminal on the desk does across a cable
+pulled; the emulator's console is cleared as a run starts. The BIOS's `system ready` banner, printed
+only as it starts, and RIS turn the mode off.
+
+In the **View** menu:
+
+- **Clear Console**: the screen blanked and its scrollback forgotten, in
+  the terminal only; the board is told nothing.
+- **Console Full Client Area**: the window holds the console and the menu bar, and nothing else:
+  no sources, panes, notes or status. Choose it again to bring them back. It is remembered. These
+  are menu items only: F12 and Shift+F12 stay the IDE's (Go To Definition), unlike Reggie Terminal's.
+- **Console Larger Text** and **Console Smaller Text**: a dot of the font 1 to 4 pixels; remembered.
+- **Console Phosphor**: the colour of text that names none of its own (SGR 37 and the default),
+  **Green** (a P1's `#33FF33`), **Amber** (a P3's `#FFB000`) or **White** (light grey); remembered.
+  Text with colours of its own keeps them.
+- **Console Reggie Mode**: turns the extensions on or off by hand, as `CSI ? 82 h` and `l` do, for
+  a program that turned them on before the console saw it.
+
+### The Reggie terminal
+
+Every console (the emulator's, the Real Board Console, the browser IDE's and the board page's) is
+also the Reggie terminal of TTLSim's `Reggie16_Console.md` §4.5, version 7, as TTLSim's Reggie
+Terminal is: a VT100 for every program, and more for a program that asks. The model is
+`TerminalModel`, the encoders `ReggieKeys` (both in `src/Hopper6502.Ui/Core`, ported from TTLSim's
+`Reggie16.Core`), so `he` and the C programs that speak it see the same bytes here as there.
+
+| The board sends | The terminal |
+|---|---|
+| `CSI c` (DA) | answers `CSI ? 1 ; 2 ; 82 ; 7 c` |
+| `CSI ? 82 h` / `l` | turns the extensions on / off (each forgets the pairs and glyphs and turns releases and moves off) |
+| `CSI ? 83 h` / `l` | Ctrl+C goes as a BREAK / as 0x03, in either mode |
+| `CSI ? 84 h` / `l` | key releases on / off (only while the extensions are on) |
+| `CSI ? 85 h` / `l` | the pointer's moves on / off (only while the extensions are on) |
+| `CSI = f ; b m`, `CSI = f m` | Hopper's `0xRGB` foreground and background (decimal, 0 to 4095), or the foreground alone, for the cells written after; `CSI 0 m` the terminal's own back |
+| `CSI = f ; b ; n m` | the same, and keeps them as pair `n` (0 to 63) |
+| `CSI = n }`, or the byte 0x80 + n | pair `n`'s colours again (0x80 to 0xBF are never characters while the extensions are on) |
+| `CSI = c ; r0 ; … ; r15 g` | code `c` drawn with this glyph, 16 rows of 8 dots, bit 7 the leftmost, on the screen already and after |
+| `ESC c` (RIS), or the BIOS's banner `system ready` | every mode off |
+
+The `=` sequences do nothing while the extensions are off. A channel `c` of `0xRGB` is shown as
+Hopper's runtime shows it: `c << 4` when 7 or less, `(c << 4) | 0x0F` above.
+
+| The terminal sends, with the extensions on | |
+|---|---|
+| a printable character with no modifier but Shift (or with AltGr) | itself |
+| every other key, Enter, Backspace, Tab and Escape among them | `CSI = n k`, `n` Hopper's key value with its modifiers (Shift 0x0400, Control 0x0200, Alt 0x0100): F5 `CSI = 57347 k`, Ctrl+F5 `CSI = 57859 k`, Escape `CSI = 27 k` |
+| a key going up, while asked (84) | `CSI = n u`, `n` the key alone (a letter, digit, Space or `/` its character); losing the keyboard releases every key still down |
+| a press or release of the left or right button | `CSI = n ; x ; y ; u ; d ; 128 p`: `n` Click 0xE0FF or ClickRight 0xE0FD with the modifiers, the cell from 0, `u` 1 for a release, `d` 1 for the second press at the same cell within half a second |
+| the wheel | `CSI = 57598 ; x ; y ; 0 ; 0 ; s p`, `s` the notches plus 128 (129 one away from you) |
+| the mouse entering another cell, while asked (85) | `CSI = 57596 ; x ; y ; 0 ; 0 ; 128 p`, at most one each 50 ms, the newest cell when the mouse stops; the arrow is hidden while the console has the keyboard |
+
+With the extensions on the mouse and the wheel are the program's: no selecting, no scrollback on
+the wheel, no right-click menu (Ctrl+Shift+C and Ctrl+Shift+V still copy and paste). With them
+off the keys are the VT100's above, and Ctrl+Left and Ctrl+Right send `CSI 1;5D` and `CSI 1;5C`,
+Ctrl+Backspace DEL. The IDE's own keys (Shift+F5, Ctrl+Shift+F5, Ctrl+Alt+Break) stay the IDE's
+in either mode. Ctrl+C as a BREAK (under `CSI ? 83 h`) goes at once, ahead of anything queued and
+whatever flow control says: into the emulated 16550 as a 0 byte with LSR bit 4 (BI) set, on the
+Real Board Console as the COM port's BREAK held 5 ms (in the browser, Web Serial's break signal).
+The v3 board's USB FIFO has no line to break, so there Ctrl+C goes as 0x03. The BIOS reads Ctrl+C as
+0x03 and does not ask for the BREAK.
 
 Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
 on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
@@ -461,7 +589,8 @@ mnemonic (the Instructions section).
 
 The IDE starts in the dark version of the look. **View → Dark Mode** switches between it and the
 light one; the choice is kept. **Ctrl+wheel** over an editor makes the text a point larger or
-smaller (8 to 32 points) in every editor; the size is kept too.
+smaller (8 to 32 points) in every editor; the size is kept too. The console's own items (phosphor,
+text size, Full Client Area, Reggie mode) are under [the console](#the-console).
 
 ![Dark mode](Images/ide-dark.png)
 
@@ -491,7 +620,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 7. **Board Files**: Save to PC writes the file where the dialog says.
 8. **A ROM program**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
    choose Run Mode → ROM program and press Ctrl+F5: the Console says `CF sector 1 write and read: OK`,
-   the status bar `Hopper 6502 SBC v2, 14 MHz` and about 14.00 MHz. Tools → CompactFlash Card Image
+   the status bar `Hopper 6502 SBC v2, 14.7456 MHz` and about 14.75 MHz. Tools → CompactFlash Card Image
    File… with a new name creates the file.
 9. **A release zip**: extract it to a folder without the repository, run Hopper6502.exe, open
    Applets\Editor\edit.asm and press Ctrl+F5: EDIT appears in the Console (the IDE found the BIOS in
@@ -502,7 +631,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
 - In the browser, the emulator runs at about 12 MHz flat out in headless Chromium on a cloud
-  machine, a little under the board's 14 MHz; not yet measured on a PC (Debug → Full Speed, run
+  machine, a little under the board's 14.7456 MHz; not yet measured on a PC (Debug → Full Speed, run
   Mandelbrot, read the MHz in the status bar).
 - In the browser, at 200% screen scaling the layout came out cramped in headless Chromium
   (125% was right); not yet checked on a real high-resolution screen.
@@ -511,3 +640,6 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
   tried on real hardware.
 - In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
   All My Files (zip) is the backup.
+- The Reggie terminal's BREAK on a real board (the COM port's and Web Serial's) is not yet tried on
+  hardware, nor are Send File, XMODEM and logging over the Real Board Console. The board page has
+  the BREAK but not the menu's line tools.

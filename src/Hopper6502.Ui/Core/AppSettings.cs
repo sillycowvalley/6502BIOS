@@ -58,6 +58,18 @@ public sealed class AppSettings
     /// <summary>Width of the Console column; null for the default.</summary>
     public double? ConsoleWidth { get; set; }
 
+    /// <summary>The console's pixels a dot of its font, 1 to 4.</summary>
+    public int ConsoleScale { get; set; } = 1;
+
+    /// <summary>The console's colour for text that names none.</summary>
+    public Phosphor ConsolePhosphor { get; set; } = Phosphor.Green;
+
+    /// <summary>Whether the window holds the console and nothing else (View → Console Full Client Area, F12 in the console).</summary>
+    public bool ConsoleFullClientArea { get; set; }
+
+    /// <summary>Whether a console log starts each line with the time its first byte arrived.</summary>
+    public bool ConsoleLogTimestamps { get; set; }
+
     /// <summary>View → Dark Mode (on for a new installation).</summary>
     public bool DarkMode { get; set; } = true;
 
@@ -84,17 +96,17 @@ public sealed class AppSettings
     /// <summary>Debug → Board: the Hopper 6502 SBC v2 (CompactFlash, 16550 UART) or v3 (3.3 V, flash).</summary>
     public BoardModel Board { get; set; } = BoardModel.V2;
 
-    /// <summary>Debug → Clock (v2): 14 (the board's clock) or 8 (the bring-up oscillator) MHz.</summary>
+    /// <summary>Debug → Clock (v2): 14 (the board's clock), 10 (slower GALs or SRAMs) or 8 (the bring-up oscillator) MHz.</summary>
     public int V2ClockMHz { get; set; } = 14;
 
     /// <summary>The v2 CPU clock in Hz.</summary>
     [JsonIgnore]
-    public long V2ClockHz => V2ClockMHz == 8 ? HopperSbcV2.BringUpClockHz : HopperSbcV2.FastClockHz;
+    public long V2ClockHz => V2ClockMHz switch { 8 => HopperSbcV2.BringUpClockHz, 10 => HopperSbcV2.SlowPartsClockHz, _ => HopperSbcV2.FastClockHz };
 
     /// <summary>Debug → Clock (v2) → FAST Jumper Fitted: the 14 MHz wait counts at 8 MHz too (the board's default).</summary>
     public bool V2FastJumper { get; set; } = true;
 
-    /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 MHz (open is for 8 MHz only).</summary>
+    /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 and 10 MHz (open is for 8 MHz only).</summary>
     [JsonIgnore]
     public bool V2FastJumperFitted => V2ClockMHz != 8 || V2FastJumper;
 
@@ -162,7 +174,7 @@ public sealed class AppSettings
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
             if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V2;
-            if (settings.V2ClockMHz is not (8 or 14)) settings.V2ClockMHz = 14;
+            if (settings.V2ClockMHz is not (8 or 10 or 14)) settings.V2ClockMHz = 14;
             settings.EditorFontSize = double.IsFinite(settings.EditorFontSize)
                 ? Math.Clamp(settings.EditorFontSize, MinEditorFontSize, MaxEditorFontSize) : 13;
             settings.RecentFiles ??= new();

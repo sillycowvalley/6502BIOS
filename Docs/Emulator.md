@@ -4,7 +4,7 @@
 
 | Board | Class | What it has |
 |-------|-------|-------------|
-| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14 MHz (8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header on the VIA's port B (SCL = PB0, SDA = PB1), wait states. |
+| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14.7456 MHz (10 MHz for slower parts, 8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header on the VIA's port B (SCL = PB0, SDA = PB1), wait states. |
 | **Hopper 6502 SBC v3** ([Hardware.md](Hardware.md#hopper-6502-sbc-v3), [Board3V3.md](Research/Board3V3.md)) | `HopperSbcV3` | 3.3 V: W65C02S at 6 MHz, 512K RAM banked through an 8K window at `0xC000` (bank register at `0xDF`, readable), 512K flash (`Sst39Flash`, SST39VF040: the BIOS at `0x0C000`-`0x0FFFF`, its fixed 8K read at `0xE000` until VIA PB7 switches it off; the HF3 files around it), the expansion select at `0xE0`-`0xE7` (`IExpansionDevice`), FT245R USB FIFO at `0xE8` / `0xE9` (`Ft245Fifo`), VIA at `0xF0`-`0xFF`, wait states expansion 4, FIFO 1, VIA 1, flash reads 1 (one more back to back). No CompactFlash. |
 
 Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
@@ -20,14 +20,14 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   receive and transmit FIFOs with trigger levels 1, 4, 8 and 14; the interrupts in the chip's
   priority order (overrun, received data at the trigger level, character timeout after four
   character times, transmitter empty, modem status). A character takes start + data + parity + stop
-  bits times 16 times the divisor at the 1.8432 MHz crystal (1215 CPU cycles at 115200 baud and
-  14 MHz), both ways: a byte written appears on the terminal when it has been shifted out, and the
+  bits times 16 times the divisor at the 1.8432 MHz crystal (1280 CPU cycles at 115200 baud and
+  14.7456 MHz), both ways: a byte written appears on the terminal when it has been shifted out, and the
   host sends no faster than the line allows. Automatic flow control (MCR bit 5): auto-CTS holds the
   transmitter while the host's CTS is off; auto-RTS turns RTS off at the trigger level (15 bytes for
   trigger 14) and the host stops sending, so pasting never overruns. A byte that arrives at a full
   FIFO is lost with the overrun bit set. A transmitted XOFF holds the host's input until XON. Loopback (MCR bit 4) is
-  modelled. A divisor of 0 stops the line until the firmware sets one. Not modelled: parity,
-  framing and break errors.
+  modelled. A divisor of 0 stops the line until the firmware sets one. A BREAK from the host (`SendBreak`) arrives as a 0 byte with LSR BI set. Not modelled: parity
+  and framing errors.
 - **VIA**: ports, both timers and the interrupt flags; enough for the BIOS's 1 ms tick, GPIO and I2C.
 - **CompactFlash** (v2, `CompactFlash`): the eight True IDE task-file registers over a disk image of
   512-byte sectors (32 MB by default); IDENTIFY, READ / WRITE SECTORS (LBA), SET FEATURES 8-bit
@@ -45,7 +45,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   PHI2 rises (`Counts`): CF 7, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
   VIA 2, ROM 2 with it open. That is W wait cycles when the bus cycle before was also slow (the
   rise that ends one count clears it, so back-to-back slow cycles each wait the full count) or
-  when GAL 2 misses the cycle's first PHI2 rise (14 MHz at the slowest corner), else W - 1 (8 MHz,
+  when GAL 2 misses the cycle's first PHI2 rise (14.7456 MHz at the slowest corner), else W - 1 (8 MHz,
   `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
   see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
   TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
@@ -82,7 +82,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   150 times faster. A delay loop that counts in a register changes it every pass and is run.
   `FastForwardedCycles` counts the cycles skipped. `Step`, the debugger's steps and the profiler
   never skip.
-- **Time** is counted in CPU cycles at `ClockHz` (14 MHz or 8 MHz on v2; 6 MHz on v3). Nothing is
+- **Time** is counted in CPU cycles at `ClockHz` (14.7456, 10 or 8 MHz on v2; 6 MHz on v3). Nothing is
   tied to wall-clock time: the caller decides how fast to run it.
 
 ## Threading
@@ -124,12 +124,12 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 
 | Member | Purpose |
 |--------|---------|
-| `HopperSbcV2(long clockHz = 14_000_000, int cardSectors = 65536, bool fastJumper = true)` | The board at 14 MHz (or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default) and the FAST jumper fitted or open. |
+| `HopperSbcV2(long clockHz = 14_745_600, int cardSectors = 65536, bool fastJumper = true)` | The board at 14.7456 MHz (or `SlowPartsClockHz`, 10 MHz, or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default) and the FAST jumper fitted or open. |
 | `Uart`, `Card` | The TL16C550C (`Uart16C550`) and the CompactFlash card (`CompactFlash`: `Image`, `Sectors`, `EightBit`). |
 | `LoadCard(string)`, `SaveCard(string)` | The card image to and from a file (its length sets the card's size). |
 | `Rom`, `RomEnabled`, `LoadRam`, `PeekRam` | The ROM chip's 8K; true while the ROM is mapped (PB7 low); RAM loads and reads that bypass I/O and the ROM. |
 | `FastJumper`, `Counts` | The FAST jumper (J1, fitted by default) and the PHI2 rises it makes GAL 2 count (`WaitCounts.FastFitted` or `FastOpen`); may be changed between runs. |
-| `FirstRiseCounted` | True when GAL 2 sees a slow cycle's first PHI2 rise, saving it a wait: true at 8 MHz, false at 14 MHz (the slowest corner); may be changed between runs. |
+| `FirstRiseCounted` | True when GAL 2 sees a slow cycle's first PHI2 rise, saving it a wait: true at 8 MHz, false at 14.7456 MHz (the slowest corner); may be changed between runs. |
 | `CardInserted` | A card in the adapter (default true); without one the CF registers read `0xFF`. |
 | `Uart.HostClearToSend`, `Uart.HardwareFlowControl`, `Uart.SoftwareFlowControl` | The terminal's side of the line: its CTS, whether it honours RTS, whether it honours XOFF (all true by default). |
 

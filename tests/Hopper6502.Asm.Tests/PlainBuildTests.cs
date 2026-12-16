@@ -3,8 +3,8 @@ using Hopper6502.Asm;
 namespace Hopper6502.Asm.Tests;
 
 /// <summary>
-/// Assembling without the optimiser (AssemblerOptions.Optimise = false): the layout the board's own
-/// assembler (Applets/Asm) produces, byte for byte.
+/// Assembling without the optimiser (AssemblerOptions.Optimise = false): every used method as
+/// written, in the order it is first used.
 /// </summary>
 public class PlainBuildTests
 {

@@ -21,12 +21,15 @@ unit Loops
     const byte[] trArr   = { 0, 0, 0, 0 };    // the array's entry
     const byte[] trPtr   = { 0, 0, 0, 0 };    // the pointer's zero page address
     const byte[] trMode  = { 0, 0, 0, 0 };    // modeFor or modeWhile
+    const byte[] trY     = { 0, 0, 0, 0 };    // not 0: a Y loop (a[v] is [p], Y)
+    const byte[] trEnd   = { 0, 0, 0, 0 };    // a Y loop's end's high byte, in zero page
+    const byte[] trackY  = { 0 };             // Tracked: the entry's trY
 
     const byte modeFor   = 1;
     const byte modeWhile = 2;
 
     // the scan
-    const byte[] sc = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] sc = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte scVar    = 0;              // the variable
     const byte scMode   = 1;
     const byte scArr    = 2;              // the array a[v] names (0xFF: none yet)
@@ -47,6 +50,8 @@ unit Loops
     const byte scCur    = 17;             // this token's entry, if a name
     const byte scF      = 19;             // compileWhile: F's high byte, a moment
     const byte scCand   = 18;             // v after a[: a's entry (0xFF: not after a[)
+    const byte scNoY    = 20;             // not 0: S may use Y (not a Y loop)
+    const byte scPlain  = 21;             // not 0: S reads v as a value (not only in a[v])
     const byte[] assigned = { 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] assignedCount = { 0 };
 
@@ -71,6 +76,8 @@ unit Loops
             LDA trArr, X
             CMP Symbols.SymIndex
             if (NZ) { continue; }
+            LDA trY, X
+            STA trackY
             LDA trPtr, X
             SEC
             return;
@@ -104,6 +111,7 @@ unit Loops
         STA trArr, X
         LDA sc+scMode
         STA trMode, X
+        STZ trY, X
         INC trCount
     }
 
@@ -126,6 +134,8 @@ unit Loops
         STZ sc+scS
         STZ sc+scPrevV
         STZ assignedCount
+        STZ sc+scNoY
+        STZ sc+scPlain
         LDA #0xFF
         STA sc+scSym1
         STA sc+scSym2
@@ -159,6 +169,7 @@ unit Loops
                     if (Z) { INC sc+scIfs }
                 }
             }
+            yToken();
             token();
             LDA Scanner.Tok
             switch (A)
@@ -196,9 +207,59 @@ unit Loops
     // v was used as a value (not in a[v], not in a step)
     plainV()
     {
+        INC sc+scPlain
         LDA sc+scMode
         CMP #modeWhile
         if (Z) { INC sc+scFail }
+    }
+
+    // Could the code for Tok use Y? Then the loop is no Y loop (scNoY). Y is kept only by
+    // code of zero page integers, chars and booleans, constants, arrays of bytes and the
+    // operators other than * / div mod shl shr: no routine or builtin, no frame, string or
+    // record, no for (a Y loop of its own) and no case.
+    yToken()
+    {
+        LDA Scanner.Tok
+        switch (A)
+        {
+            case Scanner.tStar:
+            case Scanner.tSlash:
+            case Scanner.tString:
+            case Scanner.kDiv:
+            case Scanner.kMod:
+            case Scanner.kShl:
+            case Scanner.kShr:
+            case Scanner.kFor:
+            case Scanner.kCase:
+            case Scanner.kWith:  { INC sc+scNoY return; }
+            case Scanner.tIdent:
+            {
+                Symbols.Find();
+                if (NC) { return; }
+                CMP #Symbols.sBuiltin
+                if (Z) { INC sc+scNoY return; }
+                CMP #Symbols.sVar
+                if (NZ) { return; }
+                LDY #Symbols.eStore
+                LDA [Symbols.SymPtr], Y
+                CMP #Symbols.stArray
+                if (Z)
+                {
+                    LDY #Symbols.eElem
+                    LDA [Symbols.SymPtr], Y
+                    Gen.Width();
+                    CMP #1
+                    if (NZ) { INC sc+scNoY }
+                    return;
+                }
+                CMP #Symbols.stZp
+                if (NZ) { INC sc+scNoY return; }
+                LDY #Symbols.eType
+                LDA [Symbols.SymPtr], Y
+                CMP #Gen.tLong
+                if (C) { INC sc+scNoY }
+            }
+        }
     }
 
     // one token of the scan (Tok), with what came before
@@ -478,6 +539,134 @@ unit Loops
         addLD();
         PLA
         push();
+        // a Y loop?
+        LDA sc+scNoY
+        if (NZ) { return; }
+        LDA Parse.fDir
+        CMP #Scanner.kTo
+        if (NZ) { return; }
+        LDA Parse.fLk
+        CMP #Gen.kConst
+        if (NZ) { return; }
+        LDA Parse.fL1
+        CMP #0x7F
+        if (Z)
+        {
+            LDA Parse.fL0
+            CMP #0xFF
+            if (Z) { return; }              // to MAXINT: no limit + 1
+        }
+        forY();
+    }
+
+    const string tYEnd   = "CLC|LDA %a|ADC #%n|STA ZP.TOP0|";
+    const string tYEnd2  = "LDA %a|ADC #%n|";
+    const string tYSta   = "STA %n|";
+    const string tYBase  = "SEC|LDA %n|SBC ZP.TOP0|TAY|";
+    const string tYBase2 = "LDA %n|SBC #0x00|STA %n|";
+    const string tYBase3 = "LDA ZP.TOP0|STA %n|";
+
+    // The for just entered (the table's last) becomes a Y loop: e = a + limit + 1 (its high
+    // byte kept), then p's low byte becomes e's and p's high byte and Y the rest, so that
+    // [p], Y is a[v] and the page ends where Y wraps to 0 at e
+    forY()
+    {
+        LDX trCount
+        DEX
+        LDA trArr, X
+        Symbols.At();
+        baseL();
+        LDA #1
+        Parse.Temp();
+        PHA                                 // e's high byte
+        CLC
+        LDA Parse.fL0
+        ADC #1
+        STA Gen.FmtNumL
+        LDA Parse.fL1
+        ADC #0
+        PHA                                 // (limit + 1)'s high byte
+        STZ Gen.fmtK
+        LDA #(tYEnd % 256)
+        LDY #(tYEnd / 256)
+        Gen.Fmt();
+        PLA
+        STA Gen.FmtNumL
+        INC Gen.fmtK
+        LDA #(tYEnd2 % 256)
+        LDY #(tYEnd2 / 256)
+        Gen.Fmt();
+        PLA
+        PHA
+        STA Gen.FmtNumL
+        LDA #(tYSta % 256)
+        LDY #(tYSta / 256)
+        Gen.Fmt();
+        LDX trCount
+        DEX
+        LDA trPtr, X
+        STA Gen.FmtNumL
+        LDA #(tYBase % 256)
+        LDY #(tYBase / 256)
+        Gen.Fmt();
+        INC Gen.FmtNumL
+        LDA #(tYBase2 % 256)
+        LDY #(tYBase2 / 256)
+        Gen.Fmt();
+        DEC Gen.FmtNumL
+        LDA #(tYBase3 % 256)
+        LDY #(tYBase3 / 256)
+        Gen.Fmt();
+        LDX trCount
+        DEX
+        PLA
+        STA trEnd, X
+        LDA #1
+        STA trY, X
+        LDA sc+scPlain
+        STA yPlain
+    }
+
+    const byte[] yPlain = { 0 };            // the last Y loop's scPlain
+
+    // for: C set if the innermost loop is a Y loop for the variable fVar (its step: ForYStep)
+    ForIsY()
+    {
+        LDX trCount
+        if (Z) { CLC return; }
+        DEX
+        LDA trMode, X
+        CMP #modeFor
+        if (NZ) { CLC return; }
+        LDA trVar, X
+        CMP Parse.fVar
+        if (NZ) { CLC return; }
+        LDA trY, X
+        if (Z) { CLC return; }
+        SEC
+    }
+
+    const string tYStep  = "INY|BNE %l|INC %n|LDA %n|";
+    const string tYTest  = "CMP %n|BNE %l|";
+
+    // A Y loop's step and test, back to the label FmtLabel: Y steps, and at its wrap the
+    // page; it ends at e. Leaves the table.
+    ForYStep()
+    {
+        DEC trCount
+        LDX trCount
+        LDA trPtr, X
+        INC A
+        STA Gen.FmtNumL
+        LDA #(tYStep % 256)
+        LDY #(tYStep / 256)
+        Gen.Fmt();
+        LDX trCount
+        LDA trEnd, X
+        STA Gen.FmtNumL
+        LDA #(tYTest % 256)
+        LDY #(tYTest / 256)
+        Gen.Fmt();
     }
 
     const string tIncP = "INC %d|BNE +2|INC ";
@@ -531,8 +720,9 @@ unit Loops
 
     const string tTestLo = "LDA %a|CMP %b|";
     const string tTestHi = "LDA %a|SBC %b|";
-    const string tBcs    = "BCS %l|";
     const string tBcc    = "BCC %l|";
+    const string tBne    = "BNE %l|";
+    const string tBeq    = "BEQ %l|";
 
     // while: Tok is the condition's first token. If it is `v < b` or `v <= b` and the loop may
     // keep a pointer, compiles the whole while statement that way. C set if it did.
@@ -681,10 +871,8 @@ unit Loops
         Gen.NewLabel();                     // T: the test
         Gen.Jump();
         Gen.PushLabel();
-        Gen.BreakStubHere();                // S: JMP PRuntime.Break, after the JMP
         Gen.NewLabel();                     // B: the body
         Gen.PlaceLabel();
-        Gen.BreakNear();                    // to S on a break
         Gen.PushLabel();
         // the statement, with the pointer in the table
         TSX
@@ -703,50 +891,55 @@ unit Loops
         STA Gen.FmtLabelH
         LDA Parse.pTemp
         STA Gen.FmtLabelL                   // the branch goes to B
-        LDA sc+scRel
+        // p against e, high bytes first: to B while p < e (or p <= e), else on to F
         TSX
-        CMP #Scanner.tLe
-        if (Z)
-        {
-            // p <= e: to B unless e < p
-            LDA 0x0101, X                   // e
-            LDX #Gen.L
-            intVar();
-            TSX
-            LDA 0x0102, X                   // p
-            LDX #Gen.D
-            intVar();
-            LDA #(tBcs % 256)
-            PHA
-            LDA #(tBcs / 256)
-            PHA
-        }
-        else
-        {
-            // p < e: to B
-            LDA 0x0102, X                   // p
-            LDX #Gen.L
-            intVar();
-            TSX
-            LDA 0x0101, X                   // e
-            LDX #Gen.D
-            intVar();
-            LDA #(tBcc % 256)
-            PHA
-            LDA #(tBcc / 256)
-            PHA
-        }
+        LDA 0x0102, X                       // p
+        LDX #Gen.L
+        intVar();
+        TSX
+        LDA 0x0101, X                       // e
+        LDX #Gen.D
+        intVar();
+        LDA #1
+        STA Gen.fmtK
+        LDA #(tTestLo % 256)
+        LDY #(tTestLo / 256)
+        Gen.Fmt();                          // LDA p+1, CMP e+1
+        LDA #(tBcc % 256)
+        LDY #(tBcc / 256)
+        Gen.Fmt();                          // to B
+        Gen.NewLabel();                     // F: past the loop
+        LDA #(tBne % 256)
+        LDY #(tBne / 256)
+        Gen.Fmt();
+        LDA Gen.FmtLabelL
+        PHA
+        LDA Gen.FmtLabelH
+        PHA
+        LDA sc+scF
+        STA Gen.FmtLabelH
+        LDA Parse.pTemp
+        STA Gen.FmtLabelL                   // B
         STZ Gen.fmtK
         LDA #(tTestLo % 256)
         LDY #(tTestLo / 256)
+        Gen.Fmt();                          // LDA p, CMP e
+        LDA #(tBcc % 256)
+        LDY #(tBcc / 256)
         Gen.Fmt();
-        INC Gen.fmtK
-        LDA #(tTestHi % 256)
-        LDY #(tTestHi / 256)
-        Gen.Fmt();
-        PLY
+        LDA sc+scRel
+        CMP #Scanner.tLe
+        if (Z)
+        {
+            LDA #(tBeq % 256)
+            LDY #(tBeq / 256)
+            Gen.Fmt();
+        }
         PLA
-        Gen.Fmt();                          // to B
+        STA Gen.FmtLabelH
+        PLA
+        STA Gen.FmtLabelL
+        Gen.PlaceLabel();                   // F:
         // v = p - a
         PLA                                 // e
         PLA                                 // p

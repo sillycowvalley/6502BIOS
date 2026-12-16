@@ -7,11 +7,11 @@ in one pass, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
 /usr/src/pas $ pas sieve
 Compiling sieve.pas
 Wrote sieve.asm
-/usr/src/pas/sieve: 428 bytes
+/usr/src/pas/sieve: 444 bytes
 /usr/src/pas $ time sieve
 10 iterations
 1899 primes
-real 1.04
+real 0.98
 ```
 
 `pas sieve` reads `sieve.pas` (`.pas` is added to a name without an extension), writes
@@ -119,19 +119,26 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   | The loop | When | Then |
   |---|---|---|
   | `for v := ... do S` | `S` uses `a[v]`, assigns no `v` and calls no routine | `p = a + v` before the loop, and `p` steps with `v` |
-  | `while v < b do S`, `v <= b` | `S` uses `v` only as `a[v]` and in `v := v + s` or `v - s` (`b` and `s` constants or globals `S` does not assign), and calls no routine | `p` stands for `v`: the test is `p` against `a + b` (worked out before the loop), a step moves `p`, the loop is tested at its bottom, and `v = p - a` after it |
+  | `while v < b do S`, `v <= b` | `S` uses `v` only as `a[v]` and in `v := v + s` or `v - s` (`b` and `s` constants or globals `S` does not assign), and calls no routine | `p` stands for `v`: the test is `p` against `a + b` (worked out before the loop), a step moves `p`, the loop is tested at its bottom (high bytes first: 9 cycles while they differ), and `v = p - a` after it |
 
-  In the sieve the two `for` loops over `FLAGS` and the `while` are pointer loops.
+  A `for ... to` a constant (not `MAXINT`) is a **Y loop** when nothing in `S` uses `Y`: only zero
+  page integers, chars and booleans, constants, arrays of bytes and the operators other than
+  `* / div mod shl shr`; no routine or builtin, frame, string or record, `for` or `case`. Before
+  it `e = a + limit + 1` is worked out (its high byte kept) and the base moves so that its page
+  ends at `e`: `p`'s low byte becomes `e`'s, and `p`'s high byte and `Y` hold the rest, so `a[v]` is
+  `[p], Y`. The step is `INY` and a branch back while `Y` does not wrap to 0, then the page:
+  5 cycles a step, as cc's Y loops ([CC.md](../../C/Docs/CC.md#pointer-loops)). `v` steps beside
+  it only if `S` reads it; after the loop it is the limit, as always.
+
+  In the sieve the two `for` loops over `FLAGS` are Y loops and the `while` a pointer loop.
 - A multiply by a power of two is shifts; constants are worked out when compiling.
-- **Ctrl+C** (or the NMI button: the BIOS's break flag, `FLAGS` bit 0) stops the program.
-  `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`); a `while` checks the flag
-  where it goes back (`BBS0 ZP.FLAGS, S`, 5 cycles, with `S: JMP PRuntime.Break` just after
-  its `JMP`), a `repeat` and each routine at its top (to one such stub after the method's last
-  `RTS`), and an integer `for` on every 256th step only, where its high byte steps (a `for`
-  always ends, and a byte one takes at most 256 steps). `PRuntime.Break` puts the stack back and
-  returns from `Hopper()` with the flag still set, so the shell drops the chained lines up to a
-  `!` line (turbo's way back), as after any program. It costs the sieve 5%, Fibo 2%, the
-  others less than 1% for the check itself.
+- **Ctrl+C** (or the NMI button) stops the program wherever it is, and its loops carry no check:
+  `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`) and makes `PRuntime.Break` the
+  BIOS's break handler (`Address.BreakVector`, [API.md](../../../Docs/API.md#break-handler)), 15
+  bytes in all. On a break the BIOS sends the program there (after the BIOS call it is in, if
+  any); `PRuntime.Break` puts the stack back and returns from `Hopper()` with the break flag
+  still set, so the shell drops the chained lines up to a `!` line (turbo's way back), as after
+  any program. A program waiting for a key gets Ctrl+C as the key instead.
 
 ## Records
 
@@ -158,7 +165,7 @@ equal), and a char constant compared with a string is a string of one character.
 ## The runtime
 
 pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
-`CZP` always, and `CRuntime` (frames), `CMath` (`* div mod`), `CPrint` (writing) and `CFloat`
+`CZP` always, and `CRuntime` (frames), `CMath` (`* div mod` on integers), `CMath32` (on longints), `CPrint` (writing) and `CFloat`
 (reals, with `System/Float.asm`) when they need them. The Pascal runtime (`Applets/Pascal/Runtime`,
 `/usr/include/pas` on the board) adds:
 
@@ -188,9 +195,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 24.6 KB (25,145 bytes, 0x0B00-0x6D39); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 25.0 KB (25,641 bytes, 0x0B00-0x6F29); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
-`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xDE`.
+`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
 
 ## Speed
 
@@ -199,11 +206,11 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 | Benchmark | Pascal | Assembly | C |
 |---|---:|---:|---:|
-| BYTE sieve | 1.09 s | 0.76 s | 0.95 s |
-| Fibo | 0.06 s | 0.01 s | |
-| Mandelbrot | 4.67 s | 4.16 s | 4.56 s |
+| BYTE sieve | 0.77 s | 0.72 s | 0.67 s |
+| Fibo | 0.05 s | 0.01 s | |
+| Mandelbrot | 3.46 s | 2.93 s | 3.33 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 4.10 s | 3.96 s | 4.03 s |
+| Interface Age | 2.56 s | 1.90 s | 2.53 s |
 
 ## Open issues
 
@@ -212,9 +219,9 @@ The benchmarks, Ken's listings unchanged, against assembly and C
   time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when
   nothing reads `v`.
 - A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
-  goes through its frame: Fibo is 6.8 times assembly.
+  goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
-  and adds); Mandelbrot is 1.02 times C.
+  and adds); Mandelbrot is 1.04 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.

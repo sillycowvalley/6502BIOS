@@ -16,7 +16,7 @@ public sealed class MainWindow : Window
     /// <summary>Opens the files given (or those open last time).</summary>
     public MainWindow(IReadOnlyList<string> startFiles)
     {
-        Width = 1440;
+        Width = 1600;
         Height = 900;
         MinWidth = 1150;
         MinHeight = 680;

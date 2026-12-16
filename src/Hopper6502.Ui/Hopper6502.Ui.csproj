@@ -25,6 +25,16 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <!--
+    The console's font, the Reggie video card's 8 x 16 (TTLSim's VIDFONT_R16.txt): a modified
+    version of Terminus by Dimitar Zhekov under the SIL Open Font License 1.1, whose licence goes
+    beside every build that shows it, and which is never called Terminus (its Reserved Font Name).
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\VIDFONT_R16.txt" LogicalName="VIDFONT_R16.txt" />
+    <None Include="Fonts\VIDFONT_R16_OFL.txt" Link="VIDFONT_R16_OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Hopper6502" />
     <InternalsVisibleTo Include="Hopper6502.Browser" />
@@ -34,6 +44,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hopper6502.Asm\Hopper6502.Asm.csproj" />
     <ProjectReference Include="..\Hopper6502.Emu\Hopper6502.Emu.csproj" />
+    <ProjectReference Include="..\Hopper6502.Hopper\Hopper6502.Hopper.csproj" />
   </ItemGroup>
 
 </Project>

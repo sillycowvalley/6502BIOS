@@ -15,13 +15,14 @@ public sealed class AssemblerOptions
     /// <summary>
     /// The symbols for a board: version 3 gives <see cref="HopperSbcV3Defines"/> (its clock is 6 MHz);
     /// any other version gives v2's <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of
-    /// <c>CPU_14MHZ</c> at the 8 MHz bring-up clock.
+    /// <c>CPU_14MHZ</c> at the 8 MHz bring-up clock, and <c>CPU_10MHZ</c> at 10 MHz (slower GALs or SRAMs).
     /// </summary>
-    public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_000_000)
+    public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_745_600)
     {
         if (boardVersion == 3) return (string[])HopperSbcV3Defines.Clone();
         var defines = (string[])HopperSbcV2Defines.Clone();
         if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
+        else if (clockHz <= 10_000_000) defines[0] = "CPU_10MHZ";
         return defines;
     }
 
@@ -53,9 +54,17 @@ public sealed class AssemblerOptions
     /// <summary>
     /// False assembles without the optimiser (Docs/Assembler.md#optimiser): every used method is
     /// placed as written, in the order it is first used, and only branches that are out of reach
-    /// grow. This is the layout the board's own assembler (Applets/Asm) produces, byte for byte.
+    /// grow.
     /// </summary>
     public bool Optimise { get; set; } = true;
+
+    /// <summary>
+    /// With <see cref="Optimise"/>: only what the board's own assembler (Applets/Asm) optimises,
+    /// so its programs are the same byte for byte: each method on its own
+    /// (<see cref="Hopper6502.Asm.BoardOptimiser"/>), with no copying between methods and no shared
+    /// exits or stepping-stone jumps for branches out of reach.
+    /// </summary>
+    public bool AsTheBoard { get; set; }
 }
 
 /// <summary>Assembles Hopper Assembly into 65C02 machine code.</summary>
@@ -130,7 +139,11 @@ public static class Assembler
                 try
                 {
                     method.Code = MethodCompiler.Compile(context, method);
-                    if (!method.NoOptimise && options.Optimise) Optimiser.Optimise(method.Code);
+                    if (!method.NoOptimise && options.Optimise)
+                    {
+                        if (options.AsTheBoard) BoardOptimiser.Optimise(method.Code);
+                        else Optimiser.Optimise(method.Code);
+                    }
                 }
                 catch (AsmException e)
                 {
@@ -153,9 +166,9 @@ public static class Assembler
         }
         if (!result.Success) return result;
 
-        if (options.Optimise) ProgramOptimiser.Optimise(context, entries);
+        if (options.Optimise && !options.AsTheBoard) ProgramOptimiser.Optimise(context, entries);
         foreach (var method in context.Used)
-            Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise ? null : () => context.NextLabelId++);
+            Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise || options.AsTheBoard ? null : () => context.NextLabelId++);
 
         try
         {
@@ -188,6 +201,7 @@ public static class Assembler
             Origin = origin,
             EmbedDepth = options.EmbedDepth + 1,
             Optimise = options.Optimise,
+            AsTheBoard = options.AsTheBoard,
         });
         var error = inner.Messages.FirstOrDefault(m => !m.IsWarning);
         if (error != null) throw new AsmException(from, $"embed \"{relative}\": {error}");

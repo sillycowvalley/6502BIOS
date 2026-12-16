@@ -87,8 +87,9 @@ Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs
 - The Long maths IDs `0x34`-`0x4A` (all but LongPrint, `0x3E`) are kept free: the code is in
   `Applets/System/Long.asm`, which an applet carries only the methods it calls of. See
   [32-bit integer maths](#32-bit-integer-maths).
-- The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm`, which an
-  applet that wants floats uses (it carries the code, about 1.4K). See [Floating point](#floating-point).
+- The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm` (and its
+  faster `FloatAdd.asm` and `FloatMul.asm`), which an applet that wants floats uses (it carries the
+  code it calls). See [Floating point](#floating-point).
 - FileDir (`0x0C`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
 - FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
 - The v3 BIOS has no folder calls (`0x78`-`0x80`) or MemAllocateRaw, and still has FileDir and the float calls.
@@ -204,7 +205,7 @@ answer both with `InvalidSystemCall`.
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
 `FileLoad` loads a whole file in one call, straight from the card to `IDX`
-(about 17 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
+(about 17 cycles a byte on the v2 board, against about 55 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
 progress and may change `FileDataBuffer` (it reads the file's chain through it). FileSize keeps a
 load or save in progress.
@@ -260,7 +261,7 @@ The mode `"wx"` writes an executable file (a program), as CC does.
 | `0x1A` | **SerialWriteChar** | A = character | - |
 | `0x1C` | **SerialWaitForChar** | - | A = character (blocks). Returns `0x03` if a break is pending. |
 | `0x1E` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
-| `0x20` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
+| `0x20` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag (and the break for the program's handler). |
 
 Input is interrupt driven into a 256-byte ring buffer with automatic flow control. On v2
 (TL16C550C, 115200 baud, RTS/CTS) the BIOS stops taking bytes from the UART's FIFO
@@ -270,6 +271,41 @@ the NMI button do not enter the buffer; they set the break flag. SerialWaitForCh
 `0x03` for a pending break and clears it (so a program reading keys sees one Ctrl-C per
 break). Received XON and XOFF characters are passed on like any other key.
 SerialWriteChar preserves A.
+
+### Break handler
+
+v2, BIOS 1.5. A program that wants to stop on a break wherever it is, without polling, sets a
+break handler: its address in `Address.BreakVector` (`0x0643`, low byte then high byte; a high
+byte of 0 is none). Write the low byte first: the high byte arms it. The BIOS clears it before
+each program starts.
+
+```
+TSX
+STX keep                    // the stack the handler will put back
+LDA #(onBreak % 256)
+STA Address.BreakVector
+LDA #(onBreak / 256)
+STA Address.BreakVector+1
+```
+
+On Ctrl-C or the NMI button the BIOS sets the break flag as always and sends the program to the
+handler:
+
+- if the program's own code was running (`0x0B00`-`0xDFFF`), at once: the interrupt returns to
+  the handler instead;
+- if a BIOS call was running, when the call has finished (a file write is never cut half way):
+  the call returns to the handler instead. The same if the break came while the BIOS was
+  servicing an interrupt: the next interrupt from the program's code delivers it (within a
+  millisecond, the timer's tick).
+
+The handler starts with interrupts on and in binary mode (`P` = 0); A, X and Y are not the
+program's, and the stack is wherever it was: the handler puts back the stack it kept and leaves (cc's `cbreak` returns from
+`cmain`, pas's `PRuntime.Break` from `Hopper`). It is called once: the BIOS clears the vector as
+it does. The break flag stays set, so the shell drops the chained lines up to a `!` line as after
+any break. A break the program takes itself is not sent: SerialWaitForChar returning `0x03`, or
+IsBreak, clears it. A break before the program sets its handler goes to it once set.
+
+A program that sets no handler sees only the break flag, as before (it polls IsBreak).
 
 ---
 
@@ -359,7 +395,9 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
   that uses the unit.
 - The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
   `SYSCALL` with any of them runs this code inside `vm`
-  ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)).
+  ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)). A Hopper program does its `long` arithmetic
+  with `hvm`'s instructions (`ADDL`, `MULL` ...), which run this code inside `hvm`
+  ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md)).
 
 ---
 
@@ -367,7 +405,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
 
 IEEE 754 single precision in `NEXT` and `TOP`. The v2 BIOS has no float calls (to make room for
 folders in the 8K ROM): `Applets/System/Float.asm` is the code, and an applet that uses it carries
-it (about 1.4K). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
+what it calls (fmandel's floats are about 2.7K, with FloatAdd and FloatMul). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
 not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has them).
 
 | Method | Result |
@@ -379,6 +417,8 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
 | `Float.ToLong` | `NEXT = (long)NEXT` |
 | `Float.FromLong` | `NEXT = (float)NEXT`: the long in `NEXT`, rounded to nearest (ties to even) |
 | `Float.Print` | Prints the float in `TOP` in decimal; A = the number of fraction digits (0-9) |
+| `Float.AddTo`, `Float.SubTo`, `Float.MulTo` | As Add, Sub and Mul, into `NEXT` with X = 0 or into `TOP` with X = `Float.ToTop` |
+| `FloatAdd.AddTo`, `FloatAdd.SubTo`, `FloatMul.Mul`, `FloatMul.MulTo` | The same results, faster: `Applets/System/FloatAdd.asm` and `FloatMul.asm` (C's and Pascal's `CFloat` use them) |
 | `Float.LT`, `Float.EQ`, `Float.NE`, `Float.GE`, `Float.LE`, `Float.GT` | C = the comparison |
 
 **Behaviour**
@@ -392,21 +432,27 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   9). The digits are those of the exact value rounded at the last one printed, halves away from
   zero (`2.5` with A = 0 prints `3`; `float.MaxValue` prints all 39 digits). NaN prints `nan`,
   the infinities `inf` and `-inf`. It keeps `NEXT` and uses up to 50 bytes of the stack.
-- `TOP` is not changed.
-- Speed: Mul multiplies by the multiplier a byte at a time with the eight shift-and-add steps
-  written out, adding the multiplicand less one with the carry set; it skips the multiplier's zero
-  bytes, takes as the multiplier the operand whose low mantissa byte is zero (such as `2.0` or
-  `0.75`), and does no multiplying at all by a power of two. Add unpacks the operand with the
-  larger exponent as the first (no exchange), then lines up the other a byte at a time, then a
-  bit. Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and
-  the comparisons work on the bit patterns without unpacking. The Mandelbrot samples
-  (`fmandel.c`, `mandoled.asm`) draw the whole set in 35.0 s and 33.3 s at 14 MHz.
+- `TOP` is not changed, but by the `To` calls with X = `Float.ToTop`.
+- Speed: Float's own Mul is small: a multiplier byte at a time, eight shift-and-add steps in a
+  loop, skipping the multiplier's zero bytes, and no multiplying by a power of two. FloatMul's
+  multiplies by quarter squares (a x b = (a+b)^2/4 - (a-b)^2/4, from 2K of tables it builds in
+  the heap on its first call: then `IDX`, `ACC` and X are kept, and with no room it leaves the
+  product to Float's Mul): nine 8 x 8 products, six for a square (the same mantissa on both
+  sides), none for a power of two (the exponents are added). FloatAdd lines up the operand with
+  the smaller exponent a byte at a time, then a bit, and answers x + 0 and 0 + y without adding.
+  Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and the
+  comparisons work on the bit patterns without unpacking. The Mandelbrot samples (`fmandel.c`,
+  `mandoled.asm`, both with FloatMul and FloatAdd) draw the whole set in 23.9 s and 24.1 s at
+  14.7456 MHz.
 
-`Long.asm` uses no other unit, and `Float.asm` only `FloatPrint.asm` beside it (Print's digits,
-a separate file to keep each under the 32K a BIOS file holds): outside themselves they name only
-`ZP`'s `TOP`, `NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls
-(LongPrint, PrintChar) by number. An applet gets those names from `Interface/ZeroPage.asm`, a C program from
-`Applets/C/Runtime/CZP.asm`.
+`Long.asm` uses no other unit, `Float.asm` only `FloatPrint.asm` beside it (Print's digits, a
+separate file to keep each under the 32K a BIOS file holds), and `FloatMul.asm` (with
+`FloatSq.asm`) and `FloatAdd.asm` only Float. Each of the last three is under 10,000 bytes, so
+asm reads it as source (no pre-built image: mku, which reads every unit from source, could not
+build one with Float's source beside it). Outside themselves they name only `ZP`'s `TOP`,
+`NEXT`, `M0`-`M17`, `LastError`, `ACC`, `IDX` and `BIOSDISPATCH`, and make their BIOS calls
+(LongPrint, PrintChar, MemAllocate) by number. An applet gets those names from
+`Interface/ZeroPage.asm`, a C program from `Applets/C/Runtime/CZP.asm`.
 
 ---
 

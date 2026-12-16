@@ -1,0 +1,48 @@
+.TH HC3 1
+.SH NAME
+hc3 \- the Hopper compiler's third pass
+.SH SYNOPSIS
+.B hc3
+.RB [ \-r ]
+.RB [ \-g ]
+.I name
+.SH DESCRIPTION
+.B hc3
+is run by
+.BR hc2 (1),
+which chains it; it is not typed.
+It loads the trees
+.B hc2
+saved as
+.IR name .hst,
+makes each method's instructions in the order the IDE's compiler does (the entry first, then
+each method as a call reaches it, then the records' constructors), chooses each jump short or
+long, writes them as
+.IR name .hsa,
+deletes
+.IR name .hst
+and chains
+.BR hasm (1)
+.IR name ,
+as a quiet line
+(with
+.B \-r
+and
+.B \-g
+before the name when they were given to
+.BR hc (1)).
+A failure leaves a failed exit status (see
+.BR sh (1)).
+.SH "SEE ALSO"
+.BR hc (1),
+.BR hc2 (1),
+.BR hasm (1)
+.SH DIAGNOSTICS
+.B "not hc2's:"
+and the name when
+.IR name .hst
+is not one;
+.B "cannot write"
+and the name when
+.IR name .hsa
+could not be written.

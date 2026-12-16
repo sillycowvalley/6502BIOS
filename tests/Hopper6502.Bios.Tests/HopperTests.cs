@@ -1,0 +1,800 @@
+using Hopper6502.Hopper.Compiler;
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>
+/// Hopper programs compiled by the IDE's <see cref="HopperCompiler"/> and run by vm on the emulated
+/// board: each language feature, one program each, and what it must print.
+/// </summary>
+public class HopperTests
+{
+    private readonly ITestOutputHelper log;
+
+    public HopperTests(ITestOutputHelper log) { this.log = log; }
+
+    /// <summary>Compiles the program's text against the library in Applets/Hopper.</summary>
+    internal static HopperResult Compile(string source)
+    {
+        string path = Path.Combine(TestPaths.Repo("Applets/Hopper"), "Probe.hs");
+        var result = HopperCompiler.Compile(path, new HopperOptions
+        {
+            Root = TestPaths.Repo("Applets/Hopper"),
+            ReadFile = p => p == path ? source : File.Exists(p) ? File.ReadAllText(p) : null,
+        });
+        Assert.True(result.Success, string.Join("\n", result.Messages) + "\n" + result.Hasm);
+        return result;
+    }
+
+    private string Run(string body, string declarations = "", string command = "prog", Action<BiosMachine>? setUp = null)
+    {
+        var result = Compile($$"""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "/Source/System/Memory"
+                uses "/Source/System/File"
+                uses "/Source/System/Directory"
+                uses "/Source/System/Path"
+                uses "/Source/System/Runtime"
+            {{declarations}}
+                Hopper()
+                {
+            {{body}}
+                }
+            }
+            """);
+        log.WriteLine(result.Hasm);
+        return HvmTests.RunProgram(log, result.Program!, command, setUp: setUp);
+    }
+
+    [Fact]
+    public void HelloWorld()
+    {
+        Assert.Equal("Hello, World!\n", Run("""IO.WriteLn("Hello, World!");"""));
+    }
+
+    [Fact]
+    public void IntegersMeetAndWiden()
+    {
+        Assert.Equal("1234 -3 -1 -3 1 true true 300 100000 60000 8 4080 16377 48 -5 240\n", Run("""
+            int a = 1000;
+            uint u = 40000;
+            byte b = 200;
+            long l = 50000;
+            IO.Write((a + 234).ToString() + " ");
+            IO.Write((-7 / 2).ToString() + " ");
+            a = -7;
+            IO.Write((a % 3).ToString() + " ");
+            IO.Write((a / 2).ToString() + " ");
+            IO.Write((7 % -3).ToString() + " ");
+            IO.Write((u > a).ToString() + " ");
+            IO.Write((u > -1).ToString() + " ");
+            IO.Write((b + 100).ToString() + " ");
+            IO.Write((l * 2).ToString() + " ");
+            IO.Write((u + b * 100).ToString() + " ");
+            IO.Write((b & 0x0F).ToString() + " ");
+            IO.Write((0x0F00 | 0x00F0).ToString() + " ");
+            IO.Write((a << 2 >> 2).ToString() + " ");
+            IO.Write((3 << 4).ToString() + " ");
+            int m = -5;
+            IO.Write(m.ToString() + " ");
+            IO.WriteLn((~byte(0x0F)).ToString());
+            """));
+    }
+
+    [Fact]
+    public void LongsCarryAndCompare()
+    {
+        Assert.Equal("500500 -2147483648 70000 true -70000 1 65536\n", Run("""
+            long s = 0;
+            for (int j = 1; j <= 1000; j++)
+            {
+                s += j;
+            }
+            IO.Write(s.ToString() + " ");
+            long low = -2147483647;
+            low--;
+            IO.Write(low.ToString() + " ");
+            uint u = 35000;
+            long t = u;
+            t = t + u;
+            IO.Write(t.ToString() + " ");
+            IO.Write((t > 65535).ToString() + " ");
+            IO.Write((-t).ToString() + " ");
+            IO.Write((t / 70000).ToString() + " ");
+            IO.WriteLn((long(65535) + 1).ToString());
+            """));
+    }
+
+    [Fact]
+    public void StringsAndChars()
+    {
+        Assert.Equal("Hopper! 7 p true false Hop er! x+ A z true 42 false HOP\n", Run("""
+            string s = "Hop";
+            s = s + "per";
+            s += '!';
+            IO.Write(s + " ");
+            IO.Write(s.Length.ToString() + " ");
+            IO.Write(s[3].ToString() + " ");
+            IO.Write((s == "Hopper!").ToString() + " ");
+            IO.Write((s != "Hopper!").ToString() + " ");
+            IO.Write(s.Substring(0, 3) + " ");
+            IO.Write(s.Substring(4) + " ");
+            char c = 'x';
+            IO.Write(c + "+ ");
+            IO.Write(Char.ToUpper('a').ToString() + " ");
+            IO.Write('Z'.ToLower().ToString() + " ");
+            IO.Write('7'.IsDigit().ToString() + " ");
+            IO.Write(byte(42).ToString() + " ");
+            string empty;
+            IO.Write((!empty.IsEmpty).ToString() + " ");
+            string up;
+            for (uint i = 0; i < 3; i++)
+            {
+                up += s[i].ToUpper();
+            }
+            IO.WriteLn(up);
+            """));
+    }
+
+    [Fact]
+    public void ArraysAreValues()
+    {
+        Assert.Equal("10 0 5 45 3 255 3\n", Run("""
+            int[10] a;
+            for (int i = 0; i < 10; i++)
+            {
+                a[i] = i;
+            }
+            IO.Write(a.Count.ToString() + " ");
+            int[] b = a;
+            b[0] = 5;
+            IO.Write(a[0].ToString() + " ");
+            IO.Write(b[0].ToString() + " ");
+            IO.Write(Sum(a).ToString() + " ");
+            bytes[1] += 3;
+            IO.Write(bytes[1].ToString() + " ");
+            bytes[2] = 255;
+            IO.Write(bytes[2].ToString() + " ");
+            IO.WriteLn(bytes.Count.ToString());
+            """, """
+                byte[3] bytes;
+
+                int Sum(int[] values)
+                {
+                    int total = 0;
+                    for (uint i = 0; i < values.Count; i++)
+                    {
+                        total += values[i];
+                    }
+                    return total;
+                }
+            """));
+    }
+
+    [Fact]
+    public void Statements()
+    {
+        Assert.Equal("small medium large | 1 3 5 7 9 | 0 1 2 | digit letter other other | two one none | 6\n", Run("""
+            uint[3] sizes;
+            sizes[0] = 5;
+            sizes[1] = 50;
+            sizes[2] = 500;
+            for (uint i = 0; i < sizes.Count; i++)
+            {
+                if (sizes[i] < 10)
+                {
+                    IO.Write("small ");
+                }
+                else if (sizes[i] < 100)
+                {
+                    IO.Write("medium ");
+                }
+                else
+                {
+                    IO.Write("large ");
+                }
+            }
+            IO.Write("| ");
+            int n = 0;
+            while (n < 10)
+            {
+                n++;
+                if ((n % 2) == 0)
+                {
+                    continue;
+                }
+                IO.Write(n.ToString() + " ");
+            }
+            IO.Write("| ");
+            n = 0;
+            loop
+            {
+                IO.Write(n.ToString() + " ");
+                n++;
+                if (n == 3)
+                {
+                    break;
+                }
+            }
+            IO.Write("| ");
+            string text = "7a#-";
+            for (uint i = 0; i < text.Length; i++)
+            {
+                switch (text[i])
+                {
+                    case '0'..'9':
+                    {
+                        IO.Write("digit ");
+                    }
+                    case 'a'..'z', 'A'..'Z':
+                    {
+                        IO.Write("letter ");
+                    }
+                    default:
+                    {
+                        IO.Write("other ");
+                    }
+                }
+            }
+            IO.Write("| ");
+            IO.Write(Name("2") + " " + Name("1") + " " + Name("x") + " | ");
+            IO.WriteLn(Triangle(3).ToString());
+            """, """
+                string Name(string digit)
+                {
+                    switch (digit)
+                    {
+                        case "1":
+                        {
+                            return "one";
+                        }
+                        case "2":
+                        {
+                            return "two";
+                        }
+                    }
+                    return "none";
+                }
+
+                uint Triangle(uint n)
+                {
+                    if (n == 0)
+                    {
+                        return 0;
+                    }
+                    return n + Triangle(n - 1);
+                }
+            """));
+    }
+
+    [Fact]
+    public void MethodsOverloadsRefsAndGlobals()
+    {
+        Assert.Equal("int uint long string | 2 1 | 1001 42 | 100001 | -12 20\n", Run("""
+            Show(-1);
+            Show(40000);
+            Show(long(5));
+            Show("s");
+            IO.Write("| ");
+            int x = 1;
+            int y = 2;
+            Swap(ref x, ref y);
+            IO.Write(x.ToString() + " " + y.ToString() + " | ");
+            Bump(ref counter);
+            IO.Write(counter.ToString() + " " + answer.ToString() + " | ");
+            IO.Write(Big(100000).ToString() + " | ");
+            IO.WriteLn(Int.Min(-12, 7).ToString() + " " + Int.Max(Int.Abs(-20), 3).ToString());
+            """, """
+                const int start = 1000;
+                int counter = start;
+                uint answer = Answer();
+
+                uint Answer()
+                {
+                    return 42;
+                }
+
+                Show(int v) { IO.Write("int "); }
+                Show(uint v) { IO.Write("uint "); }
+                Show(long v) { IO.Write("long "); }
+                Show(string v) { IO.Write("string "); }
+
+                Swap(ref int a, ref int b)
+                {
+                    int t = a;
+                    a = b;
+                    b = t;
+                }
+
+                Bump(ref int c)
+                {
+                    c++;
+                }
+
+                long Big(long v)
+                {
+                    return v + 1;
+                }
+            """));
+    }
+
+    [Fact]
+    public void RecordsAreValues()
+    {
+        Assert.Equal("3 10 4 7 abc 100000 5 1 7 8 10 2 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                record Point { int x; int y; }
+                record Line { Point a; Point b; string name; long length; uint[3] cells; }
+
+                Point origin;
+
+                int Sum(Line k)
+                {
+                    return k.a.x + k.b.y;
+                }
+
+                Work()
+                {
+                    Point p;
+                    p.x = 3;
+                    p.y = 4;
+                    Point q = p;
+                    q.x = 10;
+                    IO.Write(p.x.ToString() + " " + q.x.ToString() + " ");
+                    Line l;
+                    l.a = p;
+                    l.b.y = 7;
+                    l.name = "ab";
+                    l.name += 'c';
+                    l.length = 100000;
+                    l.cells[1] = 5;
+                    l.cells[2]++;
+                    IO.Write(l.a.y.ToString() + " " + l.b.y.ToString() + " " + l.name + " " + l.length.ToString() + " "
+                        + l.cells[1].ToString() + " " + l.cells[2].ToString() + " ");
+                    Line m = l;
+                    m.b.y = 8;
+                    IO.Write(l.b.y.ToString() + " " + m.b.y.ToString() + " ");
+                    IO.Write(Sum(l).ToString() + " ");
+                    origin.x = 2;
+                    IO.Write(origin.x.ToString() + " ");
+                }
+            """));
+    }
+
+    [Fact]
+    public void ListsAreValues()
+    {
+        Assert.Equal("10 9 -1 104 az 100000 57 1110 3 0 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                record Point { int x; int y; }
+                record Bag { <int> items; }
+
+                Work()
+                {
+                    <int> numbers;
+                    for (int i = 0; i < 10; i++)
+                    {
+                        numbers.Append(i * i);
+                    }
+                    IO.Write(numbers.Count.ToString() + " " + numbers[3].ToString() + " ");
+                    numbers.Insert(0, -1);
+                    numbers.Remove(1);
+                    numbers[2] += 100;
+                    IO.Write(numbers[0].ToString() + " " + numbers[2].ToString() + " ");
+                    <string> words;
+                    words.Append("a");
+                    words.Append("b");
+                    <string> copy = words;
+                    copy[0] = "z";
+                    IO.Write(words[0] + copy[0] + " ");
+                    <long> big;
+                    big.Append(100000);
+                    IO.Write(big[0].ToString() + " ");
+                    <Point> points;
+                    Point p;
+                    p.x = 5;
+                    points.Append(p);
+                    points[0].x = 7;
+                    IO.Write(p.x.ToString() + points[0].x.ToString() + " ");
+                    < <int> > nested;
+                    nested.Append(numbers);
+                    nested[0].Append(5);
+                    IO.Write(nested[0].Count.ToString() + numbers.Count.ToString() + " ");
+                    Bag bag;
+                    bag.items.Append(3);
+                    IO.Write(bag.items[0].ToString() + " ");
+                    words.Clear();
+                    IO.Write(words.Count.ToString() + " ");
+                }
+            """));
+    }
+
+    [Fact]
+    public void DelegatesCallTheirMethods()
+    {
+        Assert.Equal("7 12 hi! 30 3 x! true false\n", Run("""
+            Operation op = Add;
+            IO.Write(op(3, 4).ToString() + " ");
+            op = Mul;
+            IO.Write(op(3, 4).ToString() + " ");
+            Notify n = Shout;
+            n("hi");
+            Operation[2] ops;
+            ops[0] = Add;
+            ops[1] = Mul;
+            IO.Write(ops[1](5, 6).ToString() + " ");
+            <Operation> actions;
+            actions.Append(Add);
+            IO.Write(actions[0](1, 2).ToString() + " ");
+            Handler h;
+            h.on = Shout;
+            h.on("x");
+            Operation same = Mul;
+            IO.Write((op == same).ToString() + " ");
+            IO.WriteLn((op == ops[0]).ToString());
+            """, """
+                delegate int Operation(int a, int b);
+                delegate Notify(string s);
+                record Handler { Notify on; }
+
+                int Add(int a, int b) { return a + b; }
+                int Mul(int a, int b) { return a * b; }
+                Shout(string s) { IO.Write(s + "! "); }
+            """));
+    }
+
+    [Fact]
+    public void ForeachVisitsEachElement()
+    {
+        Assert.Equal("h-i- 6 10 a.b. 3 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    foreach (var c in "hi")
+                    {
+                        IO.Write(c);
+                        IO.Write('-');
+                    }
+                    int[3] a;
+                    a[0] = 1;
+                    a[1] = 2;
+                    a[2] = 3;
+                    int sum = 0;
+                    foreach (var x in a)
+                    {
+                        sum += x;
+                    }
+                    IO.Write(" " + sum.ToString() + " ");
+                    <int> l;
+                    for (int i = 1; i <= 4; i++) { l.Append(i); }
+                    int total = 0;
+                    foreach (var y in l)
+                    {
+                        l.Append(99);
+                        if (y == 3) { continue; }
+                        total += y;
+                        if (y == 4) { break; }
+                    }
+                    IO.Write((total + 3).ToString() + " ");
+                    <string> words;
+                    words.Append("a");
+                    words.Append("b");
+                    foreach (var w in words)
+                    {
+                        IO.Write(w + ".");
+                    }
+                    IO.Write(" " + Find(words).ToString() + " ");
+                }
+
+                uint Find(<string> ws)
+                {
+                    uint n = 0;
+                    foreach (var w in ws)
+                    {
+                        n++;
+                        if (w == "b") { return n + 1; }
+                    }
+                    return 0;
+                }
+            """));
+    }
+
+    [Fact]
+    public void EnumsAndFlags()
+    {
+        Assert.Equal("green 6 bold+under true 3 red blue 4\n", Run("""
+            Colour c = Colour.Green;
+            IO.Write(Name(c) + " ");
+            IO.Write(uint(Colour.Blue).ToString() + " ");
+            Style s = Style.Bold;
+            s |= Style.Under;
+            if ((s & Style.Italic) == Style.None) { IO.Write("bold+under "); }
+            IO.Write((s != Style.None).ToString() + " ");
+            Colour[4] cs;
+            cs[1] = Colour.Blue;
+            uint n = 3;
+            IO.Write(n.ToString() + " ");
+            IO.Write(Name(Colour(0)) + " " + Name(cs[1]) + " ");
+            IO.WriteLn((uint(s) & 4).ToString());
+            """, """
+                enum Colour { Red, Green = 5, Blue }
+                flags Style { None = 0, Bold = 1, Italic = 2, Under = 4 }
+
+                string Name(Colour c)
+                {
+                    switch (c)
+                    {
+                        case Colour.Red: { return "red"; }
+                        case Colour.Green: { return "green"; }
+                    }
+                    return "blue";
+                }
+            """));
+    }
+
+    [Theory]
+    [InlineData("int i = -1;\n uint u = uint(i);", "08")]
+    [InlineData("uint u = 40000;\n int i = int(u);", "08")]
+    [InlineData("uint u = 256;\n byte b = byte(u);", "08")]
+    [InlineData("int i = 32767;\n i++;", "0D")]
+    [InlineData("uint u = 0;\n u--;", "0D")]
+    [InlineData("byte b = 255;\n b += 1;", "0D")]
+    [InlineData("long l = 70000;\n uint u = uint(l);", "0D")]
+    [InlineData("int[3] a;\n int i = 3;\n a[i] = 1;", "02")]
+    [InlineData("string s = \"abc\";\n uint i = 3;\n char c = s[i];", "05")]
+    [InlineData("int z = 0;\n int q = 5 / z;", "04")]
+    [InlineData("Diagnostics.Die(0x33);", "33")]
+    public void FaultsStopTheProgram(string body, string fault)
+    {
+        Assert.StartsWith($"fault 0x{fault} at 0x", Run(body).TrimStart());
+    }
+
+    [Fact]
+    public void ADelegateThatHoldsNoneFaults()
+    {
+        Assert.StartsWith("fault 0x0F at 0x", Run("Action a;\n a();", "    delegate Action();\n").TrimStart());
+    }
+
+    [Fact]
+    public void ObjectsGoBackToTheHeap()
+    {
+        Assert.Equal("true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    string s;
+                    for (uint i = 0; i < 50; i++)
+                    {
+                        s = s + i.ToString();
+                        string t = s.Substring(1);
+                        int[10] a;
+                        int[] b = a;
+                        b[i % 10] = 1;
+                    }
+                    _ = Text(s);
+                }
+
+                string Text(string s)
+                {
+                    return s + "!";
+                }
+            """));
+    }
+
+    [Fact]
+    public void FilesAreWrittenAndReadBack()
+    {
+        Assert.Equal("true false true 14 one.two.three. o false false true false false true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    file f = File.Create("notes.txt");
+                    IO.Write(f.IsValid().ToString() + " ");
+                    f.Append("one");
+                    f.Append(byte(10));
+                    f.Append("two");
+                    f.Append(byte(13));
+                    f.Append(byte(10));
+                    f.Append('t');
+                    f.Append("hree");
+                    f.Flush();
+                    IO.Write(f.IsValid().ToString() + " ");
+                    IO.Write(File.Exists("notes.txt").ToString() + " ");
+                    IO.Write(File.GetSize("notes.txt").ToString() + " ");
+                    file g = File.Open("notes.txt");
+                    loop
+                    {
+                        string line = g.ReadLine();
+                        if (!g.IsValid()) { break; }
+                        IO.Write(line + ".");
+                    }
+                    IO.Write(" ");
+                    g = File.Open("notes.txt");
+                    IO.Write(char(g.Read()));
+                    g.Append('x');                    // a reader cannot append: invalid from now on
+                    IO.Write(" " + g.IsValid().ToString() + " ");
+                    IO.Write(File.Open("nothing").IsValid().ToString() + " ");
+                    IO.Write(File.Rename("notes.txt", "n2.txt").ToString() + " ");
+                    IO.Write(File.Exists("notes.txt").ToString() + " ");
+                    File.Delete("n2.txt");
+                    IO.Write(File.Exists("n2.txt").ToString() + " ");
+                }
+                """));
+    }
+
+    [Fact]
+    public void FoldersAreMadeAndListed()
+    {
+        Assert.Equal("true false true 2 1 /sub/a.txt /sub/b /sub/inner/ [] true / one,two, 2 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    Directory.Create("sub");
+                    IO.Write(Directory.Exists("sub").ToString() + " ");
+                    IO.Write(File.Exists("sub").ToString() + " ");
+                    file f = File.Create("sub/a.txt");
+                    f.Append("x");
+                    f.Flush();
+                    f = File.Create("/sub/b");
+                    f.Flush();
+                    Directory.Create("/sub/inner");
+                    directory d = Directory.Open("sub");
+                    IO.Write(d.IsValid().ToString() + " ");
+                    IO.Write(d.GetFileCount().ToString() + " ");
+                    IO.Write(d.GetDirectoryCount().ToString() + " ");
+                    IO.Write(d.GetFile(0) + " " + d.GetFile(1) + " " + d.GetDirectory(0) + " ");
+                    IO.Write("[" + d.GetFile(2) + "] ");
+                    Directory.Delete("sub");                  // not empty: nothing
+                    IO.Write(Directory.Exists("sub").ToString() + " ");
+                    IO.Write(System.CurrentDirectory + " ");
+                    foreach (var a in System.Arguments)
+                    {
+                        IO.Write(a + ",");
+                    }
+                    IO.Write(" " + System.Arguments.Count.ToString() + " ");
+                }
+                """, command: "prog one two"));
+    }
+
+    [Fact]
+    public void PathsAreTakenApart()
+    {
+        Assert.Equal("b.txt|x|||/a/|/a/|/||/x|/a/b|/a/b|.txt|.|.profile|.\n", Run("""
+            IO.Write(Path.GetFileName("/a/b.txt") + "|");
+            IO.Write(Path.GetFileName("x") + "|");
+            IO.Write(Path.GetFileName("/a/") + "|");
+            IO.Write(Path.GetDirectoryName("b.txt") + "|");
+            IO.Write(Path.GetDirectoryName("/a/b.txt") + "|");
+            IO.Write(Path.GetDirectoryName("/a/b/") + "|");
+            IO.Write(Path.GetDirectoryName("/x") + "|");
+            IO.Write(Path.GetDirectoryName("/") + "|");
+            IO.Write(Path.Combine("", "x") + "|");
+            IO.Write(Path.Combine("/a", "/b") + "|");
+            IO.Write(Path.Combine("/a/", "b") + "|");
+            IO.Write(Path.GetExtension("/a/b.txt") + "|");
+            IO.Write(Path.GetExtension("/a.b/c") + "|");
+            IO.Write(Path.GetExtension(".profile") + "|");
+            IO.WriteLn(Path.GetExtension(""));
+            """));
+    }
+
+    [Fact]
+    public void ASecondOpenFileFaults()
+    {
+        Assert.StartsWith("fault 0x11 at 0x", Run("""
+            file f = File.Create("a");
+            file g = File.Create("b");
+            """).TrimStart());
+    }
+
+    [Fact]
+    public void AFileLeftOpenIsWrittenWhenTheProgramEnds()
+    {
+        BiosMachine? board = null;
+        Assert.Equal("", Run("""
+            file f = File.Create("left");
+            f.Append("kept");
+            """, setUp: m => board = m));
+        Assert.Equal("kept", System.Text.Encoding.ASCII.GetString(board!.Disk.Read("left")));
+    }
+
+    [Fact]
+    public void ChainRunsALineAfterTheProgram()
+    {
+        BiosMachine? board = null;
+        Assert.Equal("bye\n", Run("""
+            Runtime.Chain("cd bin");
+            IO.WriteLn("bye");
+            """, setUp: m => board = m));
+        Assert.Contains("cd bin\n/bin ", board!.WaitFor("/bin " + board.Prompt, 50_000_000).Replace("\r", ""));
+    }
+
+    [Fact]
+    public void FloatsComputeInVmf()
+    {
+        Assert.Equal("3.75 -1.25 3.125 0.8 true false 2 1.5 0.333333 0.333 3.141593 1.414214 -7 100000 inf -2.5 10 true\n", Run("""
+            float warm = half * half;                     // the multiply's tables, kept in the heap
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                float half = 0.5;
+
+                Work()
+                {
+                    float a = 1.25;
+                    float b = 2.5;
+                    IO.Write((a + b).ToString() + " ");
+                    IO.Write((a - b).ToString() + " ");
+                    IO.Write((a * b).ToString() + " ");
+                    float q = 2;
+                    IO.Write((q / b).ToString() + " ");
+                    IO.Write((a < b).ToString() + " ");
+                    IO.Write((a == b).ToString() + " ");
+                    IO.Write(int(b).ToString() + " ");
+                    int three = 3;
+                    float f = three * half;
+                    IO.Write(f.ToString() + " ");
+                    float third = 1.0 / three;
+                    IO.Write(third.ToString() + " ");
+                    IO.Write(third.ToString(3) + " ");
+                    IO.Write(Float.Pi.ToString() + " ");
+                    IO.Write(Float.Sqrt(2).ToString() + " ");
+                    long l = long(-7.9);
+                    IO.Write(l.ToString() + " ");
+                    float big = 1e5;
+                    IO.Write(big.ToString() + " ");
+                    float zero = 0;
+                    IO.Write((1 / zero).ToString() + " ");
+                    b = -b;
+                    IO.Write(b.ToString() + " ");
+                    <float> fs;
+                    fs.Append(4);
+                    fs.Append(6);
+                    float sum = 0;
+                    foreach (var x in fs) { sum += x; }
+                    IO.Write(sum.ToString() + " ");
+                }
+                """));
+    }
+
+    [Fact]
+    public void AFloatProgramKeepsItsArgumentsInVmf()
+    {
+        Assert.Equal("one two 2.5\n", Run("""
+            <string> args = System.Arguments;
+            float f = 2.5;
+            IO.WriteLn(args[0] + " " + args[1] + " " + f.ToString());
+            """, command: "prog one two"));
+    }
+
+    [Theory]
+    [InlineData("long l = long(f * 1e10);", "fault 0x08 at 0x")]
+    [InlineData("int i = int(f * 40000);", "fault 0x0D at 0x")]
+    [InlineData("byte b = byte(f * 300);", "fault 0x08 at 0x")]
+    public void AFloatThatDoesNotFitFaults(string statement, string fault)
+    {
+        Assert.StartsWith(fault, Run("float f = 1;\n" + statement).TrimStart());
+    }
+}

@@ -12,7 +12,7 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class PasTests
 {
-    private const double Hz = 14_000_000;
+    private const double Hz = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public PasTests(ITestOutputHelper log) { this.log = log; }
@@ -20,13 +20,13 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 15_274_167;
-        public const long Fibo = 819_390;
-        public const long Mandelbrot = 65_384_955;
-        public const long Nrl = 1_265_994;
-        public const long Crunch = 57_443_319;
-        public const long Nrlw = 614_696;
-        public const long Nrlr = 12_352_193;
+        public const long Sieve = 11_405_713;
+        public const long Fibo = 801_540;
+        public const long Mandelbrot = 37_111_439;
+        public const long Nrl = 1_267_091;
+        public const long Crunch = 27_329_849;
+        public const long Nrlw = 615_773;
+        public const long Nrlr = 10_868_793;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
@@ -87,7 +87,7 @@ public class PasTests
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"{name} (Pascal): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        log.WriteLine($"{name} (Pascal): {cycles:N0} cycles, {cycles / Hz:F2} s at 14.7456 MHz");
         Assert.True(cycles <= recorded * 11 / 10, $"{name}: {cycles} cycles, recorded {recorded}");
         m.Disk.Check();
         return text;
@@ -210,6 +210,103 @@ public class PasTests
     }
 
     /// <summary>
+    /// Y loops (Pas.md, Pointer loops): for loops over an array of bytes to a constant, whose
+    /// statements keep Y, index [p], Y and step with INY. Across several pages, from a negative
+    /// low bound, reading the variable or not, one pass, none, and the variable after the loop.
+    /// </summary>
+    [Fact]
+    public void YLoops()
+    {
+        const string source =
+            "program YL;\n" +
+            "var i, s, t : integer;\n  a : array[-3..700] of boolean;\n" +
+            "begin\n" +
+            "  for i := -3 to 700 do a[i] := i > 300;\n" +
+            "  s := 0;\n" +
+            "  for i := 5 to 650 do if a[i] then s := s + 1;\n" +
+            "  for i := 400 to 400 do a[i] := false;\n" +
+            "  for i := 500 to 499 do a[i] := false;\n" +
+            "  t := 0;\n" +
+            "  for i := -3 to 700 do if a[i] then t := t + 1;\n" +
+            "  WriteLn(s, ' ', t, ' ', i, ' ', a[399], a[400], a[401], a[-3])\n" +
+            "end.\n";
+        var m = Board(("usr/src/pas/yl.pas", source));
+        string built = Compile(m, "yl");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/yl"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/yl.asm"));
+        Assert.Contains("], Y", asm);
+        Assert.Contains("INY", asm);
+        string text = m.Command("yl", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal("350 399 700 TRUEFALSETRUEFALSE\n", text);
+    }
+
+    /// <summary>
+    /// div and mod, integer and longint, signed, against C#: sums over dividends from small to
+    /// near the type's end and divisors on both sides of 256 (both truncate toward zero; mod has
+    /// the dividend's sign, as Turbo Pascal). Integer arithmetic wraps at 16 bits, longint at 32.
+    /// </summary>
+    [Fact]
+    public void DivAndMod()
+    {
+        const string source =
+            "program DivMod;\n" +
+            "var a, i, j : integer;\n  s, t, l, m, n : longint;\n" +
+            "begin\n" +
+            "  s := 0;\n" +
+            "  t := 0;\n" +
+            "  for a := -20 to 20 do\n" +
+            "    for j := -300 to 300 do\n" +
+            "      if j <> 0 then\n" +
+            "      begin\n" +
+            "        i := a * 50 + 3;\n" +
+            "        s := s + ((i div j) * 31 + (i mod j));\n" +
+            "        i := a * 1600 + 7;\n" +
+            "        s := s + ((i div j) * 31 + (i mod j));\n" +
+            "        l := a;\n" +
+            "        l := l * 98765 + 13;\n" +
+            "        m := j;\n" +
+            "        n := m * 4099;\n" +
+            "        t := t + (l div m) + (l mod m) + (l div n) + (l mod n)\n" +
+            "      end;\n" +
+            "  WriteLn(s, ' ', t);\n" +
+            "  i := 32767; j := 7; WriteLn(i div j, ' ', i mod j);\n" +
+            "  i := -32768; j := 7; WriteLn(i div j, ' ', i mod j);\n" +
+            "  i := -32768; j := 256; WriteLn(i div j, ' ', i mod j);\n" +
+            "  i := 32767; j := -32768; WriteLn(i div j, ' ', i mod j);\n" +
+            "  l := 2147483647; m := 65536; WriteLn(l div m, ' ', l mod m);\n" +
+            "  l := -2147483647; m := 3; WriteLn(l div m, ' ', l mod m);\n" +
+            "  l := -256; m := -65536; WriteLn(Abs(l), ' ', Abs(m), '|', l:8, '|', m:9, '|')\n" +
+            "end.\n";
+        long s = 0;
+        int t = 0;
+        for (int a = -20; a <= 20; a++)
+            for (int j = -300; j <= 300; j++)
+            {
+                if (j == 0) continue;
+                foreach (int i in new[] { a * 50 + 3, a * 1600 + 7 })
+                    s += (short)((short)((short)(i / j) * 31) + (short)(i % j));
+                int l = a * 98765 + 13, m = j, n = m * 4099;
+                unchecked { t = t + l / m + l % m + l / n + l % n; }
+            }
+        string expected = $"{(int)s} {t}\n" +
+                          $"{32767 / 7} {32767 % 7}\n" +
+                          $"{-32768 / 7} {-32768 % 7}\n" +
+                          $"{-32768 / 256} {-32768 % 256}\n" +
+                          $"{32767 / -32768} {32767 % -32768}\n" +
+                          $"{2147483647 / 65536} {2147483647 % 65536}\n" +
+                          $"{-2147483647 / 3} {-2147483647 % 3}\n" +
+                          "256 65536|    -256|   -65536|\n";
+
+        var board = Board(("usr/src/pas/divmod.pas", source));
+        string built = Compile(board, "divmod");
+        Assert.True(board.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/divmod"), built);
+        string text = board.Command("divmod", 4_000_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(expected, text);
+    }
+
+    /// <summary>
     /// tests/TestData/Pascal/records.pas: a type section (a record, another name for it, an array
     /// type, an alias of integer), record variables, an array of records and one of an unnamed
     /// record type, fields of integer, char, longint, boolean and real, whole-record copies, var
@@ -264,16 +361,20 @@ public class PasTests
     }
 
     /// <summary>
-    /// Ctrl+C stops a compiled program in each kind of loop and in a recursion: it comes back to
-    /// the prompt without finishing, and the shell goes on as usual.
+    /// Ctrl+C or the NMI button stops a compiled program in each kind of loop and in a recursion
+    /// (PRuntime.Break is its break handler; there is no check in its loops): it comes back to the
+    /// prompt without finishing, and the shell goes on as usual.
     /// </summary>
     [Theory]
-    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1")]
-    [InlineData("repeat", "k := 0;\n  repeat k := k + 1 - 1 until k < 0")]
-    [InlineData("for", "for i := 1 to 30000 do\n    for j := 1 to 30000 do k := k + 1")]
-    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end")]
-    [InlineData("recursion", "k := F(40)")]
-    public void CtrlCStopsTheProgram(string kind, string statement)
+    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1", false)]
+    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1", true)]
+    [InlineData("repeat", "k := 0;\n  repeat k := k + 1 - 1 until k < 0", false)]
+    [InlineData("for", "for i := 1 to 30000 do\n    for j := 1 to 30000 do k := k + 1", false)]
+    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end", false)]
+    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end", true)]
+    [InlineData("recursion", "k := F(40)", false)]
+    [InlineData("recursion", "k := F(40)", true)]
+    public void ABreakStopsTheProgram(string kind, string statement, bool nmi)
     {
         string source = "program Spin;\nvar i, j, k : integer;\n  a : array[0..10] of boolean;\n" +
                         "function F(n : integer) : integer;\nbegin\n  if n < 2 then F := n else F := F(n - 1) + F(n - 2)\nend;\n" +
@@ -284,11 +385,15 @@ public class PasTests
         m.Mark();
         m.Type("spin\r");
         m.WaitFor("start", 50_000_000);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/spin.asm"));
+        Assert.Contains("STA 0x0644", asm);                 // PRuntime.Break is the break handler
+        Assert.DoesNotContain("BBS0", asm);
         m.Run(20_000_000);                              // well into the loop
-        m.Type("\x03");
+        if (nmi) m.Sbc.PressNmi(); else m.Type("\x03");
         string text = m.WaitFor("$ ", 50_000_000).Replace("\r", "");
         log.WriteLine($"{kind}: {text}");
         Assert.DoesNotContain("done", text);
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));         // the exit status: success
         Assert.Contains("usage: pas [-r] name", m.Command("pas", 200_000_000));
     }
 

@@ -43,7 +43,29 @@ unit SysCalls
         PHY
         callHandler();
         PLY
+        BIT Buffers.BreakPending
+        if (MI)                         // a break came during the call: the program's handler gets it now
+        {
+            LDX Address.BreakVector+1
+            if (NZ) { toHandler(); }
+        }
         TAX                 // N and Z from A, C kept
+    }
+
+    // X = the program's break handler's high byte (Address.BreakVector): the call returns to the
+    // handler instead, as an interrupt from the program would (BIOS.deliver): with interrupts on
+    // and binary mode, the break flag still set, the handler spent. The stack under the frame is
+    // left: the handler puts back its own.
+    toHandler()
+    {
+        PHX
+        LDA Address.BreakVector
+        PHA
+        STZ Address.BreakVector+1
+        STZ Buffers.BreakPending
+        LDA #0
+        PHA
+        RTI
     }
 
     callHandler()

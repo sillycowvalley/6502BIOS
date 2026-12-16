@@ -21,7 +21,7 @@ one-page summary is `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`.
 | 7 | the BIOS (8 MHz build) | `SYSTEM READY`, `MEM` | 750 mA |
 | 8 | a CompactFlash card | `FORMAT`, `DIR`; then [fill the card](#fill-the-card) | 750 mA |
 | 9 | BENCH on the card | the user LED and button; the I2C header | 750 mA |
-| 10 | the 14 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
+| 10 | the 14.7456 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
 | 11 | the bench supply off | the board on USB-B, then on the FTDI cable | (the port) |
 
 Stages 4 to 6 each pass on something seen: the LED, then the terminal. No scope until stage 10,
@@ -42,7 +42,7 @@ schedule does not cover ([Open issues](#open-issues)). J3's shunt stays on **1-2
 | Full-size (DIP-14) | the **four corner receptacles** |
 
 Pin 1 of the can (its dot or sharp corner) at the footprint's pin 1, the **south-west** corner, as
-every chip's pin 1 (all notches face **west**). Start with the **8 MHz** can. The 14 MHz can waits
+every chip's pin 1 (all notches face **west**). Start with the **8 MHz** can. The 14.7456 MHz can waits
 for stage 10. Mark the fitted can's frequency beside X1 with a fine marker.
 
 **The bench supply goes on H2** (the I2C header, west edge, south end): **pin 1 GND, pin 2 +5V**,
@@ -58,7 +58,7 @@ cable or the USB port.
 **Power on first, cable last.** The FTDI cable is powered from the PC. Plug its USB end in after
 the board is on. Unplug it before the board goes off.
 
-**J1 (FAST) stays open at 8 MHz** (stages 4 to 9). It is fitted for 14 MHz (stage 10).
+**J1 (FAST) stays open at 8 MHz** (stages 4 to 9). It is fitted for 14.7456 MHz (stage 10).
 
 ## The current, part by part
 
@@ -86,7 +86,7 @@ estimate; **(r)** is a figure recalled, not read from the sheet here ([Open issu
 | 4 | 220 | 360 | 400 mA |
 | 5 to 7 | 250-260 | 500 | 550 mA |
 | 8, 9 | 270-350 | 600 | 650 mA |
-| 10 (14 MHz) | 260-360 | 620 | 650 mA |
+| 10 (14.7456 MHz) | 260-360 | 620 | 650 mA |
 
 **Read these as a band, not a target.** The two GALs are most of it, and their figure is
 recalled. The first reading at stage 4 replaces the guess.
@@ -189,7 +189,7 @@ Solder, in this order (low parts first):
    | Socket | Size | For |
    |---|---|---|
    | U1, U7, U8 | DIP-40, 0.6" | CPU, VIA, UART |
-   | U2, U3 | DIP-28, 0.6" | RAM |
+   | U2, U3 | DIP-28, 0.3" | RAM |
    | U5, U6 | DIP-24, **0.3"** | GALs |
    | U10 | DIP-14, 0.3" | 74AHCT14 (stays empty) |
 
@@ -344,7 +344,7 @@ save swapping back and forth.
 **The BIOS**, built in the IDE:
 
 1. **Debug** -> **Board** -> **Hopper 6502 SBC v2**.
-2. **Debug** -> **Clock (v2)** -> **8 MHz** (stage 10: **14 MHz**).
+2. **Debug** -> **Clock (v2)** -> **8 MHz** (stage 10: **14.7456 MHz**).
 3. **Build** -> tick **Save .bin on Build**.
 4. **File** -> **Open** -> `BIOS\BIOS.asm`. Press **F7**.
 5. `BIOS.bin` appears beside it (8,192 bytes). Never commit it.
@@ -696,11 +696,11 @@ it on the emulated board.
 Paste back: the screen from `BENCH` to `>`, what the OLED shows, and "D2 follows SW3", or what
 it did.
 
-## Stage 10: 14 MHz
+## Stage 10: 14.7456 MHz
 
-**State:** stage 9 passed. Supply off. The 14 MHz can. The BIOS (14 MHz build) burnt (stage 3).
+**State:** stage 9 passed. Supply off. The 14.7456 MHz can. The BIOS (14 MHz build) burnt (stage 3).
 
-1. Earth yourself. The 8 MHz can out of X1. The 14 MHz can in. Mark beside X1: `14 MHz`.
+1. Earth yourself. The 8 MHz can out of X1. The 14.7456 MHz can in. Mark beside X1: `14.7456`.
 2. **Fit J1's shunt** (FAST).
 3. The **BIOS 14 MHz** AT28C64B in the ZIF.
 4. Supply on (750 mA limit).
@@ -709,14 +709,15 @@ it did.
 
 | Read | Pass |
 |---|---|
-| Freq | 14.000 MHz, +/-0.1 % (13.986 to 14.014) |
-| +Width | **35 ns or more** (the W65C02S's tPWH at 14 MHz) |
-| -Width | **35 ns or more** (tPWL) |
+| Freq | 14.7456 MHz, +/-0.1 % (14.731 to 14.760) |
+| +Width | **32 ns or more** (a 50 % can gives 33.9 ns) |
+| -Width | **32 ns or more** |
 
-Under 35 ns: the can's duty is too lopsided for 14 MHz (a 50 % can gives 35.7 ns). Stop, and
-paste it.
+The W65C02S's sheet asks 35 ns each half (it is rated to 14 MHz); 33.9 ns is what the author's
+board runs on ([HopperSBCv2.md](HopperSBCv2.md#timing-at-147456-mhz)). Under 32 ns: the can's
+duty is too lopsided. Stop, and paste it.
 
-**10b. The BIOS at 14 MHz.** Cable in, **Connect**, SW1:
+**10b. The BIOS at 14.7456 MHz.** Cable in, **Connect**, SW1:
 
 ```
 SYSTEM READY
@@ -888,7 +889,7 @@ Paste back: the first check that failed, and its reading.
 | 9 | `I2C: NONE` with the module on | its SDA and SCL swapped; its VCC not on H2 pin 2; R3, R4 not soldered |
 | 9 | D2 never lights | D2 in backwards (long lead to the square pad); R7 |
 | 9 | D2 lit all the time | SW3 shorted; PA1 at H3 pin 3 should read 5 V with SW3 up |
-| 10 | the BIOS fails at 14 MHz only | J1 not fitted; the BIOS built at 8 MHz (its 1 ms tick is wrong, nothing else); PHI2's widths (10a) |
+| 10 | the BIOS fails at 14.7456 MHz only | J1 not fitted; the BIOS built at 8 MHz (its 1 ms tick is wrong, nothing else); PHI2's widths (10a) |
 | 11 | the board resets or runs at random on USB | a weak port: read H2 pin 2 (4.75 V or more), use a charger |
 
 ## Open issues
