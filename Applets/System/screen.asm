@@ -1,9 +1,6 @@
 unit Screen
 {
     friend ScreenBuffer;
-#ifdef HOPPER_EDIT
-    friend Highlight;
-#endif
     uses "Serial"
     
     // Zero page allocation - shares block with Debug
@@ -179,10 +176,6 @@ unit Screen
         printString();
         LDA # 0b00000111
         STA currentAttributes
-#ifdef HOPPER_EDIT
-        LDA Highlight.Reggie
-        if (NZ) { invalidate(); }  // he's colour pairs: the next one is sent
-#endif
         PLY
     }
     
@@ -242,28 +235,6 @@ unit Screen
     {
         CMP currentAttributes
         if (Z) { return; } // no change
-#ifdef HOPPER_EDIT
-        PHA
-        LDA Highlight.Reggie
-        if (NZ)  // he on the Reggie terminal: the colour pair, 0x80 + n (Highlight.definePairs)
-        {
-            PLA
-            STA currentAttributes
-            PHA
-            AND #0b01000111  // foreground and bold
-            CMP #0b01000000
-            if (C) { AND #0b00000111 ORA #0b00001000 }
-            STA workingColour
-            PLA
-            AND #0b10000000  // inverse: the block's pairs
-            if (NZ) { LDA #0b00010000 }
-            ORA workingColour
-            ORA #0x80
-            Serial.WriteChar();
-            return;
-        }
-        PLA
-#endif
         
         STA workingAttributes
         

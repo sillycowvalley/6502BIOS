@@ -7,13 +7,13 @@ public sealed record BinProgram(string Name, string Source, AssemblyResult Resul
 
 /// <summary>
 /// The programs that belong in the v2 board's <c>/bin</c> (Docs/Shell.md): every program in
-/// <c>Applets/Commands</c> (ls, pwd, mkdir, ...) and the tools cc, cc2, vasm, vm, hvm, hvmf, edit, he, receive, asm, mku, int, pas and turbo. Built from the
+/// <c>Applets/Commands</c> (ls, pwd, mkdir, ...) and the tools cc, cc2, vasm, vm, hvm, hvmf, edit, receive, asm, mku, int, pas and turbo. Built from the
 /// repository's Applets folder. UI-free.
 /// </summary>
 public static class BinPrograms
 {
     /// <summary>The tools that go in /bin besides Applets/Commands, relative to Applets.</summary>
-    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "Hopper/VM/hvm.asm", "Hopper/VM/hvmf.asm", "Editor/edit.asm", "Editor/he.asm", "Tools/receive.asm", "Asm/asm.asm", "Asm/mku.asm", "Int/int.asm", "Pascal/pas.asm", "Turbo/turbo.asm" };
+    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "Hopper/VM/hvm.asm", "Hopper/VM/hvmf.asm", "Editor/edit.asm", "Tools/receive.asm", "Asm/asm.asm", "Asm/mku.asm", "Int/int.asm", "Pascal/pas.asm", "Turbo/turbo.asm" };
 
     /// <summary>The sources, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
     public static List<string> Sources(string? startFolder = null)

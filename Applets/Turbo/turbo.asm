@@ -2,8 +2,8 @@ program Turbo
 {
     // turbo [file]: a programming environment in the shape of Turbo Pascal 3's, after Ken's
     // turbo (Docs/Man/man1/turbo.1). A menu from which single keys edit the program (edit), compile it
-    // (cc for a .c, which chains cc2 and asm; pas for a .pas, which chains asm) and run it. A .asm
-    // opens in he. (Hopper is built in the IDE, not on the board.)
+    // (cc for a .c, which chains cc2 and asm; pas for a .pas, which chains asm) and run it.
+    // (Hopper is built in the IDE, not on the board.)
     //
     // The BIOS runs one program at a time, so turbo cannot call edit or a compiler and wait. It queues
     // two quiet lines ('@': no prompt, no echo) with Chain instead, the tool and then
@@ -130,8 +130,6 @@ program Turbo
     const string sTooLong  = "Name too long.";
 
     const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
-    const string cHe       = "@he ";        // the editor for a .asm file (in colour)
-    const string extAsm    = ".asm";
     const string cCc       = "@cc ";          // the compilers, by lang
     const string cPas      = "@pas ";
     const string extC      = ".c";
@@ -884,18 +882,12 @@ program Turbo
     }
 
     // p = the file, line = its line (0: none), A = the phase to come back to: chains
-    // "edit file [line]" ("he" for a .asm) and "turbo -r <phase>". C set when they are queued.
+    // "edit file [line]" and "turbo -r <phase>". C set when they are queued.
     chainEdit()
     {
         PHA
-        isAsm();
         LDA #(cEdit % 256)
         LDY #(cEdit / 256)
-        if (C)
-        {
-            LDA #(cHe % 256)
-            LDY #(cHe / 256)
-        }
         startLine();
         appendP();
         LDA line
@@ -912,32 +904,6 @@ program Turbo
         }
         PLA
         chainWithResume();
-    }
-
-    // C set when p names a .asm file (either case)
-    isAsm()
-    {
-        LDY #0
-        loop
-        {
-            LDA [p], Y
-            if (Z) { break; }
-            INY
-        }
-        CPY #4
-        if (NC) { return; }
-        LDX #3
-        loop
-        {
-            DEY
-            LDA [p], Y
-            ORA #0x20
-            CMP extAsm, X
-            if (NZ) { CLC return; }
-            DEX
-            if (MI) { break; }
-        }
-        SEC
     }
 
     // The line in lineBuf, then "turbo -r " and A. C set when both are queued.

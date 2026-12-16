@@ -2,7 +2,7 @@ namespace Hopper6502;
 
 // Ported from TTLSim's Ida/Source/Reggie16.Core/TerminalKeys.cs (TerminalKeys, PointerMoves,
 // HeldKeys, ClickTracker): the Reggie terminal's encoders, `Reggie16_Console.md` §4.5, version 7.
-// Keep the bytes the same as there, so `he` reads one terminal as the other.
+// Keep the bytes the same as there, so a program reads one terminal as the other.
 
 /// <summary>The modifiers held, as Hopper's Key has them: Alt 0x0100, Control 0x0200, Shift 0x0400.</summary>
 [Flags]

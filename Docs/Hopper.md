@@ -403,7 +403,6 @@ runs it there through `hvm` (or `hvmf`), by its name alone ([§2.9](#29-the-prog
 | Part | State |
 |---|---|
 | `edit` | As it is: it edits any text |
-| `he` | The Hopper editor: `edit` with Hopper and Hopper Assembly in colour and the mouse ([HopperEditor.md](HopperEditor.md)) |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
 
 ## 6. Where the parts come from

@@ -191,25 +191,20 @@ public class TurboTests
         Assert.StartsWith("//void main()", Encoding.ASCII.GetString(m.Disk.Read("c/hello.c")));
     }
 
-    /// <summary>E opens a Hopper Assembly file (.asm) in he, the editor that colours it; a .c file stays in edit.</summary>
+    /// <summary>E opens every file in edit, a Hopper Assembly file (.asm) as a .c.</summary>
     [Fact]
-    public void EditsAnAsmFileInHe()
+    public void EditsAnAsmFileInEdit()
     {
         var m = CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
-            disk.Write("bin/he", Builds.Applet("Editor/he.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
         }, ("c/u.asm", "unit U\n{\n}\n"));
         Keys(m, "turbo hello.c\r", "Console 80x30");
         Keys(m, " ", "Free: ");
-        Keys(m, "E", "File loaded.");
-        Assert.DoesNotContain("\x1B[?1002h", m.Output);    // edit
-        Keys(m, "\x0B" + "Q", "Free: ");
         Keys(m, "W", "Work file: ");
         Keys(m, "u.asm\r", "Free: ");
         Keys(m, "E", "File loaded.");
-        Assert.Contains("\x1B[?1002h", m.Output);          // he asks for the mouse
         Assert.Equal("unit U", Screen(m).RowText(0));
         Keys(m, "\x0B" + "Q", "Free: ");
         AssertMenu(Screen(m), "u.asm", "hello.c");

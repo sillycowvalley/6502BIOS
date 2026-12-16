@@ -239,7 +239,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `xd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hvm`, `hvmf`, `edit`, `he`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -469,8 +469,7 @@ A program on the board can ask for the mouse, as in xterm: `ESC[?1000h` for clic
 2 right, 64 wheel up, 65 wheel down, plus 32 for a move with the button held; without 1006
 xterm's original `ESC[M` and three bytes). While it has the mouse, clicks, the wheel and drags
 in the Console go to the board; hold Shift to select or scroll back as usual. A reset gives the
-mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead. The Hopper editor `he` uses the Reggie terminal here, and xterm's reporting on a terminal that is
-not the Reggie terminal ([HopperEditor.md](HopperEditor.md#the-terminal)).
+mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead.
 
 Drag to select: the selection is copied to the clipboard as the button comes up (as in Tera Term),
 and a key or a click clears it. **Ctrl+Shift+C** copies the selection (or the whole screen when
@@ -524,7 +523,7 @@ Every console (the emulator's, the Real Board Console, the browser IDE's and the
 also the Reggie terminal of TTLSim's `Reggie16_Console.md` §4.5, version 7, as TTLSim's Reggie
 Terminal is: a VT100 for every program, and more for a program that asks. The model is
 `TerminalModel`, the encoders `ReggieKeys` (both in `src/Hopper6502.Ui/Core`, ported from TTLSim's
-`Reggie16.Core`), so `he` and the C programs that speak it see the same bytes here as there.
+`Reggie16.Core`), so the programs that speak it see the same bytes here as there.
 
 | The board sends | The terminal |
 |---|---|
