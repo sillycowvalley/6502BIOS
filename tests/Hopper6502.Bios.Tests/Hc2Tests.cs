@@ -139,6 +139,38 @@ public class Hc2Tests
         Assert.Equal("usage: hd name\nusage: hd -l name offset\n", Run(m, "hd"));
     }
 
+    /// <summary>
+    /// The board compiler's speed: hc NAME, from the Enter to the prompt after hasm's "NAME Created"
+    /// (all four passes and their loading), against the recorded cycles (10% guard, as the
+    /// benchmarks have).
+    /// </summary>
+    [Theory]
+    [InlineData("hello", Recorded.Hello)]
+    [InlineData("files", Recorded.Files)]
+    [InlineData("crunch", Recorded.Crunch)]
+    public void CompileCycles(string name, long recorded)
+    {
+        var m = Card();
+        m.Command("cd /usr/src/hopper");
+        m.Mark();
+        m.Type($"hc {name}\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        m.WaitFor($"{name} Created\n", 4_000_000_000);
+        m.WaitFor("$ ", 50_000_000);
+        long cycles = m.LastMatchCycle - start;
+        log.WriteLine($"hc {name}: {cycles:N0} cycles, {cycles / (double)HopperSbcV2.FastClockHz:F3} s at 14.7456 MHz");
+        Assert.True(cycles <= recorded * 11 / 10, $"hc {name}: {cycles} cycles, recorded {recorded}");
+    }
+
+    /// <summary>The cycles CompileCycles measured (stage 6 brings them down).</summary>
+    private static class Recorded
+    {
+        public const long Hello = 7_050_248;
+        public const long Files = 13_358_526;
+        public const long Crunch = 8_841_654;
+    }
+
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
     public static readonly Dictionary<string, string> Probes = new()
     {

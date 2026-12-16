@@ -436,9 +436,11 @@ the specification: each pass follows its functions one for one.
   `hc3` (`Ast`, `Types`, `HstIn`, `Gen`, `Stmt`, `Emit`, `Output`), with what both use in
   `Pass`. Every sample (Hello, Records, Delegates, Files) and every benchmark (Fibo, Sieve, NRL,
   Crunch, Mandelbrot, FMandelbrot) compiles on the board to the IDE's bytes: `hc`, `hc2`, `hc3`
-  and `hasm` make each program byte for byte as the IDE does (`Hc2Tests`). `hc` takes 5.5 to
-  8.9 M cycles (Files reads 15 units), `hc2` to `hasm` 2.2 to 6.3 M: 0.5 to 1.0 s in all at
-  14.7456 MHz. `hc -r name` then runs the program: each pass hands `-r` on, and `hasm -r` chains
+  and `hasm` make each program byte for byte as the IDE does (`Hc2Tests`). A whole compile, the
+  four passes with their loading, takes 7.1 M cycles (Hello) to 13.4 M (Files, which reads 15
+  units): 0.48 to 0.91 s at 14.7456 MHz (`Hc2Tests.CompileCycles` holds the figures). About half
+  is the card: loading the passes (64 KB) and reading and writing the files; `hc`'s lexer finds a
+  keyword through an index by first letter. `hc -r name` then runs the program: each pass hands `-r` on, and `hasm -r` chains
   `hvm name` (which hands a float program to `hvmf`).
   `hc2` walks each body as the IDE's `Emit` does and writes on each expression the type it has
   there (a binary's operand and work types too, an assignment's work type); it folds constants,

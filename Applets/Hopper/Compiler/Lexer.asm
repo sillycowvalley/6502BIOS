@@ -80,9 +80,67 @@ unit Lexer
     const string errRoom      = "out of memory for tokens";
 
     // Before the first file: no #defines.
+    // The keywords by first letter (Tokens.Keywords is in alphabetical order): for 'a' + i, where
+    // its first keyword is and its number (0xFF: none starts with that letter)
+    const byte[] kwAtL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] kwAtH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] kwNum = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
     Init()
     {
         STZ defines
+        // the keywords' index
+        LDX #25
+        LDA #0xFF
+        loop
+        {
+            STA kwNum, X
+            DEX
+            if (MI) { break; }
+        }
+        LDA #(Tokens.Keywords % 256)
+        STA ZP.STRL
+        LDA #(Tokens.Keywords / 256)
+        STA ZP.STRH
+        LDY #0                      // the keyword's number
+        STZ kwStop                  // (the last first letter, less 'a')
+        loop
+        {
+            LDA [ZP.STR]
+            if (Z) { break; }
+            PHY
+            LDY #1
+            LDA [ZP.STR], Y         // its first letter
+            PLY
+            SEC
+            SBC #'a'
+            CMP kwStop
+            if (NC) { break; }      // before the last one's: the run has ended
+            STA kwStop
+            TAX
+            LDA kwNum, X
+            CMP #0xFF
+            if (Z)                  // the letter's first
+            {
+                TYA
+                STA kwNum, X
+                LDA ZP.STRL
+                STA kwAtL, X
+                LDA ZP.STRH
+                STA kwAtH, X
+            }
+            LDA [ZP.STR]
+            SEC
+            ADC ZP.STRL
+            STA ZP.STRL
+            if (C) { INC ZP.STRH }
+            INY
+        }
+        LDA ZP.STRL                 // the rest (or the end)
+        STA kwRestL
+        LDA ZP.STRH
+        STA kwRestH
+        STY kwRestNum
     }
 
     // The file at pos (0 at its end) into tokens at out, to before limit. C set and out after the
@@ -987,16 +1045,62 @@ unit Lexer
     name()
     {
         word();
-        // a keyword?
-        LDA #(Tokens.Keywords % 256)
+        // a keyword? those of the sorted run that start with its first letter (from the index),
+        // then the few added after the run
+        LDA Names.Buffer
+        SEC
+        SBC #'a'
+        CMP #26
+        if (NC)
+        {
+            TAY
+            LDX kwNum, Y
+            CPX #0xFF
+            if (NZ)
+            {
+                LDA kwAtL, Y
+                STA ZP.STRL
+                LDA kwAtH, Y
+                STA ZP.STRH
+                LDA #1
+                STA kwStop
+                keyword();
+                if (C) { return; }
+            }
+        }
+        LDA kwRestL
         STA ZP.STRL
-        LDA #(Tokens.Keywords / 256)
+        LDA kwRestH
         STA ZP.STRH
-        LDX #0                      // the keyword's number
+        LDX kwRestNum
+        STZ kwStop
+        keyword();
+        if (C) { return; }
+        nameToken();
+    }
+
+    const byte[] kwStop    = { 0 };     // 1: stop at the first keyword with another first letter
+    const byte[] kwRestL   = { 0 };     // the keywords after the sorted run, and the first's number
+    const byte[] kwRestH   = { 0 };
+    const byte[] kwRestNum = { 0 };
+
+    // The name in Names.Buffer against the keywords from STR on (X the first's number): C set
+    // when it is one (its token made), C clear when not
+    keyword()
+    {
         loop
         {
             LDA [ZP.STR]
-            if (Z) { break; }       // not a keyword
+            if (Z) { CLC return; }  // the end
+            LDA kwStop
+            if (NZ)
+            {
+                LDY #1
+                LDA [ZP.STR], Y
+                CMP Names.Buffer
+                if (NZ) { CLC return; } // past the letter's keywords
+            }
+            LDA [ZP.STR]
             CMP Names.Length
             if (Z)
             {
@@ -1010,6 +1114,7 @@ unit Lexer
                         CLC
                         ADC #Tokens.TKeyword
                         emit();
+                        SEC
                         return;
                     }
                     INY
@@ -1028,7 +1133,6 @@ unit Lexer
             if (C) { INC ZP.STRH }
             INX
         }
-        nameToken();
     }
 
     // the name in Names.Buffer as a token
