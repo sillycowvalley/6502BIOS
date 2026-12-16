@@ -344,24 +344,37 @@ unit Services
         STA Runtime.VSHI, X
     }
 
+    // ReadChar, IsAvailable, IsBreak: X from SPX, as every service has it (Dispatch leaves X the
+    // service's number)
     readChar()
     {
+        LDX Runtime.SPX
         PHX
+#ifdef DEBUGGER
+        Stub.ReadKey();                  // hvmd: the keys come from the debugger
+#else
         Serial.WaitForChar();
+#endif
         PLX
         pushA();
     }
 
     isAvailable()
     {
+        LDX Runtime.SPX
         PHX
+#ifdef DEBUGGER
+        Stub.HasKey();
+#else
         Serial.IsAvailable();
+#endif
         PLX
         pushC();
     }
 
     isBreak()
     {
+        LDX Runtime.SPX
         PHX
         Serial.IsBreak();
         PLX

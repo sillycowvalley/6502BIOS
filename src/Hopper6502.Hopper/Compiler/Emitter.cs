@@ -39,6 +39,24 @@ public sealed class Emitter
 
     public Emitter(string name) { Name = name; }
 
+    /// <summary>
+    /// A debug build's: the operand of the LINE that starts a source line (the file's number times
+    /// 2048 plus the line), or null for no LINE instructions (a plain build).
+    /// </summary>
+    public Func<SourcePlace, int>? LineWord { get; set; }
+
+    private int lastLine = -1;
+
+    // a debug build: LINE before the first instruction of each source line the code moves to
+    private void MarkLine()
+    {
+        if (LineWord == null || Place == null) return;
+        int word = LineWord(Place);
+        if (word == lastLine) return;
+        lastLine = word;
+        items.Add(new OpItem(OpCode.LINE, word.ToString(), Place));
+    }
+
     public string NewLabel() => "L" + (++labels);
 
     public void Label(string name) => items.Add(new LabelItem(name));
@@ -47,6 +65,7 @@ public sealed class Emitter
     {
         if ((OpCodes.OperandOf(op) == Operand.None) != (operand == null))
             throw new InvalidOperationException($"{op} and its operand");
+        if (op != OpCode.ENTER) MarkLine();      // a method is entered at its first statement's line
         // two locals pushed one after the other: one instruction
         if (op == OpCode.PUSHL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL } previous)
         {
@@ -90,12 +109,18 @@ public sealed class Emitter
     public void Op(OpCode op, int operand) => Op(op, operand.ToString());
 
     /// <summary>Jumps to the label: always, if the popped value is zero or not, or by a compare-and-jump.</summary>
-    public void Jump(JumpKind kind, string label, OpCode compare = OpCode.HALT) =>
+    public void Jump(JumpKind kind, string label, OpCode compare = OpCode.HALT)
+    {
+        MarkLine();
         items.Add(new JumpItem(kind, compare, label, Place));
+    }
 
     /// <summary>Jumps when the local in <paramref name="slot"/> compares with the constant: a JxxLI (<paramref name="compare"/>).</summary>
-    public void JumpLocal(OpCode compare, string slot, int constant, string label) =>
+    public void JumpLocal(OpCode compare, string slot, int constant, string label)
+    {
+        MarkLine();
         items.Add(new JumpItem(JumpKind.CompareLocal, compare, label, Place) { Local = slot, Constant = constant });
+    }
 
     public void ReleaseAll() => items.Add(new ReleaseItem(Place));
 

@@ -3,7 +3,8 @@ unit Loader
     // hvm's (and hvmf's) loader: loads the Hopper program named by the first argument (hasm or
     // the IDE's Hopper compiler writes it) and runs it (Applets/Hopper/VM/Docs/HVM.md). FLOAT
     // (#defined by hvmf.asm) builds hvmf, with the float part; without it, a program that needs
-    // the float part is handed to hvmf with the same arguments.
+    // the float part is handed to hvmf with the same arguments. DEBUGGER (#defined by hvmd.asm, with
+    // FLOAT) builds hvmd, which runs a debug build under the debugger (Stub.asm).
 
     uses "../../System/Definitions"
     uses "../../System/Args"
@@ -26,6 +27,9 @@ unit Loader
     uses "../../System/FloatAdd"
     uses "../../System/FloatMul"
 #endif
+#ifdef DEBUGGER
+    uses "Stub"
+#endif
 
     const byte loaderSlots = 0x80;       // 0x80..0x87, while loading
     const byte fileL       = loaderSlots+0;   // the file as loaded
@@ -37,11 +41,15 @@ unit Loader
     const byte fixupsL     = loaderSlots+6;   // fixups left
     const byte fixupsH     = loaderSlots+7;
 
+#ifdef DEBUGGER
+    const string msgUsage     = "usage: hvmd name\n";
+#else
 #ifdef FLOAT
     const string msgUsage     = "usage: hvmf name\n";
 #else
     const string msgUsage     = "usage: hvm name\n";
     const string handOnTo     = "@hvmf";
+#endif
 #endif
     const string msgBadBinary = "Bad Binary\n";
 
@@ -349,6 +357,9 @@ unit Loader
         }
 
         Runtime.Initialize();
+#ifdef DEBUGGER
+        Stub.Initialize();
+#endif
         LDA #(onBreak % 256)             // the low byte first: the high byte arms it
         STA Address.BreakVector
         LDA #(onBreak / 256)

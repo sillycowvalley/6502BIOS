@@ -17,6 +17,7 @@ unit Runtime
     friend IntMath;
     friend LongMath;
     friend Lists;
+    friend Stub;
 
     const byte vmSlots  = 0x59;          // 0x59..0x74 (Services: 0x75..0x7F)
 
@@ -123,7 +124,11 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
+#ifdef DEBUGGER
+            CPY # (ExtOpCode.LINE + 2)
+#else
             CPY # (ExtOpCode.STRLL + 2)
+#endif
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -2311,6 +2316,20 @@ EXT:
             Fetch();
             STA EJVL
             JMP ETRAMP
+#ifdef DEBUGGER
+LINE:
+            // a debug build's statement (hvmd): the debugger's turn (Stub.asm)
+            Fetch();
+            STA Stub.lineL
+            Fetch();
+            STA Stub.lineH
+            STY PCY
+            STX SPX
+            Stub.Line();
+            LDX SPX
+            LDY PCY
+            Next();
+#endif
 
 // ---- services, the BIOS, memory
 SYS:
@@ -2900,6 +2919,9 @@ HALT:
     // Ends the program: back to the BIOS from VM's Hopper(), with LastError as it is
     Exit()
     {
+#ifdef DEBUGGER
+        Stub.End();
+#endif
         LDA Services.FileState            // a file left open is closed: no byte written is lost
         if (NZ)
         {

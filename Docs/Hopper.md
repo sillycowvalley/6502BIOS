@@ -1,7 +1,8 @@
 # Hopper on the Hopper 6502 SBC
 
 **Status: Hopper is built, run and debugged in the IDE; the board runs its programs with `hvm`
-and `hvmf`. The board has no Hopper compiler, assembler or debugger.** This document is
+and `hvmf`, and `hvmd` runs them under the IDE's debugger. The board has no Hopper compiler,
+assembler or debugger of its own.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it and the compiler in the IDE. The stages
 in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -261,7 +262,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 14,543 bytes (`hvmf` 18,556) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 14,549 bytes (`hvmf` 18,562) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -330,8 +331,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,543** (measured) |
-| `hvmf`: `hvm` and the float part | **18,556** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,549** (measured) |
+| `hvmf`: `hvm` and the float part | **18,562** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **19,339** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -404,7 +406,7 @@ runs it there through `hvm` (or `hvmf`), by its name alone ([§2.9](#29-the-prog
 | Part | State |
 |---|---|
 | `edit` | As it is: it edits any text |
-| The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
+| The IDE's debugger | Over Hopper source, after Reggie-16's: F5 runs a debug build (a `LINE` before each line's code) on `hvmd`, which stops at breakpoints and steps and answers the IDE over the serial line in Reggie-16's machine-mode lines; the `.hsym` gives the source lines, methods and names ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md#hvmd-the-debuggers-vm)). The same for the emulated board and a real one |
 
 ## 6. Where the parts come from
 

@@ -445,19 +445,24 @@ open: close Tera Term first.
 - Where the program stopped is shown by a yellow arrow and a yellow line; its file is opened if it
   is not open (a BIOS file, say).
 
-A **Hopper program** is debugged in its own source, with the same keys. F5 runs it on `hvm` and
-stops at a breakpoint on a `.hs` line (in the program or in a unit it uses); F10, F11, Shift+F11
-and Ctrl+F10 step and run by Hopper lines, Step Over running a Hopper method call whole; F10 or
-F11 when nothing is running stops at the program's first line. The status bar names the line and
-the method (`Breakpoint: Debug.hs line 15 in Hopper.`), and **Call Stack** lists the Hopper methods
-the program is in, newest first. Registers, Memory and Disassembly still show the 6502 running
-`hvm`. Ctrl+F5 runs it with breakpoints ignored.
+A **Hopper program** is debugged in its own source, with the same keys. F5 builds it for debugging
+(a debug build: a `LINE` before each line's code) and runs it on `hvmd`, which the IDE puts in
+`/bin` beside `hvm` and `hvmf`.
+- **Stops:** it stops at a breakpoint on a `.hs` line (in the program or in a unit it uses). F10,
+  F11, Shift+F11 and Ctrl+F10 step and run by Hopper lines; Step Over runs a Hopper method call
+  whole, and Step Out stops at the caller's next line. F10 or F11 when nothing is running stops at
+  the program's first line. Break All stops it at its next line.
+- **Where it is:** the status bar names the line and the method (`Breakpoint: Debug.hs line 15 in
+  Hopper.`), and **Call Stack** lists the Hopper methods the program is in, newest first.
+  Registers, Memory and Disassembly still show the 6502, which runs `hvmd` waiting for the debugger.
+- **Keys:** what you type at the console while the program runs goes to it through the debugger.
+- **Without debugging:** Ctrl+F5 runs the plain build on `hvm`, with breakpoints ignored.
 
-It needs nothing from `hvm` or the BIOS: the IDE keeps the compiler's line map (the source line of
-each byte of the program) in memory, stops the 6502 at `hvm`'s dispatch, where every Hopper
-instruction begins, and works out the Hopper program counter and the call depth from `hvm`'s zero
-page and call stack. Under F5 it looks at every Hopper instruction, so the program runs slower
-than under Ctrl+F5, which runs `hvm` untouched.
+The debugger talks to `hvmd` over the board's serial port, as it would to a real board: Reggie-16's
+machine-mode lines, the answers in frames the console does not show
+([HVM.md](../Applets/Hopper/VM/Docs/HVM.md#hvmd-the-debuggers-vm)). The compiler's `.hsym` turns
+what `hvmd` reports into source lines and methods. Under F5 the program runs slower than under
+Ctrl+F5: `hvmd` looks at what the debugger sent at every line.
 
 ## The console
 

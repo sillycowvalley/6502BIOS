@@ -15,6 +15,7 @@ public sealed partial class HopperCompiler
         method = m;
         currentUnit = m.Unit;
         e = new Emitter(isEntry ? "MAIN" : m.Label);
+        if (options.Debug) e.LineWord = LineWordOf;
         functions.Add(e);
         scopes = new List<Dictionary<string, Variable>> { new(StringComparer.Ordinal) };
         nextSlot = 0;
@@ -35,7 +36,13 @@ public sealed partial class HopperCompiler
         }
         argumentSlots = offset;
 
-        if (isEntry) EmitGlobalInitialisers();
+        if (isEntry)
+        {
+            var lineWord = e.LineWord;
+            e.LineWord = null;                 // a debug build stops first in Hopper(), not in a global's initialiser
+            EmitGlobalInitialisers();
+            e.LineWord = lineWord;
+        }
         e.Place = m.Decl.Place;
         e.Op(OpCode.ENTER, "@0");
         var body = m.Decl.Body!;

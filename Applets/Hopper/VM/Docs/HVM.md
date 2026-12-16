@@ -1,10 +1,10 @@
-# Hopper's VM, hvm
+# Hopper's VM, hvm (and hvmf, hvmd)
 
 `hvm` (in `/bin`, `Applets/Hopper/VM/hvm.asm`) runs Hopper programs: the bytecode the IDE's Hopper
 compiler writes ([Docs/Hopper.md](../../../../Docs/Hopper.md)). The compiler writes its code as `.hsa`
 (Hopper bytecode source), and the IDE's assembler, `src/Hopper6502.Hopper/Hasm.cs`, makes the
 program from it; a `.hsa` file is built the same way. Hopper is built in the IDE only: the board
-has `hvm` and `hvmf`, no compiler or assembler. The board's other VM, `vm` with `vasm` and `.vma` ([VMOverview.md](../../../VM/Docs/VMOverview.md)),
+has `hvm` and `hvmf`, no compiler or assembler; the IDE puts `hvmd` there when it debugs a program. The board's other VM, `vm` with `vasm` and `.vma` ([VMOverview.md](../../../VM/Docs/VMOverview.md)),
 is a separate applet with its own bytecode.
 
 ```
@@ -25,10 +25,14 @@ a float instruction or service has bit 0 of its flags set (the IDE's `Hasm` sets
 hands such a program to `hvmf` by chaining `@hvmf` and the same arguments (quietly, as if typed),
 so it runs by its name alone.
 
+`hvmd` ([below](#hvmd-the-debuggers-vm)) is `hvmf` with the debugger's stub, `Stub.asm`, built
+with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or `hvmf` changes for it.
+
 | Part | Bytes |
 |---|---:|
-| `hvm` | 14,543 |
-| `hvmf` | 18,556 |
+| `hvm` | 14,549 |
+| `hvmf` | 18,562 |
+| `hvmd` | 19,339 (`hvmf` and 777) |
 
 ## The machine
 
@@ -119,7 +123,7 @@ so it never goes.
 |---|---|
 | 0 | `'H' 'B'` |
 | 2 | The version: 1 |
-| 3 | Flags: bit 0, the program uses the float part (`hvm` hands it to `hvmf`) |
+| 3 | Flags: bit 0, the program uses the float part (`hvm` hands it to `hvmf`); bit 1, a debug build (it needs `hvmd`) |
 | 4 | The image's size |
 | 6 | The globals' size |
 | 8 | The entry: an offset in the image |
@@ -442,6 +446,68 @@ Reggie's listings faster ([Docs/Hopper.md](../../../../Docs/Hopper.md#210-size-a
 [Benchmarks/README.md](../../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
 beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/HvmTests.cs` (every instruction and
 service, the faults, Ctrl+C), `tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Hasm).
+
+## hvmd, the debugger's VM
+
+The IDE's debugger works the same way with the emulated board and a real one: it talks to `hvmd` over
+the serial line, with Reggie-16's machine-mode lines (`Hopper_Debugger.md` §4). Nothing in the IDE
+reads the board's memory behind the program's back.
+
+**A debug build** (`HopperOptions.Debug`, which the IDE uses for F5) has a `LINE` before the first
+instruction of each source line's code: `EXT 0x7A`, then a word, the file's number times 2048 plus
+the line. A method's `ENTER` and the globals' initialisers have none, so a program stops first in
+`Hopper()` and a step into a method stops at its first statement. A debug build also sets bit 1 of
+its flags, and it comes with a `.hsym` (`src/Hopper6502.Hopper/Compiler/HopperSymbols.cs`).
+The `.hsym` holds the files, the methods' offsets, the globals, the parameters and locals, and each
+`LINE`'s offset; the debugger reads it and `hvmd` never does. `LINE` is the only instruction a debug
+build adds: without the `LINE`s its code is the plain build's.
+
+**At each `LINE`**, `hvmd` does each line the debugger has sent. It then stops if:
+- a breakpoint is on that line;
+- a step says so: into, at a new line or another call depth; over, at a new line at the same depth
+  or shallower; out, once the depth is less;
+- `!` asked it to stop.
+
+To stop, it sends `stop W` and does what the debugger sends until it is told to go on. It stops at
+the program's first line before anything else. A step out stops at the caller's next line, since the
+rest of the calling line has no `LINE` of its own.
+
+| The debugger sends | `hvmd` |
+|---|---|
+| `c` | Goes on (to a breakpoint) |
+| `s`, `n`, `o` | Steps into, over, out |
+| `!` | Stops at the next line |
+| `b W`, `d W` | Sets, clears a breakpoint on `LINE W` (16 at most); answers `ok` |
+| `D` | Clears every breakpoint; answers `ok` |
+| `r` | Answers `r P B C S F`: the program counter's offset in the image, the image's address, the call stack's depth (`CSP`), the value stack's pointer (X), the frame's base (`BP`) |
+| `m A N` | Answers `m A HH..`: N bytes (64 at most) from address A |
+| `k HH..` | Keys for the program: its `IO.Read` and `IO.IsAvailable` take them from a 32-key ring |
+| `q` | Ends the program |
+
+Numbers are hex, and each line ends with CR or LF.
+- **Answers:** `hvmd` sends each answer, `stop W`, `?` (a line it does not know) and `end` (the
+  program has ended, a fault's message before it) in an APC frame: `ESC _` text `ESC \`. A terminal
+  shows nothing for a frame, so the frames and the program's own output share the line. The IDE
+  (`src/Hopper6502.Ui/Core/HopperRemote.cs`) takes the frames out before the console sees the rest.
+- **Silent commands:** `c`, `s`, `n`, `o`, `!` and `k` have no answer.
+- **Keys:** the program's keys come only through `k`. The IDE sends what is typed at the console that
+  way, 16 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
+- **Memory:** `hvmd` keeps its state in zero page 0x88-0x97, and its breakpoints, keys and the line it
+  reads in page 0xD9, past the `EXT` handlers.
+- **Call stack:** the debugger reads it with `m` from `CSLO` (0xDC00) and `CSHI` (0xDD00), the
+  return addresses, `CSP` deep.
+
+What debugging costs: `hvm` and `hvmf` nothing (the stub is only in `hvmd`). A debug build is
+bigger by 4 bytes a line, and it runs slower on `hvmd`, which asks the BIOS at each line whether
+the debugger has sent anything. Measured with the debugger going on from the first stop:
+
+| Benchmark | Plain build on `hvmf` | Debug build on `hvmd` |
+|---|---:|---:|
+| Sieve (191 bytes; debug 285) | 136,529,977 cycles | 311,524,454 cycles (2.3 times) |
+| Fibo (125 bytes; debug 157) | 2,020,143 cycles | 3,360,274 cycles (1.7 times) |
+
+Tests: `tests/Hopper6502.Bios.Tests/HvmdTests.cs` (the protocol on the emulated board), and
+`DebugBuildTests` and `HopperRemoteTests` (the build and the IDE's side).
 
 ## Open issues
 
