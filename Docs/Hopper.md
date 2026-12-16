@@ -393,7 +393,8 @@ and copied on write, and 10-13 times assembly is the sieve's figure.
 
 ## 4. Building and running
 
-Hopper is built in the IDE only. F7 builds a `.hs` file, Ctrl+F5 runs it on the emulated board,
+Hopper is built in the IDE only, best in its Hopper mode (View → Hopper Mode, or the browser IDE
+at the site's `Hopper/`: [IDE.md](IDE.md#hopper-mode)). F7 builds a `.hs` file, Ctrl+F5 runs it on the emulated board,
 and F5, F9, F10 and F11 debug it over its Hopper source ([§3](#3-the-compiler-in-the-ide)). The
 program is a file like any other: Copy File to Board puts it on the board's card, and the board
 runs it there through `hvm` (or `hvmf`), by its name alone ([§2.9](#29-the-program-file)).
