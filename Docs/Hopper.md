@@ -93,6 +93,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
 | `File`, `Directory`, `Path` | `File`: `Exists`, `Delete`, `GetSize`, `Rename`, `Open`, `Create`, `IsValid`, `Read`, `ReadLine`, `Append`, `Flush`. `Directory`: `Exists`, `Create`, `Delete`, `Open`, `IsValid`, `GetFileCount`, `GetDirectoryCount`, `GetFile`, `GetDirectory`. `Path`: `GetFileName`, `GetDirectoryName`, `Combine`, `GetExtension` (all Hopper code) | 17 services over `FOpen`/`FGetC`/`FPutC`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileSize`, `FileRename`, `FileStartSave`/`FileEndSave`, `FileEntry`, `DirName`. A second open file faults 0x11 |
+| `FileText` (named by the program) | `ReadAllText`, `ReadAllLines` (a list; "" and none for a missing file), `WriteAllText`, `WriteAllLines` (false if the file could not be made): Reggie's `TryReadAllText` and kin, which take a `ref string` (not supported yet) | None: Hopper code over `File` |
 | `MCU` | `PinMode`, `DigitalRead`, `DigitalWrite` | `PinMode`, `PinRead`, `PinWrite` |
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
 | `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
@@ -107,7 +108,8 @@ compile, used or not. Members beyond the first set therefore go in units a progr
 called with the unit's name: `Input` has Reggie's `IO.ReadLn` and the value types' `TryParse`
 (as `Input.ReadLn()`, `Input.TryParseInt(text, ref n)`: overloads that differ only in a `ref`'s
 type would be ambiguous), and `Text` has the rest of Reggie's `String` (as `Text.Trim(s)`: a dot
-call on a string looks in `String` only). A program that does not name them compiles as before.
+call on a string looks in `String` only), and `FileText` the whole-file members. A program that
+does not name them compiles as before.
 
 Where the files differ from Reggie's (`Hopper_Library.md` §3.19-3.20): the BIOS has one `FILE*`,
 so **one file is open at a time** and a second `Open` or `Create` faults 0x11. A reader closes at
@@ -116,8 +118,8 @@ the program ends, however it ends. The members take the handle as a value, not `
 written `f.Read()` reads the same). `Directory.Create` makes one folder (its parent must exist), a
 listing is in the order the card holds its entries, and `GetFile` or `GetDirectory` past the last
 answer `""` (Hopper's answer). `CurrentDirectory` cannot be set yet (property setters are to come).
-`File.Read(f, position)`, `Read(f, ref data, size)`, the whole-file members (`TryReadAllText`,
-`WriteAllText`, ...) and Reggie's `stat` members are not provided.
+`File.Read(f, position)`, `Read(f, ref data, size)` and Reggie's `stat` members are not provided;
+the whole-file members are `FileText`'s.
 
 Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one program at a time;
 `Chain` takes its place), `DateTime`, the mouse.

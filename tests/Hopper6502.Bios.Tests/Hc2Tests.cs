@@ -359,6 +359,7 @@ public class Hc2Tests
     [InlineData("Reading.hs")]
     [InlineData("Strings1.hs")]
     [InlineData("Strings2.hs")]
+    [InlineData("WholeFiles.hs")]
     public void HcCompilesTheLibraryAsTheIde(string file)
     {
         string path = TestPaths.Repo(Path.Combine("tests", "TestData", "Hopper", file));
