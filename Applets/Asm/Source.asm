@@ -1533,26 +1533,35 @@ lineEnd:
         {
             nextChunk();                     // a chunk at a time
             if (NC) { break; }
+            LDA AZ.rdEnd                     // size += its length (0: 256)
+            CLC
+            ADC AZ.w8
+            STA AZ.w8
+            LDA AZ.rdEnd
+            if (Z) { SEC }
+            LDA AZ.w8+1
+            ADC #0
+            STA AZ.w8+1
             LDY #0
-            loop
-            {
-                LDA File.FileDataBuffer, Y
-                CLC
-                ADC AZ.w8+2
-                STA AZ.w8+2
-                if (C) { INC AZ.w8+3 }
-                CLC
-                ADC AZ.w12
-                STA AZ.w12
-                LDA AZ.w8+3
-                ADC AZ.w12+1
-                STA AZ.w12+1
-                INC AZ.w8
-                if (Z) { INC AZ.w8+1 }
-                INY
-                CPY AZ.rdEnd
-                if (Z) { break; }
-            }
+            LDA AZ.w8+2                      // A's low byte stays in A
+sumNext:
+            CLC
+            ADC File.FileDataBuffer, Y       // A += the byte
+            BCC sumB
+            INC AZ.w8+3
+            CLC
+sumB:
+            TAX                              // B += A
+            ADC AZ.w12
+            STA AZ.w12
+            LDA AZ.w8+3
+            ADC AZ.w12+1
+            STA AZ.w12+1
+            TXA
+            INY
+            CPY AZ.rdEnd
+            BNE sumNext
+            STA AZ.w8+2
         }
     }
 
