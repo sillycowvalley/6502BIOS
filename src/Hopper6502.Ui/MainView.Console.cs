@@ -48,7 +48,6 @@ public partial class MainView
         (RealBoard.IsVisible ? RealBoard.Terminal : Terminal).Focus();
     }
 
-    private GridLength savedBottom;
     private object? savedHeader;
 
     /// <summary>
@@ -59,13 +58,11 @@ public partial class MainView
     {
         bool shown = !StatusBar.IsVisible;
         if (full == shown) return;
-        StatusBar.IsVisible = SourceGroup.IsVisible = BottomGrid.IsVisible = RowSplitter.IsVisible = !full;
+        StatusBar.IsVisible = LeftGrid.IsVisible = !full;
         ConsoleNote.IsVisible = !full;
         Terminal.ShowStatus = !full;
         if (full)
         {
-            savedBottom = MainGrid.RowDefinitions[2].Height;
-            MainGrid.RowDefinitions[2].Height = new GridLength(0);
             savedHeader = ConsoleGroup.Header;
             ConsoleGroup.Header = null;
             ConsoleGroup.Classes.Remove("group");
@@ -73,7 +70,6 @@ public partial class MainView
         }
         else
         {
-            MainGrid.RowDefinitions[2].Height = savedBottom;
             ConsoleGroup.Header = savedHeader;
             ConsoleGroup.Classes.Add("group");
             MainGrid.Margin = new Avalonia.Thickness(8, 6, 8, 4);

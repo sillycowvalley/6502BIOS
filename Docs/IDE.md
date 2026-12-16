@@ -37,19 +37,24 @@ The IDE reopens the files that were open when it last closed.
 
 ## The window
 
+The Console takes the right of the window, its full height. On the left, Source sits over two tabs:
+**Messages**, and **Machine** (Registers, Call Stack and Memory side by side). When the debugger
+stops (a breakpoint, a step, Break All) Machine comes forward; a build, or an error or warning,
+brings Messages forward. Click either tab at any time.
+
 | Part | What it shows |
 |------|---------------|
 | **Source** | One tab per open file. Click left of a line number (or press F9) for a breakpoint. |
 | **Console** | The board's serial port, 80 x 30, as a VT100 terminal and the Reggie terminal ([the console](#the-console)). Click in it and type. |
-| **Messages** | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
-| **Registers** | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
-| **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
-| **Memory** | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
+| **Messages** (tab) | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
+| **Registers** (Machine tab) | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
+| **Call Stack** (Machine tab) | The method the program is in and the methods that called it. Double-click a line to go there. |
+| **Memory** (Machine tab) | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
 
 The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14.7456 MHz`; at 10 and 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
 board too (`(SBC v2)` or `(SBC v3)`).
-Drag the bar above Messages to give the bottom panes more or less room.
+Drag the bar between Source and the tabs below it to give either more room.
 
 ## Files (File menu)
 
