@@ -1,8 +1,5 @@
 unit Edit
 {
-#ifdef HOPPER_EDIT
-    friend View;   // he: View reads the file's name for its language
-#endif
     
     const byte edSlots       = 0xB6;
     
@@ -3048,65 +3045,6 @@ unit Edit
     
     
     
-#ifdef HOPPER_EDIT
-    // he: a mouse report. The wheel scrolls; the left button places the cursor, and a drag
-    // from there marks the block (Ctrl+C, Ctrl+X and the ^K block keys then work on it).
-    handleMouse()
-    {
-        LDA Highlight.MouseB
-        CMP #64
-        if (Z) { View.WheelUp(); return; }
-        CMP #65
-        if (Z) { View.WheelDown(); return; }
-        AND #0b11011111   // a drag is the button plus 32
-        if (NZ) { return; }  // not the left button
-        View.PlaceCursor();
-        if (NC) { return; }  // on the status line
-        View.GetCursorPosition();  // GapBuffer.GapValue
-        LDA Highlight.MouseB
-        ORA Highlight.MouseUp
-        if (Z)  // a press: where a drag would start
-        {
-            LDX #1
-            clearBlock();
-            LDA GapBuffer.GapValueL
-            STA Highlight.AnchorL
-            LDA GapBuffer.GapValueH
-            STA Highlight.AnchorH
-            return;
-        }
-        // a drag or a release: the block from the press to here
-        LDA GapBuffer.GapValueL
-        CMP Highlight.AnchorL
-        if (Z)
-        {
-            LDA GapBuffer.GapValueH
-            CMP Highlight.AnchorH
-            if (Z) { return; }   // not moved: a click
-        }
-        LDA Highlight.AnchorL
-        STA BlockStartL
-        LDA Highlight.AnchorH
-        STA BlockStartH
-        LDA GapBuffer.GapValueL
-        STA BlockEndL
-        LDA GapBuffer.GapValueH
-        STA BlockEndH
-        LDA BlockEndH
-        CMP BlockStartH
-        if (Z)
-        {
-            LDA BlockEndL
-            CMP BlockStartL
-        }
-        if (NC)  // End < Start
-        {
-            swapBlockEndpoints();
-        }
-        setBlockActive();
-        View.Render();
-    }
-#endif
 
     Main()
     {
@@ -3116,9 +3054,6 @@ unit Edit
             return;
         }
         
-#ifdef HOPPER_EDIT
-        Highlight.MouseOn();
-#endif
         View.ApplyGapBuffer(); // empty new file
         
         Args.HasFilename();
@@ -3228,12 +3163,6 @@ unit Edit
                         View.SetCursorPosition();
                     }
                 }
-#ifdef HOPPER_EDIT
-                case Key.Mouse:
-                {
-                    handleMouse();
-                }
-#endif
                 case Key.CtrlQuest:
                 case Key.F1:
                 {
@@ -3510,9 +3439,6 @@ unit Edit
         } // loop
         
         // Cleanup
-#ifdef HOPPER_EDIT
-        Highlight.MouseOff();
-#endif
         Edit.Dispose();
         
         // All attributes back to default  

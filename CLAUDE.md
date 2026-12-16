@@ -68,7 +68,8 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
 - `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, pas the Pascal compiler, ...) and their `System/` wrapper units: the
   living copies, maintained here from now on. They build against `Interface/`. `Applets/Hopper` is the Hopper root:
   the library in `Source/System/*.hs`, compiled by `src/Hopper6502.Hopper`'s `HopperCompiler` (`Docs/Hopper.md`);
-  Hopper's own VM in `VM/` (`hvm`, and `hasm` for `.hsa` bytecode source, held to `Hasm.cs`), beside the
+  Hopper's own VM in `VM/` (`hvm` and `hvmf`; `.hsa` bytecode source is assembled by the IDE's `Hasm.cs`). Hopper
+  is built and debugged in the IDE only: the board has no Hopper compiler or debugger. The VM sits beside the
   board's other VM in `Applets/VM` (`vm`, `vasm`, `.vma`), which stays as it is.
 - `Benchmarks/`: the maintainer's regular benchmarks (Sieve, Fibo, Mandelbrot, NRL, Crunch for Interface Age) as BIOS
   applets, one file each, named so versions in other languages can sit beside them. Results and

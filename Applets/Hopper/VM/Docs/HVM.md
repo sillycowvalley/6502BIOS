@@ -1,16 +1,14 @@
-# Hopper's VM, hvm, and hasm
+# Hopper's VM, hvm
 
 `hvm` (in `/bin`, `Applets/Hopper/VM/hvm.asm`) runs Hopper programs: the bytecode the IDE's Hopper
-compiler and `hasm` write ([Docs/Hopper.md](../../../../Docs/Hopper.md)). `hasm` (in `/bin`,
-`Applets/Hopper/VM/hasm.asm`) assembles a `.hsa` file (Hopper bytecode source) into one. The IDE's
-assembler, `src/Hopper6502.Hopper/Hasm.cs`, writes the same bytes (`HasmTests` holds them to each
-other). The board's other VM, `vm` with `vasm` and `.vma` ([VMOverview.md](../../../VM/Docs/VMOverview.md)),
+compiler writes ([Docs/Hopper.md](../../../../Docs/Hopper.md)). The compiler writes its code as `.hsa`
+(Hopper bytecode source), and the IDE's assembler, `src/Hopper6502.Hopper/Hasm.cs`, makes the
+program from it; a `.hsa` file is built the same way. Hopper is built in the IDE only: the board
+has `hvm` and `hvmf`, no compiler or assembler. The board's other VM, `vm` with `vasm` and `.vma` ([VMOverview.md](../../../VM/Docs/VMOverview.md)),
 is a separate applet with its own bytecode.
 
 ```
-/usr/src/hasm $ hasm sieve
-sieve Created
-/usr/src/hasm $ hvm sieve
+$ hvm sieve
 10 iterations
 
 1899 primes
@@ -23,15 +21,14 @@ Hopper's header (`'H' 'B'`) and hands it to `hvm` with the same arguments (a qui
 `hvmf` (in `/bin`, `Applets/Hopper/VM/hvmf.asm`) is `hvm` with the **float part**: the float
 instructions and service below, over `Applets/System/Float.asm` (IEEE single, the library `cc`
 uses, as it is). Both are built from `Loader.asm`, `hvmf` with `FLOAT` defined. A program that uses
-a float instruction or service has bit 0 of its flags set (`hasm` and the IDE's set it); `hvm`
+a float instruction or service has bit 0 of its flags set (the IDE's `Hasm` sets it); `hvm`
 hands such a program to `hvmf` by chaining `@hvmf` and the same arguments (quietly, as if typed),
 so it runs by its name alone.
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 14,688 |
-| `hvmf` | 18,701 |
-| `hasm` | 7,152 |
+| `hvm` | 14,543 |
+| `hvmf` | 18,556 |
 
 ## The machine
 
@@ -139,7 +136,7 @@ runs from the entry. A file that is not one prints `Bad Binary`.
 
 Operands: **b** a byte (0-255, or -128..-1), **r** a signed byte (a jump from the byte after it),
 **w** a word, **a** an address in the program (relocated as it loads), **l** a local's offset (a
-byte). An instruction behind `EXT` is written by its name; hasm writes `EXT` and its number. In the stack effects the top
+byte). An instruction behind `EXT` is written by its name; `Hasm` writes `EXT` and its number. In the stack effects the top
 is on the right; *s* is the second value, *t* the top. "Checked": a result out of range faults
 0x0D.
 
@@ -370,10 +367,8 @@ not become the program's exit status.
 ## Faults
 
 A fault prints `fault 0xNN at 0xOOOO` (the offset in the image just past the instruction's opcode
-or operand) and ends the program with the exit status `Failed`. When the program has a line map
-(`name.hsm`, `hc -g`), `hvm` then chains `hd -l name OOOO`, which prints the fault's source line
-under it (`/usr/src/hopper/bad.hs(7)`). Ctrl+C or the NMI button ends it
-wherever it is.
+or operand) and ends the program with the exit status `Failed`; the IDE's line map turns the
+offset into the source line. Ctrl+C or the NMI button ends it wherever it is.
 
 | Code | Fault |
 |---|---|
@@ -392,7 +387,7 @@ wherever it is.
 | 0x11 | The BIOS refused (`Chain`); a second file opened while one is open |
 | other | `Die`'s code |
 
-## hasm's language
+## The `.hsa` language (the IDE's `Hasm`)
 
 ```
 ; a comment
@@ -426,24 +421,11 @@ loop:                           ; a label, this method's own
 - An operand is a number (decimal, `0x` hex, `'c'`, with `-`), a constant, or a name: a label of the
   same method, a method, data or a global. A name may be used before it is defined; a constant may
   not.
-- `hasm` prints `name Created`, or a message and its line (`Undefined symbol on line 12`), and
-  then leaves the exit status `Failed`.
-- `hasm -g` also writes the line map `name.hsm` (`Map.asm`) from comments that `hc3 -g` writes:
-  `;@f path` names a file (numbered from 0 in order, all before the code), and `;@F L` says the
-  instructions that follow come from line `L` of file `F` (255: from no line), `;@g K name` names the
-  next global (`K` its kind: hc's `TypeKind` number) and `;@v S K name` a variable of the function
-  it is in (its slot `S`; 128 more on `K` for a `ref` parameter). Without `-g` they are comments like
-  any other, so the IDE's `Hasm` and `hasm` make the same program either way. The map is
-  `'H' 'M' 2`, the files' count, each file (its length, its characters), the entries' count (a
-  word), then each entry: its image offset (a word), its file, its line (a word), in offset order;
-  an entry holds until the next one's offset. Then the names' bytes (a word) and the names, in the
-  source's order: `'G' K name` for each global, `'F'` and its offset (a word) where each function
-  starts, `'V' S K name` for each of its variables (a name: its length, its characters). `hasm -r` runs the program once it is made (chains
-  `hvm name`).
+- An error is a message and its line (`Undefined symbol on line 12`).
 
 ## Figures
 
-The samples (`Applets/Hopper/VM/Samples`, `/usr/src/hasm` on the board), from the Enter to the prompt
+The samples (`Applets/Hopper/VM/Samples`, built by the IDE), from the Enter to the prompt
 (loading `hvm` and the program included), at 14.7456 MHz:
 
 | Program | Cycles | Seconds |
@@ -459,8 +441,7 @@ Reggie's listings faster ([Docs/Hopper.md](../../../../Docs/Hopper.md#210-size-a
 
 [Benchmarks/README.md](../../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
 beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/HvmTests.cs` (every instruction and
-service, the faults, Ctrl+C), `HasmTests.cs` (the board's hasm against the IDE's, its errors),
-`tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Hasm).
+service, the faults, Ctrl+C), `tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Hasm).
 
 ## Open issues
 

@@ -13,7 +13,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Hopper's hvm and hasm — Quick Reference</title>
+<title>Hopper's hvm — Quick Reference</title>
 <style>
 :root {
   --ink: #1e2633;
@@ -96,45 +96,39 @@ ul.rules li::marker { color: var(--accent); }
 <body>
 <header>
   <div>
-    <h1>Hopper's hvm and hasm <span>· quick reference</span></h1>
-    <div class="sub">the bytecode Hopper programs run on, and its assembler: <b>name.hsa</b> &rarr; <b>hasm</b> &rarr; the Hopper program <b>name</b> &rarr; <b>hvm</b></div>
+    <h1>Hopper's hvm <span>· quick reference</span></h1>
+    <div class="sub">the bytecode Hopper programs run on: <b>name.hs</b> or <b>name.hsa</b> &rarr; the IDE (F7) &rarr; the Hopper program <b>name</b> &rarr; <b>hvm</b></div>
   </div>
   <div class="chips">
-    <div class="chip"><b>hasm</b> hello</div>
     <div class="chip"><b>hvm</b> hello</div>
     <div class="chip"><b>171</b> instructions · <b>41</b> services</div>
-    <div class="chip">source in <b>/usr/src/hasm</b></div>
+    <div class="chip">built in the <b>IDE</b></div>
   </div>
 </header>
 <main>
     <!-- Column 1 -->
     <div class="col">
       <section class="panel">
-        <h2>Using hasm and hvm <small>typed at the <code>$</code> prompt</small></h2>
+        <h2>Using hvm <small>typed at the <code>$</code> prompt</small></h2>
         <table class="tight">
           <tr><th>Type</th><th>Does</th></tr>
-          <tr><td class="k"><code>hasm hello</code></td><td>assembles <code>hello.hsa</code> (<code>.hsa</code> added if the name has no dot)</td></tr>
-          <tr><td class="k">&rarr; writes</td><td>the program <code>hello</code>, with the <b>VM flag</b>; prints <code>hello Created</code></td></tr>
+          <tr><td class="k">the IDE</td><td>builds <code>hello.hs</code> or <code>hello.hsa</code> (F7) into the program <code>hello</code>, with the <b>VM flag</b>; Copy File to Board puts it on the card</td></tr>
           <tr><td class="k"><code>hvm hello</code></td><td>loads the Hopper program and runs it</td></tr>
           <tr><td class="k"><code>hello</code></td><td>the same: the shell runs <code>vm</code>, which hands it to <code>hvm</code></td></tr>
           <tr><td class="k"><code>hvm hello a b</code></td><td>its arguments: <code>ArgGet</code> 0 = <code>hello</code>, 1 = <code>a</code>, 2 = <code>b</code></td></tr>
           <tr><td class="k"><b>Ctrl+C</b></td><td>stops it wherever it is</td></tr>
         </table>
-<pre class="crt" style="margin-top:6px"><span class="in">/ $ cd /usr/src/hasm</span>
-<span class="in">/usr/src/hasm $ hasm sieve</span>
-sieve Created
-<span class="in">/usr/src/hasm $ hvm sieve</span>
+<pre class="crt" style="margin-top:6px"><span class="in">/ $ hvm sieve</span>
 10 iterations
 
 1899 primes</pre>
-        <div class="note" style="margin-top:5px"><b>Install /usr</b> puts the samples here, lower case: Hello, Blink, Sieve, Fibo, Mandel, Crunch (<code>Applets/Hopper/VM/Samples</code>). The IDE's <code>Hasm</code> writes the same bytes.</div>
+        <div class="note" style="margin-top:5px">The samples: Hello, Blink, Sieve, Fibo, Mandel, Crunch (<code>Applets/Hopper/VM/Samples</code>), built by the IDE's <code>Hasm</code>. The board has no Hopper compiler or assembler.</div>
       </section>
 
       <section class="panel">
         <h2>Messages</h2>
         <table class="grp2 tight">
-          <tr><td class="k"><b>hasm</b></td><td><code>Source Not Found</code> · <code>Out of memory</code> · <code>Failed Writing Output</code></td></tr>
-          <tr><td class="k"><b>source</b></td><td><code>"FOO" - OpCode expected on line 12</code>; also <code>Undefined symbol</code>, <code>Undefined label</code>, <code>Byte expected</code>, <code>Label out of reach</code>, <code>.MAIN required</code></td></tr>
+          <tr><td class="k"><b>source</b> (the IDE)</td><td><code>"FOO" - OpCode expected on line 12</code>; also <code>Undefined symbol</code>, <code>Undefined label</code>, <code>Byte expected</code>, <code>Label out of reach</code>, <code>.MAIN required</code></td></tr>
           <tr><td class="k"><b>hvm</b></td><td><code>usage: hvm name</code> · <code>file not found</code> · <code>Bad Binary</code> · <code>fault 0x0D at 0x0012</code></td></tr>
         </table>
       </section>
@@ -303,7 +297,7 @@ node:
     </div>
 </main>
 <footer>
-  <span>The code: <span class="mono">Applets/Hopper/VM</span> (<span class="mono">Runtime.asm</span>, <span class="mono">Objects.asm</span>, <span class="mono">Services.asm</span>, <span class="mono">hvm.asm</span>, <span class="mono">hvmf.asm</span>, <span class="mono">hasm.asm</span>, <span class="mono">Parser.asm</span>) · the reference: <span class="mono">Applets/Hopper/VM/Docs/HVM.md</span> · pages: <span class="mono">man hasm</span>, <span class="mono">man hvm</span>, <span class="mono">man hvmf</span></span>
+  <span>The code: <span class="mono">Applets/Hopper/VM</span> (<span class="mono">Runtime.asm</span>, <span class="mono">Objects.asm</span>, <span class="mono">Services.asm</span>, <span class="mono">hvm.asm</span>, <span class="mono">hvmf.asm</span>) · the reference: <span class="mono">Applets/Hopper/VM/Docs/HVM.md</span> · pages: <span class="mono">man hvm</span>, <span class="mono">man hvmf</span></span>
   <span>Instructions, operands and messages as the code sets them</span>
 </footer>
 </body>

@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The Hopper samples (Applets/Hopper/Samples, which Install /usr puts in /usr/src/hopper), compiled
+/// The Hopper samples (Applets/Hopper/Samples), compiled
 /// by the IDE's compiler and run by hvm on the emulated board, with what each must print.
 /// </summary>
 public class HopperSampleTests

@@ -152,8 +152,7 @@ the same work. Install /usr puts them on the board in
 | Hopper Assembly | `asm sieve.asm sieve` | `sieve` |
 | C | `cc sieve` | `sieve` |
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
-| Hopper bytecode | `hasm sieve` (in `/usr/src/hasm`) | `hvm sieve` |
-| Hopper | Compiled in the IDE from `Benchmarks/Sieve.hs` (the board's compiler comes with stage 4 of [Hopper.md](../Docs/Hopper.md#7-stages)) | `hvm sieve` |
+| Hopper | Built in the IDE (F7) from `Benchmarks/Sieve.hs`, or from `Applets/Hopper/VM/Samples/Sieve.hsa` (Hopper bytecode); Hopper is not built on the board | `hvm sieve` |
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
 run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,

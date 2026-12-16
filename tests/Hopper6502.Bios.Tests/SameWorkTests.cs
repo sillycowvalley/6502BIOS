@@ -5,9 +5,10 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples), Hopper Assembly
 /// (Benchmarks), VM assembly (Applets/VM/Samples) and Hopper's (Applets/Hopper/VM/Samples): the same work in four
-/// languages. The card is set up as the IDE's Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm,
-/// /usr/src/vasm and /usr/src/hasm, the units asm uses in /usr/include), and each program is built on the
-/// emulated v2 board at 14.7456 MHz by cc, asm, vasm or hasm in its folder and run there (a Hopper one by hvm). Each version prints the same text, and each fails if it gets
+/// languages. The card is set up as the IDE's Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and
+/// /usr/src/vasm, the units asm uses in /usr/include), and each program is built on the emulated v2 board at
+/// 14.7456 MHz by cc, asm or vasm in its folder and run there; a Hopper one is built by the IDE's Hasm (Hopper is
+/// built in the IDE) into /usr/src/hasm and run by hvm. Each version prints the same text, and each fails if it gets
 /// more than 10% slower than its figure in Benchmarks/README.md; the blinks toggle pin 0 the same way and
 /// stop on a key with "Stopped".
 /// </summary>
@@ -21,7 +22,8 @@ public class SameWorkTests
     /// <summary>The language: its folder under /usr/src and the command that builds "name" there.</summary>
     public enum Language { C, Asm, Vm, Hopper }
 
-    /// <summary>A card with cc, asm, vasm, vm, hasm and hvm in /bin and /usr as Install /usr fills it.</summary>
+    /// <summary>A card with cc, asm, vasm, vm and hvm in /bin and /usr as Install /usr fills it; the Hopper
+    /// samples (Hopper Assembly) assembled by the IDE's Hasm into /usr/src/hasm, as the IDE builds them.</summary>
     private static BiosMachine UsrBoard()
     {
         var m = new BiosMachine(boot: false);
@@ -30,13 +32,17 @@ public class SameWorkTests
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
-        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/hasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
             m.Disk.MakeFolder(folder);
         Copy(m, "Applets/C/Samples", "*.c", "usr/src/c");
         Copy(m, "Applets/VM/Samples", "*.vma", "usr/src/vasm");
-        Copy(m, "Applets/Hopper/VM/Samples", "*.hsa", "usr/src/hasm");
+        foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/Hopper/VM/Samples"), "*.hsa"))
+        {
+            var built = Hopper6502.Hopper.Hasm.Assemble(File.ReadAllText(file));
+            Assert.True(built.Program != null, file);
+            m.Disk.Write("usr/src/hasm/" + Path.GetFileNameWithoutExtension(file).ToLowerInvariant(), built.Program!.ToBytes(), (byte)0x20);
+        }
         Copy(m, "Benchmarks", "*.asm", "usr/src/asm");
         Copy(m, "Applets/System", "*.asm", "usr/include/system");
         Copy(m, "Interface", "*.asm", "usr/include/interface");
@@ -65,8 +71,9 @@ public class SameWorkTests
     {
         var m = UsrBoard();
         string folder = Folder(language);
-        string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", Language.Vm => $"vasm {name}", _ => $"hasm {name}" };
         m.Command("cd /usr/src/" + folder);
+        if (language == Language.Hopper) return m;          // built by the IDE (UsrBoard)
+        string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
         string text = m.Command(command, 20_000_000_000).Replace("\r", "");
         if (language == Language.C)
             text += m.FollowChain().Replace("\r", "");     // cc2 and the asm it chains to
