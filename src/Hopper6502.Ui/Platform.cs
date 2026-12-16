@@ -44,6 +44,12 @@ public interface IHopperPlatform
     /// </summary>
     bool EmulatorThread { get; }
 
+    /// <summary>
+    /// The mode the IDE starts in: true for Hopper mode (the browser opened at /Hopper), false for
+    /// Hopper Assembly's, null for the one it was in last (View → Hopper Mode).
+    /// </summary>
+    bool? StartsInHopperMode => null;
+
     /// <summary>True when a real board can be reached through a serial port (Tools → Real Board Console): a COM port on Windows, Web Serial in Chrome and Edge.</summary>
     bool HasSerial { get; }
 
@@ -93,6 +99,7 @@ public sealed record FilePick(string Title)
 
     public static readonly (string, string[]) AllFiles = ("All files", new[] { "*" });
     public static readonly (string, string[]) AsmFiles = ("Hopper Assembly", new[] { "*.asm" });
+    public static readonly (string, string[]) HopperFiles = ("Hopper", new[] { "*.hs" });
 }
 
 /// <summary>A real board's serial line (on Windows a COM port).</summary>

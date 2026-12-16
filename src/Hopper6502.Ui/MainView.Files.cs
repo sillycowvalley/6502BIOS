@@ -248,6 +248,25 @@ public partial class MainView
 
     private async void OnNewApplet(object? sender, RoutedEventArgs e) => await NewProgram(applet: true);
 
+    /// <summary>File → New Hopper Program (Hopper mode): asks for a folder and a name, writes the program, opens it.</summary>
+    private async void OnNewHopperProgram(object? sender, RoutedEventArgs e)
+    {
+        string? folder = await Platform.PickFolderAsync(Top, "The folder for the new Hopper program", SourceFolder());
+        if (folder == null) return;
+        string? name = await InputDialog.Ask("New Hopper Program", "Its name (a letter, then letters and digits):", "Hello");
+        if (name == null) return;
+        try
+        {
+            string path = Templates.CreateHopperProgram(folder, name.Trim());
+            OpenFile(path);
+            Report($"Created {path}. F5 builds and debugs it, Ctrl+F5 runs it.");
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            Report(ex.Message, MessageLevel.Error);
+        }
+    }
+
     private async void OnNewRomProgram(object? sender, RoutedEventArgs e) => await NewProgram(applet: false);
 
     /// <summary>File → New Applet / New ROM Program: asks for a folder and a name, writes the program, opens it.</summary>
@@ -296,11 +315,11 @@ public partial class MainView
 
     private async void OnOpen(object? sender, RoutedEventArgs e)
     {
-        var files = await Platform.PickToOpenAsync(Top, new FilePick("Open Hopper Assembly")
+        var files = await Platform.PickToOpenAsync(Top, new FilePick(hopperMode ? "Open Hopper" : "Open Hopper Assembly")
         {
             StartFolder = SourceFolder(),
             AllowMultiple = true,
-            Kinds = new[] { FilePick.AsmFiles, FilePick.AllFiles },
+            Kinds = hopperMode ? new[] { FilePick.HopperFiles, FilePick.AllFiles } : new[] { FilePick.AsmFiles, FilePick.AllFiles },
         });
         if (files.Count > 0) LeavingPlace();
         foreach (string chosen in files) OpenFile(chosen);

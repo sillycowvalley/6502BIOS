@@ -51,7 +51,8 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`) and
   `wwwroot/page.js` (leaves the browser its own keys, decided by `BrowserKeys`; keeps the
   `RecorderConsole` marker over the console, `ConsoleMarker`).
-  Published at the site's `ide/`.
+  Published at the site's `ide/`, and again at `Hopper/`, where it starts in Hopper mode
+  (`IHopperPlatform.StartsInHopperMode`; View → Hopper Mode, `MainView.ApplyMode`).
 - `src/Hopper6502.Board.Browser`: the board page (`Docs/BoardPage.md`), at the site's root: the
   emulated v2 board booted with `/bin` and `/usr` filled, beside the infosheets; Refresh and Pave
   over. Its card is `BoardRelease` (Core), written at build time by `src/Hopper6502.BoardImage`.

@@ -161,6 +161,14 @@ public partial class MainView
         }
         if (doc != null && doc.Path != null && doc.OwnerProgram == null && !SamePath(doc.Path, program)) doc.OwnerProgram = program;
         lastProgram = program;
+        if (HopperBuild.IsHopper(program) != hopperMode)
+        {
+            Report(hopperMode
+                ? $"{Path.GetFileName(program)} is not a Hopper program (.hs): Hopper mode builds Hopper. Untick View → Hopper Mode for Hopper Assembly."
+                : $"{Path.GetFileName(program)} is a Hopper program: it builds in Hopper mode (View → Hopper Mode).", MessageLevel.Error);
+            lastHopper = null;
+            return null;
+        }
         if (HopperBuild.IsHopper(program))
         {
             BuildHopper(program);

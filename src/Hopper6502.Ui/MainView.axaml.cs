@@ -35,6 +35,7 @@ public partial class MainView : UserControl
         if (settings.BottomHeight is double bottom && double.IsFinite(bottom) && bottom >= 140)
             LeftGrid.RowDefinitions[2].Height = new GridLength(bottom);
 
+        hopperMode = Platform.StartsInHopperMode ?? settings.HopperMode;
         DarkModeMenu.IsChecked = settings.DarkMode;
         SaveHexMenu.IsChecked = settings.SaveHex;
         SaveBinMenu.IsChecked = settings.SaveBin;
@@ -62,21 +63,98 @@ public partial class MainView : UserControl
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(Platform.EmulatorThread ? 30 : 15), DispatcherPriority.Background, OnTick);
         timer.Start();
 
+        ApplyMode();
+        OpenModeFiles(startFiles);
+        RebuildRecentMenu();
+        ReportReady();
+        UpdateView();
+    }
+
+    // ---- The two modes: Hopper Assembly's menus, or Hopper's (View → Hopper Mode) ----
+
+    private bool hopperMode;
+
+    /// <summary>True in Hopper mode: Hopper's menus, and F7, F5 and Ctrl+F5 build, debug and run Hopper programs (.hs).</summary>
+    internal bool HopperMode => hopperMode;
+
+    /// <summary>The active tab's file, or null (an untitled tab, or none).</summary>
+    internal string? ActiveDocumentPath => ActiveDocument?.Path;
+
+    /// <summary>Shows the menu items of the mode the IDE is in (class "asm" or "hopper"), hides the other's.</summary>
+    private void ApplyMode()
+    {
+        HopperModeMenu.IsChecked = hopperMode;
+        foreach (var item in MainMenu.Items.OfType<MenuItem>()) ApplyMode(item);
+        if (hopperMode && Settings.Board != Hopper6502.Emu.BoardModel.V2)
+        {
+            Settings.Board = Hopper6502.Emu.BoardModel.V2;             // a Hopper program runs on the v2 board, from its card
+            ShowBoardChoice();
+        }
+    }
+
+    private void ApplyMode(MenuItem menu)
+    {
+        foreach (var child in menu.Items.OfType<Control>())
+        {
+            if (child.Classes.Contains("asm")) child.IsVisible = !hopperMode;
+            else if (child.Classes.Contains("hopper")) child.IsVisible = hopperMode;
+            if (child is MenuItem sub) ApplyMode(sub);
+        }
+    }
+
+    /// <summary>Opens the files given, else those open when the IDE last left this mode; in Hopper mode with none, the Hello sample.</summary>
+    private void OpenModeFiles(IReadOnlyList<string> startFiles)
+    {
+        var settings = Settings;
         var store = HostFiles.Current;
         var files = startFiles.Where(store.FileExists).ToList();
-        if (files.Count == 0) files = settings.OpenFiles.Where(store.FileExists).ToList();
+        if (files.Count == 0) files = (hopperMode ? settings.HopperOpenFiles : settings.OpenFiles).Where(store.FileExists).ToList();
+        if (files.Count == 0 && hopperMode && RomImage.FindApplet(Path.Combine("Hopper", "Samples", "Hello.hs")) is { } hello) files.Add(hello);
         foreach (string file in files) OpenFile(file, activate: false);
-        string? active = startFiles.FirstOrDefault(store.FileExists) ?? settings.ActiveFile;
+        string? active = startFiles.FirstOrDefault(store.FileExists) ?? (hopperMode ? settings.HopperActiveFile : settings.ActiveFile);
         var activeDoc = documents.FirstOrDefault(d => SamePath(d.Path, active)) ?? documents.FirstOrDefault();
         if (activeDoc != null) Tabs.SelectedItem = activeDoc.Tab;
         if (documents.Count == 0) NewDocument();
+    }
 
-        RebuildRecentMenu();
-        Report(documents.Any(d => d.Path != null)
-            ? "Ready. F7 builds, F5 runs with the debugger, Ctrl+F5 without."
-            : "Open a Hopper Assembly program (File → Open) to start. F7 builds, F5 runs it with the debugger.");
+    private void ReportReady()
+    {
+        if (hopperMode)
+            Report("Hopper mode. F7 builds the Hopper program, F5 debugs it on the emulated board, Ctrl+F5 runs it.");
+        else
+            Report(documents.Any(d => d.Path != null)
+                ? "Ready. F7 builds, F5 runs with the debugger, Ctrl+F5 without."
+                : "Open a Hopper Assembly program (File → Open) to start. F7 builds, F5 runs it with the debugger.");
+    }
+
+    /// <summary>View → Hopper Mode: keeps this mode's open files, closes them, and opens the other mode's.</summary>
+    private async void OnHopperMode(object? sender, RoutedEventArgs e) => await SetHopperMode(!hopperMode);
+
+    internal async Task SetHopperMode(bool on)
+    {
+        if (on == hopperMode)
+        {
+            HopperModeMenu.IsChecked = hopperMode;
+            return;
+        }
+        if (!await MayCloseAsync())
+        {
+            HopperModeMenu.IsChecked = hopperMode;
+            return;
+        }
+        StopSession();
+        RememberOpenFiles();
+        foreach (var doc in documents.ToList()) RemoveDocument(doc);
+        hopperMode = on;
+        Settings.HopperMode = on;
+        ApplyMode();
+        OpenModeFiles(Array.Empty<string>());
+        messages.Clear();
+        ReportReady();
         UpdateView();
     }
+
+    private void OnHelpHopper(object? sender, RoutedEventArgs e) => OpenDoc("Hopper.md");
 
     // ---- The host: title, closing ----
 
@@ -119,16 +197,24 @@ public partial class MainView : UserControl
         foreach (var d in documents) d.Watcher?.Dispose();
         var settings = Settings;
         settings.BottomHeight = LeftGrid.RowDefinitions[2].ActualHeight > 0 ? LeftGrid.RowDefinitions[2].ActualHeight : settings.BottomHeight;
-        settings.OpenFiles = documents.Where(d => d.Path != null).Select(d => d.Path!).ToList();
-        settings.ActiveFile = ActiveDocument?.Path;
+        RememberOpenFiles();
         SavedSettings.Save();
     }
 
     /// <summary>Keeps which files are open in the settings (the browser keeps them as it goes: a tab just closes).</summary>
     internal void RememberOpenFiles()
     {
-        Settings.OpenFiles = documents.Where(d => d.Path != null).Select(d => d.Path!).ToList();
-        Settings.ActiveFile = ActiveDocument?.Path;
+        var open = documents.Where(d => d.Path != null).Select(d => d.Path!).ToList();
+        if (hopperMode)
+        {
+            Settings.HopperOpenFiles = open;
+            Settings.HopperActiveFile = ActiveDocument?.Path;
+        }
+        else
+        {
+            Settings.OpenFiles = open;
+            Settings.ActiveFile = ActiveDocument?.Path;
+        }
     }
 
     /// <summary>The clipboard of the window or page the view is in.</summary>
@@ -215,6 +301,7 @@ public partial class MainView : UserControl
             case Key.F12 when m == None: OnGoToDefinition(sender, e); break;
             case Key.Back when m == Ctrl && !Terminal.IsFocused: OnGoBack(sender, e); break;
             case Key.Tab when m == Ctrl && !Terminal.IsFocused: OnSwapPlace(sender, e); break;
+            case Key.F1 when m == None && hopperMode: OnHelpHopper(sender, e); break;
             case Key.F1 when m == None: OnQuickReference(sender, e); break;
             case Key.N when m == Ctrl: OnNew(sender, e); break;
             case Key.O when m == Ctrl: OnOpen(sender, e); break;

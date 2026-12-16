@@ -62,6 +62,23 @@ public static class Templates
         return program;
     }
 
+    /// <summary>Writes Name.hs, a Hopper program that says hello, in the folder (made if need be); its path.</summary>
+    public static string CreateHopperProgram(string folder, string name)
+    {
+        if (!IsValidName(name)) throw new ArgumentException($"'{name}' is not a program name (a letter, then letters and digits).");
+        string full = Path.GetFullPath(folder);
+        HostFiles.Current.CreateFolder(full);
+        string program = Path.Combine(full, name + ".hs");
+        if (HostFiles.Current.FileExists(program)) throw new IOException($"{program} is there already.");
+        HostFiles.Current.WriteText(program, HopperSource(name));
+        return program;
+    }
+
+    /// <summary>A new Hopper program's text.</summary>
+    public static string HopperSource(string name) =>
+        "program " + name + "\n{\n    uses \"/Source/System/System\"\n    uses \"/Source/System/IO\"\n\n" +
+        "    Hopper()\n    {\n        IO.WriteLn(\"Hello, World!\");\n    }\n}\n";
+
     /// <summary>The System folder of an Applets folder at or above a folder, or null.</summary>
     private static string? FindSystemAbove(string folder)
     {

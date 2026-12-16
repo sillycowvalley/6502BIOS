@@ -10,7 +10,7 @@ namespace Hopper6502;
 /// as panels over the page, the emulator run from the page's timer, and the real board through
 /// Web Serial (Chrome and Edge).
 /// </summary>
-public sealed class BrowserPlatform : IHopperPlatform
+public sealed partial class BrowserPlatform : IHopperPlatform
 {
     private const string SettingsKey = "hopper6502.settings";
     private readonly BrowserFileStore store;
@@ -82,6 +82,10 @@ public sealed class BrowserPlatform : IHopperPlatform
 
     /// <summary>A real board through Web Serial: Chrome and Edge have it, Firefox and Safari do not.</summary>
     public bool HasSerial => WebSerialLink.Available;
+
+    /// <summary>Opened at the site's /Hopper/ (the same build as /ide/): Hopper mode; elsewhere the mode it was in last.</summary>
+    public bool? StartsInHopperMode =>
+        (JSHost.GlobalThis.GetPropertyAsJSObject("location")?.GetPropertyAsString("pathname") ?? "").Contains("/Hopper", StringComparison.OrdinalIgnoreCase) ? true : null;
 
     public string[] SerialPortNames() => HasSerial ? new[] { WebSerialLink.Name } : Array.Empty<string>();
 
