@@ -166,9 +166,9 @@ public class Hc2Tests
     /// <summary>The cycles CompileCycles measured (stage 6 brings them down).</summary>
     private static class Recorded
     {
-        public const long Hello = 7_050_248;
-        public const long Files = 13_358_526;
-        public const long Crunch = 8_841_654;
+        public const long Hello = 7_050_558;
+        public const long Files = 13_017_527;
+        public const long Crunch = 8_591_886;
     }
 
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>

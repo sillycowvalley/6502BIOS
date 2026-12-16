@@ -10,7 +10,8 @@ unit Emit
     //   0  what: ILabel, IOp, IJump or IRelease
     //   label:   1-2 its number
     //   op:      1 the opcode's byte, 2 1 for an EXT opcode; 3 the first part's kind (Part...), 4-5
-    //            its value; 6 the second part's kind, 7-8 its value
+    //            its value; 6 the second part's kind, 7-8 its value; 9 its size once sizeOf has
+    //            worked it out (0 before: Relax asks for it again and again)
     //   jump:    1 its kind (Jump...), 2 the compare (an opcode byte), 4-5 the label, 6 1 when long,
     //            7 the local's part kind, 8-9 its value, 10-11 the constant, 3 1 when it is
     //            negative (JumpLocal)
@@ -339,6 +340,9 @@ unit Emit
         LDY #1
         LDA t
         STA [scan], Y
+        LDY #9                      // another instruction: its size again
+        LDA #0
+        STA [scan], Y
         LDY #6
         LDA Part1
         STA [scan], Y
@@ -476,13 +480,18 @@ unit Emit
             LDA #3
             return;
         }
-        // an instruction
+        // an instruction: its size, worked out once
+        LDY #9
+        LDA [scan], Y
+        if (NZ) { return; }
         LDY #2
         LDA [scan], Y
         TAX                         // EXT
         DEY
         LDA [scan], Y
         Pass.OpSize();               // A = its size
+        LDY #9
+        STA [scan], Y
     }
 
     // Chooses each jump's form in the function from first to free (Emitter.Relax).
