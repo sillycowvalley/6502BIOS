@@ -87,6 +87,14 @@ public sealed class AppSettings
 
     public string? ActiveFile { get; set; }
 
+    /// <summary>View → Hopper Mode: Hopper's menus (build, run and debug .hs programs).</summary>
+    public bool HopperMode { get; set; }
+
+    /// <summary>The files open in Hopper mode when the IDE last closed or left it, and which was active.</summary>
+    public List<string> HopperOpenFiles { get; set; } = new();
+
+    public string? HopperActiveFile { get; set; }
+
     /// <summary>Debug → Run Mode.</summary>
     public RunMode RunMode { get; set; } = RunMode.BiosApplet;
 
@@ -179,6 +187,7 @@ public sealed class AppSettings
                 ? Math.Clamp(settings.EditorFontSize, MinEditorFontSize, MaxEditorFontSize) : 13;
             settings.RecentFiles ??= new();
             settings.OpenFiles ??= new();
+            settings.HopperOpenFiles ??= new();
             settings.AppletArguments = new Dictionary<string, string>(
                 settings.AppletArguments ?? new(), StringComparer.OrdinalIgnoreCase);
             settings.Breakpoints = new Dictionary<string, List<int>>(

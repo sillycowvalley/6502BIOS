@@ -33,7 +33,22 @@ browser between visits. Tools → Real Board Console works in Chrome and Edge (W
 browser asks which port when you Connect). The browser keeps its own keys the IDE does not use (Ctrl+T, Ctrl+W, F4, F8, zoom, the developer tools, Alt+Left/Right); the IDE's own (F5, F7, F9-F12, Ctrl+R, Ctrl+N, ...) stay the IDE's. More in the README's
 [Hopper 6502 on the web](../README.md#hopper-6502-on-the-web).
 
+**Hopper mode**: https://sillycowvalley.github.io/6502BIOS/Hopper/ is the same build, opened in
+Hopper mode ([below](#hopper-mode)).
+
 The IDE reopens the files that were open when it last closed.
+
+## Hopper mode
+
+**View → Hopper Mode** turns the IDE into one for [Hopper](Hopper.md) programs (`.hs`); opened at
+the site's `Hopper/`, it starts that way. Build (F7), Run (Ctrl+F5) and Debug (F5) work as below
+for a Hopper program, on the emulated v2 board. Its menus are its own: File → New Hopper Program…
+writes a Hello World in the folder you pick, File → Open shows `.hs` files, and Help → Hopper (F1)
+opens [Hopper.md](Hopper.md). What only Hopper Assembly needs (New Applet, Listing, Save .hex, Run
+Mode, Applet Arguments, Board, Profile, the BIOS for applets, Install /bin and /usr, the v3 flash,
+Quick Reference, Help's Hopper Assembly and BIOS API) is hidden. Each mode builds only its own
+programs, and keeps its own list of open files; with none open, Hopper mode opens
+`Applets/Hopper/Samples/Hello.hs`. The choice is kept.
 
 ## The window
 

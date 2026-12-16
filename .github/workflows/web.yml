@@ -2,6 +2,7 @@
 #   https://sillycowvalley.github.io/6502BIOS/      the board page (src/Hopper6502.Board.Browser,
 #                                                   Docs/BoardPage.md): the emulated board and the infosheets
 #   https://sillycowvalley.github.io/6502BIOS/ide/  the IDE in the browser (src/Hopper6502.Browser)
+#   https://sillycowvalley.github.io/6502BIOS/Hopper/  the same build, which starts in Hopper mode there
 # It runs the tests first, then publishes both with AOT compilation (the emulator runs much
 # faster than without), which needs the wasm-tools workload. The IDE's Help → About shows the
 # version of the newest release notes (Docs/ReleaseNotes).
@@ -59,9 +60,10 @@ jobs:
           version=$(ls Docs/ReleaseNotes/*.md | xargs -n1 basename | sed 's/^v//; s/\.md$//' | tr '-' '~' | sort -V | tail -1 | tr '~' '-')
           dotnet publish src/Hopper6502.Board.Browser -c Release -o publish-board -p:RunAOTCompilation=true -p:Version="${version:-0.1.0}"
           dotnet publish src/Hopper6502.Browser -c Release -o publish-ide -p:RunAOTCompilation=true -p:Version="${version:-0.1.0}"
-          mkdir -p site/ide
+          mkdir -p site/ide site/Hopper
           cp -r publish-board/wwwroot/. site/
           cp -r publish-ide/wwwroot/. site/ide/
+          cp -r publish-ide/wwwroot/. site/Hopper/
 
       - uses: actions/upload-pages-artifact@v3
         with:

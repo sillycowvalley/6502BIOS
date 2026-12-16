@@ -29,6 +29,7 @@ public class HopperWindowTests
         {
             RunMode = RunMode.BiosApplet,
             Board = Hopper6502.Emu.BoardModel.V2,
+            HopperMode = true,
             FullSpeed = true,
             SaveHex = false,
             CardPath = card,
