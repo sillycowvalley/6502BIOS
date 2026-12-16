@@ -199,7 +199,10 @@ unit OpCodes
         SHRL     = 0x72,
         SCMP     = 0x74,         // strings: -1, 0 or 1
         PUSHRLL  = 0x76,         // a ref to a long or float: its value; stored through
-        STRLL    = 0x78,         // (the last: Runtime copies the handlers up to it)
+        STRLL    = 0x78,         // (the last hvm and hvmf have: Runtime copies the handlers up to it)
+#ifdef DEBUGGER
+        LINE     = 0x7A,         // a debug build's statement (hvmd only): the file's number * 2048 + the line
+#endif
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -377,6 +380,9 @@ unit OpCodes
         ExtOpCode.SCMP,  Arguments.None | Arguments.Extended,     4, 'S','C','M','P',
         ExtOpCode.PUSHRLL, Arguments.Byte | Arguments.Extended,   7, 'P','U','S','H','R','L','L',
         ExtOpCode.STRLL, Arguments.Byte | Arguments.Extended,     5, 'S','T','R','L','L',
+#ifdef DEBUGGER
+        ExtOpCode.LINE,  Arguments.Word | Arguments.Extended,     4, 'L','I','N','E',
+#endif
         OpCode.PUSHC,    Arguments.Address,  5, 'P','U','S','H','C',
         OpCode.JEQ,      Arguments.Relative, 3, 'J','E','Q',
         OpCode.JNE,      Arguments.Relative, 3, 'J','N','E',

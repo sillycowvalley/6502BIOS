@@ -15,6 +15,7 @@ public sealed partial class HopperCompiler
         method = m;
         currentUnit = m.Unit;
         e = new Emitter(isEntry ? "MAIN" : m.Label);
+        if (options.Debug) e.LineWord = LineWordOf;
         functions.Add(e);
         scopes = new List<Dictionary<string, Variable>> { new(StringComparer.Ordinal) };
         nextSlot = 0;

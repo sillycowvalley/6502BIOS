@@ -48,7 +48,7 @@ public static class Hasm
         var patches = new List<Patch>();
         int globals = 0;
         int entry = -1;
-        byte flags = 0;   // bit 0: a float instruction or a float service: the program needs hvmf
+        byte flags = 0;   // bit 0: a float instruction or a float service: the program needs hvmf; bit 1: LINE, a debug build (hvmd)
         string function = "";
         var section = Section.None;
         var lines = source.Replace("\r", "").Split('\n');
@@ -200,6 +200,7 @@ public static class Hasm
                     }
                     result.Lines[image.Count] = line;
                     if (op >= OpCode.FADD || (op == OpCode.SYS && Value(tokens[i + 1], names) >= (int)Service.FloatToString)) flags |= 1;
+                    if (op == OpCode.LINE) flags |= 2;
                     if (OpCodes.IsExtended(op)) image.Add((byte)OpCode.EXT);
                     image.Add((byte)op);
                     for (int k = 0; k < parts.Length && result.Messages.Count == 0; k++)

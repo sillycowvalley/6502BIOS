@@ -54,6 +54,43 @@ public class HopperTests
         return HvmTests.RunProgram(log, result.Program!, command, setUp: setUp);
     }
 
+    /// <summary>
+    /// IO.Read, IO.IsAvailable and IO.IsBreak leave the value stack as it was (the services take
+    /// the stack's pointer from SPX, as every service does): what is on it before them is there after.
+    /// </summary>
+    [Fact]
+    public void ReadingKeysKeepsTheValueStack()
+    {
+        var result = Compile("""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                Hopper()
+                {
+                    uint a = 1234;
+                    loop { if (IO.IsAvailable) { break; } }
+                    char c = IO.Read();
+                    bool b = IO.IsBreak();
+                    char d = IO.Read();
+                    IO.WriteLn(a.ToString() + " " + c + d + " " + (b ? "break" : "no break"));
+                }
+            }
+            """);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("prog", result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        m.Mark();
+        m.Type("hvm prog\r");
+        m.WaitFor("\n");
+        m.Run(2_000_000);
+        m.Type("xy");
+        string text = m.WaitFor(m.Prompt, 50_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.StartsWith("1234 xy no break\n", text);
+    }
+
     [Fact]
     public void HelloWorld()
     {

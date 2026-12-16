@@ -13,6 +13,12 @@ public sealed class HopperOptions
 
     /// <summary>Reads a source file, or null when there is none (the disk when not given).</summary>
     public Func<string, string?>? ReadFile { get; init; }
+
+    /// <summary>
+    /// A debug build (hc -g in Reggie-16): a LINE instruction starts each source line's code, the
+    /// program needs hvmd, and <see cref="HopperResult.Symbols"/> holds its .hsym.
+    /// </summary>
+    public bool Debug { get; init; }
 }
 
 /// <summary>A compiler message: where (when known) and what.</summary>
@@ -47,6 +53,12 @@ public sealed class HopperResult
     /// and its name.
     /// </summary>
     public List<(string Method, int Slot, int Kind, string Name)> Variables { get; } = new();
+
+    /// <summary>A debug build's source files, by their number in a LINE's operand (the number times 2048 plus the line).</summary>
+    public List<string> Files { get; } = new();
+
+    /// <summary>A debug build's .hsym (<see cref="HopperSymbols"/>), or "".</summary>
+    public string Symbols { get; set; } = "";
 }
 
 /// <summary>
@@ -155,6 +167,21 @@ public sealed partial class HopperCompiler
     private readonly List<Emitter> functions = new();
     private readonly List<SourcePlace?> places = new();
     private string programDirectory = "";
+    private readonly List<string> debugFiles = new();
+
+    /// <summary>A debug build's LINE operand for a place: the file's number times 2048 plus the line.</summary>
+    private int LineWordOf(SourcePlace place)
+    {
+        int file = debugFiles.FindIndex(f => string.Equals(f, place.File, StringComparison.OrdinalIgnoreCase));
+        if (file < 0)
+        {
+            file = debugFiles.Count;
+            debugFiles.Add(place.File);
+        }
+        if (file >= HopperSymbols.MaxFiles) throw Error(place, $"a debug build has room for {HopperSymbols.MaxFiles} source files");
+        if (place.Line >= HopperSymbols.MaxLine) throw Error(place, $"a debug build has room for {HopperSymbols.MaxLine - 1} lines in a file");
+        return file * HopperSymbols.MaxLine + place.Line;
+    }
 
     private HopperCompiler(HopperOptions options)
     {
@@ -194,6 +221,11 @@ public sealed partial class HopperCompiler
         foreach (var (name, offset) in assembled.Functions) result.Methods[name] = offset;
         foreach (var g in compiler.globals) result.Globals.Add((g.Label, (int)g.Type.Kind));
         result.Variables.AddRange(compiler.variables);
+        if (compiler.options.Debug)
+        {
+            result.Files.AddRange(compiler.debugFiles);
+            result.Symbols = HopperSymbols.Write(result);
+        }
         return result;
     }
 

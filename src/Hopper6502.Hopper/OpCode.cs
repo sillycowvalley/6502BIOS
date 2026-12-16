@@ -74,6 +74,9 @@ public enum OpCode : ushort
 
     // a ref to a long or float (two slots): its value pushed, the top stored through it
     PUSHRLL = 0x176, STRLL = 0x178,
+
+    // a debug build's (hvmd only): a statement starts, its operand the file's number times 2048 plus its line
+    LINE = 0x17A,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -114,7 +117,7 @@ public static class OpCodes
 {
     public static Operand OperandOf(OpCode op) => op switch
     {
-        OpCode.PUSHI => Operand.Word,
+        OpCode.PUSHI or OpCode.LINE => Operand.Word,
         OpCode.PUSHA or OpCode.PUSHC or OpCode.PUSHG or OpCode.STG or OpCode.PUSHGL or OpCode.STGL or OpCode.PUSHGR
             or OpCode.STGR or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.CALL or OpCode.AGETG
             or OpCode.ASETG or OpCode.RNEW => Operand.Address,
