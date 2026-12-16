@@ -780,7 +780,7 @@ public sealed partial class HopperCompiler
         switch (named)
         {
             case VariableNamed { Variable: var v }:
-                if (v.IsRef) e.Op(OpCode.PUSHRL, v.Slot);
+                if (v.IsRef) e.Op(v.Type.Slots == 2 ? OpCode.PUSHRLL : OpCode.PUSHRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.PUSHLR, v.Slot);
                 else e.Op(v.Type.Slots == 2 ? OpCode.PUSHLL : OpCode.PUSHL, v.Slot);
                 break;
