@@ -1,10 +1,11 @@
 program Reading
 {
     // The library's input members, for Hc2Tests (hc on the board against the IDE's compiler):
-    // Input: ReadLn and the TryParse members.
+    // Input: ReadLn and the TryParse members; FloatInput's TryParseFloat.
     uses "/Source/System/System"
     uses "/Source/System/IO"
     uses "/Source/System/Input"
+    uses "/Source/System/FloatInput"
 
     Hopper()
     {
@@ -31,7 +32,7 @@ program Reading
         {
             IO.WriteLn("long " + l.ToString());
         }
-        if (Input.TryParseFloat(line, ref f))
+        if (FloatInput.TryParseFloat(line, ref f))
         {
             IO.WriteLn("float " + f.ToString());
         }

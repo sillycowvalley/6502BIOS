@@ -84,8 +84,9 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 |---|---|---|
 | `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` (read only) | `ArgCount`, `ArgGet`, `CurrentDirectory` |
 | `IO` | `Write`, `WriteLn`, `Read`, `IsAvailable`, `IsBreak` on the serial console | The writes and reads |
-| `Input` (named by the program) | `ReadLn` (a line, echoed; Backspace takes a character back), `TryParseInt`, `TryParseUInt`, `TryParseByte`, `TryParseLong` (decimal), `TryParseFloat` (a point and an exponent too; the first nine significant digits, to within a few units in the last place) (false, and the `ref` as it was, for anything else or out of range) | None: Hopper code over `IO.Read` |
-| `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `Abs`, `Min`, `Max` (`TryParse` is `Input`'s) | `ToString` of `int`, `uint`, `long` |
+| `Input` (named by the program) | `ReadLn` (a line, echoed; Backspace takes a character back), `TryParseInt`, `TryParseUInt`, `TryParseByte`, `TryParseLong` (decimal; false, and the `ref` as it was, for anything else or out of range) | None: Hopper code over `IO.Read` |
+| `FloatInput` (named by the program) | `TryParseFloat` (an optional sign, digits with a point, an optional exponent `e` or `E` of up to two digits; the first nine significant digits, to within a few units in the last place; false, and the `ref` as it was, for anything else or past a float) | None: Hopper code on the float instructions |
+| `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `Abs`, `Min`, `Max` (`TryParse` is `Input`'s; a float's `FloatInput`'s) | `ToString` of `int`, `uint`, `long` |
 | `Float` | `ToString` (6 digits, the final zeros dropped; or with the digits given), `Pi`, `Abs`, `Min`, `Max`, `Sqrt`, `Radians`, `Degrees` | `FloatToString`; the arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
 | `String` | `Length`, indexing, `+`, `IsEmpty`, `StartsWith` (a `char`), `Substring` | `Length`, append, compare; the rest in Hopper |
 | `Text` (named by the program) | String's further members, called with the unit's name: `StartsWith` (a string), `EndsWith`, `IndexOf` (a char from a place, a char, a string: `bool` and a `ref uint`), `Contains`, `Trim`, `TrimLeft`, `TrimRight`, `ToUpper`, `ToLower`, `Replace` (chars or strings), `Compare` (ordinal) | None: Hopper code, 14 to 126 bytes each |
@@ -108,9 +109,11 @@ Built (stage 1): `System`, `IO`, `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long`, 
 compile, used or not. Members beyond the first set therefore go in units a program names itself,
 called with the unit's name: `Input` has Reggie's `IO.ReadLn` and the value types' `TryParse`
 (as `Input.ReadLn()`, `Input.TryParseInt(text, ref n)`: overloads that differ only in a `ref`'s
-type would be ambiguous), and `Text` has the rest of Reggie's `String` (as `Text.Trim(s)`: a dot
-call on a string looks in `String` only), `FileText` the whole-file members and `Trig` the
-float's `Sin`, `Cos` and `ATan2`. A program that does not name them compiles as before.
+type would be ambiguous), `FloatInput` the float's (`FloatInput.TryParseFloat(text, ref f)`), and
+`Text` has the rest of Reggie's `String` (as `Text.Trim(s)`: a dot call on a string looks in
+`String` only), `FileText` the whole-file members and `Trig` the float's `Sin`, `Cos` and `ATan2`.
+A program that does not name them compiles as before. Naming `Input` costs a small program's
+compile about 0.5 M cycles (4%), `FloatInput` about 1.7 M more.
 
 Where the files differ from Reggie's (`Hopper_Library.md` §3.19-3.20): the BIOS has one `FILE*`,
 so **one file is open at a time** and a second `Open` or `Create` faults 0x11. A reader closes at
@@ -301,7 +304,7 @@ runs by its name alone, at the cost of a second VM start. A program without `flo
 Where it differs from Reggie's `Float` (`Hopper_Library.md` §3.8): the number is IEEE single
 (about 7 digits, infinity and NaN, no fault on overflow or on a division by zero); `ToString`
 writes fixed point with up to 6 digits (never an exponent), and `ToString(digits)` exactly that
-many. `TryParse` is `Input.TryParseFloat`; `Sin`, `Cos` and `ATan2` are `Trig`'s.
+many. `TryParse` is `FloatInput.TryParseFloat`; `Sin`, `Cos` and `ATan2` are `Trig`'s.
 
 ### 2.9 The program file
 
@@ -523,3 +526,5 @@ estimate here.
    [§4](#4-the-compiler-on-the-board)) because one program would not fit beside the program's tokens.
 5. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
    is not caught.
+6. **`?:` on the board**: `hc2` reads the conditional operator but refuses it ("not supported yet
+   on the board's compiler"); the IDE's compiler takes it.

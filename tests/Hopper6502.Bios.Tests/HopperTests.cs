@@ -39,6 +39,7 @@ public class HopperTests
                 uses "/Source/System/Path"
                 uses "/Source/System/Runtime"
                 uses "/Source/System/Input"
+                uses "/Source/System/FloatInput"
                 uses "/Source/System/Text"
                 uses "/Source/System/FileText"
                 uses "/Source/System/Trig"
@@ -808,7 +809,7 @@ public class HopperTests
     }
 
     /// <summary>
-    /// Input's TryParseFloat: false for what is not a number, and within a millionth of the nearest
+    /// FloatInput's TryParseFloat: false for what is not a number, and within a millionth of the nearest
     /// float (the IDE's float.Parse of the same text) for what is.
     /// </summary>
     [Fact]
@@ -823,7 +824,7 @@ public class HopperTests
         {
             string want = float.Parse(t, System.Globalization.CultureInfo.InvariantCulture).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             if (!want.Contains('.') && !want.Contains('E')) want += ".0";
-            body.Append($"IO.Write(Input.TryParseFloat(\"{t}\", ref f).ToString());\n");
+            body.Append($"IO.Write(FloatInput.TryParseFloat(\"{t}\", ref f).ToString());\n");
             if (want == "0.0")
                 body.Append("IO.WriteLn((f == 0.0).ToString());\n");
             else
@@ -832,7 +833,7 @@ public class HopperTests
         }
         foreach (string t in refused)
         {
-            body.Append($"f = 7.0;\n IO.Write(Input.TryParseFloat(\"{t}\", ref f).ToString());\n IO.WriteLn((f == 7.0).ToString());\n");
+            body.Append($"f = 7.0;\n IO.Write(FloatInput.TryParseFloat(\"{t}\", ref f).ToString());\n IO.WriteLn((f == 7.0).ToString());\n");
             expected.Append("falsetrue\n");
         }
         Assert.Equal(expected.ToString(), Run(body.ToString()));
