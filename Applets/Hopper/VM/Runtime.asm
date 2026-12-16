@@ -950,6 +950,52 @@ MUL:
             IntMath.MulSigned();
             LDY PCY
             Next();
+MULLL:
+            // PUSHL2 and MUL: the first local times the second, pushed
+            twoLocals();
+            DEX
+            LDA VSLO, Y
+            STA ZP.TOP0
+            LDA VSHI, Y
+            STA ZP.TOP1
+            LDY T2
+            LDA VSLO, Y
+            STA ZP.NEXT0
+            LDA VSHI, Y
+            STA ZP.NEXT1
+            IntMath.mulSigned();
+            LDY PCY
+            Next();
+DIVLL:
+            // PUSHL2 and DIV: the first local over the second, pushed
+            twoLocals();
+            DEX
+            LDA VSLO, Y
+            STA ZP.TOP0
+            LDA VSHI, Y
+            STA ZP.TOP1
+            LDY T2
+            LDA VSLO, Y
+            STA ZP.NEXT0
+            LDA VSHI, Y
+            STA ZP.NEXT1
+            BRA divideLoaded
+DIVIB:
+            // PUSHIB and DIV: the top over a byte
+            Fetch();
+            STY PCY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            LDA VSLO, X
+            STA ZP.NEXT0
+            LDA VSHI, X
+            STA ZP.NEXT1
+divideLoaded:
+            LDA #0b00000010
+            STA T3
+            IntMath.divide();
+            LDY PCY
+            Next();
 MULU:
             STY PCY
             IntMath.MulUnsigned();
@@ -1818,8 +1864,21 @@ JGTLI:
             LDX SPX
             if (C) { JMP JMPB }
             JMP skipB
+INCJLELI:
+            // INCL and JLELI on the same local: the for loop's step and test
+            localX();
+            INC VSLO, X
+            if (Z)
+            {
+                INC VSHI, X
+                LDA VSHI, X
+                CMP #0x80
+                if (Z) { STY PCY Overflow(); }
+            }
+            BRA jleTest
 JLELI:
             localX();
+jleTest:
             SEC
             LDA [CODE], Y
             SBC VSLO, X

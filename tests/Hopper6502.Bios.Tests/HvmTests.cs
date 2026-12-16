@@ -153,6 +153,40 @@ public class HvmTests
         Assert.StartsWith("\nfault 0x" + fault + " at 0x", text);
     }
 
+    /// <summary>MULLL, DIVLL and DIVIB as PUSHL2 or PUSHIB and MUL or DIV; INCJLELI as INCL then JLELI.</summary>
+    [Fact]
+    public void FusedArithmeticMatchesCSharp()
+    {
+        var pairs = new[] { (7, 3), (-7, 3), (7, -3), (-7, -3), (180, 180), (-181, 181), (32767, 1), (323, 100), (-32768, 1), (0, 9) };
+        var source = new System.Text.StringBuilder(".MAIN\n    ENTER 2\n");
+        var expected = new System.Text.StringBuilder();
+        foreach (var (a, b) in pairs)
+        {
+            source.Append($"    PUSHI {a}\n    STL 0\n    PUSHI {b}\n    STL 1\n    MULLL 0 1\n{Int}    DIVLL 0 1\n{Int}");
+            expected.Append($"{a * b} {a / b} ");
+            if (b is > 0 and < 256)
+            {
+                source.Append($"    PUSHL 0\n    DIVIB {b}\n{Int}");
+                expected.Append($"{a / b} ");
+            }
+        }
+        // 32760 to 32766 by INCJLELI: seven passes
+        source.Append("    PUSHI 32760\n    STL 0\nL1:\n    PUSHL 0\n" + Int + "    INCJLELI 0 32766 L1\n    PUSHL 0\n" + Int);
+        for (int i = 32760; i <= 32767; i++) expected.Append($"{i} ");
+        source.Append("    RET 2\n");
+        Assert.Equal(expected.ToString(), Output(source.ToString()));
+    }
+
+    [Theory]
+    [InlineData("PUSHI 32767\n    STL 0\n    INCJLELI 0 32767 L1\nL1:\n    PUSHL 0", "0D")]
+    [InlineData("PUSHI 300\n    STL 0\n    PUSHI 300\n    STL 1\n    MULLL 0 1", "0D")]
+    [InlineData("PUSHI 5\n    STL 0\n    PUSHI0\n    STL 1\n    DIVLL 0 1", "04")]
+    public void FusedFaults(string code, string fault)
+    {
+        string text = Output(".MAIN\n    ENTER 2\n    " + code + "\n    SYS 3\n    RET 2\n");
+        Assert.StartsWith("\nfault 0x" + fault + " at 0x", text);
+    }
+
     [Fact]
     public void TheMostNegativeNumbers()
     {

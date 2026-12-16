@@ -94,11 +94,11 @@ without its title.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| BYTE sieve | `Sieve.hs` | 145,884,962 | 9.89 | 13.8 x |
-| Fibo | `Fibo.hs` | 1,847,708 | 0.13 | 15 x |
-| Mandelbrot | `Mandelbrot.hs` | 96,008,113 | 6.51 | 2.2 x |
-| NRL | `NRL.hs` (a long sum) | 6,302,601 | 0.43 | 4.4 x |
-| Interface Age | `Crunch.hs` | 83,578,932 | 5.67 | 2.8 x |
+| BYTE sieve | `Sieve.hs` | 136,239,166 | 9.24 | 12.9 x |
+| Fibo | `Fibo.hs` | 1,913,219 | 0.13 | 16 x |
+| Mandelbrot | `Mandelbrot.hs` | 85,504,472 | 5.80 | 2.0 x |
+| NRL | `NRL.hs` (a long sum) | 5,774,598 | 0.39 | 4.0 x |
+| Interface Age | `Crunch.hs` | 71,951,928 | 4.88 | 2.6 x |
 
 "Against assembly" is against the IDE's builds in the first table. Every sum, product, index and
 cast is checked, as the language says, and an array is copied before a write if anything else
@@ -112,7 +112,7 @@ includes both starts.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against cc's fmandel |
 |---|---|---:|---:|---:|
-| fmandel | `FMandelbrot.hs` | 536,686,932 | 36.40 | 1.6 x (cc's also draws) |
+| fmandel | `FMandelbrot.hs` | 536,775,400 | 36.40 | 1.6 x (cc's also draws) |
 
 ## Pascal
 
@@ -169,9 +169,9 @@ one above:
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 9.89 |
-| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 145,884,962 |
-| Against assembly | 1 x | 0.93 x | 7.7 x | 13.7 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 9.24 |
+| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 136,239,166 |
+| Against assembly | 1 x | 0.93 x | 7.7 x | 12.8 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -195,8 +195,8 @@ to one sum. Prints `Fibo (16) = 987`.
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
 | Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 | 0.13 |
-| Cycles | 192,541 | 300,526 | 2,076,257 | 1,847,708 |
-| Against assembly | 1 x | 1.56 x | 10.8 x | 9.6 x |
+| Cycles | 192,541 | 300,526 | 2,076,257 | 1,913,219 |
+| Against assembly | 1 x | 1.56 x | 10.8 x | 9.9 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -206,13 +206,13 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 6.51 |
-| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 96,008,113 |
-| Against assembly | 1 x | 0.84 x | 2.0 x | 2.2 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 85,504,472 |
+| Against assembly | 1 x | 0.84 x | 2.0 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero); Hopper's with its
-checked `MUL` and `DIV`. These are quick for
+checked `MUL` and `DIV` (`MULLL` and `DIVLL` on two locals, `DIVIB` by a byte). These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
 below 256 (50 and 100 here) divides a byte at a time.
 
@@ -222,9 +222,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 5.67 |
-| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 83,578,932 |
-| Against assembly | 1 x | 0.88 x | 3.2 x | 2.8 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 3.2 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with

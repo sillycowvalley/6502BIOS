@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
-public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal }
+public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal }
 
 /// <summary>
 /// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
@@ -21,7 +21,7 @@ public sealed class Emitter
     {
         public bool Long { get; set; }
 
-        /// <summary>A CompareLocal's local slot and constant.</summary>
+        /// <summary>A CompareLocal's (and an IncrementCompareLocal's) local slot and constant.</summary>
         public string Local { get; set; } = "";
         public int Constant { get; init; }
     }
@@ -66,6 +66,18 @@ public sealed class Emitter
             items[^1] = local with { Op = fused, Operand = local.Operand + " " + operand };
             return;
         }
+        // two locals, then multiplied or divided: one instruction
+        if (op is OpCode.MUL or OpCode.DIV && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL2 } two)
+        {
+            items[^1] = two with { Op = op == OpCode.MUL ? OpCode.MULLL : OpCode.DIVLL };
+            return;
+        }
+        // a byte, then divided by: one instruction
+        if (op == OpCode.DIV && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHIB } divisor)
+        {
+            items[^1] = divisor with { Op = OpCode.DIVIB };
+            return;
+        }
         items.Add(new OpItem(op, operand, Place));
     }
 
@@ -80,6 +92,26 @@ public sealed class Emitter
         items.Add(new JumpItem(JumpKind.CompareLocal, compare, label, Place) { Local = slot, Constant = constant });
 
     public void ReleaseAll() => items.Add(new ReleaseItem(Place));
+
+    /// <summary>Where the next item goes (a for loop's entry jump, for <see cref="FuseLoopStep"/>).</summary>
+    public int Count => items.Count;
+
+    /// <summary>
+    /// A for loop whose step is INCL x and whose test is JLELI x on the same local, with the jump
+    /// at <paramref name="entry"/> into its test: the test goes first, turned round (JGTLI to
+    /// <paramref name="end"/>), and the step and test at the bottom become one INCJLELI.
+    /// </summary>
+    public void FuseLoopStep(int entry, string test, string end)
+    {
+        if (items.Count < 3 || items[^1] is not JumpItem { Kind: JumpKind.CompareLocal, Compare: OpCode.JLELI } j
+            || items[^2] is not LabelItem { Name: var at } || at != test
+            || items[^3] is not OpItem { Op: OpCode.INCL } step || step.Operand != j.Local
+            || items[entry] is not JumpItem { Kind: JumpKind.Always } go || go.Label != test)
+            return;
+        items[entry] = new JumpItem(JumpKind.CompareLocal, OpCode.JGTLI, end, go.Place) { Local = j.Local, Constant = j.Constant };
+        items.RemoveRange(items.Count - 3, 3);
+        items.Add(new JumpItem(JumpKind.IncrementCompareLocal, OpCode.JLELI, j.Label, step.Place) { Local = j.Local, Constant = j.Constant });
+    }
 
     /// <summary>Whether the last thing emitted ends the code's flow (a return, a jump).</summary>
     public bool EndsFlow =>
@@ -112,7 +144,7 @@ public sealed class Emitter
         {
             if (items[i] is OpItem { Operand: { } operand } o && operand.Contains('@'))
                 items[i] = o with { Operand = string.Join(" ", operand.Split(' ').Select(Slot)) };
-            else if (items[i] is JumpItem { Kind: JumpKind.CompareLocal } j)
+            else if (items[i] is JumpItem { Kind: JumpKind.CompareLocal or JumpKind.IncrementCompareLocal } j)
                 j.Local = Slot(j.Local);
         }
     }
@@ -156,6 +188,8 @@ public sealed class Emitter
         OpItem o => OpCodes.SizeOf(o.Op),
         JumpItem { Kind: JumpKind.CompareLocal, Long: false } => 5,
         JumpItem { Kind: JumpKind.CompareLocal } => 2 + 3 + 1 + 3,
+        JumpItem { Kind: JumpKind.IncrementCompareLocal, Long: false } => 5,
+        JumpItem { Kind: JumpKind.IncrementCompareLocal } => 2 + 2 + 3 + 1 + 3,
         JumpItem { Long: false } => 2,
         JumpItem { Kind: JumpKind.Compare } => 4,
         JumpItem => 3,
@@ -210,6 +244,16 @@ public sealed class Emitter
                     break;
                 case JumpItem { Kind: JumpKind.CompareLocal, Long: false } j:
                     Instruction(j.Compare.ToString(), $"{j.Local} {j.Constant} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.IncrementCompareLocal, Long: false } j:
+                    Instruction("INCJLELI", $"{j.Local} {j.Constant} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.IncrementCompareLocal } j:
+                    Instruction("INCL", j.Local, j.Place);
+                    Instruction("PUSHL", j.Local, j.Place);
+                    Instruction("PUSHI", j.Constant.ToString(), j.Place);
+                    Instruction("LE", null, j.Place);
+                    Instruction("JNZ", j.Label, j.Place);
                     break;
                 case JumpItem { Kind: JumpKind.CompareLocal } j:
                     Instruction("PUSHL", j.Local, j.Place);
