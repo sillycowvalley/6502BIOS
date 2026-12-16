@@ -222,8 +222,12 @@ unit IntMath
         LDA ZP.TOP1
         if (Z)
         {
-            // a divisor below 256: the remainder fits in A, a byte of NEXT at a time from the
-            // top; a high byte under the divisor is the first remainder (its quotient byte is 0)
+            // a divisor below 256: the remainder (under it) fits in A. Each step shifts the
+            // dividend's next bit into it and subtracts the divisor where it fits (a 9-bit
+            // remainder always does); the carry is the quotient bit, which the next ROL brings
+            // into NEXT as the dividend's next bit leaves it. A byte of NEXT at a time from the
+            // top, its 8 steps unrolled; a high byte under the divisor is the first remainder
+            // (its quotient byte is 0).
             PHX
             LDA ZP.NEXT1
             CMP ZP.TOP0
@@ -239,28 +243,31 @@ unit IntMath
             }
             loop
             {
-                LDY #8        // the bit count
-                loop
-                {
-                    ASL ZP.NEXT0, X
-                    ROL A
-                    if (C)
-                    {
-                        SBC ZP.TOP0   // a 9-bit remainder is always at least TOP (C is set)
-                        INC ZP.NEXT0, X
-                    }
-                    else
-                    {
-                        CMP ZP.TOP0
-                        if (C)
-                        {
-                            SBC ZP.TOP0
-                            INC ZP.NEXT0, X
-                        }
-                    }
-                    DEY
-                    if (Z) { break; }
-                }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X
+                ROL A
+                if (C) { SBC ZP.TOP0 SEC } else { CMP ZP.TOP0 if (C) { SBC ZP.TOP0 } }
+                ROL ZP.NEXT0, X   // the last quotient bit in
                 DEX
                 if (MI) { break; }
             }

@@ -101,6 +101,32 @@ public class HvmTests
             Output(source));
     }
 
+    /// <summary>DIV, MOD, DIVU and MODU against C#'s, divisors on either side of 128 and 256 (IntMath.Divide's paths).</summary>
+    [Fact]
+    public void DivisionMatchesCSharp()
+    {
+        int[] unsignedN = { 0, 1, 7, 49, 50, 99, 100, 127, 128, 200, 255, 256, 257, 1000, 4999, 12345, 32767, 32768, 40000, 65535 };
+        int[] unsignedD = { 1, 2, 3, 7, 10, 50, 100, 127, 128, 129, 200, 255, 256, 300, 1000, 32767 };
+        int[] signedN = { 0, 1, -1, 7, -7, 50, -50, 127, -128, 255, -256, 1000, -1000, 32767, -32768, 12345, -12345 };
+        int[] signedD = { 2, -2, 7, -7, 50, -50, 127, -127, 128, -128, 129, 300, -300, 32767 };
+        var source = new System.Text.StringBuilder(Main);
+        var expected = new System.Text.StringBuilder();
+        foreach (int n in unsignedN)
+            foreach (int d in unsignedD)
+            {
+                source.Append($"    PUSHI {n}\n    PUSHI {d}\n    DIVU\n{UInt}    PUSHI {n}\n    PUSHI {d}\n    MODU\n{UInt}");
+                expected.Append($"{n / d} {n % d} ");
+            }
+        foreach (int n in signedN)
+            foreach (int d in signedD)
+            {
+                source.Append($"    PUSHI {n}\n    PUSHI {d}\n    DIV\n{Int}    PUSHI {n}\n    PUSHI {d}\n    MOD\n{Int}");
+                expected.Append($"{n / d} {n % d} ");
+            }
+        source.Append(End);
+        Assert.Equal(expected.ToString(), Output(source.ToString()));
+    }
+
     [Theory]
     [InlineData("PUSHI 32767\n    PUSHI1\n    ADD", "0D")]
     [InlineData("PUSHI -32768\n    PUSHI1\n    SUB", "0D")]

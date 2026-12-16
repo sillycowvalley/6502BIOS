@@ -29,8 +29,8 @@ so it runs by its name alone.
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 13,730 |
-| `hvmf` | 17,530 |
+| `hvm` | 13,842 |
+| `hvmf` | 17,642 |
 | `hasm` | 5,917 |
 
 ## The machine

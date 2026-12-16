@@ -223,7 +223,7 @@ the program's image:
   pushing a string literal allocates nothing, and it never goes (Reggie `Hopper_VM.md` §5.3).
 - The heap is the BIOS's (`MemAllocate`, which clears each block and walks a free list): measured
   on the compiled benchmarks, every instruction that allocates (`+` on strings, `ToString`) costs
-  Interface Age 1.2 M of its 85.1 M cycles (1.4%), the allocation included, and the sieve, Fibo and
+  Interface Age 1.2 M of its 83.6 M cycles (1.4%), the allocation included, and the sieve, Fibo and
   Mandelbrot allocate a handful of times, so the VM has no allocator of its own.
 - A record is an object of type 3: its descriptor's address (a table in the image: the slots,
   then each slot's kind, a word, a `long`'s half or an object), then its members, 2 bytes a slot.
@@ -246,7 +246,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,730 bytes (`hvmf` 17,530) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,842 bytes (`hvmf` 17,642) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -316,8 +316,8 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,730** (measured) |
-| `hvmf`: `hvm` and the float part | **17,530** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,842** (measured) |
+| `hvmf`: `hvm` and the float part | **17,642** (measured) |
 | `hasm` | 5,917 (measured) |
 
 The samples written by hand in hasm's language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
@@ -333,14 +333,15 @@ arrays as objects, every sum checked), built and run on the board
 
 The same work compiled from Reggie's listings by the IDE's compiler, which uses the fused forms
 ([§2.4](#24-instructions)); `MUL` takes an 8-bit path that stops when the multiplier runs out, and
-`DIV` 8 passes when the dividend's high byte is under the divisor or the divisor is 256 or more:
+`DIV` 8 passes when the dividend's high byte is under the divisor or the divisor is 256 or more
+(a divisor under 256 in 8 unrolled steps a byte, the quotient's bits rotated in as the dividend's leave):
 
 | Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly |
 |---|---:|---:|
 | BYTE sieve | 145.9 M | 13.7 x |
 | Fibo(16) | 1.85 M | 9.6 x |
-| Mandelbrot | 98.9 M | 2.3 x |
-| Interface Age | 85.1 M | 2.9 x |
+| Mandelbrot | 96.0 M | 2.2 x |
+| Interface Age | 83.6 M | 2.8 x |
 | NRL | 6.30 M | |
 
 Without the fused forms and the faster `MUL` and `DIV` they were 218.4 M, 2.34 M, 107.5 M,

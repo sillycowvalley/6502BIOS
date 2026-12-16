@@ -96,9 +96,9 @@ without its title.
 |---|---|---:|---:|---:|
 | BYTE sieve | `Sieve.hs` | 145,884,962 | 9.89 | 13.8 x |
 | Fibo | `Fibo.hs` | 1,847,708 | 0.13 | 15 x |
-| Mandelbrot | `Mandelbrot.hs` | 98,873,465 | 6.71 | 2.3 x |
+| Mandelbrot | `Mandelbrot.hs` | 96,008,113 | 6.51 | 2.2 x |
 | NRL | `NRL.hs` (a long sum) | 6,302,601 | 0.43 | 4.4 x |
-| Interface Age | `Crunch.hs` | 85,112,546 | 5.77 | 3.0 x |
+| Interface Age | `Crunch.hs` | 83,578,932 | 5.67 | 2.8 x |
 
 "Against assembly" is against the IDE's builds in the first table. Every sum, product, index and
 cast is checked, as the language says, and an array is copied before a write if anything else
@@ -206,9 +206,9 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 6.71 |
-| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 98,873,465 |
-| Against assembly | 1 x | 0.84 x | 2.0 x | 2.3 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 6.51 |
+| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 96,008,113 |
+| Against assembly | 1 x | 0.84 x | 2.0 x | 2.2 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero); Hopper's with its
@@ -222,9 +222,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 5.77 |
-| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 85,112,546 |
-| Against assembly | 1 x | 0.88 x | 3.2 x | 2.9 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 5.67 |
+| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 83,578,932 |
+| Against assembly | 1 x | 0.88 x | 3.2 x | 2.8 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with
