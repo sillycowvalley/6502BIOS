@@ -67,6 +67,7 @@ public enum OpCode : ushort
     // the float part's (hvmf only): a float is two values like a long
     FADD = 0x148, FSUB = 0x14A, FMUL = 0x14C, FDIV = 0x14E, FNEG = 0x150,
     FEQ = 0x152, FNE = 0x154, FLT = 0x156, FLE = 0x158, FGT = 0x15A, FGE = 0x15C, FFROML = 0x15E, FTOL = 0x160,
+    FADDL = 0x162, FSUBL = 0x164, FMULL = 0x166,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -123,6 +124,7 @@ public static class OpCodes
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
             or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
             or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
+            or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL
             or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR => Operand.Byte,
         _ => Operand.None,
     };

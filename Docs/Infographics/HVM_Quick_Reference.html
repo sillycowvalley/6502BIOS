@@ -280,7 +280,7 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><code>RNEW <span class="o">a</span> RGET <span class="o">b</span></code></td><td>a new record · a member; <code>RSETL <span class="o">l b</span> RSETG <span class="o">a b</span></code></td></tr>
           <tr><td class="k"><code>LNEW LGET LSET LAPP <span class="o">b</span></code></td><td>a list: new · get · set · append; <code>LINS LREM LCLR</code> (a reference to its variable)</td></tr>
           <tr><td class="k"><code>CALLI</code></td><td>a call through a delegate (a method&rsquo;s address); 0 faults 0x0F</td></tr>
-          <tr><td class="k"><code>FADD FSUB FMUL FDIV FNEG</code></td><td>float, in <b>hvmf</b>; <code>FEQ</code>&hellip;<code>FGE</code> <code>FFROML FTOL</code></td></tr>
+          <tr><td class="k"><code>FADD FSUB FMUL FDIV FNEG</code></td><td>float, in <b>hvmf</b>; <code>FEQ</code>&hellip;<code>FGE</code> <code>FFROML FTOL</code>; <code>FADDL FSUBL FMULL <span class="o">l</span></code> with a local</td></tr>
           <tr><td class="k"><code>HALT</code></td><td>end the program (the entry's return does too)</td></tr>
         </table>
         <div class="sub2">A sample: Fibo</div>

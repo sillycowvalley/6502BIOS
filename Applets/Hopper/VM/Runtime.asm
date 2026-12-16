@@ -125,7 +125,7 @@ unit Runtime
             STA extTable, Y
             INY
 #ifdef FLOAT
-            CPY # (ExtOpCode.FTOL + 2)
+            CPY # (ExtOpCode.FMULL + 2)
 #else
             CPY # (ExtOpCode.CALLI + 2)
 #endif
@@ -2466,6 +2466,22 @@ FMUL:
             LongMath.load();
             FloatMul.Mul();
             JMP floatStore
+FADDL:
+            // PUSHLL and FADD: the top + a long local
+            localSlot();
+            floatLocal();
+            FloatAdd.Add();
+            JMP floatStore
+FSUBL:
+            localSlot();
+            floatLocal();
+            FloatAdd.Sub();
+            JMP floatStore
+FMULL:
+            localSlot();
+            floatLocal();
+            FloatMul.Mul();
+            JMP floatStore
 FDIV:
             STY PCY
             LongMath.Load();
@@ -2553,6 +2569,33 @@ HALT:
             Exit();
         }
     }
+
+#ifdef FLOAT
+    // FADDL, FSUBL, FMULL: TOP = the long local at slot Y, NEXT = the top long; SPX two under X
+    // (floatStore puts the result where the top is)
+    floatLocal()
+    {
+        LDA VSLO, Y
+        STA ZP.TOP0
+        LDA VSHI, Y
+        STA ZP.TOP1
+        LDA VSLO1, Y
+        STA ZP.TOP2
+        LDA VSHI1, Y
+        STA ZP.TOP3
+        LDA VSLO, X
+        STA ZP.NEXT0
+        LDA VSHI, X
+        STA ZP.NEXT1
+        LDA VSLO1, X
+        STA ZP.NEXT2
+        LDA VSHI1, X
+        STA ZP.NEXT3
+        DEX
+        DEX
+        STX SPX
+    }
+#endif
 
     // The record O0, slot T2: T0/T1 its descriptor, T3 the member's kind, Y its offset
     recordMember()
