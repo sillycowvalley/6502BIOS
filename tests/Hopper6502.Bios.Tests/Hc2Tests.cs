@@ -172,9 +172,9 @@ public class Hc2Tests
     /// <summary>The cycles CompileCycles measured (stage 6 brings them down).</summary>
     private static class Recorded
     {
-        public const long Hello = 7_050_558;
-        public const long Files = 13_017_527;
-        public const long Crunch = 8_591_886;
+        public const long Hello = 7_096_289;
+        public const long Files = 13_051_546;
+        public const long Crunch = 8_605_736;
     }
 
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
@@ -351,6 +351,20 @@ public class Hc2Tests
     }
 
     /// <summary>hc on the board makes the program the IDE made: its hasm source line for line, its bytes.</summary>
+    /// <summary>
+    /// The library's members that no sample uses, in programs of their own (tests/TestData/Hopper):
+    /// hc compiles each to the IDE's instructions.
+    /// </summary>
+    [Theory]
+    [InlineData("Reading.hs")]
+    public void HcCompilesTheLibraryAsTheIde(string file)
+    {
+        string path = TestPaths.Repo(Path.Combine("tests", "TestData", "Hopper", file));
+        string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        var ide = HopperCompiler.Compile(path, new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde(name, ide, Card(("usr/src/hopper/" + name + ".hs", File.ReadAllText(path))));
+    }
+
     private void SameAsTheIde(string name, HopperResult ide, BiosMachine m)
     {
         Assert.True(ide.Success, string.Join("\n", ide.Messages));

@@ -38,6 +38,7 @@ public class HopperTests
                 uses "/Source/System/Directory"
                 uses "/Source/System/Path"
                 uses "/Source/System/Runtime"
+                uses "/Source/System/Input"
             {{declarations}}
                 Hopper()
                 {
@@ -728,6 +729,69 @@ public class HopperTests
             IO.WriteLn("bye");
             """, setUp: m => board = m));
         Assert.Contains("cd bin\n/bin ", board!.WaitFor("/bin " + board.Prompt, 50_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>Input's TryParseUInt, TryParseInt and TryParseByte against .NET's: each text's answer and value.</summary>
+    [Fact]
+    public void TryParseMatchesDotNet()
+    {
+        string[] texts = { "0", "7", "65535", "65536", "32767", "32768", "-32768", "-32769", "+12", "-0", "255", "256",
+                           "", "-", "+", "12a", " 1", "007", "99999", "1-2" };
+        var body = new System.Text.StringBuilder("uint u = 1;\n int i = 1;\n byte b = 1;\n");
+        var expected = new System.Text.StringBuilder();
+        foreach (string t in texts)
+        {
+            body.Append($"IO.WriteLn(Input.TryParseUInt(\"{t}\", ref u).ToString() + \" \" + u.ToString() + \" \" + Input.TryParseInt(\"{t}\", ref i).ToString() + \" \" + i.ToString() + \" \" + Input.TryParseByte(\"{t}\", ref b).ToString() + \" \" + b.ToString());\n");
+            bool digits = t.Length > 0 && t.All(char.IsAsciiDigit);
+            bool uok = digits && ushort.TryParse(t, out var uv);
+            ushort.TryParse(t, out uv);
+            bool iok = (t.Length > 0 && (t[0] is '+' or '-' ? t.Length > 1 && t[1..].All(char.IsAsciiDigit) : digits)) && short.TryParse(t, out _);
+            short.TryParse(t, out var iv);
+            bool bok = digits && byte.TryParse(t, out _);
+            byte.TryParse(t, out var bv);
+            expected.Append($"{(uok ? "true" : "false")} {(uok ? uv : lastU)} {(iok ? "true" : "false")} {(iok ? iv : lastI)} {(bok ? "true" : "false")} {(bok ? bv : lastB)}\n");
+            if (uok) lastU = uv;
+            if (iok) lastI = iv;
+            if (bok) lastB = bv;
+        }
+        Assert.Equal(expected.ToString(), Run(body.ToString()));
+    }
+    private int lastU = 1, lastI = 1, lastB = 1;
+
+    /// <summary>Input.ReadLn: what is typed, echoed; Backspace takes a character back; Enter ends it.</summary>
+    [Fact]
+    public void ReadLnReadsALine()
+    {
+        var result = Compile("""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "/Source/System/Input"
+                Hopper()
+                {
+                    IO.Write("> ");
+                    string line = Input.ReadLn();
+                    int n;
+                    if (Input.TryParseInt(line, ref n))
+                    {
+                        IO.WriteLn("[" + line + "] " + (n + 1).ToString());
+                    }
+                }
+            }
+            """);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("prog", result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        m.Mark();
+        m.Type("hvm prog\r");
+        m.WaitFor("> ", 100_000_000);
+        m.Mark();
+        m.Type("-12x\b3\r");
+        string text = m.WaitFor(m.Prompt, 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.StartsWith("-12x\b \b3\n[-123] -122\n", text);
     }
 
     [Fact]
