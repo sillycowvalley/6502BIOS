@@ -8,8 +8,8 @@ using Avalonia.Threading;
 namespace Hopper6502;
 
 /// <summary>
-/// The IDE's main screen: the sources in tabs, the board's console, Messages and the debugger's
-/// panes, under a menu bar with Visual Studio's keys. A window hosts it on Windows (MainWindow),
+/// The IDE's main screen: the sources in tabs over Messages and the debugger's panes (the Machine
+/// tab), and the board's console the full height on the right, under a menu bar with Visual Studio's keys. A window hosts it on Windows (MainWindow),
 /// the page in the browser. This part holds the set-up, the menus and the keys;
 /// MainView.Files.cs the files and editors; MainView.Debug.cs building, running and debugging.
 /// </summary>
@@ -33,7 +33,7 @@ public partial class MainView : UserControl
         var settings = Settings;
 
         if (settings.BottomHeight is double bottom && double.IsFinite(bottom) && bottom >= 140)
-            MainGrid.RowDefinitions[2].Height = new GridLength(bottom);
+            LeftGrid.RowDefinitions[2].Height = new GridLength(bottom);
 
         DarkModeMenu.IsChecked = settings.DarkMode;
         SaveHexMenu.IsChecked = settings.SaveHex;
@@ -118,7 +118,7 @@ public partial class MainView : UserControl
         timer.Stop();
         foreach (var d in documents) d.Watcher?.Dispose();
         var settings = Settings;
-        settings.BottomHeight = MainGrid.RowDefinitions[2].ActualHeight > 0 ? MainGrid.RowDefinitions[2].ActualHeight : settings.BottomHeight;
+        settings.BottomHeight = LeftGrid.RowDefinitions[2].ActualHeight > 0 ? LeftGrid.RowDefinitions[2].ActualHeight : settings.BottomHeight;
         settings.OpenFiles = documents.Where(d => d.Path != null).Select(d => d.Path!).ToList();
         settings.ActiveFile = ActiveDocument?.Path;
         SavedSettings.Save();
@@ -321,9 +321,26 @@ public partial class MainView : UserControl
     private void Report(MessageItem item)
     {
         messages.Add(item);
+        if (item.Level != MessageLevel.Info) ShowMessagesTab();
         while (messages.Count > 2000) messages.RemoveAt(0);
         ShowMessages();
     }
+
+    /// <summary>
+    /// Memory takes the width its dump needs and Call Stack the rest; in a narrow window Memory
+    /// gives way (and scrolls) so Call Stack keeps its least width.
+    /// </summary>
+    private void OnMachineSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        double room = e.NewSize.Width - Math.Max(RegistersGroup.Bounds.Width, 170) - 16 - CallStackGroup.MinWidth;
+        MemoryGroup.MaxWidth = Math.Max(MemoryGroup.MinWidth, room);
+    }
+
+    /// <summary>Brings the Messages tab forward (a build, an error or a warning).</summary>
+    private void ShowMessagesTab() => BottomTabs.SelectedItem = MessagesTab;
+
+    /// <summary>Brings the Machine tab forward (registers, call stack, memory: the debugger has stopped).</summary>
+    private void ShowMachineTab() => BottomTabs.SelectedItem = MachineTab;
 
     private void ShowMessages()
     {
@@ -426,6 +443,9 @@ public partial class MainView : UserControl
     internal string ConsoleHeading => ConsoleGroup.Header as string ?? "";
 
     internal bool MemoryPaneEnabled => MemoryGroup.IsEnabled;
+
+    /// <summary>The bottom tab in front: "Messages" or "Machine".</summary>
+    internal string BottomTab => (BottomTabs.SelectedItem as TabItem)?.Header as string ?? "";
 
     internal bool StartEnabled => StartMenu.IsEnabled && StartFreeMenu.IsEnabled;
 

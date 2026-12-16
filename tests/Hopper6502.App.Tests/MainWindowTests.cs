@@ -386,9 +386,11 @@ public class MainWindowTests
         string hello = HelloOnDisk();
         var window = Open(RunMode.BiosApplet, hello);
         window.ToggleBreakpointForTest(hello, TestPaths.HelloCallLine);
+        Assert.Equal("Messages", window.BottomTab);
         Assert.True(window.Start(debugging: true), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Mode == MainView.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloCallLine, window.CurrentLine?.Line);
+        Assert.Equal("Machine", window.BottomTab);          // the debugger stopped: its panes come forward
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
@@ -406,6 +408,9 @@ public class MainWindowTests
         Pump(window, () => window.Console.AtPrompt()
             && window.Console.ScreenText().Contains("Hello from the IDE!") && window.Mode == MainView.DebugMode.Debugging);
         window.StopSession();
+        Assert.Equal("Machine", window.BottomTab);
+        Assert.NotNull(window.Build());                       // a build brings Messages back
+        Assert.Equal("Messages", window.BottomTab);
         window.Close();
     }
 

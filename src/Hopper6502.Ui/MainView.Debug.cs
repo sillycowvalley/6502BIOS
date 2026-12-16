@@ -153,6 +153,7 @@ public partial class MainView
         string? program = doc != null ? ProgramFor(doc) : lastProgram;
         foreach (var d in documents) d.Highlighter.ErrorLine = 0;
         messages.Clear();
+        ShowMessagesTab();
         if (program == null)
         {
             Report("There is no program to build: open a file whose first word is 'program' (a unit is built through its program).", MessageLevel.Error);
@@ -760,6 +761,7 @@ public partial class MainView
         if (reason == StopReason.Halted) Report($"The CPU executed STP at 0x{cpu.PC:X4}{method}: the program has ended. Shift+F5 stops, Ctrl+Shift+F5 restarts.");
         SetCurrentLine(line, bringIntoView: true);
         UpdatePanes();
+        ShowMachineTab();
         SpeedText.Text = "Paused";
         UpdateView();
     }
