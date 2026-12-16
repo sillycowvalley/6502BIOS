@@ -124,11 +124,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-#ifdef FLOAT
-            CPY # (ExtOpCode.FMULL + 2)
-#else
-            CPY # (ExtOpCode.CALLI + 2)
-#endif
+            CPY # (ExtOpCode.SCMP + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -1542,6 +1538,100 @@ GEL:
             LongMath.Bool();
             LDY PCY
             Next();
+ANDL:
+            LDA VSLO2, X
+            AND VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            AND VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            AND VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            AND VSHI1, X
+            STA VSHI3, X
+            INX
+            INX
+            Next();
+ORL:
+            LDA VSLO2, X
+            ORA VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            ORA VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            ORA VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            ORA VSHI1, X
+            STA VSHI3, X
+            INX
+            INX
+            Next();
+XORL:
+            LDA VSLO2, X
+            EOR VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            EOR VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            EOR VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            EOR VSHI1, X
+            STA VSHI3, X
+            INX
+            INX
+            Next();
+COML:
+            LDA VSLO, X
+            EOR #0xFF
+            STA VSLO, X
+            LDA VSHI, X
+            EOR #0xFF
+            STA VSHI, X
+            LDA VSLO1, X
+            EOR #0xFF
+            STA VSLO1, X
+            LDA VSHI1, X
+            EOR #0xFF
+            STA VSHI1, X
+            Next();
+SHLL:
+            // the count on top: 0..31; the long under it
+            longShiftCount();
+            loop
+            {
+                LDA T0
+                if (Z) { break; }
+                ASL VSLO, X
+                ROL VSHI, X
+                ROL VSLO1, X
+                ROL VSHI1, X
+                DEC T0
+            }
+            Next();
+SHRL:
+            longShiftCount();
+            loop
+            {
+                LDA T0
+                if (Z) { break; }
+                LSR VSHI1, X
+                ROR VSLO1, X
+                ROR VSHI, X
+                ROR VSLO, X
+                DEC T0
+            }
+            Next();
+SCMP:
+            STY PCY
+            Objects.Compare();
+            LDY PCY
+            Next();
 WIDEN:
             // an int to a long: its sign under it
             DEX
@@ -2687,6 +2777,18 @@ HALT:
     }
 
     // A BIOS call: X = its ID
+    // SHLL, SHRL: T0 = the count on top (0..31, or fault 0x0D), dropped; the long now on top
+    longShiftCount()
+    {
+        LDA VSHI, X
+        if (NZ) { STY PCY Overflow(); }
+        LDA VSLO, X
+        CMP #32
+        if (C) { STY PCY Overflow(); }
+        STA T0
+        INX
+    }
+
     biosCall()
     {
         JMP [ZP.BIOSDISPATCH]

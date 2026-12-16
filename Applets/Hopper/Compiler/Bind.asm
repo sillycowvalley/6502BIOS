@@ -2326,16 +2326,6 @@ unit Bind
         Types.Meet();
         CMP #Types.None
         if (Z) { badCompound(); }
-        PHA
-        Types.Kind();
-        CMP #Types.KLong
-        if (Z)
-        {
-            LDA Expr.t2
-            Expr.isBitwise();
-            if (C) { LDA #(Expr.errLongBits % 256) LDY #(Expr.errLongBits / 256) Expr.fail(); }
-        }
-        PLA
         workIs();
     }
 

@@ -68,6 +68,9 @@ public enum OpCode : ushort
     FADD = 0x148, FSUB = 0x14A, FMUL = 0x14C, FDIV = 0x14E, FNEG = 0x150,
     FEQ = 0x152, FNE = 0x154, FLT = 0x156, FLE = 0x158, FGT = 0x15A, FGE = 0x15C, FFROML = 0x15E, FTOL = 0x160,
     FADDL = 0x162, FSUBL = 0x164, FMULL = 0x166,
+
+    // long's & | ^ ~ << >>, and strings' ordering (-1, 0 or 1)
+    ANDL = 0x168, ORL = 0x16A, XORL = 0x16C, COML = 0x16E, SHLL = 0x170, SHRL = 0x172, SCMP = 0x174,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>

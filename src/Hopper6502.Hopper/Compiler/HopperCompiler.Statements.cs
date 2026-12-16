@@ -552,7 +552,6 @@ public sealed partial class HopperCompiler
                 : binary is "&" or "|" && type.Kind == TypeKind.Flags && vt.SameAs(type) ? type
                 : binary is "&" or "|" && type.Kind == TypeKind.Byte && vt.Kind == TypeKind.Byte ? HType.Byte
                 : HType.Meet(type, vt) ?? throw Error(place, $"'{op}' is not defined on {type} and {vt}");
-            if (work.Kind == TypeKind.Long && binary is "&" or "|") throw Error(place, $"'{op}' on long is not supported yet");
             Widen(type, work);
             EmitAs(value, work, "the value");
             e.Op(ArithmeticOp(binary, work, place));

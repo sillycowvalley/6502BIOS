@@ -112,6 +112,31 @@ public class HopperTests
             """));
     }
 
+    /// <summary>long's &amp; | ^ ~ &lt;&lt; &gt;&gt; and strings' ordering (tests/TestData/Hopper/Bits.hs).</summary>
+    [Fact]
+    public void LongBitsAndStringOrdering()
+    {
+        var result = HopperCompiler.Compile(TestPaths.Repo("tests/TestData/Hopper/Bits.hs"), new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+        Assert.Equal("218367497 14465688 -1851608128 -16777216 1\nbefore\n!truetruetruetrue\n",
+            HvmTests.RunProgram(log, result.Program!, "prog"));
+    }
+
+    /// <summary>A long's shift count past 31 faults, as an int's past 15 does.</summary>
+    [Fact]
+    public void ALongShiftPast31Faults()
+    {
+        string text = Run("""
+            long l = 1;
+            int n = 31;
+            IO.WriteLn((l << n).ToString());
+            n++;
+            IO.WriteLn((l >> n).ToString());
+            """);
+        Assert.StartsWith("-2147483648\n", text);
+        Assert.Contains("0x0D", text);
+    }
+
     [Fact]
     public void StringsAndChars()
     {

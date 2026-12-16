@@ -477,7 +477,8 @@ public sealed partial class HopperCompiler
                 case "<<":
                 case ">>":
                 {
-                    if (c is < 0 or > 15) throw Error(b.Place, "a shift's count is 0 to 15");
+                    if (lk == TypeKind.Long ? c is < 0 or > 31 : c is < 0 or > 15)
+                        throw Error(b.Place, $"a shift's count is 0 to {(lk == TypeKind.Long ? 31 : 15)}");
                     long mask = lk == TypeKind.Long ? 0xFFFFFFFFL : 0xFFFF;
                     long v = b.Op == "<<" ? (a << (int)c) & mask : (a & mask) >> (int)c;
                     if (lk == TypeKind.Long) v = (int)v;
@@ -582,6 +583,8 @@ public sealed partial class HopperCompiler
         string op = b.Op;
         var operandExpected = (IsArithmetic(op) || op is "&" or "|" or "^") && expected is { IsNumber: true } ? expected : null;
         var (lt, rt) = OperandTypes(b.Left, b.Right, operandExpected);
+        // a long's shift count is not a long: a constant count takes its own type
+        if (op is "<<" or ">>" && lt.Kind == TypeKind.Long && Fold(b.Right) is { } count) rt = TypeOfConstant(count, null);
         string Message() => $"'{op}' is not defined on {lt} and {rt}";
         if ((lt.Kind == TypeKind.Float || rt.Kind == TypeKind.Float) && lt.IsNumber && rt.IsNumber)
         {
@@ -611,12 +614,11 @@ public sealed partial class HopperCompiler
         if (op is "&" or "|" or "^")
         {
             var mt = lt.Kind == TypeKind.Byte && rt.Kind == TypeKind.Byte ? HType.Byte : HType.Meet(lt, rt) ?? throw Error(b.Place, Message());
-            if (mt.Kind == TypeKind.Long) throw Error(b.Place, $"'{op}' on long is not supported yet");
             return (lt, rt, mt, mt);
         }
         if (op is "<<" or ">>")
         {
-            if (lt.Kind is not (TypeKind.Byte or TypeKind.UInt or TypeKind.Int) || rt.Kind is not (TypeKind.Byte or TypeKind.UInt or TypeKind.Int))
+            if (lt.Kind is not (TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long) || rt.Kind is not (TypeKind.Byte or TypeKind.UInt or TypeKind.Int))
                 throw Error(b.Place, Message());
             var result = lt.Kind == TypeKind.Byte ? HType.UInt : lt;
             return (lt, rt, result, result);
@@ -628,11 +630,7 @@ public sealed partial class HopperCompiler
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Char) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Bool && equality) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == TypeKind.Delegate && lt.SameAs(rt) && equality) return (lt, rt, lt, HType.Bool);
-            if (lt.Kind == rt.Kind && lt.Kind == TypeKind.String)
-            {
-                if (!equality) throw Error(b.Place, "ordering strings is not supported yet");
-                return (lt, rt, lt, HType.Bool);
-            }
+            if (lt.Kind == rt.Kind && lt.Kind == TypeKind.String) return (lt, rt, lt, HType.Bool);
             throw Error(b.Place, Message());
         }
         throw Error(b.Place, $"'{op}' is not an operator");
@@ -679,7 +677,7 @@ public sealed partial class HopperCompiler
                     case "+" when t.IsNumber: return t;
                     case "-" when t.Kind == TypeKind.Float: return t;
                     case "!" when t.Kind == TypeKind.Bool: return t;
-                    case "~" when t.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Flags: return t;
+                    case "~" when t.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long or TypeKind.Flags: return t;
                 }
                 throw Error(u.Place, $"'{u.Op}' is not defined on {t}");
             }
@@ -925,6 +923,11 @@ public sealed partial class HopperCompiler
         ("-", TypeKind.Float) => OpCode.FSUB,
         ("*", TypeKind.Float) => OpCode.FMUL,
         ("/", TypeKind.Float) => OpCode.FDIV,
+        ("&", TypeKind.Long) => OpCode.ANDL,
+        ("|", TypeKind.Long) => OpCode.ORL,
+        ("^", TypeKind.Long) => OpCode.XORL,
+        ("<<", TypeKind.Long) => OpCode.SHLL,
+        (">>", TypeKind.Long) => OpCode.SHRL,
         ("&", _) => OpCode.AND,
         ("|", _) => OpCode.OR,
         ("^", _) => OpCode.XOR,
@@ -1099,6 +1102,9 @@ public sealed partial class HopperCompiler
                     case "!":
                         e.Op(OpCode.NOT);
                         break;
+                    case "~" when operand.Kind == TypeKind.Long:
+                        e.Op(OpCode.COML);
+                        break;
                     case "~":
                         e.Op(OpCode.COM);
                         if (operand.Kind == TypeKind.Byte)
@@ -1160,10 +1166,17 @@ public sealed partial class HopperCompiler
         {
             EmitAs(b.Left, work, "the left operand");
             EmitAs(b.Right, work, "the right operand");
-            if (work.Kind == TypeKind.String)
+            if (work.Kind == TypeKind.String && op is "==" or "!=")
             {
                 e.Op(OpCode.SEQ);
                 if (op == "!=") e.Op(OpCode.NOT);
+            }
+            else if (work.Kind == TypeKind.String)
+            {
+                // ordering: SCMP's -1, 0 or 1 against 0
+                e.Op(OpCode.SCMP);
+                e.Op(OpCode.PUSHI0);
+                e.Op(CompareOp(op, HType.Int));
             }
             else e.Op(CompareOp(op, work));
             return;
