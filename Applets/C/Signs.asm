@@ -12,6 +12,9 @@ unit Signs
     // cannot pass 32767). Anything else stays signed. For each function, every int local
     // starts as a candidate (its VarDecl's iNonNeg 1), and a walk of the body drops each one a
     // store does not keep, until a walk drops none; then its * / % are marked.
+    //
+    // The marking walk also makes a float's f++ or f-- whose value is not used (a statement, a
+    // for's next) the tree f += 1.0 makes: f = f + 1.0 (floatStep), which cc2 writes.
 
     uses "AST"
     uses "Tokens"
@@ -22,9 +25,9 @@ unit Signs
     const byte sMode    = 0xB0;         // what walk() does: wSigns, wStores or wMark
     const byte sStop    = 0xB1;         // not zero: the walk stops
     const byte sChanged = 0xB2;         // not zero if a walk dropped a candidate
-    const byte sVarL    = 0xB3;         // wStores: the variable (its VarDecl)
+    const byte sVarL    = 0xB3;         // wStores: the variable (its VarDecl); floatStep: f
     const byte sVarH    = 0xB4;
-    const byte sForL    = 0xB5;         // signsFor's For
+    const byte sForL    = 0xB5;         // signsFor's For; floatStep: its BinOp
     const byte sForH    = 0xB6;
 
     const byte wSigns   = 0;            // stores drop candidates
@@ -274,8 +277,30 @@ unit Signs
         if (Z) { visitSigns(); return; }
         CMP #wStores
         if (Z) { visitStores(); return; }
-        // wMark: a * / % with both sides known not negative
+        // wMark: a float's f++ or f-- whose value is not used becomes f = f + 1.0, and a * / %
+        // with both sides known not negative is marked
         nodeType();
+        CMP #AST.NodeType.ExprStmt
+        if (Z)
+        {
+            AST.PushIdx();
+            child();
+            floatStep();
+            AST.PopIdx();
+            CLC
+            return;
+        }
+        CMP #AST.NodeType.For
+        if (Z)
+        {
+            AST.PushIdx();
+            LDY #AST.iForNext
+            AST.FollowIDX();
+            floatStep();
+            AST.PopIdx();
+            CLC
+            return;
+        }
         CMP #AST.NodeType.BinOp
         if (NZ) { CLC return; }
         LDY #AST.iBinOp
@@ -294,6 +319,105 @@ unit Signs
             STA [ZP.IDX], Y
         }
         CLC
+    }
+
+    // The expression in IDX (or 0), whose value is not used: if it is f++ or f-- on a float
+    // variable, the PostfixOp becomes the Assign that f += 1.0 (f -= 1.0) makes: f = f + 1.0,
+    // which cc2 writes as for any float. Munts: IDX
+    floatStep()
+    {
+        isNull();
+        if (Z) { return; }
+        nodeType();
+        CMP #AST.NodeType.PostfixOp
+        if (NZ) { return; }
+        AST.PushIdx();                  // the PostfixOp
+        child();
+        LDA ZP.IDXL
+        STA sVarL                       // f
+        LDA ZP.IDXH
+        STA sVarH
+        LDY #AST.iData
+        LDA [ZP.IDX], Y
+        STA ZP.STRL
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.STRH
+        AST.FindVariable();
+        if (C)
+        {
+            LDY #AST.iVarType
+            LDA [ZP.IDX], Y
+            CMP #Token.Float
+            if (Z)
+            {
+                // the BinOp: a copy of f, then 1.0
+                LDA #AST.NodeType.BinOp
+                AST.CreateNode();
+                if (NC) { PLA PLA return; }
+                LDA ZP.IDXL
+                STA sForL
+                LDA ZP.IDXH
+                STA sForH
+                LDA sVarL
+                STA ZP.IDYL
+                LDA sVarH
+                STA ZP.IDYH
+                AST.CloneNode();        // IDY
+                if (NC) { PLA PLA return; }
+                forNode();              // the BinOp
+                AST.AddChild();
+                LDA #AST.NodeType.FloatLit
+                AST.CreateNode();
+                if (NC) { PLA PLA return; }
+                AST.PushIdx();
+                LDA #4
+                STA ZP.ACCL
+                STZ ZP.ACCH
+                Memory.Allocate();
+                if (NC) { PLA PLA PLA PLA Errors.OutOfMemory(); return; }
+                LDA #0
+                STA [ZP.IDX]
+                LDY #1
+                STA [ZP.IDX], Y
+                INY
+                LDA #0x80               // 1.0: 0x3F800000
+                STA [ZP.IDX], Y
+                INY
+                LDA #0x3F
+                STA [ZP.IDX], Y
+                LDA ZP.IDXL
+                STA ZP.ACCL
+                LDA ZP.IDXH
+                STA ZP.ACCH
+                AST.PopIdx();
+                AST.SetData();
+                LDA ZP.IDXL
+                STA ZP.IDYL
+                LDA ZP.IDXH
+                STA ZP.IDYH
+                forNode();
+                AST.AddChild();
+                // the PostfixOp becomes the Assign, its operator the BinOp's (++: Add, --: Sub)
+                AST.PeekIdx();
+                LDY #AST.iPostfixOp
+                LDA [ZP.IDX], Y
+                INC A
+                LDY #AST.iBinOp
+                STA [sForL], Y
+                LDA #AST.NodeType.Assign
+                STA [ZP.IDX]
+                LDA sForL
+                STA ZP.IDYL
+                LDA sForH
+                STA ZP.IDYH
+                AST.AddChild();
+            }
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
     }
 
     // Are both sides of the BinOp in IDX known not negative? C set if so. Munts: IDX

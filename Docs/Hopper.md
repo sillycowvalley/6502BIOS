@@ -412,7 +412,7 @@ the specification: each pass follows its functions one for one.
 - **The cost of the `hasm` step**, measured on the IDE's text for the benchmarks: 0.49 to 0.90 M
   cycles (0.03 to 0.06 s at 14.7456 MHz) for programs of 79 to 243 bytes.
 - **The library every time.** A program with `System` reads 11 units: about 9 KB of text, about
-  1,100 tokens, about 0.2 M cycles to read from the card (loading `cc`'s 9 KB takes 208,542). Only
+  1,100 tokens, about 0.2 M cycles to read from the card (loading `cc`'s 9 KB takes 217,587). Only
   the methods a call reaches are compiled: the sieve compiles one, `IO.WriteLn`.
 - **The board's Hopper root** is `/usr/include/hopper`: `uses "/Source/System/IO"` names
   `/usr/include/hopper/source/system/io.hs`, where Install /usr puts the library; a `uses` without

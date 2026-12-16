@@ -12,7 +12,7 @@ The C that `cc` compiles on the board: pointer operations, file I/O, dynamic mem
 - `long` - 32-bit signed integer
 - `char*` - 16-bit pointer to char (strings and buffers), unsigned
 - `float` - 32-bit IEEE 754 single precision (`Applets/System/Float.asm`: round to nearest,
-  denormals flushed to zero)
+  denormals flushed to zero); `double` is the same type (32 bits, not 64)
 
 ### Type Conversion Rules
 - **Implicit promotion**: Narrower types promote to wider in binary operations
@@ -112,7 +112,8 @@ long total;
 - Compound assignment: `+=`, `-=`
 
 #### Increment/Decrement Operators
-- Postfix: `++`, `--` (e.g., `i++`, `count--`)
+- Postfix: `++`, `--` (e.g., `i++`, `count--`). On a `float` only where the value is not
+  used (`f++;`, a `for`'s next): cc makes it `f = f + 1.0` (`f - 1.0`), as `f += 1.0` is
 
 #### Pointer Operators
 - Dereference: `*ptr` (read value at pointer)
@@ -382,7 +383,8 @@ void set_flags() {
 
 ## Not supported
 
-- `%`, `&`, `|`, `++` and `--` on floats; `double`
+- `%`, `&` and `|` on floats; `++` and `--` on a float whose value is used (`y = f++`: error
+  0x0C, not implemented); C's `fmod`
 - Bitwise XOR (`^`) and NOT (`~`), shifts (`<<`, `>>`)
 - Initialising a global variable where it is declared
 - Arrays other than through a `char*` (no multi-dimensional arrays)
