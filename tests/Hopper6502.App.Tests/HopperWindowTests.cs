@@ -56,7 +56,7 @@ public class HopperWindowTests
         }
         while (clock.ElapsedMilliseconds < milliseconds);
         var hd = window.HopperDebug;
-        throw new TimeoutException($"The window did not get there (mode {window.Mode}, running {window.Session?.Running}, stops {window.Session?.StopCount} {window.Session?.LastStop}, pc 0x{window.Session?.Snapshot().PC:X4}, hopper line {hd?.CurrentLine?.Line} offset {hd?.CurrentOffset} watching {hd?.Watching} tracking {hd?.Tracking}). Console:\n" + window.Console.ScreenText() +
+        throw new TimeoutException($"The window did not get there (mode {window.Mode}, running {window.Session?.Running}, stops {window.Session?.StopCount} {window.Session?.LastStop}, pc 0x{window.Session?.Snapshot().PC:X4}, hopper line {hd?.CurrentLine?.Line} active {hd?.Active} stopped {hd?.Stopped} ended {hd?.Ended}). Console:\n" + window.Console.ScreenText() +
             "\nMessages:\n" + string.Join("\n", window.Messages.Select(m => m.Text)));
     }
 
@@ -193,14 +193,11 @@ public class HopperWindowTests
         Assert.Equal(new[] { "Debug.Square  line 8", "Hopper  line 15" }, window.CallStackTexts);
         Screenshot(window, "hopper-step-into");
 
-        window.StepForTest(StepKind.Out);                        // back to the call's line, its result stored
-        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
-        Assert.Equal(15, window.CurrentLine?.Line);
-        Assert.Single(window.CallStackTexts);
-
-        window.StepForTest(StepKind.Over);
+        window.StepForTest(StepKind.Out);                        // out of Square: the caller's next line
         Pump(window, () => window.Mode == MainView.DebugMode.Paused);
         Assert.Equal(16, window.CurrentLine?.Line);
+        Assert.Single(window.CallStackTexts);
+
         window.StepForTest(StepKind.Over);                       // over IO.WriteLn: it prints 9
         Pump(window, () => window.Mode == MainView.DebugMode.Paused);
         Assert.Equal(17, window.CurrentLine?.Line);

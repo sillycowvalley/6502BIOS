@@ -39,7 +39,7 @@ public class HvmdTests
         """;
 
     // the lines of Source (1-based)
-    private const int SquareBody = 8, Entry = 12, FirstLine = 14, CallLine = 15, WriteLine = 16, ReadLine = 17;
+    private const int SquareBody = 8, Entry = 14, CallLine = 15, WriteLine = 16, ReadLine = 17;
 
     private static HopperResult Build(string source)
     {
@@ -95,9 +95,9 @@ public class HvmdTests
         public string Word(int line) => Symbols.Word(Symbols.Files.First(f => f.EndsWith("Probe.hs")), line)!.Value.ToString("X4");
     }
 
-    private Session Start()
+    private Session Start(string source = Source)
     {
-        var build = Build(Source);
+        var build = Build(source);
         Assert.Equal(2, build.Program!.Flags & 2);
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/hvmd", Builds.Applet("Hopper/VM/hvmd.asm").Image, true);
@@ -148,6 +148,33 @@ public class HvmdTests
         s.Send("c");
         Assert.Equal("end", s.Frame());
         Assert.Contains("9\nzdone\n", s.Text);
+    }
+
+    /// <summary>"!" stops a program that never stops by itself, at its next line.</summary>
+    [Fact]
+    public void BreakStopsARunningProgram()
+    {
+        var s = Start("""
+            program Probe
+            {
+                uses "/Source/System/System"
+                Hopper()
+                {
+                    uint n = 0;
+                    loop
+                    {
+                        n++;
+                    }
+                }
+            }
+            """);
+        Assert.Equal(6, s.Stopped());
+        s.Send("c");
+        s.Machine.Run(5_000_000);
+        s.Send("!");
+        Assert.Equal(9, s.Stopped());
+        s.Send("q");
+        Assert.Equal("end", s.Frame());
     }
 
     [Fact]

@@ -65,7 +65,7 @@ public sealed class Emitter
     {
         if ((OpCodes.OperandOf(op) == Operand.None) != (operand == null))
             throw new InvalidOperationException($"{op} and its operand");
-        MarkLine();
+        if (op != OpCode.ENTER) MarkLine();      // a method is entered at its first statement's line
         // two locals pushed one after the other: one instruction
         if (op == OpCode.PUSHL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL } previous)
         {
