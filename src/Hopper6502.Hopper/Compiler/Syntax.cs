@@ -29,7 +29,11 @@ public sealed record Param(string Name, TypeSyntax Type, bool IsRef, SourcePlace
 
 /// <summary>A method (no result) or a function; a <c>system;</c> body is a service.</summary>
 public sealed record MethodDecl(SourcePlace Place, string Name, TypeSyntax? Result, List<Param> Params, BlockStmt? Body,
-    bool IsSystem, bool IsEntry, bool IsProperty) : Decl(Place, Name);
+    bool IsSystem, bool IsEntry, bool IsProperty) : Decl(Place, Name)
+{
+    /// <summary>A property's set: a method of its own, after the get, taking <c>value</c>.</summary>
+    public bool IsSetter { get; init; }
+}
 
 /// <summary>A file: a program or a unit, its uses and its declarations.</summary>
 public sealed record FileSyntax(string Path, bool IsProgram, string Name, List<(string Path, SourcePlace Place)> Uses, List<Decl> Decls);

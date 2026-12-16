@@ -44,7 +44,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | `program`, `unit`, `uses`, `const`, globals, methods, functions, overloads, `ref` parameters | In |
 | `if`, `while`, `loop`, `for`, `switch` (on one-word values), `break`, `continue`, `return` | In |
 | `foreach` over a string, an array and a list | In (built): the collection as the loop starts, held while it runs; over a dictionary when dictionaries come back |
-| Properties (`Unit.P` read, `=` written) | In |
+| Properties (`Unit.P` read, `=` written) | In: `T P { get { ... } set { ... } }`, the `set` optional and after the `get`, a method of its own taking `value`; `=`, `op=` and `++` on a property call its `set` (`op=` its `get` first). A value type's property (`s.Length`) has no `set` |
 | The preprocessor (`#define`, `#ifdef`, `#ifndef`, `#if`, `#else`, `#endif`, `#error`) | In |
 | `system;` bodies (runtime services) | In: the VM provides them ([§2.7](#27-services)) |
 | `friend` | In |
@@ -121,7 +121,7 @@ its end; `Flush` closes a writer (the handle is invalid after it); a file left o
 the program ends, however it ends. The members take the handle as a value, not `ref` (a program
 written `f.Read()` reads the same). `Directory.Create` makes one folder (its parent must exist), a
 listing is in the order the card holds its entries, and `GetFile` or `GetDirectory` past the last
-answer `""` (Hopper's answer). `CurrentDirectory` cannot be set yet (property setters are to come).
+answer `""` (Hopper's answer). `CurrentDirectory` cannot be set (the VM has no service for it).
 `File.Read(f, position)`, `Read(f, ref data, size)` and Reggie's `stat` members are not provided;
 the whole-file members are `FileText`'s.
 
@@ -387,7 +387,7 @@ and copied on write, and 10-13 times assembly is the sieve's figure.
 | How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into hasm source, which `Hasm` assembles |
 | Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against hvm's, `Hasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
-| Not yet (stage 1's compiler) | Property setters, indexing anything but an array variable, `ref` of an object; each is refused with an error that says so |
+| Not yet (stage 1's compiler) | Indexing anything but an array variable, `ref` of an object; each is refused with an error that says so |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
 | Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs` (`Hello`, `Records` with lists, `Delegates` with `foreach`, `Files`; `HopperSampleTests` runs each on the board); the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
 

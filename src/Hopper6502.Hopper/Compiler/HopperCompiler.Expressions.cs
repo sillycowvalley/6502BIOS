@@ -96,7 +96,7 @@ public sealed partial class HopperCompiler
         if (receiver.Kind is TypeKind.Array or TypeKind.List && m.Name == "Count") return new BuiltinNamed(OpCode.ACNT, m.Target);
         if (unitsByName.TryGetValue(receiver.UnitName, out var typeUnit) && typeUnit.Methods.TryGetValue(m.Name, out var members))
         {
-            var property = members.FirstOrDefault(x => x.Decl.IsProperty && x.Params.Count == 1 && x.Params[0].Type.SameAs(receiver));
+            var property = members.FirstOrDefault(x => x.Decl.IsProperty && !x.Decl.IsSetter && x.Params.Count == 1 && x.Params[0].Type.SameAs(receiver));
             if (property != null && Visible(typeUnit, m.Name, currentUnit)) return new PropertyNamed(property, m.Target);
         }
         throw Error(m.Place, $"a {receiver} has no property '{m.Name}'");
@@ -247,6 +247,16 @@ public sealed partial class HopperCompiler
             if (p.IsRef) EmitReference(a.Value, p.Type);
             else EmitAs(a.Value, p.Type, $"argument {i + 1} of {method.Decl.Name}");
         }
+        EmitCall(method, place);
+    }
+
+    /// <summary>A property's set, beside its get (or null).</summary>
+    private static MethodInfo? SetterOf(MethodInfo getter) =>
+        getter.Unit.Methods[getter.Decl.Name].FirstOrDefault(m => m.Decl.IsSetter);
+
+    /// <summary>The call of the method, its arguments pushed: its VM code for a system one, else CALL (and it is compiled).</summary>
+    private void EmitCall(MethodInfo method, SourcePlace place)
+    {
         if (method.Decl.IsSystem)
         {
             if (!Library.TryEmit(method.Key, e)) throw Error(place, $"{method.Key} has no VM service yet");

@@ -151,6 +151,9 @@ public sealed partial class HopperCompiler
             case GlobalNamed g:
                 StoreGlobal(g.Global);
                 break;
+            case PropertyNamed p:
+                EmitCall(SetterOf(p.Method)!, p.Method.Decl.Place);
+                break;
             case RecordMemberNamed { Receiver: NameExpr n } r:
                 switch (ResolveName(n))
                 {
@@ -433,7 +436,8 @@ public sealed partial class HopperCompiler
 
     private void Assign(Expr target, string op, Expr value, SourcePlace place)
     {
-        if (target is MemberExpr { Target: var holder } member && Infer(holder, null).Kind == TypeKind.Record && !IsRecordVariable(holder))
+        if (target is MemberExpr { Target: var holder } member && !(holder is NameExpr unit && IsUnitName(unit.Name))
+            && Infer(holder, null).Kind == TypeKind.Record && !IsRecordVariable(holder))
         {
             AssignThrough(holder, t => new MemberExpr(member.Place, t, member.Name), op, value, place);
             return;
@@ -482,8 +486,10 @@ public sealed partial class HopperCompiler
                 MemberExpr m => ResolveMember(m),
                 _ => throw Error(place, "this cannot be assigned"),
             };
-            if (named is not (VariableNamed or GlobalNamed or RecordMemberNamed))
-                throw Error(place, "this cannot be assigned (property setters are not supported yet)");
+            if (named is PropertyNamed property && (property.Receiver != null || SetterOf(property.Method) == null))
+                throw Error(place, "the property has no set");
+            if (named is not (VariableNamed or GlobalNamed or RecordMemberNamed or PropertyNamed))
+                throw Error(place, "this cannot be assigned");
             type = TypeOfNamed(named);
         }
 

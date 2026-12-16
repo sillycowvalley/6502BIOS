@@ -844,16 +844,16 @@ unit Expr
         {
             LDA typeUnits, X
             if (Z) { CLC return; }
-            // its length, then its letters, then the type
-            STA t1
+            // its length, then its letters, then the type (t3: signature's t1 and t2 are in use)
+            STA t3
             LDY #0
             LDA [ZP.IDX]
-            CMP t1
+            CMP t3
             if (Z)
             {
                 loop
                 {
-                    CPY t1
+                    CPY t3
                     if (Z)
                     {
                         INX

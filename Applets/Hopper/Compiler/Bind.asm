@@ -17,7 +17,8 @@ unit Bind
     const byte BList     = 5;               // a list call statement: Ref 0 Append, 1 Insert, 2 Remove, 3 Clear
     const byte BMethod   = 6;               // a method as a delegate's value: Ref its declaration
     const byte BCallI    = 7;
-    const byte BEnumCast = 8;               // Type(value): a cast to an enum written as a call               // a call through a delegate value: Ref the delegate type's declaration
+    const byte BEnumCast = 8;
+    const byte BSetter   = 9;               // an assignment's target, a property's get call: Ref its set               // Type(value): a cast to an enum written as a call               // a call through a delegate value: Ref the delegate type's declaration
 
     const byte lineL = 0xDA;                // the line of the nodes hc2 makes
     const byte lineH = 0xDB;
@@ -71,6 +72,7 @@ unit Bind
     const string errGlobals   = "too many globals";
     const string errLoop      = "break or continue outside a loop";
     const string errAssign    = "this cannot be assigned";
+    const string errNoSet     = "the property has no set";
     const string errIndex     = "an index is a uint or an int";
     const string errArray     = "only an array variable can be indexed (for now)";
     const string errValueList = "a value parameter's list may not be changed";
@@ -1747,7 +1749,10 @@ unit Bind
         CMP #Ast.XName
         if (Z)
         {
-            targetName();
+            Expr.ResolveName();         // a property's name becomes its get's call (assign's)
+            LDA Expr.NamedKind
+            CMP #Expr.NProperty
+            if (NZ) { targetName(); }
             LDY #Ast.Bind
             LDA [Expr.x], Y
             CMP #BVariable
@@ -1828,7 +1833,8 @@ unit Bind
             LDA [ZP.TOP0], Y
             STA ZP.TOP1
             STX ZP.TOP0             // the holder
-            typeOfNode();
+            unitHolder();           // Unit.name: not a record's member
+            if (C) { LDA #Types.None } else { typeOfNode(); }
             Types.Kind();
             CMP #Types.KRecord
             if (Z)
@@ -1989,8 +1995,26 @@ unit Bind
         }
         else
         {
-            CMP #Ast.XName
-            if (NZ) { Expr.NotYet(); }  // a member: later
+            CMP #Ast.XCall
+            if (Z) { LDA #Expr.NProperty STA Expr.NamedKind }    // ++ made it a get's call
+            else
+            {
+                CMP #Ast.XName
+                if (NZ) { Expr.NotYet(); }  // a member: later
+                Expr.ResolveName();
+            }
+            LDA Expr.NamedKind
+            CMP #Expr.NProperty
+            if (Z)
+            {
+                // a property (the name made its get's call): its set
+                PLA
+                STA Expr.xH
+                PLA
+                STA Expr.xL
+                propertyAssign();
+                return;
+            }
             targetName();
             STA ZP.TOP0
         }
@@ -2071,6 +2095,19 @@ unit Bind
         LDY #Ast.Type
         STA [Expr.x], Y
         PHA
+        LDA [Expr.x]
+        CMP #Ast.XCall
+        if (Z)
+        {
+            // Unit.Property (the member made its get's call): its set
+            PLA
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+            propertyAssign();
+            return;
+        }
         Expr.ResolveMember();
         LDA Expr.NamedKind
         CMP #Expr.NGlobal
@@ -2131,6 +2168,158 @@ unit Bind
         STA Expr.xL
         TXA
         assignValue();
+    }
+
+    // C set if the holder TOP0/1 is a unit's name (Unit.name); TOP0/1 kept
+    unitHolder()
+    {
+        LDA [ZP.TOP0]
+        CMP #Ast.XName
+        if (NZ) { CLC return; }
+        LDY #Ast.A
+        LDA [ZP.TOP0], Y
+        STA ZP.ACCL
+        INY
+        LDA [ZP.TOP0], Y
+        STA ZP.ACCH
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        Expr.IsUnitName();
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+    }
+
+    // the statement x's target is a property's get call (the IDE's PropertyNamed): its set found
+    // (or the error) and written on the target (BSetter, Ref); op= binds the get's call as the
+    // value it starts from; then the value, as assignValue does; the set reached
+    propertyAssign()
+    {
+        LDY #Ast.A
+        LDA [Expr.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP1                 // the target
+        LDY #Ast.C
+        LDA [ZP.TOP0], Y
+        STA ZP.ACCL
+        INY
+        LDA [ZP.TOP0], Y
+        STA ZP.ACCH                 // its get
+        Expr.Signature();
+        LDY #Decls2.OType
+        LDA [ZP.IDX], Y
+        PHA                         // the property's type
+        setterOf();
+        LDY #Ast.Bind
+        LDA #BSetter
+        STA [ZP.TOP0], Y
+        LDY #Ast.Ref
+        LDA ZP.ACCL
+        STA [ZP.TOP0], Y
+        INY
+        LDA ZP.ACCH
+        STA [ZP.TOP0], Y
+        PLA
+        TAX                         // the type
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA                         // the set, to reach at the end
+        TXA
+        PHA
+        LDY #Ast.E
+        LDA [Expr.x], Y
+        CMP #(Tokens.TSymbol + Tokens.SAssign)
+        if (NZ)
+        {
+            // op=: the get's call, the value it starts from
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            LDY #Ast.A
+            Expr.Down();
+            LDA #Types.None
+            Emit();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+        }
+        PLA                         // the type
+        assignValue();
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        reach();
+    }
+
+    // ACC = the set beside the property ACC (a method of its unit, of its name, FSetter); or the error
+    setterOf()
+    {
+        Decls2.InfoOf();
+        LDY #Decls2.OName
+        LDA [ZP.IDX], Y
+        STA Expr.t2
+        INY
+        LDA [ZP.IDX], Y
+        STA Expr.t3
+        LDY #Decls2.OUnit
+        LDA [ZP.IDX], Y
+        TAX
+        LDA Decls2.UnitFirstL, X
+        STA ZP.ACCL
+        LDA Decls2.UnitFirstH, X
+        STA ZP.ACCH
+        LDA Decls2.UnitCountL, X
+        STA ZP.TOP2
+        LDA Decls2.UnitCountH, X
+        STA ZP.TOP3
+        loop
+        {
+            LDA ZP.TOP2
+            ORA ZP.TOP3
+            if (Z) { LDA #(errNoSet % 256) LDY #(errNoSet / 256) Expr.fail(); }
+            Decls2.InfoOf();
+            LDA [ZP.IDX]
+            CMP #Decls.KMethod
+            if (Z)
+            {
+                LDY #Decls2.OName
+                LDA [ZP.IDX], Y
+                CMP Expr.t2
+                if (Z)
+                {
+                    INY
+                    LDA [ZP.IDX], Y
+                    CMP Expr.t3
+                    if (Z)
+                    {
+                        LDY #Decls2.OTable
+                        LDA [ZP.IDX], Y
+                        STA Expr.qL
+                        INY
+                        LDA [ZP.IDX], Y
+                        STA Expr.qH
+                        LDY #5
+                        LDA [Expr.q], Y
+                        AND #Decls.FSetter
+                        if (NZ) { return; }
+                    }
+                }
+            }
+            INC ZP.ACCL
+            if (Z) { INC ZP.ACCH }
+            LDA ZP.TOP2
+            if (Z) { DEC ZP.TOP3 }
+            DEC ZP.TOP2
+        }
     }
 
     // a list variable's element (the target TOP0/1): the list's reference, the index, the value

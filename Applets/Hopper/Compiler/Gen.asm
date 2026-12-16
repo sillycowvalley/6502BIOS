@@ -37,6 +37,7 @@ unit Gen
     const byte BMethod   = 6;
     const byte BCallI    = 7;
     const byte BEnumCast = 8;
+    const byte BSetter   = 9;
 
     // the variables, by number (the parameters 0.., then the locals): type, part, slot, ref
     const byte maxVars = 64;
@@ -183,6 +184,12 @@ unit Gen
         STA ZP.ACCH
         PLA
         STA ZP.ACCL
+        CallOf();
+    }
+
+    // The method ACC, its arguments pushed: its VM code, or CALL its label (and it queued)
+    CallOf()
+    {
         HstIn.Record();
         LDY #HstIn.RFlags
         LDA [ZP.IDX], Y
