@@ -86,6 +86,9 @@ unit AsmOut
     const byte jPos       = ZP.M8;
     const byte kPos       = ZP.M9;
     const byte tC         = ZP.M10;       // parse: a character
+    const byte tC0        = ZP.M11;       // parse: the instruction's three letters
+    const byte tC1        = ZP.M12;
+    const byte tC2        = ZP.M13;
 
     // Starts the file at STR. Out: C set if it could (and the buffer was allocated).
     Open()
@@ -466,48 +469,43 @@ unit AsmOut
             CMP #' '
             if (NZ) { return; }
         }
-        // its instruction
+        // its instruction: its first three characters
+        LDA tA
+        CLC
+        ADC #sText
+        TAY
+        LDA [winPtr], Y
+        STA tC0
+        INY
+        LDA [winPtr], Y
+        STA tC1
+        INY
+        LDA [winPtr], Y
+        STA tC2
         LDX #0
+        LDY #1                          // the kind
         loop
         {
             LDA kinds, X
             if (Z) { return; }          // not one of them
-            STA tC
-            LDA #sText
-            textAt();
-            CMP tC
+            CMP tC0
             if (Z)
             {
                 LDA kinds+1, X
-                STA tC
-                LDA #(sText + 1)
-                textAt();
-                CMP tC
+                CMP tC1
                 if (Z)
                 {
                     LDA kinds+2, X
-                    STA tC
-                    LDA #(sText + 2)
-                    textAt();
-                    CMP tC
+                    CMP tC2
                     if (Z) { break; }
                 }
             }
             INX
             INX
             INX
+            INY
         }
-        TXA
-        LDX #0xFF
-        loop
-        {
-            INX
-            SEC
-            SBC #3
-            if (NC) { break; }
-        }
-        INX
-        TXA
+        TYA
         LDY tA
         STA [winPtr], Y                 // sKind = its place + 1
         // its operand
