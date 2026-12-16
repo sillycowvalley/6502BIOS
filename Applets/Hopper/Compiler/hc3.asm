@@ -50,8 +50,8 @@ program HC3
         LDA #(msgUsage % 256)
         LDY #(msgUsage / 256)
         Pass.Arguments();
-        Pass.Load();                // IDX after it
-        HstIn.Load();               // C clear: not an .hst
+        Pass.Block();
+        HstIn.Load();               // C clear: not an .hst (its trees stay in the file)
         if (NC)
         {
             ErrorFile.Start();
@@ -62,11 +62,18 @@ program HC3
             LDY #(Pass.FileName / 256)
             Pass.Message();
         }
-        // the items: from the indexes' end up to the trees' area
+        // the strings' pool, then the items: from the indexes' end up to the trees' area
         LDA HstIn.FreeL
+        STA Gen.PoolL
+        CLC
+        ADC #(Gen.PoolSize % 256)
         STA ZP.IDXL
+        STA Gen.PoolEndL
         LDA HstIn.FreeH
+        STA Gen.PoolH
+        ADC #(Gen.PoolSize / 256)
         STA ZP.IDXH
+        STA Gen.PoolEndH
         SEC
         LDA #(Ast.Area % 256)
         SBC ZP.IDXL

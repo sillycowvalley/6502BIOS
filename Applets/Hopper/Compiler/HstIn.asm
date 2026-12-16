@@ -44,17 +44,36 @@ unit HstIn
     const byte methodsH  = hstSlots+11;
     const byte FreeL     = hstSlots+12;     // the memory after the indexes
     const byte FreeH     = hstSlots+13;
-    const byte BytesL    = hstSlots+14;     // the trees put back last: where they are in the file
-    const byte BytesH    = hstSlots+15;
 
     // name.hst at the block's start, IDX just after it: its types and declarations indexed. C clear
     // if it is not an .hst.
     Load()
     {
+        // name.hst streamed (FileStartLoad, FileNextStream): every method's trees left in the
+        // file, each found from a list of entries at the block's start (its declaration, its
+        // body's node, its trees' length, their place in the file: 8 bytes each), then the rest
+        // of the file read whole after the list
+        Pass.FileNameIn();
+        LDA # File.FileType.Any
+        File.StartLoad();
+        if (NC) { Pass.CannotRead(); }
+        STZ posL
+        STZ posH
+        STZ bufPos
+        STZ bufLen
+        STZ bufLenH
+        LDA #1
+        STA opened
         LDA Pass.blockL
         STA pL
+        STA ZP.IDYL
         LDA Pass.blockH
         STA pH
+        STA ZP.IDYH
+        LDA #4
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        readBytes();                // the header, at the block's start for now
         LDY #0
         loop
         {
@@ -65,42 +84,64 @@ unit HstIn
             CPY #4
             if (Z) { break; }
         }
-        LDA ZP.IDXL
-        STA FreeL
-        LDA ZP.IDXH
-        STA FreeH
-        LDA #4
-        skip();
         LDA pL
         STA methodsL
         LDA pH
         STA methodsH
-        // past the methods
         loop
         {
+            LDA pL
+            STA ZP.IDYL
+            LDA pH
+            STA ZP.IDYH
+            LDA #2
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            readBytes();            // its declaration (0xFFFF after the last)
             LDY #1
             LDA [p]
             AND [p], Y
             CMP #0xFF
             if (Z) { break; }
+            LDA #4
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            readBytes();            // its body's node and its trees' length
+            LDY #6
+            LDA posL
+            STA [p], Y
+            INY
+            LDA posH
+            STA [p], Y              // where its trees are
             LDY #4
             LDA [p], Y
-            STA ZP.TOP0
+            STA ZP.ACCL
             INY
             LDA [p], Y
-            STA ZP.TOP1
-            LDA #6
+            STA ZP.ACCH
+            skipBytes();
+            LDA #8
             skip();
-            CLC
-            LDA pL
-            ADC ZP.TOP0
-            STA pL
-            LDA pH
-            ADC ZP.TOP1
-            STA pH
         }
-        LDA #2
+        LDA #2                      // the 0xFFFF kept as the list's end
         skip();
+        LDA pL                      // the rest of the file after the list
+        STA ZP.IDYL
+        LDA pH
+        STA ZP.IDYH
+        SEC
+        LDA Pass.blockEndL
+        SBC pL
+        STA ZP.ACCL
+        LDA Pass.blockEndH
+        SBC pH
+        STA ZP.ACCH
+        readBytes();
+        if (C) { Pass.OutOfMemory(); }      // (the room filled before the file ended)
+        LDA ZP.IDYL
+        STA FreeL
+        LDA ZP.IDYH
+        STA FreeH
         // the types
         LDA [p]
         STA Types.count
@@ -240,23 +281,155 @@ unit HstIn
             LDY #1
             LDA pH
             STA [ZP.IDX], Y
-            LDY #4
-            LDA [p], Y
-            STA ZP.TOP0
-            INY
-            LDA [p], Y
-            STA ZP.TOP1
-            LDA #6
+            LDA #8
             skip();
-            CLC
-            LDA pL
-            ADC ZP.TOP0
-            STA pL
-            LDA pH
-            ADC ZP.TOP1
-            STA pH
         }
         SEC
+    }
+
+    // ---- name.hst as a stream ----
+
+    const byte[] opened = { 0 };            // 1 while the stream is name.hst's
+    const byte[] posL   = { 0 };            // the bytes read from it so far
+    const byte[] posH   = { 0 };
+    const byte[] bufPos = { 0 };            // the next byte in File.FileDataBuffer
+    const byte[] bufLen = { 0 };            // the bytes there (bufLenH 1: 256)
+    const byte[] bufLenH = { 0 };
+    const byte[] toSkip = { 0 };            // skipBytes: just count them
+    const byte[] n      = { 0 };            // stream: the bytes taken from the chunk this time (0: 256)
+
+    // ACC bytes of the stream to IDY on (IDY after them); C clear if it ended first
+    readBytes()
+    {
+        STZ toSkip
+        stream();
+    }
+
+    // ACC bytes of the stream passed over
+    skipBytes()
+    {
+        LDA #1
+        STA toSkip
+        stream();
+    }
+
+    stream()
+    {
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { SEC return; }
+            LDA bufLenH             // the chunk used up?
+            if (Z)
+            {
+                LDA bufPos
+                CMP bufLen
+                if (Z)
+                {
+                    LDA ZP.IDYL
+                    PHA
+                    LDA ZP.IDYH
+                    PHA
+                    LDA ZP.ACCL
+                    PHA
+                    LDA ZP.ACCH
+                    PHA
+                    File.NextStream();
+                    PLA
+                    STA ZP.ACCH
+                    PLA
+                    STA ZP.ACCL
+                    PLA
+                    STA ZP.IDYH
+                    PLA
+                    STA ZP.IDYL
+                    if (NC) { CLC return; }
+                    LDA File.TransferLengthL
+                    STA bufLen
+                    LDA File.TransferLengthH
+                    STA bufLenH
+                    ORA bufLen
+                    if (Z) { CLC return; }
+                    STZ bufPos
+                }
+            }
+            // n = what the chunk has left (bufLen - bufPos, 256 when bufLenH), at most ACC
+            SEC
+            LDA bufLen
+            SBC bufPos
+            STA n                   // 0 here: 256
+            LDA ZP.ACCH
+            if (Z)
+            {
+                LDA n
+                if (Z) { LDA ZP.ACCL STA n }
+                else
+                {
+                    LDA ZP.ACCL
+                    CMP n
+                    if (NC) { STA n }
+                }
+            }
+            LDX bufPos
+            LDA toSkip
+            if (Z)
+            {
+                LDY #0
+                loop
+                {
+                    LDA File.FileDataBuffer, X
+                    STA [ZP.IDY], Y
+                    INX
+                    INY
+                    CPY n
+                    if (Z) { break; }
+                }
+                // (n 0 is 256: Y wraps to 0 again)
+                CLC
+                LDA ZP.IDYL
+                ADC n
+                STA ZP.IDYL
+                if (C) { INC ZP.IDYH }
+                LDA n
+                if (Z) { INC ZP.IDYH }
+            }
+            else
+            {
+                TXA
+                CLC
+                ADC n
+                TAX
+            }
+            STX bufPos
+            LDA n                   // 256 taken: the chunk is used up
+            if (Z) { STZ bufLenH }
+            else
+            {
+                CPX #0
+                if (Z) { STZ bufLenH }
+            }
+            CLC                     // pos += n, ACC -= n (n 0: 256)
+            LDA posL
+            ADC n
+            STA posL
+            LDA posH
+            ADC #0
+            STA posH
+            SEC
+            LDA ZP.ACCL
+            SBC n
+            STA ZP.ACCL
+            LDA ZP.ACCH
+            SBC #0
+            STA ZP.ACCH
+            LDA n
+            if (Z)
+            {
+                INC posH
+                DEC ZP.ACCH
+            }
+        }
     }
 
     const byte[] header = { 'H', 'S', 'T', 1 };
@@ -570,7 +743,9 @@ unit HstIn
         STA ZP.ACCH
     }
 
-    // Method ACC's trees put back at Ast.Area: ACC its body's node (Bytes: where they are in the file)
+    // Method ACC's trees put back at Ast.Area from the file: ACC its body's node. Read on from
+    // where the stream is when they are after it (hc3 asks in about the order hc2 wrote them),
+    // else name.hst opened again and read from its start.
     Trees()
     {
         treeEntryOf();
@@ -579,76 +754,66 @@ unit HstIn
         STA pH
         LDA [ZP.IDX]
         STA pL
+        LDA opened
+        if (NZ)
+        {
+            LDY #7                  // its place before the stream's: from the start again
+            LDA [p], Y
+            CMP posH
+            if (Z)
+            {
+                DEY
+                LDA [p], Y
+                CMP posL
+            }
+            if (NC) { STZ opened }
+        }
+        LDA opened
+        if (Z)
+        {
+            Pass.FileNameIn();
+            LDA # File.FileType.Any
+            File.StartLoad();
+            if (NC) { Pass.CannotRead(); }
+            STZ posL
+            STZ posH
+            STZ bufPos
+            STZ bufLen
+            STZ bufLenH
+            LDA #1
+            STA opened
+        }
+        SEC                         // up to its trees
+        LDY #6
+        LDA [p], Y
+        SBC posL
+        STA ZP.ACCL
+        INY
+        LDA [p], Y
+        SBC posH
+        STA ZP.ACCH
+        skipBytes();
+        LDA #(Ast.Area % 256)       // its trees
+        STA ZP.IDYL
+        LDA #(Ast.Area / 256)
+        STA ZP.IDYH
+        LDY #4
+        LDA [p], Y
+        STA ZP.ACCL
+        INY
+        LDA [p], Y
+        STA ZP.ACCH
+        readBytes();
+        LDA ZP.IDYL
+        STA Ast.freeL
+        LDA ZP.IDYH
+        STA Ast.freeH
         LDY #2
         LDA [p], Y
         STA ZP.ACCL
         INY
         LDA [p], Y
         STA ZP.ACCH                 // its body
-        INY
-        LDA [p], Y
-        STA ZP.TOP0
-        INY
-        LDA [p], Y
-        STA ZP.TOP1                 // the length
-        LDA #6
-        skip();
-        LDA pL
-        STA BytesL
-        LDA pH
-        STA BytesH
-        LDA #(Ast.Area % 256)
-        STA ZP.IDYL
-        CLC
-        ADC ZP.TOP0
-        STA Ast.freeL
-        LDA #(Ast.Area / 256)
-        STA ZP.IDYH
-        ADC ZP.TOP1
-        STA Ast.freeH
-        // the bytes: whole pages, then the rest
-        LDY #0
-        loop
-        {
-            LDA ZP.TOP1
-            if (Z) { break; }
-            loop
-            {
-                LDA [p], Y
-                STA [ZP.IDY], Y
-                INY
-                if (Z) { break; }
-            }
-            INC pH
-            INC ZP.IDYH
-            DEC ZP.TOP1
-        }
-        loop
-        {
-            CPY ZP.TOP0
-            if (Z) { break; }
-            LDA [p], Y
-            STA [ZP.IDY], Y
-            INY
-        }
     }
 
-    // A, Y = where the address A, Y in Ast.Area is in the file (the trees put back last)
-    InFile()
-    {
-        SEC
-        SBC #(Ast.Area % 256)
-        PHA
-        TYA
-        SBC #(Ast.Area / 256)
-        TAY
-        PLA
-        CLC
-        ADC BytesL
-        PHA
-        TYA
-        ADC BytesH
-        TAY
-        PLA
-    }
 }
