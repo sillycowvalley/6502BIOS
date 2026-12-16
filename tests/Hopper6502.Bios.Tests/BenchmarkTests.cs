@@ -122,6 +122,26 @@ public class BenchmarkTests
         Report($"asm {name}.asm ({size / 1024.0:F1} KB){(images ? ", pre-built units" : "")}", Measure(c, "asm " + name + ".asm"), recorded);
     }
 
+    /// <summary>
+    /// `cc NAME` for a C sample, from the Enter to the prompt after asm (cc, cc2 and asm chained),
+    /// on a card as Install /bin and Install /usr leave it (the C runtime's pre-built units in
+    /// /usr/lib). Applets/C/Docs/CC.md has the figures; CompileProfileTests shows where the time goes.
+    /// </summary>
+    [Theory]
+    [InlineData("hello.c", Recorded.CcHelloCompile)]
+    [InlineData("sieve.c", Recorded.CcSieve)]
+    [InlineData("mandel.c", Recorded.CcMandel)]
+    [InlineData("fmandel.c", Recorded.CcFmandel)]
+    [InlineData("snake.c", Recorded.CcSnake)]
+    public void Cc(string sample, long recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)), null, true);
+        long cycles = MeasureChained(c, "cc " + name);
+        Assert.Contains(name + ": ", c.Output);
+        Report($"cc {name}, pre-built units", cycles, recorded);
+    }
+
     /// <summary>Names for a folder of count entries, in no order: capitals, small letters and digits, every seventh a folder.</summary>
     internal static void Fill(CfDisk disk, string folder, int count)
     {
@@ -205,5 +225,10 @@ public class BenchmarkTests
         public const long AsmSieveCImages = 4_454_275;
         public const long AsmSnakeCImages = 21_809_464;
         public const long AsmFmandelCImages = 18_525_106;
+        public const long CcHelloCompile = 100_000_000;
+        public const long CcSieve = 100_000_000;
+        public const long CcMandel = 100_000_000;
+        public const long CcFmandel = 100_000_000;
+        public const long CcSnake = 100_000_000;
     }
 }

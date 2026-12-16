@@ -225,6 +225,16 @@ unit Source
     processFile()
     {
         CopyPath();
+#ifndef MKU
+        // a path that led to a file before: nothing to open (mku notes each 'uses', so it opens
+        // them all)
+        readBefore();
+        if (C) { return; }
+        LDA AZ.nameL                         // the path as written
+        PHA
+        LDA AZ.nameH
+        PHA
+#endif
         openAny();
         if (NC)
         {
@@ -253,30 +263,29 @@ unit Source
             }
         }
         STZ ZP.LastError                     // a name tried before the one found sets it
-        // its name entry: the path that opened
-        LDX #0
-        loop
-        {
-            LDA AZ.pathBuf, X
-            if (Z) { break; }
-            INX
-        }
-        STX AZ.len
-        LDA #(AZ.pathBuf % 256)
-        STA AZ.qL
-        LDA #(AZ.pathBuf / 256)
-        STA AZ.qH
-        Names.Intern();
+        pathName();                          // its name entry: the path that opened
 #ifdef MKU
         Writer.Opened();                     // who uses it, and is it the unit mku builds?
 #endif
+#ifndef MKU
+        PLA                                  // the path as written
+        STA AZ.rH
+        PLA
+        STA AZ.rL
+#endif
         LDY # Names.oFlags
         LDA [AZ.name], Y
-        AND #0x02
-        if (NZ) { return; }                  // read already
-        LDA [AZ.name], Y
-        ORA #0x02
+        PHA
+        ORA #0x02                            // 'read already' (now, or before)
         STA [AZ.name], Y
+#ifndef MKU
+        LDA [AZ.r], Y                        // and the path as written leads to it
+        ORA #0x02
+        STA [AZ.r], Y
+#endif
+        PLA
+        AND #0x02
+        if (NZ) { return; }                  // read before
         LDX AZ.nFiles
         CPX #32
         if (Z)
@@ -334,6 +343,36 @@ unit Source
         LDA # Store.Tk.Eof
         Store.Put();
     }
+
+    // Out: AZ.name = the name entry of the path in pathBuf (made if new).
+    pathName()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+        STX AZ.len
+        LDA #(AZ.pathBuf % 256)
+        STA AZ.qL
+        LDA #(AZ.pathBuf / 256)
+        STA AZ.qH
+        Names.Intern();
+    }
+
+#ifndef MKU
+    // Out: C set if the path in pathBuf led to a file that is read already; AZ.name = its entry.
+    readBefore()
+    {
+        pathName();
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        AND #0x02
+        CMP #0x02
+    }
+#endif
 
     // pathBuf's last part in lower case
     lowerLast()
@@ -1048,6 +1087,11 @@ lineEnd:
         Writer.UsesLine();                   // the unit mku builds: its uses, in order (Y kept)
 #endif
         unitPath();
+#ifndef MKU
+        // a path that led to a file before (read already): this file stays open
+        readBefore();
+        if (C) { return; }
+#endif
         // this file's state, kept while the unit is read
         LDA AZ.file
         PHA
