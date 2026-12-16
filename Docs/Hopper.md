@@ -246,7 +246,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,842 bytes (`hvmf` 17,642) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,842 bytes (`hvmf` 17,744) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -317,7 +317,7 @@ searched one at each first call).
 | Part | Bytes |
 |---|---:|
 | `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,842** (measured) |
-| `hvmf`: `hvm` and the float part | **17,642** (measured) |
+| `hvmf`: `hvm` and the float part | **17,744** (measured) |
 | `hasm` | 5,917 (measured) |
 
 The samples written by hand in hasm's language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,

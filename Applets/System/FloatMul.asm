@@ -188,7 +188,9 @@ unit FloatMul
     // mantissa, by the tables: a row of three products for each multiplier byte
     mulTable()
     {
-        LDA Float.expH
+        LDA Float.expH                // (M12 and M13 are sC and sD: the exponent waits on the stack)
+        PHA
+        LDA Float.expL
         PHA
         LDA 2, X                // the multiplier's bytes, low first on the stack
         ORA #0x80
@@ -197,7 +199,6 @@ unit FloatMul
         PHA
         LDA 0, X
         PHA
-        LDX Float.expL                // (M12 and M13 are sC and sD)
         FloatSq.sqPointers();
         PLA                     // a0: the product's low four bytes
         if (NZ)
@@ -330,6 +331,8 @@ unit FloatMul
         TYA
         ADC Float.aMant2
         STA Float.aMant2
+        PLA
+        TAX
         PLA
         STA Float.expH
         FloatSq.mulDone();

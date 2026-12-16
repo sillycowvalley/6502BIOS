@@ -30,7 +30,7 @@ so it runs by its name alone.
 | Part | Bytes |
 |---|---:|
 | `hvm` | 13,842 |
-| `hvmf` | 17,642 |
+| `hvmf` | 17,744 |
 | `hasm` | 5,917 |
 
 ## The machine
