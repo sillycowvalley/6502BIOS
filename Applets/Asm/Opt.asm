@@ -171,12 +171,13 @@ unit Opt
     Implied()
     {
         CMP #0x60
-        if (Z) { Term(); return; }
+        BEQ term
         CMP #0x40
-        if (Z) { Term(); return; }
+        BEQ term
         CMP #0xDB
-        if (Z) { Term(); return; }
-        Code();
+        if (NZ) { Code(); return; }
+term:
+        Term();
     }
 
     // A JMP written in the source (A kept): other code that ends.

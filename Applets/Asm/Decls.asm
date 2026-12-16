@@ -243,10 +243,6 @@ unit Decls
             Store.Expect();
             STZ AZ.val0                       // elements
             STZ AZ.val1
-            LDA AZ.declL
-            PHA
-            LDA AZ.declH
-            PHA
             loop
             {
                 Store.Kind();
@@ -272,10 +268,6 @@ unit Decls
                 Store.Accept();
                 if (NC) { break; }
             }
-            PLA
-            STA AZ.declH
-            PLA
-            STA AZ.declL
             LDA # Store.Tk.RBrace
             Store.Expect();
             LDA # Store.Tk.Semi
@@ -318,15 +310,7 @@ unit Decls
         }
         LDA # Names.Kind.Const
         declAssign();
-        LDA AZ.declL
-        PHA
-        LDA AZ.declH
-        PHA
-        Expr.Skip();
-        PLA
-        STA AZ.declH
-        PLA
-        STA AZ.declL
+        Expr.Skip();                          // (skipping keeps AZ.decl, AZ.r and AZ.s)
         LDA # Store.Tk.Semi
         Store.Expect();
     }
@@ -431,23 +415,7 @@ unit Decls
             if (C)
             {
                 setTok();
-                LDA AZ.sL
-                PHA
-                LDA AZ.sH
-                PHA
-                LDA AZ.rL
-                PHA
-                LDA AZ.rH
-                PHA
-                Expr.Skip();
-                PLA
-                STA AZ.rH
-                PLA
-                STA AZ.rL
-                PLA
-                STA AZ.sH
-                PLA
-                STA AZ.sL
+                Expr.Skip();                  // (keeps AZ.r and AZ.s)
             }
             LDA # Store.Tk.Comma
             Store.Accept();

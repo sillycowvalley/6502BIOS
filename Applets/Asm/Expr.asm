@@ -37,7 +37,8 @@ unit Expr
         pop();
     }
 
-    // Moves past the expression at AZ.tok without evaluating it.
+    // Moves past the expression at AZ.tok without evaluating it: no name is looked up, so only
+    // AZ.tok, the line, AZ.val, AZ.t0 and the value stack change (AZ.decl, AZ.r, AZ.s are kept).
     Skip()
     {
         LDA #1
@@ -94,9 +95,7 @@ unit Expr
         CMP # Store.Tk.Minus
         if (Z)
         {
-            Store.Advance();
-            unary();
-            pop();
+            prefixed();
             negate();
             push();
             return;
@@ -111,9 +110,7 @@ unit Expr
         CMP # Store.Tk.Tilde
         if (Z)
         {
-            Store.Advance();
-            unary();
-            pop();
+            prefixed();
             LDX #3
             loop
             {
@@ -129,9 +126,7 @@ unit Expr
         CMP # Store.Tk.Bang
         if (Z)
         {
-            Store.Advance();
-            unary();
-            pop();
+            prefixed();
             isZero();                        // A = 1 if zero
             setBool();
             push();
@@ -151,10 +146,7 @@ unit Expr
         {
             LDY #1
             LDA [AZ.tok], Y
-            STA AZ.val0
-            STZ AZ.val1
-            STZ AZ.val2
-            STZ AZ.val3
+            setBool();                       // (any byte)
             Store.Advance();
             push();
             return;
@@ -187,6 +179,14 @@ unit Expr
             return;
         }
         Driver.Syntax();
+    }
+
+    // At a unary operator: past it, its operand into AZ.val.
+    prefixed()
+    {
+        Store.Advance();
+        unary();
+        pop();
     }
 
     // ---- the value stack ----
@@ -237,7 +237,7 @@ unit Expr
         LDA #0
     }
 
-    // AZ.val = A (0 or 1)
+    // AZ.val = A (0 or 1, or any byte)
     setBool()
     {
         STA AZ.val0
@@ -300,50 +300,31 @@ unit Expr
         if (Z) { div(); result(); return; }
         CMP # Store.Tk.Percent
         if (Z) { mod(); result(); return; }
-        CMP # Store.Tk.And
-        if (Z)
+        CMP # Store.Tk.Or                     // | ^ & (Or, Xor, And)
+        if (C)
         {
-            LDX #3
-            loop
+            CMP #(Store.Tk.And + 1)
+            if (NC)
             {
-                LDA ZP.NEXT0, X
-                AND ZP.TOP0, X
-                STA ZP.NEXT0, X
-                DEX
-                if (MI) { break; }
+                LDX #3
+                loop
+                {
+                    LDA ZP.NEXT0, X
+                    LDY AZ.t0
+                    CPY # Store.Tk.Or
+                    if (Z) { ORA ZP.TOP0, X }
+                    else
+                    {
+                        CPY # Store.Tk.Xor
+                        if (Z) { EOR ZP.TOP0, X } else { AND ZP.TOP0, X }
+                    }
+                    STA ZP.NEXT0, X
+                    DEX
+                    if (MI) { break; }
+                }
+                result();
+                return;
             }
-            result();
-            return;
-        }
-        CMP # Store.Tk.Or
-        if (Z)
-        {
-            LDX #3
-            loop
-            {
-                LDA ZP.NEXT0, X
-                ORA ZP.TOP0, X
-                STA ZP.NEXT0, X
-                DEX
-                if (MI) { break; }
-            }
-            result();
-            return;
-        }
-        CMP # Store.Tk.Xor
-        if (Z)
-        {
-            LDX #3
-            loop
-            {
-                LDA ZP.NEXT0, X
-                EOR ZP.TOP0, X
-                STA ZP.NEXT0, X
-                DEX
-                if (MI) { break; }
-            }
-            result();
-            return;
         }
         CMP # Store.Tk.Shl
         if (Z)

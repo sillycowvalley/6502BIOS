@@ -773,7 +773,6 @@ lineEnd:
         {
             defined();
             pushIf();
-            SEC
             return;
         }
         LDA # Names.Kw.Ifndef
@@ -783,7 +782,6 @@ lineEnd:
             defined();
             EOR #1
             pushIf();
-            SEC
             return;
         }
         LDA # Names.Kw.If
@@ -792,15 +790,16 @@ lineEnd:
         {
             orExpr();
             pushIf();
-            SEC
             return;
         }
+        // (from here, inside each 'if (Z)', C is still set by Names.Is's equal compare: the
+        // instructions there do not change it)
         LDA # Names.Kw.Else
         Names.Is();
         if (Z)
         {
             LDX AZ.condSP
-            if (Z) { SEC return; }
+            if (Z) { return; }
             LDA AZ.condStack-1, X
             // active = parent && !taken; taken = true
             STA AZ.t0
@@ -819,7 +818,6 @@ lineEnd:
             ORA #0x02
             ORA AZ.active
             STA AZ.condStack-1, X
-            SEC
             return;
         }
         LDA # Names.Kw.Endif
@@ -827,13 +825,12 @@ lineEnd:
         if (Z)
         {
             LDX AZ.condSP
-            if (Z) { SEC return; }
+            if (Z) { return; }
             DEC AZ.condSP
             LDA AZ.condStack-1, X
             AND #0x04
             if (NZ) { LDA #1 }
             STA AZ.active
-            SEC
             return;
         }
         LDA # Names.Kw.Error
@@ -861,7 +858,6 @@ lineEnd:
                 Print.NewLine();
                 Driver.Stop();
             }
-            SEC
             return;
         }
         SEC                                  // another directive: the line is dropped
@@ -891,7 +887,7 @@ lineEnd:
         SEC
     }
 
-    // A = the condition (0 or 1): opens an #if level.
+    // A = the condition (0 or 1): opens an #if level. Out: C set.
     pushIf()
     {
         STA AZ.t0                            // taken = the condition
@@ -907,6 +903,7 @@ lineEnd:
         INC AZ.condSP
         LDA AZ.t1
         STA AZ.active
+        SEC                                  // (for directive)
     }
 
     // The word at linePos: Out: A = 1 if it is #define'd, else 0.
@@ -2037,10 +2034,8 @@ sumB:
     // A number: decimal, 0x hex or 0b binary, '_' allowed.
     number()
     {
-        STZ AZ.val0
-        STZ AZ.val1
-        STZ AZ.val2
-        STZ AZ.val3
+        LDA #0
+        Expr.setBool();                      // AZ.val = 0
         LDA #10
         STA AZ.t1                            // base
         LDX AZ.linePos
@@ -2106,21 +2101,30 @@ sumB:
         ORA AZ.val3
         if (Z)
         {
-            LDA # Store.Tk.Byte
-            Store.Put();
             LDA AZ.val0
-            Store.Put();
+            putByte();
             return;
         }
         LDA # Store.Tk.Num
         Store.Put();
-        LDA AZ.val0
+        LDX #0
+        loop
+        {
+            LDA AZ.val0, X
+            Store.Put();                     // (X is kept)
+            INX
+            CPX #4
+            if (Z) { break; }
+        }
+    }
+
+    // A = a number 0-255: Byte A
+    putByte()
+    {
+        PHA
+        LDA # Store.Tk.Byte
         Store.Put();
-        LDA AZ.val1
-        Store.Put();
-        LDA AZ.val2
-        Store.Put();
-        LDA AZ.val3
+        PLA
         Store.Put();
     }
 
@@ -2204,10 +2208,8 @@ sumB:
         LDA AZ.lineBuf, X
         CMP #0x27
         if (Z) { INC AZ.linePos }
-        LDA # Store.Tk.Byte
-        Store.Put();
         LDA AZ.val0
-        Store.Put();
+        putByte();
     }
 
     // At a backslash in lineBuf (linePos): Out: A = the character it stands for, linePos after it.
@@ -2218,16 +2220,14 @@ sumB:
         INX
         INX
         STX AZ.linePos
-        CMP #'n'
-        if (Z) { LDA #0x0A return; }
-        CMP #'r'
-        if (Z) { LDA #0x0D return; }
-        CMP #'t'
-        if (Z) { LDA #0x09 return; }
-        CMP #'0'
-        if (Z) { LDA #0 return; }
-        CMP #'e'
-        if (Z) { LDA #0x1B return; }
+        LDY #4
+        loop
+        {
+            CMP escapes, Y
+            if (Z) { LDA escaped, Y return; }
+            DEY
+            if (MI) { break; }
+        }
         CMP #'x'
         if (NZ) { return; }
         // \x: one or two hex digits
@@ -2249,6 +2249,9 @@ sumB:
         ASL A
         ORA AZ.t3
     }
+
+    const byte[] escapes = { 'n', 'r', 't', '0', 'e' };
+    const byte[] escaped = { 0x0A, 0x0D, 0x09, 0x00, 0x1B };
 
     // A = a character. Out: C set and A = 0-15 if it is a hex digit.
     hexDigit()
