@@ -130,6 +130,10 @@ unit OpCodes
         PADDUI   = 0xD6,
         PSUBI    = 0xD8,
         PSUBUI   = 0xDA,
+        MULLL    = 0xF4,
+        DIVLL    = 0xF6,
+        DIVIB    = 0xF8,
+        INCJLELI = 0xFA,
         EXT      = 0xFE,
     }
 
@@ -384,6 +388,10 @@ unit OpCodes
         OpCode.PADDUI,  Arguments.ByteByte, 6, 'P','A','D','D','U','I',
         OpCode.PSUBI,   Arguments.ByteByte, 5, 'P','S','U','B','I',
         OpCode.PSUBUI,  Arguments.ByteByte, 6, 'P','S','U','B','U','I',
+        OpCode.MULLL,   Arguments.ByteByte, 5, 'M','U','L','L','L',
+        OpCode.DIVLL,   Arguments.ByteByte, 5, 'D','I','V','L','L',
+        OpCode.DIVIB,   Arguments.Byte, 5, 'D','I','V','I','B',
+        OpCode.INCJLELI, Arguments.ByteWordRelative, 8, 'I','N','C','J','L','E','L','I',
         0xFF
     };
 

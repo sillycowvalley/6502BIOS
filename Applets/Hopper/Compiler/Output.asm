@@ -961,6 +961,20 @@ unit Output
             label();
             return;
         }
+        LDY #2
+        LDA [Emit.scan], Y
+        CMP #OpCodes.OpCode.INCJLELI
+        if (Z)
+        {
+            indent();               // INCJLELI's long form: INCL first
+            LDA #OpCodes.OpCode.INCL
+            LDX #0
+            opName();
+            Space();
+            LDY #7
+            part();
+            NewLine();
+        }
         indent();
         LDA #(sPushL % 256)
         LDY #(sPushL / 256)
@@ -1025,7 +1039,7 @@ unit Output
             CMP jumps, X
             if (Z) { LDA compares, X return; }
             INX
-            CPX #20
+            CPX #21
             if (Z) { return; }
         }
     }
@@ -1034,12 +1048,12 @@ unit Output
         OpCodes.OpCode.JEQ, OpCodes.OpCode.JNE, OpCodes.OpCode.JLT, OpCodes.OpCode.JLE, OpCodes.OpCode.JGT, OpCodes.OpCode.JGE,
         OpCodes.OpCode.JLTU, OpCodes.OpCode.JLEU, OpCodes.OpCode.JGTU, OpCodes.OpCode.JGEU,
         OpCodes.OpCode.JEQLI, OpCodes.OpCode.JNELI, OpCodes.OpCode.JLTLI, OpCodes.OpCode.JLELI, OpCodes.OpCode.JGTLI, OpCodes.OpCode.JGELI,
-        OpCodes.OpCode.JLTULI, OpCodes.OpCode.JLEULI, OpCodes.OpCode.JGTULI, OpCodes.OpCode.JGEULI };
+        OpCodes.OpCode.JLTULI, OpCodes.OpCode.JLEULI, OpCodes.OpCode.JGTULI, OpCodes.OpCode.JGEULI, OpCodes.OpCode.INCJLELI };
     const byte[] compares = {
         OpCodes.OpCode.EQ, OpCodes.OpCode.NE, OpCodes.OpCode.LT, OpCodes.OpCode.LE, OpCodes.OpCode.GT, OpCodes.OpCode.GE,
         OpCodes.OpCode.LTU, OpCodes.OpCode.LEU, OpCodes.OpCode.GTU, OpCodes.OpCode.GEU,
         OpCodes.OpCode.EQ, OpCodes.OpCode.NE, OpCodes.OpCode.LT, OpCodes.OpCode.LE, OpCodes.OpCode.GT, OpCodes.OpCode.GE,
-        OpCodes.OpCode.LTU, OpCodes.OpCode.LEU, OpCodes.OpCode.GTU, OpCodes.OpCode.GEU };
+        OpCodes.OpCode.LTU, OpCodes.OpCode.LEU, OpCodes.OpCode.GTU, OpCodes.OpCode.GEU, OpCodes.OpCode.LE };
 
     cannotWrite()
     {

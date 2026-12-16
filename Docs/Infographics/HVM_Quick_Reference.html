@@ -264,6 +264,8 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><code>RET RET1 RET2 <span class="o">b</span></code></td><td>return nothing · a value · a long</td></tr>
           <tr><td class="k"><code>JLELI &hellip; <span class="o">l w r</span></code></td><td>a local against a constant, jump: <code>EQ NE LT LE GT GE</code>, <code>LTU LEU GTU GEU</code></td></tr>
           <tr><td class="k"><code>ADDLL ADDULL PUSHL2 <span class="o">l l</span></code></td><td>a local += a local, checked · push two locals</td></tr>
+          <tr><td class="k"><code>MULLL DIVLL <span class="o">l l</span> DIVIB <span class="o">b</span></code></td><td>two locals &times; &divide;, pushed · the top &divide; a byte</td></tr>
+          <tr><td class="k"><code>INCJLELI <span class="o">l w r</span></code></td><td><code>INCL</code> then <code>JLELI</code> on the same local: a for loop&rsquo;s step and test</td></tr>
           <tr><td class="k"><code>PADDI PSUBI <span class="o">l b</span></code></td><td>push a local &plusmn; a byte; <code>PADDUI PSUBUI</code> unsigned</td></tr>
           <tr><td class="k"><code>AGETGL ASETGL <span class="o">a l</span></code></td><td>an element at a local index; <code>AGETLL ASETLL <span class="o">l l</span></code></td></tr>
           <tr><td class="k"><code>SLEN SGET SCAT SCATC SEQ</code></td><td>strings: length · char · + · + char · ==</td></tr>

@@ -187,7 +187,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
 | `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
-| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
+| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2`; `CALLI` (a delegate, behind `EXT`) |
 | `long` (behind `EXT`) | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
@@ -197,7 +197,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 | Floats (behind `EXT`, `hvmf` only) | `FADD` `FSUB` `FMUL` `FDIV` `FNEG`, `FEQ` `FNE` `FLT` `FLE` `FGT` `FGE`, `FFROML` `FTOL` |
 
-`EXT` has room for 79 more; 4 one-byte opcodes are free.
+`EXT` has room for 79 more; one one-byte opcode is free.
 
 ### 2.5 Objects, counts and copy-on-write
 
@@ -223,7 +223,7 @@ the program's image:
   pushing a string literal allocates nothing, and it never goes (Reggie `Hopper_VM.md` §5.3).
 - The heap is the BIOS's (`MemAllocate`, which clears each block and walks a free list): measured
   on the compiled benchmarks, every instruction that allocates (`+` on strings, `ToString`) costs
-  Interface Age 1.2 M of its 83.6 M cycles (1.4%), the allocation included, and the sieve, Fibo and
+  Interface Age 1.2 M of its 72.0 M cycles (1.7%), the allocation included, and the sieve, Fibo and
   Mandelbrot allocate a handful of times, so the VM has no allocator of its own.
 - A record is an object of type 3: its descriptor's address (a table in the image: the slots,
   then each slot's kind, a word, a `long`'s half or an object), then its members, 2 bytes a slot.
@@ -246,7 +246,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,842 bytes (`hvmf` 17,744) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 14,042 bytes (`hvmf` 17,944) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -316,8 +316,8 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,842** (measured) |
-| `hvmf`: `hvm` and the float part | **17,744** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,042** (measured) |
+| `hvmf`: `hvm` and the float part | **17,944** (measured) |
 | `hasm` | 5,917 (measured) |
 
 The samples written by hand in hasm's language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
@@ -338,16 +338,16 @@ The same work compiled from Reggie's listings by the IDE's compiler, which uses 
 
 | Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly |
 |---|---:|---:|
-| BYTE sieve | 145.9 M | 13.7 x |
-| Fibo(16) | 1.85 M | 9.6 x |
-| Mandelbrot | 96.0 M | 2.2 x |
-| Interface Age | 83.6 M | 2.8 x |
-| NRL | 6.30 M | |
+| BYTE sieve | 136.2 M | 12.8 x |
+| Fibo(16) | 1.91 M | 9.9 x |
+| Mandelbrot | 85.5 M | 2.0 x |
+| Interface Age | 72.0 M | 2.5 x |
+| NRL | 5.77 M | |
 
 Without the fused forms and the faster `MUL` and `DIV` they were 218.4 M, 2.34 M, 107.5 M,
 115.1 M and 6.84 M.
 
-**Why the sieve is at 14 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
+**Why the sieve is at 13 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
 (`Hopper_VM.md` §8.4) on its own machine, and `vm` runs `Sieve.vma` through unchecked pointer
 forms. Here the sieve's inner loop,
 `flag[k] = false; k = k + prime;` and its test `k <= size`, is four instructions, about 430
@@ -363,8 +363,7 @@ cycles a flag against about 40 in assembly:
 With dispatch and operand fetches as they are, split stacks and every element checked, a flag
 cannot cost much under 300 cycles: about 10 times assembly. Faster would need unchecked pointer
 forms for arrays (no fault 0x02, no copy-on-write) or native code for loops; arrays stay checked
-and copied on write, and 10-14 times assembly is the sieve's figure. Stage 6 keeps the room for
-fused forms (4 one-byte opcodes, 104 behind `EXT`) for gains the traces show later.
+and copied on write, and 10-13 times assembly is the sieve's figure.
 
 ## 3. The compiler in the IDE
 
@@ -495,9 +494,8 @@ estimate here.
 
 ## 8. Open issues
 
-1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.6 times assembly; stage 6's fused
-   forms, chosen from traces, are where it and the sieve (13.7 times, with every element checked)
-   get faster.
+1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.9 times assembly and the sieve at 12.8
+   (every element checked); stage 6's fused forms, chosen from traces, continue.
 2. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
 3. **Library units compiled every time** by the board's compiler: reading them costs about 0.2 M cycles

@@ -79,7 +79,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <div class="chip">assembly <b>0.72 s</b></div>
     <div class="chip">C <b>0.67 s</b></div>
     <div class="chip">VM <b>5.55 s</b></div>
-    <div class="chip">Hopper <b>9.89 s</b></div>
+    <div class="chip">Hopper <b>9.24 s</b></div>
   </div>
 </header>
 <main>
@@ -99,7 +99,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">5.55</td><td class="n b">81.8</td><td class="bar"><span class="h" style="width:182px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Software Toolworks 2.0)</td><td class="n">25.4</td><td class="n b">102</td><td class="bar"><span class="z" style="width:199px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Manx Aztec C 1.04)</td><td class="n">32.9</td><td class="n b">132</td><td class="bar"><span class="z" style="width:220px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Hopper (<code>hvm</code> on the board)</td><td class="n">9.89</td><td class="n b">146</td><td class="bar"><span class="h" style="width:228px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Hopper (<code>hvm</code> on the board)</td><td class="n">9.24</td><td class="n b">136</td><td class="bar"><span class="h" style="width:222px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>Pascal (Apple Pascal)</td><td class="n">160</td><td class="n b">163</td><td class="bar"><span class="s" style="width:237px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>FORTH (Fullforth)</td><td class="n">190</td><td class="n b">194</td><td class="bar"><span class="s" style="width:250px"></span></td></tr>
 <tr class="s"><td class="m">OSI</td><td class="n">1</td><td>XPLO</td><td class="n">245</td><td class="n b">245</td><td class="bar"><span class="s" style="width:268px"></span></td></tr>
@@ -126,7 +126,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
         <li><b>Pascal:</b> 11.4 s at 1 MHz from Gilbreath's Pascal listing (<code>pas</code>), quicker than the OSI's assembly (13.9 s) and 14× Apple Pascal (163 s) clock for clock.</li>
         <li><b>Tigger C</b>, our earlier compiler, on the v1 board at 8 MHz: 4.56 s, 36.4 s at 1 MHz. cc is 3.7× quicker clock for clock.</li>
         <li><b>VM:</b> 82 s at 1 MHz: twice as fast as Apple Pascal's p-code (163 s), its 1980s cousin.</li>
-        <li><b>Hopper:</b> Reggie-16&rsquo;s listing compiled in the IDE and run by Hopper's VM (<code>hvm</code>), every element&rsquo;s index and its array&rsquo;s holders checked: 146 s at 1 MHz, ahead of Apple Pascal&rsquo;s p-code (163 s), 7.8× our Integer BASIC.</li>
+        <li><b>Hopper:</b> Reggie-16&rsquo;s listing compiled in the IDE and run by Hopper's VM (<code>hvm</code>), every element&rsquo;s index and its array&rsquo;s holders checked: 136 s at 1 MHz, ahead of Apple Pascal&rsquo;s p-code (163 s), 8.4× our Integer BASIC.</li>
         <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 77.5 s, 24× faster than the Apple II's (1,850 s), and 1.65× faster clock for clock (1,142 s v 1,887 s at 1 MHz). Applesoft took 47 minutes.</li>
       </ul>
     </section>

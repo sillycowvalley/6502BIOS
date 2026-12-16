@@ -287,6 +287,29 @@ unit Emit
                         {
                             CMP #OpCodes.OpCode.SUBUI
                             if (Z) { LDA #OpCodes.OpCode.PSUBUI fuse(); if (C) { return; } }
+                            else
+                            {
+                                CMP #OpCodes.OpCode.MUL
+                                if (Z)
+                                {
+                                    LDX #OpCodes.OpCode.PUSHL2
+                                    LDA #OpCodes.OpCode.MULLL
+                                    replace(); if (C) { return; }
+                                }
+                                else
+                                {
+                                    CMP #OpCodes.OpCode.DIV
+                                    if (Z)
+                                    {
+                                        LDX #OpCodes.OpCode.PUSHL2
+                                        LDA #OpCodes.OpCode.DIVLL
+                                        replace(); if (C) { return; }
+                                        LDX #OpCodes.OpCode.PUSHIB
+                                        LDA #OpCodes.OpCode.DIVIB
+                                        replace(); if (C) { return; }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -318,6 +341,32 @@ unit Emit
         INY
         LDA Value2H
         STA [item], Y
+    }
+
+    // When the function's last item is the instruction X (not EXT): it becomes A, its operand as
+    // it is (MULLL, DIVLL, DIVIB). C set if replaced.
+    replace()
+    {
+        STA t
+        STX Compare                 // (free while an instruction is made)
+        lastItem();
+        if (NC) { return; }
+        LDA [scan]
+        CMP #IOp
+        if (NZ) { CLC return; }
+        LDY #2
+        LDA [scan], Y
+        if (NZ) { CLC return; }     // EXT
+        DEY
+        LDA [scan], Y
+        CMP Compare
+        if (NZ) { CLC return; }
+        LDA t
+        STA [scan], Y
+        LDY #9                      // another instruction: its size again
+        LDA #0
+        STA [scan], Y
+        SEC
     }
 
     // When the function's last item is a PUSHL: it becomes A (PUSHL2, PADDI, ...) with this
@@ -353,6 +402,164 @@ unit Emit
         LDA Value1H
         STA [scan], Y
         SEC
+    }
+
+    // Emitter.FuseLoopStep: a for loop (LabelL/H its test, Value1L/H its end) whose last items are
+    // INCL x, the test's label and JLELI x: the entry's Always jump to the test becomes JGTLI x to
+    // the end, and INCL, the label and JLELI one INCJLELI (a JCompareLocal with that compare). The
+    // place items between them go; the next instruction marks its place again.
+    FuseLoopStep()
+    {
+        lastItem();
+        if (NC) { return; }
+        LDA [scan]
+        CMP #IJump
+        if (NZ) { return; }
+        LDY #1
+        LDA [scan], Y
+        CMP #JCompareLocal
+        if (NZ) { return; }
+        INY
+        LDA [scan], Y
+        CMP #OpCodes.OpCode.JLELI
+        if (NZ) { return; }
+        LDA scanL
+        STA ZP.TOP0                 // the test
+        LDA scanH
+        STA ZP.TOP1
+        priorItem();
+        if (NC) { return; }
+        CMP #ILabel
+        if (NZ) { return; }
+        LDY #1
+        LDA [scan], Y
+        CMP LabelL
+        if (NZ) { return; }
+        INY
+        LDA [scan], Y
+        CMP LabelH
+        if (NZ) { return; }
+        priorItem();
+        if (NC) { return; }
+        CMP #IOp
+        if (NZ) { return; }
+        LDY #1
+        LDA [scan], Y
+        CMP #OpCodes.OpCode.INCL
+        if (NZ) { return; }
+        INY
+        LDA [scan], Y
+        if (NZ) { return; }         // (an EXT opcode with the same byte)
+        LDY #3                      // the same local: the op's part 1 is the jump's local
+        LDA [scan], Y
+        LDY #7
+        CMP [ZP.TOP0], Y
+        if (NZ) { return; }
+        LDY #4
+        LDA [scan], Y
+        LDY #8
+        CMP [ZP.TOP0], Y
+        if (NZ) { return; }
+        LDY #5
+        LDA [scan], Y
+        LDY #9
+        CMP [ZP.TOP0], Y
+        if (NZ) { return; }
+        LDA scanL
+        STA ZP.TOP2                 // the step
+        LDA scanH
+        STA ZP.TOP3
+        LDA firstL                  // the entry: the Always jump to the test
+        STA scanL
+        LDA firstH
+        STA scanH
+        loop
+        {
+            atEnd();
+            if (C) { return; }
+            LDA [scan]
+            CMP #IJump
+            if (Z)
+            {
+                LDY #1
+                LDA [scan], Y
+                if (Z)
+                {
+                    LDY #4
+                    LDA [scan], Y
+                    CMP LabelL
+                    if (Z)
+                    {
+                        INY
+                        LDA [scan], Y
+                        CMP LabelH
+                        if (Z) { break; }
+                    }
+                }
+            }
+            nextItem();
+        }
+        LDY #11                     // the entry: the test's local and constant, JGTLI to the end
+        loop
+        {
+            LDA [ZP.TOP0], Y
+            STA [scan], Y
+            DEY
+            if (Z) { break; }
+        }
+        LDY #2
+        LDA #OpCodes.OpCode.JGTLI
+        STA [scan], Y
+        LDY #4
+        LDA Value1L
+        STA [scan], Y
+        INY
+        LDA Value1H
+        STA [scan], Y
+        LDY #11                     // the step: the test, as INCJLELI
+        loop
+        {
+            LDA [ZP.TOP0], Y
+            STA [ZP.TOP2], Y
+            DEY
+            if (MI) { break; }
+        }
+        LDY #2
+        LDA #OpCodes.OpCode.INCJLELI
+        STA [ZP.TOP2], Y
+        CLC                         // the label and the test go
+        LDA ZP.TOP2
+        ADC #ItemSize
+        STA freeL
+        LDA ZP.TOP3
+        ADC #0
+        STA freeH
+        LDA #0xFE
+        STA marked
+    }
+
+    // scan one item back, past place items; A = its kind, C clear if before the function's first
+    priorItem()
+    {
+        loop
+        {
+            SEC
+            LDA scanL
+            SBC #ItemSize
+            STA scanL
+            if (NC) { DEC scanH }
+            LDA scanH
+            CMP firstH
+            if (Z)
+            {
+                LDA scanL
+                CMP firstL
+            }
+            if (NC) { return; }
+            LDA [scan]
+            CMP #IPlace
+            if (NZ) { SEC return; }
+        }
     }
 
     // A jump: JumpKind, Compare (for JCompare), LabelL/H.
@@ -468,6 +675,10 @@ unit Emit
             {
                 TXA
                 if (Z) { LDA #5 return; }
+                LDY #2
+                LDA [scan], Y
+                CMP #OpCodes.OpCode.INCJLELI
+                if (Z) { LDA #11 return; }  // INCL first
                 LDA #9              // PUSHL, PUSHI, the compare, JNZ
                 return;
             }

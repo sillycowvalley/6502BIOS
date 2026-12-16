@@ -367,6 +367,7 @@ public sealed partial class HopperCompiler
                 scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
                 if (f.Init != null) Statement(f.Init);
                 string body = e.NewLabel(), step = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
+                int entry = e.Count;
                 e.Jump(JumpKind.Always, test);
                 e.Label(body);
                 Loop(f.Body, end, step);
@@ -375,6 +376,7 @@ public sealed partial class HopperCompiler
                 e.Label(test);
                 e.Place = f.Place;
                 JumpIf(f.Condition, true, body);
+                e.FuseLoopStep(entry, test, end);
                 e.Label(end);
                 scopes.RemoveAt(scopes.Count - 1);
                 break;
