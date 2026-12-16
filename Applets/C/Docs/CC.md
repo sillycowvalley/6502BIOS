@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 9.2 KB (9,405 bytes), `cc2` 19.7 KB (20,200).
+`.asm` it writes can be read and changed. `cc` is 9.2 KB (9,405 bytes), `cc2` 19.7 KB (20,202).
 
 ## Two programs
 
@@ -83,6 +83,39 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | `crunch.c` | | 1.74 s, 648 bytes | 1.90 s, 388 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
+
+### Compile time
+
+`cc NAME`, from the Enter to the prompt after asm, on a card as Install /bin and Install /usr leave
+it (with the pre-built units), at 14.7456 MHz (`BenchmarkTests.Cc`; it fails if a figure grows by
+more than 10%). The shares are from `CompileProfileTests`, which steps the board and counts each
+instruction's cycles against the program in memory and its method (or the BIOS routine it is
+in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
+
+| Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `hello.c` | 3,104,856 | 0.21 s | 7% | 11% | 52% | 29% | 65% |
+| `sieve.c` | 8,878,938 | 0.60 s | 12% | 22% | 56% | 10% | 36% |
+| `mandel.c` | 13,115,618 | 0.89 s | 10% | 24% | 59% | 7% | 32% |
+| `fmandel.c` | 34,277,672 | 2.32 s | 4% | 10% | 84% | 3% | 27% |
+| `snake.c` | 40,958,091 | 2.78 s | 12% | 28% | 57% | 2% | 27% |
+
+Where it goes, for `snake.c`:
+
+- Loading `cc`, `cc2` and `asm` (44 KB) is 0.91 M cycles for any program: the BIOS reads the
+  card at about 17 cycles a byte (wait states on its data port).
+- cc (4.9 M): parsing is 2.7 M, spread over the lexer, parser and tree (no method over 0.6 M);
+  the BIOS 2.2 M, of which saving `snake.ast` is 1.3 M and the tree's nodes from the heap 0.6 M.
+- cc2 (11.7 M): AsmOut, the peephole window and the output, 3.8 M; looking names up in the
+  tree (`AST.FindVariable`, `FindFunction`, `FindConstant`: lists walked from the start) 1.6 M;
+  the BIOS 3.4 M, of which writing `snake.asm` (31.5 KB) is 2.8 M. AsmOut keeps the place of a
+  line's next character in the window and stores the line's length once, when it ends, and
+  writes a line's indent and text straight into its 256-byte buffer.
+- asm (23.4 M): [Asm.md](../../../Docs/Asm.md#speed).
+
+The BIOS saves a 512-byte sector of a file in about 45,000 cycles (the allocation table's sector
+is read and written again for each one, as both share the one sector buffer) and reads 256 bytes
+as a whole sector, dropping the other half.
 
 **Tail calls.** A call that is a function's last action (`return f(...)`, a call a `return;`
 follows, or the function's last statement) in a function that keeps a frame (not `main`), or in a
@@ -564,19 +597,21 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Saving around calls, working one argument out in place and the stack check take about 750 bytes
   of cc2, which sets `treePage` (0x5A) and so the largest program.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
-  ...), and `main` by its letters: they are not in the name table.
+  ..., a list of lengths and letters, so a name that differs is passed in one step), and `main`
+  by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
 - Labels (`Lnn`, for conditions and loops) are numbered across the program in one byte, so a
   function with more than about 128 conditions and loops would use a number twice.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
-- Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
+- Compiling: asm is more than half of it (snake.c: cc 0.33 s, cc2 0.79 s, asm 1.59 s;
+  [Compile time](#compile-time)); a name in cc2 is found by walking the tree's lists.
 - A variable is known not negative only from its stores in its own function: a parameter, a
   global, a `while` loop's counter and `v += 1` stay signed.
 - `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,195 bytes, of which
   `cmain` is 635). asm reads all of `CMath`'s source, so `Div16T` and `Mod16T` take about 200
-  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 1,915 bytes left,
+  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 1,660 bytes left,
   [Asm.md](../../../Docs/Asm.md#memory)). The `long` routines are a unit of their own (`CMath32`), so a program without
   a `long` `*`, `/` or `%` does not have asm read them, and Install /usr gives both units pre-built
   images ([AsmUnits.md](../../../Docs/AsmUnits.md)).
