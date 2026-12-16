@@ -1669,18 +1669,20 @@ unit Gen
     // An instruction: AZ.name = its mnemonic's entry, AZ.opRec = its record (Names.Mnemonic).
     instruction()
     {
-        LDA # Names.Kw.Jmp
-        isKw();
-        STA AZ.isJmp
-        LDA # Names.Kw.Bit
-        isKw();
-        PHA
-        LDA # Names.Kw.Bra
-        isKw();
-        STA AZ.isBra
+        // JMP, BIT and BRA by their record's first opcode (no other record starts with it)
+        STZ AZ.isJmp
+        STZ AZ.isBra
+        LDY #3
+        LDA [AZ.opRec], Y
+        CMP #0x4C                             // JMP
+        if (Z) { INC AZ.isJmp }
+        CMP #0x80                             // BRA
+        if (Z) { INC AZ.isBra }
+        CMP #0x89                             // BIT
+        PHP
         Store.Advance();
-        PLA
-        if (NZ)
+        PLP
+        if (Z)
         {
             // BIT ZP.EmulatorPCL is dropped in a RELEASE build
             releaseTrace();
@@ -1866,15 +1868,6 @@ unit Gen
         }
         LDA # OpTable.Mode.Accumulator
         emit();
-    }
-
-    // A = keyword (Names.Kw). Out: A = 2 if AZ.name is it, else 0 (Z set).
-    isKw()
-    {
-        Names.Is();
-        PHP
-        PLA
-        AND #2                                // the Z flag
     }
 
     const byte[] zpModes = { OpTable.Mode.ZeroPage, OpTable.Mode.ZeroPageX, OpTable.Mode.ZeroPageY };

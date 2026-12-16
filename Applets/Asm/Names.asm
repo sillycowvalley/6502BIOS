@@ -91,7 +91,6 @@ unit Names
         A, X, Y, Z, NZ, C, NC, MI, PL, V, NV,
         String, Uint, Int, Word, Hopper, Defined, True, False,
         Define, Undef, Ifdef, Ifndef, Endif, Error, Applet, Release, EmulatorPCL, ZP,
-        Jmp, Bit, Bra,
     }
 
     // the keywords, in Kw order: length, characters
@@ -104,7 +103,6 @@ unit Names
         6, "string", 4, "uint", 3, "int", 4, "word", 6, "Hopper", 7, "defined", 4, "true", 5, "false",
         6, "define", 5, "undef", 5, "ifdef", 6, "ifndef", 5, "endif", 5, "error",
         18, "HOPPER_BIOS_APPLET", 7, "RELEASE", 11, "EmulatorPCL", 2, "ZP",
-        3, "JMP", 3, "BIT", 3, "BRA",
         0
     };
 
