@@ -55,17 +55,49 @@ on this one (as many as the console has rows, less four)
 where: this line, then each caller's
 .TP
 .B g
-the globals, each word as
-.BI G n =0x hhhh
-(a long or a float takes two)
+the globals, a line each:
+.IB Unit . name = value
 .TP
 .B f
-the frame's first 8 slots,
-.BI L n =0x hhhh :
-its locals, then its arguments
+the parameters and locals of the method it stopped in, a line each:
+.IB name = value
 .TP
 .B q
 quit: the program ends here
+.PP
+A value shows as its type has it: an
+.B int
+or
+.B long
+with its sign, a
+.BR byte ,
+.BR uint ,
+enum or flags without one, a
+.B bool
+as
+.B true
+or
+.BR false ,
+a
+.B char
+in quotes, a
+.B float
+with 6 decimals, a
+.B string
+as its first 20 characters in double quotes; any other object, and a
+.B ref
+parameter, as its word
+.BI 0x hhhh .
+With a map an older
+.B hc \-g
+wrote (no names),
+.B g
+shows each global's word as
+.BI G n =0x hhhh
+and
+.B f
+the frame's first 8 slots as
+.BI L n =0x hhhh .
 .PP
 Anything else shows the commands.
 A method's own line (its name) is not stopped at: a step into stops at its first statement.

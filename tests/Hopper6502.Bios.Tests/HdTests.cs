@@ -58,8 +58,8 @@ public class HdTests
         string where = Say(m, "w");
         Assert.Contains("steps.hs(8)\n/usr/src/hopper/steps.hs(13)\n", where);
         Assert.Contains("steps.hs(14):         count = count + a;", Say(m, "o"));
-        Assert.Contains("G0=0x0001", Say(m, "g"));
-        Assert.Contains("L0=0x0006", Say(m, "f"));          // a = 6
+        Assert.Contains("Steps.count=1\n", Say(m, "g"));
+        Assert.StartsWith("a=6\nhd> ", Say(m, "f"));
         string listing = Say(m, "l");
         Assert.Contains(">14         count = count + a;", listing);
         Assert.Contains(" 13         int a = Twice(3);", listing);
@@ -68,5 +68,64 @@ public class HdTests
         Assert.Contains("steps.hs(15):         IO.WriteLn(count.ToString());", Say(m, "c"));
         string end = Say(m, "c", "$ ");
         Assert.Contains("7\n", end);
+    }
+
+    private const string Kinds = """
+        program Kinds
+        {
+            uses "/Source/System/System"
+            uses "/Source/System/IO"
+            bool flag;
+            long big;
+            string text;
+            float ratio;
+            int[3] slots;
+            Show(int n, ref uint u)
+            {
+                char c = 'x';
+                byte b = 200;
+                u = u + 1;
+            }
+            Hopper()
+            {
+                flag = true;
+                big = -70000;
+                text = "hello";
+                ratio = 1.5;
+                uint u = 40000;
+                Show(-5, ref u);
+                IO.WriteLn(u.ToString());
+            }
+        }
+        """;
+
+    /// <summary>g and f by name: each kind as its value (an object or a ref as its word).</summary>
+    [Fact]
+    public void ShowsVariablesByName()
+    {
+        var m = Hc2Tests.Card(disk => disk.Write("bin/hd", Builds.Applet("Hopper/VM/hd.asm").Image, true),
+            ("usr/src/hopper/kinds.hs", Kinds.Replace("\r", "") + "\n"));
+        m.Command("cd /usr/src/hopper");
+        string built = m.Command("hc -g kinds", 4_000_000_000) + m.FollowChain(4_000_000_000);
+        Assert.Contains("kinds Created", built);
+        Say(m, "hd kinds");
+        Say(m, "b 23");                                      // Show(-5, ref u);
+        Say(m, "c");
+        Assert.Contains("u=40000\n", Say(m, "f"));
+        string globals = Say(m, "g");
+        Assert.Contains("Kinds.flag=true\n", globals);
+        Assert.Contains("Kinds.big=-70000\n", globals);
+        Assert.Contains("Kinds.text=\"hello\"\n", globals);
+        Assert.Contains("Kinds.ratio=1.500000\n", globals);
+        Assert.Matches(@"Kinds\.slots=0x[0-9A-F]{4} \n", globals);
+        Say(m, "s");                                         // into Show: char c = 'x';
+        Say(m, "n");
+        Say(m, "n");                                         // u = u + 1;
+        string frame = Say(m, "f");
+        Assert.Contains("c='x'\n", frame);
+        Assert.Contains("b=200\n", frame);
+        Assert.Contains("n=-5\n", frame);
+        Assert.Matches(@"u=0x[0-9A-F]{4} \n", frame);        // a ref: the address
+        Assert.Contains("40001\n", Say(m, "c", "$ "));
     }
 }

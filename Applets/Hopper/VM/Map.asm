@@ -4,9 +4,13 @@ unit Map
     // in the .hsa (the IDE's Hasm skips them, as hasm does without -g):
     //   ";@f path"   a file, numbered from 0 in the order they come (they come first)
     //   ";@F L"      the instructions from here come from line L of file F (255: from no line)
-    // name.hsm: 'H' 'M' 1, the files' count, each file (its length, its characters), the entries'
+    //   ";@g K name" a global (the next in .GLOBALS): its kind K (hc's TypeKind number)
+    //   ";@v S K name" a variable of the function it is in: its slot S, its kind K (128 more: ref)
+    // name.hsm: 'H' 'M' 2, the files' count, each file (its length, its characters), the entries'
     // count (2), then each entry: its image offset (2), its file, its line (2), in offset order. An
-    // entry holds until the next one's offset.
+    // entry holds until the next one's offset. Then the names' bytes (2) and the names: 'G' K name
+    // for each global in order; 'F' and its offset (2) at each function's start, 'V' S K name for
+    // each of its variables (a name: its length, its characters).
 
     const byte mapSlots = 0x95;             // 0x95..0x9E (hasm's)
     const uint ptr      = mapSlots+0;       // the next free byte
@@ -22,9 +26,13 @@ unit Map
     const byte countH   = mapSlots+9;
 
     const uint areaSize = 6144;             // the files and about 1,100 entries
+    const uint namesSize = 2048;            // the globals' and variables' names
 
     const byte[] On      = { 0 };           // 1: -g
-    const byte[] header  = { 'H', 'M', 1, 0 };   // its last: the files' count
+    const byte[] header  = { 'H', 'M', 2, 0 };   // its last: the files' count
+    const byte[] names   = { 0, 0 };        // the names' area: where it starts
+    const byte[] namesP  = { 0, 0 };        // its next free byte
+    const byte[] nameLen = { 0, 0 };        // where the name being read has its length
     const byte[] lengthL = { 0 };           // where the file being read has its length
     const byte[] lengthH = { 0 };
     const byte[] entry   = { 0, 0, 0 };     // Entry's file and line
@@ -52,9 +60,104 @@ unit Map
         STZ firstH
         STZ countL
         STZ countH
+        LDA #(namesSize % 256)
+        STA ZP.ACCL
+        LDA #(namesSize / 256)
+        STA ZP.ACCH
+        Memory.AllocateRaw();
+        if (NC) { return; }
+        LDA ZP.IDXL
+        STA names
+        STA namesP
+        LDA ZP.IDXH
+        STA names+1
+        STA namesP+1
         LDA #1
         STA On
         SEC
+    }
+
+    // A onto the names' area (past its end: no map)
+    putName()
+    {
+        PHA
+        SEC
+        LDA namesP
+        SBC names
+        LDA namesP+1
+        SBC names+1
+        CMP #(namesSize / 256)
+        if (C)
+        {
+            PLA
+            STZ On
+            return;
+        }
+        LDA namesP
+        STA ZP.IDXL
+        LDA namesP+1
+        STA ZP.IDXH
+        PLA
+        STA [ZP.IDX]
+        INC namesP
+        if (Z) { INC namesP+1 }
+    }
+
+    // a function starts at offset TOP ('F'); TOP kept
+    Function()
+    {
+        LDA On
+        if (Z) { return; }
+        LDA #'F'
+        putName();
+        LDA ZP.TOP0
+        putName();
+        LDA ZP.TOP1
+        putName();
+    }
+
+    // ";@g K" ('G', A the kind) or ";@v S K" ('V', X the slot, A the kind): its name comes next
+    Global()
+    {
+        PHA
+        LDA #'G'
+        putName();
+        PLA
+        putName();
+        nameStart();
+    }
+    Variable()
+    {
+        PHA
+        LDA #'V'
+        putName();
+        TXA
+        putName();
+        PLA
+        putName();
+        nameStart();
+    }
+    nameStart()
+    {
+        LDA namesP
+        STA nameLen
+        LDA namesP+1
+        STA nameLen+1
+        LDA #0
+        putName();
+    }
+
+    // a character of the name
+    NameChar()
+    {
+        putName();
+        LDA nameLen
+        STA ZP.IDXL
+        LDA nameLen+1
+        STA ZP.IDXH
+        LDA [ZP.IDX]
+        INC A
+        STA [ZP.IDX]
     }
 
     // A onto the area (dropped when it is full; Save then writes no map)
@@ -247,6 +350,26 @@ unit Map
         LDA firstL
         STA File.SectorSourceL
         LDA firstH
+        STA File.SectorSourceH
+        appendXY();
+        if (NC) { return; }
+        SEC                         // the names' bytes, then the names
+        LDA namesP
+        SBC names
+        STA entry
+        LDA namesP+1
+        SBC names+1
+        STA entry+1
+        LDA #(entry % 256)
+        LDY #(entry / 256)
+        LDX #2
+        append();
+        if (NC) { return; }
+        LDX entry
+        LDY entry+1
+        LDA names
+        STA File.SectorSourceL
+        LDA names+1
         STA File.SectorSourceH
         appendXY();
         if (NC) { return; }

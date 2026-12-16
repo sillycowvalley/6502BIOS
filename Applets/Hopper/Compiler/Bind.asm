@@ -449,11 +449,87 @@ unit Bind
         STA ZP.TOP1
         PLA
         STA ZP.TOP0
+        LDA Pass.debugIt
+        if (NZ) { names(); }
         LDA Expr.MethodL
         STA ZP.ACCL
         LDA Expr.MethodH
         STA ZP.ACCH
         HstOut.Method();            // the tree into name.hst
+    }
+
+    // -g: the variables' names after the trees, the body (TOP0/1) pointing at them (its D): their
+    // count, then each by its number: its length (0: hidden) and its letters. None without a page
+    // of room, or past 200 bytes.
+    names()
+    {
+        SEC                         // a page's room at least (at most 200 bytes and a name)
+        LDA Ast.limitH
+        SBC Ast.freeH
+        CMP #2
+        if (NC) { return; }
+        LDA Ast.freeL
+        STA ZP.IDYL
+        LDA Ast.freeH
+        STA ZP.IDYH
+        LDY #0
+        LDA NextVar
+        STA [ZP.IDY], Y
+        INY
+        STY n                       // the bytes so far
+        LDX #0
+        loop
+        {
+            CPX NextVar
+            if (Z) { break; }
+            CPX #64
+            if (Z) { break; }
+            PHX
+            LDA Expr.NamesH, X
+            CMP #0xFF
+            if (Z) { LDA #0 LDY n STA [ZP.IDY], Y INC n }
+            else
+            {
+                STA ZP.ACCH
+                LDA Expr.NamesL, X
+                STA ZP.ACCL
+                Decls2.NameAt();    // IDX its length, then its letters
+                LDA [ZP.IDX]
+                TAX
+                INX                 // with the length
+                LDY #0
+                loop
+                {
+                    LDA [ZP.IDX], Y
+                    PHY
+                    LDY n
+                    STA [ZP.IDY], Y
+                    INC n
+                    PLY
+                    INY
+                    DEX
+                    if (Z) { break; }
+                }
+            }
+            PLX
+            INX
+            LDA n
+            CMP #200                // (a byte's worth, past the limit check below)
+            if (C) { return; }
+        }
+        CLC
+        LDA ZP.IDYL
+        ADC n
+        STA Ast.freeL
+        LDA ZP.IDYH
+        ADC #0
+        STA Ast.freeH
+        LDY #Ast.D
+        LDA ZP.IDYL
+        STA [ZP.TOP0], Y
+        INY
+        LDA ZP.IDYH
+        STA [ZP.TOP0], Y
     }
 
     // ACC = the method's body read into trees (the trees' area emptied first)

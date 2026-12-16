@@ -215,8 +215,8 @@ unit Parser
         }
     }
     
-    // hasm -g, at a comment's ';': ";@f path" (a file of the line map) or ";@F L" (a place); any
-    // other comment is skipped as usual
+    // hasm -g, at a comment's ';': ";@f path" (a file of the line map), ";@F L" (a place), ";@g K
+    // name" (a global) or ";@v S K name" (a variable); any other comment is skipped as usual
     marker()
     {
         next();
@@ -244,6 +244,33 @@ unit Parser
             }
             return;
         }
+        CMP #'g'
+        if (Z)
+        {
+            next();
+            next();                 // past "g "
+            decimal();
+            LDA ZP.TOP0
+            Map.Global();
+            markerName();
+            return;
+        }
+        CMP #'v'
+        if (Z)
+        {
+            next();
+            next();                 // past "v "
+            decimal();
+            LDA ZP.TOP0
+            PHA
+            next();
+            decimal();
+            PLX
+            LDA ZP.TOP0
+            Map.Variable();
+            markerName();
+            return;
+        }
         decimal();
         LDA ZP.TOP0
         PHA
@@ -253,6 +280,23 @@ unit Parser
         LDX ZP.TOP0
         LDY ZP.TOP1
         Map.Entry();
+    }
+
+    // the name after a marker's numbers, to the line's end
+    markerName()
+    {
+        next();                     // past the space
+        loop
+        {
+            LDA currentChar
+            if (Z) { break; }
+            CMP # Char.EOL
+            if (Z) { break; }
+            CMP # Char.CR
+            if (Z) { break; }
+            Map.NameChar();
+            next();
+        }
     }
 
     // TOP = the decimal number from currentChar on (it stops at the first other character)
@@ -1621,6 +1665,7 @@ unit Parser
     function()
     {
         offset();
+        Map.Function();
         LDA # Symbols.SymbolType.Function
         define();
         if (NC) { return; }

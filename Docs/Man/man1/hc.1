@@ -57,7 +57,9 @@ chains
 also writes the line map
 .IR name .hsm
 beside the program: for each instruction, the file and line it comes from, the lines
-the IDE's compiler gives.
+the IDE's compiler gives; and the names and types of the globals and of each method's
+parameters and locals, for
+.BR hd (1).
 After a fault,
 .B hvm
 then prints the fault's source line (see

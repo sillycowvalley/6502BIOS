@@ -219,6 +219,12 @@ unit Expr
         }
     }
 
+    // each variable's name by its number (0xFF high: hidden), for -g
+    const byte[] NamesL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] NamesH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
     // a variable: name ACC, type A, slot (Emit part kind X, value Y), ref t0, param t1; in the
     // innermost scope. X = its number.
     AddVariable()
@@ -226,6 +232,14 @@ unit Expr
         PHA
         PHX
         PHY
+        CPY #64                     // -g: its name by its number (Bind.names)
+        if (NC)
+        {
+            LDA ZP.ACCL
+            STA NamesL, Y
+            LDA ZP.ACCH
+            STA NamesH, Y
+        }
         LDX VarCount
         CPX #maxVars
         if (C) { LDA #(errVars % 256) LDY #(errVars / 256) fail(); }
