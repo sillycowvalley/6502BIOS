@@ -50,6 +50,8 @@ Quick Reference, Help's Hopper Assembly and BIOS API) is hidden. Each mode build
 programs, and keeps its own list of open files; with none open, Hopper mode opens
 `Applets/Hopper/Samples/Hello.hs`. The choice is kept.
 
+![Hopper mode in the browser, stopped at a breakpoint in a Hopper method](Images/hopper-debug.png)
+
 ## The window
 
 The Console takes the right of the window, its full height. On the left, Source sits over two tabs:
