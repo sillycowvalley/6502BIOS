@@ -53,6 +53,7 @@ public partial class MainView : UserControl
 
         Tabs.SelectionChanged += (_, _) => OnActiveDocumentChanged();
         Terminal.Send += OnTerminalSend;
+        RealBoard.HopperProgress += OnBoardHopperProgress;
         Terminal.BreakRequested += () => session?.SendBreak();
         consoleTools = new ConsoleTools(Terminal, bytes => session?.Send(bytes), () => session?.PendingInput ?? 0, () => session?.ClearInput());
         Terminal.CopyRequested += () => OnConsoleCopy(this, new RoutedEventArgs());
@@ -539,6 +540,9 @@ public partial class MainView : UserControl
     /// <summary>The line marked as where the program stopped, for tests.</summary>
     internal LineKey? CurrentLine => currentLine;
 
+    /// <summary>The Real Board Console, for tests.</summary>
+    internal RealBoardPanel RealBoardForTest => RealBoard;
+
     /// <summary>Starts a step as F10/F11/Shift+F11 do, for tests.</summary>
     internal void StepForTest(StepKind kind) => BeginStep(kind);
 
@@ -558,6 +562,9 @@ public partial class MainView : UserControl
 
     /// <summary>F5 as the debugger takes it, for tests.</summary>
     internal void ContinueForTest() => OnStartDebugging(this, new RoutedEventArgs());
+
+    /// <summary>Debug → Stop Debugging (Shift+F5), for tests.</summary>
+    internal void StopForTest() => OnStop(this, new RoutedEventArgs());
 
     /// <summary>Puts the window's state into its title, menus and status bar.</summary>
     private void UpdateView()

@@ -399,7 +399,9 @@ Hopper is built in the IDE only, best in its Hopper mode (View → Hopper Mode, 
 at the site's `Hopper/`: [IDE.md](IDE.md#hopper-mode)). F7 builds a `.hs` file, Ctrl+F5 runs it on the emulated board,
 and F5, F9, F10 and F11 debug it over its Hopper source ([§3](#3-the-compiler-in-the-ide)). The
 program is a file like any other: Copy File to Board puts it on the board's card, and the board
-runs it there through `hvm` (or `hvmf`), by its name alone ([§2.9](#29-the-program-file)).
+runs it there through `hvm` (or `hvmf`), by its name alone ([§2.9](#29-the-program-file)). With a
+real board under Tools → Real Board Console (Web Serial in the browser), F5 and Ctrl+F5 send the
+program and its VM there and run or debug it on the board ([IDE.md](IDE.md#the-real-board-com-port)).
 
 ## 5. Editor, environment and debugger
 

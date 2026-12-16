@@ -78,7 +78,9 @@ public sealed class TerminalModel
     /// <summary>The colour index of default text (light grey) and of the background (black).</summary>
     public const byte DefaultForeground = 7, DefaultBackground = 0;
 
-    private enum State { Normal, Escape, Csi }
+    private enum State { Normal, Escape, Csi, Apc }
+
+    private bool apcEscape;    // in an APC string: ESC seen, \ ends it
 
     /// <summary>Which pointer events the program asked to be told about (xterm's DECSET 1000 and 1002).</summary>
     public enum MouseMode { Off, Clicks, Drags }
@@ -270,6 +272,11 @@ public sealed class TerminalModel
             case State.Csi:
                 Csi(b);
                 return;
+            case State.Apc:
+                // an APC string (ESC _ ... ESC \) shows nothing, as on a VT100: hvmd's frames for the debugger
+                if (apcEscape && b == (byte)'\\') state = State.Normal;
+                apcEscape = b == 0x1B;
+                return;
         }
         switch (b)
         {
@@ -363,6 +370,10 @@ public sealed class TerminalModel
                 state = State.Csi;
                 parameters.Clear();
                 privateMode = equalsMode = false;
+                break;
+            case '_':
+                state = State.Apc;
+                apcEscape = false;
                 break;
             case '7':
                 savedRow = CursorRow;

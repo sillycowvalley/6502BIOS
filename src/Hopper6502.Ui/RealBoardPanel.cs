@@ -40,6 +40,8 @@ public sealed class RealBoardPanel : UserControl
     private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
     private string? repositoryBios;         // the repository's v2 BIOS version ("" when not found)
+    private ReceiveInstall? hopperInstall;  // a Hopper program from the IDE (F5, Ctrl+F5): its VM and itself
+    private string? hopperCommand;          // then typed: hvm name, hvmd name
 
     public RealBoardPanel()
     {
@@ -95,7 +97,7 @@ public sealed class RealBoardPanel : UserControl
         terminal.Send += bytes =>
         {
             if (transfer != null && transfer.Running || tools.Busy) return;      // keys would break the transfer
-            Write(bytes);
+            WriteKeys(bytes);
         };
         tools = new ConsoleTools(terminal, Write, () => 0, () => { });
         terminal.BreakRequested += () =>
@@ -116,7 +118,7 @@ public sealed class RealBoardPanel : UserControl
             if (string.IsNullOrEmpty(text) || link == null) return;
             if (transfer != null && transfer.Running) return;      // keys would break the transfer
             var bytes = TerminalModel.PasteBytes(text, terminal.Model.Extended);
-            Write(bytes);                                           // RTS/CTS holds the PC when the board falls behind
+            WriteKeys(bytes);                                       // RTS/CTS holds the PC when the board falls behind
             status.Text = $"Pasted {bytes.Length} characters.";
         };
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick());
@@ -139,6 +141,63 @@ public sealed class RealBoardPanel : UserControl
 
     /// <summary>True while a COM port is open.</summary>
     public bool Connected => link != null;
+
+    /// <summary>The debugger of the Hopper program the IDE runs on the board under hvmd (F5), or null.</summary>
+    public HopperRemote? Remote { get; private set; }
+
+    /// <summary>After bytes from the board while the IDE runs a Hopper program on it (on the UI thread).</summary>
+    public event Action? HopperProgress;
+
+    /// <summary>
+    /// Runs a Hopper program from the IDE (F5, Ctrl+F5): sends <paramref name="files"/> (its VM in /bin
+    /// and the program) through receive, installed first with hex from <paramref name="receiverHex"/>,
+    /// then types <paramref name="command"/>. With <paramref name="makeRemote"/>, the program runs under
+    /// the debugger: its frames go to it, and the keys typed reach the program through it. Null when
+    /// started, else why not.
+    /// </summary>
+    public string? RunHopper(IReadOnlyList<PackedFile> files, string receiverHex, string command, Func<Action<string>, HopperRemote>? makeRemote)
+    {
+        if (link == null) return "Connect to the board first (Port, Connect).";
+        if (!terminal.Model.AtPrompt()) return "The board is not at its prompt: press Enter in the console (or end the program running), then try again.";
+        if (transfer != null || hopperInstall != null || usrInstall is { Running: true } || install is { Running: true } || building)
+            return "The board is busy with a transfer.";
+        hopperInstall = new ReceiveInstall(files, receiverHex: receiverHex);
+        hopperCommand = command;
+        Remote = makeRemote?.Invoke(line => Write(Encoding.ASCII.GetBytes(line + "\r")));
+        Write(hopperInstall.Start());
+        status.Text = hopperInstall.Progress + "…";
+        UpdateButtons();
+        terminal.Focus();
+        return null;
+    }
+
+    /// <summary>Shift+F5: a program under the debugger is ended (q); the IDE lets go of it.</summary>
+    public void EndHopper()
+    {
+        if (Remote is { Active: true }) Write(Encoding.ASCII.GetBytes("q\r"));
+        Remote = null;
+        hopperInstall = null;
+        hopperCommand = null;
+        UpdateButtons();
+    }
+
+    // keys from the console: to the program through the debugger while one runs under hvmd
+    private void WriteKeys(byte[] bytes)
+    {
+        if (Remote?.KeysLines(bytes) is { } lines)
+            foreach (string line in lines) Write(Encoding.ASCII.GetBytes(line + "\r"));
+        else Write(bytes);
+    }
+
+    /// <summary>Connects to a link already open (tests: an emulated board behind it).</summary>
+    internal void ConnectForTest(ISerialLink opened)
+    {
+        link = opened;
+        link.Received += bytes => Dispatcher.UIThread.Post(() => OnReceived(bytes));
+        connect.Content = "Disconnect";
+        ports.IsEnabled = false;
+        UpdateButtons();
+    }
 
     private TopLevel Top => TopLevel.GetTopLevel(this)!;
 
@@ -197,6 +256,9 @@ public sealed class RealBoardPanel : UserControl
         upload = null;
         install = null;
         usrInstall = null;
+        hopperInstall = null;
+        hopperCommand = null;
+        Remote = null;
         link?.Dispose();
         link = null;
         connect.Content = "Connect";
@@ -208,7 +270,7 @@ public sealed class RealBoardPanel : UserControl
     private void UpdateButtons()
     {
         bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running)
-            && (usrInstall == null || !usrInstall.Running) && upload == null;
+            && (usrInstall == null || !usrInstall.Running) && upload == null && hopperInstall == null;
         foreach (var b in transferButtons) b.IsEnabled = idle;
         // the v2 board's BIOS is in an EEPROM (burnt off the board): it gets /usr instead
         if (installUsr != null) installUsr.IsVisible = !V3;
@@ -237,6 +299,33 @@ public sealed class RealBoardPanel : UserControl
         if (link == null) return;
         foreach (byte b in bytes)
         {
+            if (hopperInstall != null)
+            {
+                Write(hopperInstall.OnReceived(b));
+                if (hopperInstall.Running) status.Text = hopperInstall.Progress + "…";
+                else
+                {
+                    if (hopperInstall.Error == null)
+                    {
+                        status.Text = $"Sent {string.Join(", ", hopperInstall.Files.Select(f => f.Path))}; typed {hopperCommand}.";
+                        Write(Encoding.ASCII.GetBytes(hopperCommand + "\r"));
+                    }
+                    else
+                    {
+                        status.Text = $"The Hopper program was not sent: {hopperInstall.Error}";
+                        Remote = null;
+                    }
+                    hopperInstall = null;
+                    UpdateButtons();
+                }
+                continue;
+            }
+            if (Remote != null)
+            {
+                var plain = Remote.Filter(new[] { b });            // hvmd's frames are the debugger's
+                if (plain.Count > 0) tools.Received(plain.ToArray());
+                continue;
+            }
             if (transfer != null && transfer.Running)
             {
                 Write(transfer.OnReceived(b));                      // board text comes back through transfer.Text
@@ -294,6 +383,7 @@ public sealed class RealBoardPanel : UserControl
             }
         }
         terminal.Refresh();
+        if (Remote != null || hopperCommand != null) HopperProgress?.Invoke();
     }
 
     private void Tick()

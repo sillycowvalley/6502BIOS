@@ -326,11 +326,89 @@ public partial class MainView
         return true;
     }
 
+    /// <summary>
+    /// A Hopper program on the real board (the Real Board Console, v2): its VM (hvmd to debug it, else
+    /// hvm, and hvmf for a float program) to /bin and the program to the card's root, through receive
+    /// (sent first with hex), then hvm or hvmd typed. Under the debugger (F5, F10, F11) the board's
+    /// hvmd answers the same <see cref="HopperRemote"/> as the emulator's.
+    /// </summary>
+    private bool StartHopperOnBoard(string program, bool debugging, bool stopAtEntry)
+    {
+        Build();
+        var result = lastHopper;
+        if (result == null || !SamePath(lastProgram ?? "", program)) return false;
+        bool debug = debugging || stopAtEntry;
+        if (debug)
+        {
+            result = HopperBuild.Build(program, TextOf, debug: true);
+            if (!result.Success)
+            {
+                foreach (var m in result.Messages) Report(m.ToString(), MessageLevel.Error);
+                return false;
+            }
+        }
+        var vms = HopperBuild.VirtualMachines(TextOf);
+        string? receiverSource = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
+        var receiver = receiverSource == null ? null : BuildService.Build(receiverSource, TextOf);
+        if (vms.Count < 3 || receiver is not { Success: true })
+        {
+            Report("hvm, hvmf, hvmd (Applets/Hopper/VM) and receive (Applets/Tools) must build to send a Hopper program to the board.", MessageLevel.Error);
+            return false;
+        }
+        string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
+        string name = BiosShell.Unix.ProgramName(declared);
+        bool usesFloat = (result.Program!.Flags & 1) != 0;
+        var files = vms.Where(v => debug ? v.Name == "hvmd" : v.Name == "hvm" || (usesFloat && v.Name == "hvmf"))
+            .Select(v => new PackedFile("/bin/" + v.Name, CardWriter.Executable, v.Result.Image)).ToList();
+        files.Add(new PackedFile("/" + name, CardWriter.VMProgram, result.Program.ToBytes()));
+        Settings.AppletArguments.TryGetValue(program, out string? arguments);
+        string command = (debug ? "hvmd /" : "hvm /") + name + (string.IsNullOrWhiteSpace(arguments) ? "" : " " + arguments.Trim());
+        var symbols = debug ? Hopper6502.Hopper.Compiler.HopperSymbols.Parse(result.Symbols) : null;
+        HopperRemote? made = null;
+        string? why = RealBoard.RunHopper(files, receiver.ToIntelHex(), command,
+            symbols == null ? null : send => made = new HopperRemote(symbols, send) { StopAtEntry = stopAtEntry });
+        if (why != null)
+        {
+            Report(why, MessageLevel.Error);
+            return false;
+        }
+        hopperRemote = made;
+        seenHopperStops = 0;
+        if (hopperRemote != null && pendingHopperRunTo is { } runTo) hopperRemote.RunTo(runTo);
+        SyncBreakpoints();
+        Mode = debug ? DebugMode.Debugging : DebugMode.Design;      // run without debugging: the board has it, nothing to follow
+        Report($"Sending {string.Join(", ", files.Select(f => f.Path))} to the board through receive, then {command}" +
+               (debug ? $" ({name} is a debug build)…" : "…"));
+        UpdateView();
+        return true;
+    }
+
+    /// <summary>The real board said something while the IDE runs a Hopper program on it: a stop, or its end.</summary>
+    private void OnBoardHopperProgress()
+    {
+        if (hopperRemote == null || RealBoard.Remote != hopperRemote) return;
+        if (hopperRemote.StopCount != seenHopperStops)
+        {
+            seenHopperStops = hopperRemote.StopCount;
+            if (hopperRemote.Stopped && Mode == DebugMode.Debugging) OnHopperStopped(hopperRemote);
+        }
+        if (hopperRemote.Ended)
+        {
+            Report("The Hopper program has ended on the board.");
+            RealBoard.EndHopper();
+            hopperRemote = null;
+            Mode = DebugMode.Design;
+            SetCurrentLine(null);
+            UpdatePanes();
+            UpdateView();
+        }
+    }
+
     // ---- Starting and stopping ----
 
     private void OnStartDebugging(object? sender, RoutedEventArgs e)
     {
-        if (Mode == DebugMode.Paused && session != null)
+        if (Mode == DebugMode.Paused && (session != null || HopperStopped))
         {
             Continue();
             return;
@@ -346,7 +424,7 @@ public partial class MainView
 
     private void OnStop(object? sender, RoutedEventArgs e)
     {
-        if (session == null) return;
+        if (session == null && hopperRemote == null) return;      // (a Hopper program on the real board: hvmd is told to end it)
         StopSession();
         Report("Stopped.");
     }
@@ -360,12 +438,12 @@ public partial class MainView
 
     private void OnBreakAll(object? sender, RoutedEventArgs e)
     {
-        if (session == null || !session.Running) return;
         if (hopperRemote is { Active: true, Stopped: false })
         {
             hopperRemote.Break();                         // hvmd stops at the program's next line
             return;
         }
+        if (session == null || !session.Running) return;
         session.BreakAll();
     }
 
@@ -378,6 +456,12 @@ public partial class MainView
     {
         if (RealBoard.IsVisible)
         {
+            var current = ActiveDocument;
+            if ((current != null ? ProgramFor(current) : lastProgram) is { } hopperProgram && HopperBuild.IsHopper(hopperProgram))
+            {
+                StopSession();
+                return StartHopperOnBoard(hopperProgram, debugging, stopAtEntry);
+            }
             Report("The console is the real board's: untick Tools → Real Board Console to run the emulator.", MessageLevel.Error);
             return false;
         }
@@ -575,6 +659,7 @@ public partial class MainView
             session.Dispose();
             session = null;
         }
+        if (hopperRemote != null && RealBoard.Remote == hopperRemote) RealBoard.EndHopper();
         hopperRemote = null;
         uploader = null;
         StopInstall();
@@ -588,7 +673,7 @@ public partial class MainView
 
     private void Continue()
     {
-        if (session == null) return;
+        if (session == null && !HopperStopped) return;
         SyncBreakpoints();
         if (HopperStopped)
         {
@@ -617,13 +702,21 @@ public partial class MainView
             if (kind != StepKind.Out) Start(debugging: true, stopAtEntry: true);
             return;
         }
-        if (Mode != DebugMode.Paused || session == null || debugMap == null) return;
-        bool hopper = HopperStopped;
+        if (Mode != DebugMode.Paused) return;
+        if (HopperStopped)
+        {
+            SyncBreakpoints();
+            SetCurrentLine(null);
+            Mode = DebugMode.Debugging;
+            hopperRemote!.Step(kind);
+            UpdateView();
+            return;
+        }
+        if (session == null || debugMap == null) return;
         SyncBreakpoints();
         SetCurrentLine(null);
         Mode = DebugMode.Debugging;
-        if (hopper) hopperRemote!.Step(kind);
-        else session.Step(kind, debugMap);
+        session.Step(kind, debugMap);
         UpdateView();
     }
 
@@ -906,7 +999,7 @@ public partial class MainView
     }
 
     /// <summary>True when a Hopper program is stopped on hvmd (in its own code, at a line's start).</summary>
-    private bool HopperStopped => session != null && hopperRemote is { Stopped: true } && Mode == DebugMode.Paused;
+    private bool HopperStopped => hopperRemote is { Stopped: true } && Mode == DebugMode.Paused;
 
     /// <summary>The breakpoints in Hopper sources (.hs).</summary>
     private List<LineKey> HopperBreakpointLines() =>
@@ -1200,7 +1293,7 @@ public partial class MainView
         if (show == RealBoard.IsVisible) return;
         RealBoard.IsVisible = show;
         EmulatorConsole.IsVisible = !show;
-        foreach (var pane in new Control[] { RegistersGroup, CallStackGroup, MemoryGroup })
+        foreach (var pane in hopperMode ? new Control[] { RegistersGroup, MemoryGroup } : new Control[] { RegistersGroup, CallStackGroup, MemoryGroup })
         {
             pane.IsEnabled = !show;                                   // they show the emulator, not the real board
             pane.Opacity = show ? 0.35 : 1.0;
@@ -1586,7 +1679,7 @@ public partial class MainView
         if (session == null)
         {
             RegistersText.Text = "(not running)";
-            CallStackList.ItemsSource = null;
+            CallStackList.ItemsSource = HopperStopped ? hopperRemote!.CallStack.Select(f => new StackItem(f)).ToList() : null;   // the real board's
             if (lastBuild == null) MemoryText.Text = ZeroPageText.Text = "";
             SpeedText.Text = "";
             return;
@@ -1738,11 +1831,11 @@ public partial class MainView
         bool design = Mode == DebugMode.Design, paused = Mode == DebugMode.Paused;
         bool running = (session?.Running ?? false) && !paused;      // a Hopper program paused on hvmd: the board runs on, waiting
         StartMenu.Header = paused ? "_Continue" : "_Start Debugging";
-        bool real = RealBoard.IsVisible;                                // the console is the real board's: nothing to run
+        bool real = RealBoard.IsVisible && !hopperMode;                 // the console is the real board's: nothing to run but a Hopper program
         StartMenu.IsEnabled = (design || paused) && !real;
         StartFreeMenu.IsEnabled = !real;
         StopMenu.IsEnabled = RestartMenu.IsEnabled = !design;
-        BreakMenu.IsEnabled = running;
+        BreakMenu.IsEnabled = running || hopperRemote is { Active: true, Stopped: false };
         StepIntoMenu.IsEnabled = StepOverMenu.IsEnabled = (design || paused) && !real;
         StepOutMenu.IsEnabled = paused;
         RunToCursorMenu.IsEnabled = (design || paused) && !real;

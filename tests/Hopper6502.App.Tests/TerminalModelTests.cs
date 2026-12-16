@@ -13,6 +13,17 @@ public class TerminalModelTests
         Assert.Equal((2, 2), (t.CursorRow, t.CursorCol));
     }
 
+    /// <summary>An APC string (ESC _ ... ESC \), hvmd's frame for the debugger, shows nothing, as on a VT100.</summary>
+    [Fact]
+    public void AnApcStringShowsNothing()
+    {
+        var t = new TerminalModel();
+        t.Feed("9\n\x1B_stop 000E\x1B\\done\n\x1B_end\x1B\\/ $ ");
+        Assert.Equal("9", t.RowText(0));
+        Assert.Equal("done", t.RowText(1));
+        Assert.Equal("/ $", t.RowText(2));
+    }
+
     [Fact]
     public void KnowsWhenTheBiosWaitsAtItsPrompt()
     {
