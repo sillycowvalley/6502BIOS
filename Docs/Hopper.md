@@ -87,7 +87,8 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Input` (named by the program) | `ReadLn` (a line, echoed; Backspace takes a character back), `TryParseInt`, `TryParseUInt`, `TryParseByte` (decimal; false, and the `ref` as it was, for anything else or out of range) | None: Hopper code over `IO.Read` |
 | `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `Abs`, `Min`, `Max` (`TryParse` is `Input`'s) | `ToString` of `int`, `uint`, `long` |
 | `Float` | `ToString` (6 digits, the final zeros dropped; or with the digits given), `Pi`, `Abs`, `Min`, `Max`, `Sqrt`, `Radians`, `Degrees` | `FloatToString`; the arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
-| `String` | `Length`, indexing, `+`, `Append`, `Substring`, `IndexOf`, `Trim`, `ToUpper` ... | `Length`, append, compare; the rest in Hopper |
+| `String` | `Length`, indexing, `+`, `IsEmpty`, `StartsWith` (a `char`), `Substring` | `Length`, append, compare; the rest in Hopper |
+| `Text` (named by the program) | String's further members, called with the unit's name: `StartsWith` (a string), `EndsWith`, `IndexOf` (a char from a place, a char, a string: `bool` and a `ref uint`), `Contains`, `Trim`, `TrimLeft`, `TrimRight`, `ToUpper`, `ToLower`, `Replace` (chars or strings), `Compare` (ordinal) | None: Hopper code, 14 to 126 bytes each |
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
@@ -105,7 +106,8 @@ Built (stage 1): `System`, `IO`, `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long`, 
 compile, used or not. Members beyond the first set therefore go in units a program names itself,
 called with the unit's name: `Input` has Reggie's `IO.ReadLn` and the value types' `TryParse`
 (as `Input.ReadLn()`, `Input.TryParseInt(text, ref n)`: overloads that differ only in a `ref`'s
-type would be ambiguous). A program that does not name them compiles as before.
+type would be ambiguous), and `Text` has the rest of Reggie's `String` (as `Text.Trim(s)`: a dot
+call on a string looks in `String` only). A program that does not name them compiles as before.
 
 Where the files differ from Reggie's (`Hopper_Library.md` §3.19-3.20): the BIOS has one `FILE*`,
 so **one file is open at a time** and a second `Open` or `Create` faults 0x11. A reader closes at
@@ -512,5 +514,9 @@ estimate here.
 4. **The board compiler's room**: `hc3` writes hasm source rather than bytes, so the layout,
    fixups and constant objects stay in `hasm`; the body compiler is split in two (`hc2` and `hc3`,
    [§4](#4-the-compiler-on-the-board)) because one program would not fit beside the program's tokens.
+   `hc3` reads the whole `NAME.hst` (every compiled method's trees) into memory: a program that
+   calls about forty library methods with long bodies (all of `Text`'s at once, a 23 KB `.hst`) does
+   not fit ("out of memory"); reading each method's trees from the file when it is compiled would
+   lift that.
 5. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
    is not caught.

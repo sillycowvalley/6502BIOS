@@ -39,6 +39,7 @@ public class HopperTests
                 uses "/Source/System/Path"
                 uses "/Source/System/Runtime"
                 uses "/Source/System/Input"
+                uses "/Source/System/Text"
             {{declarations}}
                 Hopper()
                 {
@@ -757,6 +758,52 @@ public class HopperTests
         Assert.Equal(expected.ToString(), Run(body.ToString()));
     }
     private int lastU = 1, lastI = 1, lastB = 1;
+
+    /// <summary>Text's members against .NET's (ordinal), each on texts at the edges.</summary>
+    [Fact]
+    public void StringMembersMatchDotNet()
+    {
+        string[] texts = { "", "a", "  hello World  ", "abcabc", "\tx y\n", "Hopper" };
+        string[] patterns = { "", "a", "bc", "abcabcd", "o", "Hop" };
+        var body = new System.Text.StringBuilder("uint index = 99;\n");
+        var expected = new System.Text.StringBuilder();
+        string B(bool b) => b ? "true" : "false";
+        string Q(string t) => "\"" + t.Replace("\\", "\\\\").Replace("\t", "\\t").Replace("\n", "\\n") + "\"";
+        uint index = 99;
+        foreach (string t in texts)
+        {
+            body.Append($"IO.WriteLn(\"[\" + Text.Trim({Q(t)}) + \"|\" + Text.TrimLeft({Q(t)}) + \"|\" + Text.TrimRight({Q(t)}) + \"|\" + Text.ToUpper({Q(t)}) + \"|\" + Text.ToLower({Q(t)}) + \"|\" + Text.Replace({Q(t)}, 'a', 'z') + \"]\");\n");
+            expected.Append($"[{t.Trim(' ', '\t', '\n', '\r')}|{t.TrimStart(' ', '\t', '\n', '\r')}|{t.TrimEnd(' ', '\t', '\n', '\r')}|{t.ToUpperInvariant()}|{t.ToLowerInvariant()}|{t.Replace('a', 'z')}]\n");
+            foreach (string p in patterns)
+            {
+                body.Append($"IO.Write(B(Text.StartsWith({Q(t)}, {Q(p)})) + B(Text.EndsWith({Q(t)}, {Q(p)})) + B(Text.Contains({Q(t)}, {Q(p)})));\n");
+                body.Append($"IO.Write(B(Text.IndexOf({Q(t)}, {Q(p)}, ref index)) + \" \" + index.ToString() + \" \" + Text.Replace({Q(t)}, {Q(p)}, \"<>\"));\n");
+                body.Append($"IO.WriteLn(\" c=\" + Text.Compare({Q(t)}, {Q(p)}).ToString());\n");
+                int at = p.Length == 0 ? 0 : t.IndexOf(p, StringComparison.Ordinal);
+                if (at >= 0) index = (uint)at;
+                int c = string.CompareOrdinal(t, p);
+                expected.Append($"{B(t.StartsWith(p, StringComparison.Ordinal))}{B(t.EndsWith(p, StringComparison.Ordinal))}{B(t.Contains(p, StringComparison.Ordinal))}");
+                expected.Append($"{B(at >= 0)} {index} {(p.Length == 0 ? t : t.Replace(p, "<>", StringComparison.Ordinal))} c={Math.Sign(c)}\n");
+            }
+            foreach (char p in new[] { 'a', 'o', ' ' })
+            {
+                body.Append($"IO.WriteLn(B(Text.EndsWith({Q(t)}, '{p}')) + B(Text.Contains({Q(t)}, '{p}')) + B(Text.IndexOf({Q(t)}, '{p}', ref index)) + \" \" + index.ToString());\n");
+                int at = t.IndexOf(p);
+                if (at >= 0) index = (uint)at;
+                expected.Append($"{B(t.EndsWith(p))}{B(t.Contains(p))}{B(at >= 0)} {index}\n");
+            }
+        }
+        string output = Run(body.ToString(), """
+                string B(bool b)
+                {
+                    if (b) { return "true"; }
+                    return "false";
+                }
+            """.Replace("\r", ""));
+        // Compare's sign is what matters: the program prints the difference itself
+        string signs = System.Text.RegularExpressions.Regex.Replace(output, @"c=(-?\d+)", m => "c=" + Math.Sign(int.Parse(m.Groups[1].Value)));
+        Assert.Equal(expected.ToString(), signs);
+    }
 
     /// <summary>Input.ReadLn: what is typed, echoed; Backspace takes a character back; Enter ends it.</summary>
     [Fact]
