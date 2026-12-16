@@ -419,6 +419,16 @@ and the port closes and the emulator's console comes back.
      press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
      an EEPROM, burnt off the board.
 
+**A Hopper program on the board** (Hopper mode, v2): with the board at its prompt, F5, Ctrl+F5,
+F10, F11 and Ctrl+F10 work as they do in the emulator, on the real board.
+- **Sending:** the IDE sends `receive` with `hex`, then through it the VM to `/bin` and the program
+  to the card's root (`/name`). The VM is `hvmd` and a debug build for F5; `hvm` (and `hvmf` for a
+  float program) and the plain build for Ctrl+F5. It then types `hvmd /name` or `hvm /name`.
+- **Debugging:** breakpoints, steps, the current line and Call Stack come from `hvmd` over the port,
+  as in the emulator. Registers and Memory stay greyed: they are the emulator's.
+- **Ending:** Shift+F5 ends the program, and so does its own end.
+- **Keys:** what you type in the console reaches the program.
+
 The status line shows progress and how a transfer ended. Only one program can have a COM port
 open: close Tera Term first.
 
@@ -476,7 +486,8 @@ What the board sends is drawn as on a VT100: cursor movement (`ESC[H`, `ESC[row;
 (`ESC[nL`, `ESC[nM`; the whole screen scrolls) and characters (`ESC[n@`, `ESC[nP`), colours,
 bold, underline and inverse (`ESC[...m`; `38;5;n` and `48;5;n` with n of 0 to 15 set the
 foreground and background, other 256-colour and true-colour forms are ignored), save and
-restore cursor, show and hide cursor, and the cursor position report (`ESC[6n`).
+restore cursor, show and hide cursor, and the cursor position report (`ESC[6n`). An APC string
+(`ESC _` text `ESC \`), which `hvmd` sends the debugger, shows nothing.
 
 While the Console has the keyboard and the board is running, the only keys the IDE keeps are
 Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break (Break All).

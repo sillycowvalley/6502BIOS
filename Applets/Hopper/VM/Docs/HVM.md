@@ -449,7 +449,8 @@ service, the faults, Ctrl+C), `tests/Hopper6502.Hopper.Tests` (the tables, the I
 
 ## hvmd, the debugger's VM
 
-The IDE's debugger works the same way with the emulated board and a real one: it talks to `hvmd` over
+The IDE's debugger works the same way with the emulated board and a real one (under the Real Board
+Console it sends `hvmd` and the debug build to the board through `receive`, then types `hvmd /name`): it talks to `hvmd` over
 the serial line, with Reggie-16's machine-mode lines (`Hopper_Debugger.md` §4). Nothing in the IDE
 reads the board's memory behind the program's back.
 
