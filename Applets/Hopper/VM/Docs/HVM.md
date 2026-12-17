@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 16,483 |
-| `hvmf` | 20,496 |
-| `hvmd` | 21,293 (`hvmf` and 797) |
+| `hvm` | 17,098 |
+| `hvmf` | 21,111 |
+| `hvmd` | 21,908 (`hvmf` and 797) |
 
 ## The machine
 
@@ -215,7 +215,12 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x6A` | `CHK15` | | *t* must be 0-32767 (the casts between `int` and `uint`), else 0x08 |
 | `0x6C` | `FSUBL` | l | `hvmf`: *t* - the float local *l* (`PUSHLL` *l* and `FSUB`) |
 | `0x6E` | `FGT` | | `hvmf`: *s* > *t*, floats |
-| `0x70`-`0x7E` | | | Free |
+| `0x70` | `AGETGLB` | g l | `AGETGL` *g l* for a byte array (`bool`, `byte`, `char`): no test of the element's size |
+| `0x72` | `ASETGLB` | g l | `ASETGL` *g l* for a byte array |
+| `0x74` | `ASETGLIB` | b g l | `ASETGLI` *b g l* for a byte array (the sieve's `flag[k] = false`) |
+| `0x76` | `AGETLLB` | a l | `AGETLL` *a l* for a byte array |
+| `0x78` | `ASETLLB` | a l | `ASETLL` *a l* for a byte array |
+| `0x7A`-`0x7E` | | | Free |
 | `0x80` | `JMP` | a | Jumps |
 | `0x82` | `JZ` | a | Pops; jumps if 0 |
 | `0x84` | `JNZ` | a | Pops; jumps if not 0 |
@@ -470,7 +475,7 @@ The samples (`Applets/Hopper/VM/Samples`, built by the IDE), from the Enter to t
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 358,856 | 0.024 |
+| `hello` | 380,107 | 0.026 |
 | `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |

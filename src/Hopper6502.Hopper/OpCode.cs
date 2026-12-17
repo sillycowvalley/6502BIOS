@@ -47,6 +47,8 @@ public enum OpCode : ushort
     AND = 0x56, OR = 0x58, XOR = 0x5A, COM = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
     ADDI = 0x64, ADDUI = 0x66, CHKB = 0x68, CHK15 = 0x6A,
     FSUBL = 0x6C, FGT = 0x6E,
+    // typed: a byte array's (bool, byte, char) element by a local index, no test of the element's size
+    AGETGLB = 0x70, ASETGLB = 0x72, ASETGLIB = 0x74, AGETLLB = 0x76, ASETLLB = 0x78,
     JMP = 0x80, JZ = 0x82, JNZ = 0x84, JMPB = 0x86, JZB = 0x88, JNZB = 0x8A,
     CALL = 0x8C, ENTER = 0x8E, RET = 0x90, RET1 = 0x92, RET2 = 0x94,
     JEQLI = 0x96, JNELI = 0x98, JLTLI = 0x9A, JLELI = 0x9C, JGTLI = 0x9E, JGELI = 0xA0,
@@ -145,10 +147,10 @@ public static class OpCodes
             or OpCode.JGT or OpCode.JGE or OpCode.JLTU or OpCode.JLEU or OpCode.JGTU or OpCode.JGEU => Operand.Relative,
         OpCode.JEQLI or OpCode.JNELI or OpCode.JLTLI or OpCode.JLELI or OpCode.JGTLI or OpCode.JGELI
             or OpCode.JLTULI or OpCode.JLEULI or OpCode.JGTULI or OpCode.JGEULI or OpCode.INCJLELI => Operand.ByteWordRelative,
-        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.PUSHL2 or OpCode.RSETL
+        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.AGETLLB or OpCode.ASETLLB or OpCode.PUSHL2 or OpCode.RSETL
             or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL or OpCode.ADDLW => Operand.ByteByte,
-        OpCode.AGETGL or OpCode.ASETGL or OpCode.RSETG => Operand.AddressByte,
-        OpCode.ASETGLI => Operand.ByteAddressByte,
+        OpCode.AGETGL or OpCode.ASETGL or OpCode.AGETGLB or OpCode.ASETGLB or OpCode.RSETG => Operand.AddressByte,
+        OpCode.ASETGLI or OpCode.ASETGLIB => Operand.ByteAddressByte,
         OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL

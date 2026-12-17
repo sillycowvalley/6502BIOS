@@ -107,10 +107,10 @@ public sealed class Emitter
             return;
         }
         // a byte constant stored in a global array's element: one instruction (the sieve's flag[k] = false)
-        if (op == OpCode.ASETGL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHI0 or OpCode.PUSHI1 or OpCode.PUSHIB } value)
+        if (op is OpCode.ASETGL or OpCode.ASETGLB && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHI0 or OpCode.PUSHI1 or OpCode.PUSHIB } value)
         {
             string v = value.Op == OpCode.PUSHI0 ? "0" : value.Op == OpCode.PUSHI1 ? "1" : value.Operand!;
-            items[^1] = new OpItem(OpCode.ASETGLI, v + " " + operand, value.Place);
+            items[^1] = new OpItem(op == OpCode.ASETGLB ? OpCode.ASETGLIB : OpCode.ASETGLI, v + " " + operand, value.Place);
             return;
         }
         // long local += int local: PUSHLL s, PUSHL j, WIDEN, ADDL, STLL s as one instruction
