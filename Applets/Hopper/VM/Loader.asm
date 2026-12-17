@@ -21,6 +21,7 @@ unit Loader
     uses "LongMath"
     uses "Objects"
     uses "Lists"
+    uses "Dicts"
     uses "Services"
 #ifdef FLOAT
     uses "../../System/Float"

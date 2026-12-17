@@ -231,7 +231,13 @@ public sealed class Parser
         {
             Take();
             var element = Type();
-            if (Peek().Is(",")) throw Error(Peek(), "dictionaries are not supported yet");
+            if (Peek().Is(","))
+            {
+                Take();
+                var value = Type();
+                Expect(">");
+                return new TypeSyntax("dictionary", t.Place, ListElement: value, DictionaryKey: element);
+            }
             Expect(">");
             return new TypeSyntax("list", t.Place, ListElement: element);
         }

@@ -36,7 +36,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | `<T>` lists | In (built) | A reference, its elements in one block that doubles when full; `Append`, `Insert`, `Remove`, `Clear`, `Count`, `l[i]` |
 | record | In (built) | A reference with a fixed, typed layout: a slot a member, two for a `long`, at most 255 bytes |
 | `file`, `directory` | In (built) | A `file` is one slot: 1 while it is the open file for reading, 2 for writing, anything else invalid; **one file open at a time** ([§1.4](#14-the-library)). A `directory` is its folder's absolute path, a string |
-| `<K,V>` dictionaries, pairs | **Delayed** | Back after stage 4 |
+| `<K,V>` dictionaries, pairs | In | A reference: keys `string`, `bool`, `byte`, `char`, `uint`, `int`, an enum, flags or a delegate; values any type but an array. Insertion order (a replaced value keeps its key's place, a removed key added again goes at the end); a key is found by going along the keys. `d[k]`, `d[k] = v`, `Set`, `Get`, `Contains`, `Remove`, `Clear`, `Count`; a missing key faults 0x03. A pair is `foreach`'s variable over a dictionary, read only as `p.key` and `p.value` |
 | `variant`, `type`, `typeof`, boxing | **Delayed** | Back after stage 4 |
 
 ### 1.2 Statements and declarations
@@ -45,7 +45,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 |---|---|
 | `program`, `unit`, `uses`, `const`, globals, methods, functions, overloads, `ref` parameters | In |
 | `if`, `while`, `loop`, `for`, `switch` (on one-word values), `break`, `continue`, `return` | In |
-| `foreach` over a string, an array and a list | In (built): the collection as the loop starts, held while it runs; over a dictionary when dictionaries come back |
+| `foreach` over a string, an array, a list and a dictionary | In (built): the collection as the loop starts, held while it runs; over a dictionary, a pair at a time in its keys' order |
 | Properties (`Unit.P` read, `=` written) | In: `T P { get { ... } set { ... } }`, the `set` optional and after the `get`, a method of its own taking `value`; `=`, `op=` and `++` on a property call its `set` (`op=` its `get` first). A value type's property (`s.Length`) has no `set` |
 | The preprocessor (`#define`, `#ifdef`, `#ifndef`, `#if`, `#else`, `#endif`, `#error`) | In |
 | `#define UNCHECKED` | In: `+`, `-`, `*`, `++`, `--`, their `op=` forms and unary minus wrap instead of faulting 0x0D (`int`, `uint`, `long`; a `byte` keeps its low 8 bits), in the program's own units only: the library stays checked. Division and conversions stay checked |
@@ -62,6 +62,7 @@ instruction; the source line once a side-car is there, open issue 2) and leaves 
 | Code | Fault | Code | Fault |
 |---|---|---|---|
 | 0x01 | list index out of range | 0x0A | a runtime service is not provided |
+| 0x03 | no such key in a dictionary | | |
 | 0x02 | array index out of range | 0x0B | internal error in the VM |
 | 0x04 | division by zero | 0x0C | out of memory |
 | 0x05 | string index out of range | 0x0D | numeric overflow or value out of range |
@@ -70,7 +71,7 @@ instruction; the source line once a side-car is there, open issue 2) and leaves 
 | 0x08 | a conversion's value out of range | 0x10 | an assertion failed |
 | | | 0x11 | the BIOS refused an operation the language treats as always succeeding |
 
-0x03 (no such key) and 0x09 (variant type) come back with dictionaries and variants.
+0x09 (variant type) comes back with variants.
 
 Ctrl+C or the NMI button stops a program wherever it is: the VM sets a break handler
 ([API.md](API.md#break-handler)), as `cc`'s and `pas`'s programs do.
@@ -94,6 +95,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `String` | `Length`, indexing, `+`, `IsEmpty`, `StartsWith` (a `char`), `Substring` | `Length`, append, compare; the rest in Hopper |
 | `Text` (named by the program) | String's further members, called with the unit's name: `StartsWith` (a string), `EndsWith`, `IndexOf` (a char from a place, a char, a string: `bool` and a `ref uint`), `Contains`, `Trim`, `TrimLeft`, `TrimRight`, `ToUpper`, `ToLower`, `Replace` (chars or strings), `Compare` (ordinal) | None: Hopper code, 14 to 126 bytes each |
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
+| `Dictionary`, `Pair` | `Count`, `Set`, `Get`, `Contains`, `Remove`, `Clear`; a pair's `key` and `value` (`ToString` comes with variants) | The dictionary instructions ([§2.4](#24-instructions)) |
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
 | `File`, `Directory`, `Path` | `File`: `Exists`, `Delete`, `GetSize`, `Rename`, `Open`, `Create`, `IsValid`, `Read`, `ReadLine`, `Append`, `Flush`. `Directory`: `Exists`, `Create`, `Delete`, `Open`, `IsValid`, `GetFileCount`, `GetDirectoryCount`, `GetFile`, `GetDirectory`. `Path`: `GetFileName`, `GetDirectoryName`, `Combine`, `GetExtension` (all Hopper code) | 17 services over `FOpen`/`FGetC`/`FPutC`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileSize`, `FileRename`, `FileStartSave`/`FileEndSave`, `FileEntry`, `DirName`. A second open file faults 0x11 |
@@ -210,6 +212,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `SCMP` (ordering, behind `EXT`), `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
 | Records (behind `EXT`) | `RNEW` `RGET` `RSETL` `RSETG` |
 | Lists (behind `EXT`) | `LNEW` `LGET` `LSET` `LAPP` `LINS` `LREM` `LCLR` (and `ACNT` for `Count`) |
+| Dictionaries (behind `EXT`) | `DNEW` `DGET` `DSET` `DHAS` `DREM` (and `RGET` 0 and `ACNT` for `Count`) |
 | Services, the machine | `SYS`, `HALT`; behind `EXT`: `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW` |
 
 | Floats (behind `EXT`, `hvmf` only) | `FADD` `FSUB` `FMUL` `FDIV` `FNEG`, `FEQ` `FNE` `FLT` `FLE` `FGT` `FGE`, `FFROML` `FTOL`; `FADDL` `FSUBL` `FMULL` (the top and a `float` local: `PUSHLL` and the operation in one) |
@@ -256,6 +259,13 @@ the program's image:
   reach it through a reference to its variable, since a change can move it; a change to a list
   something else holds copies it first, its object elements gaining a holder; a list that goes
   lets go of them. `l[i]` reads an element, `Count` the length; an index outside faults 0x01.
+- A dictionary is a record of two members, its keys' list and its values' list, an entry at the
+  same index in each; a new key goes at the end of both, and a key is found by going along the keys
+  (a string key by its characters). `DNEW` makes one; `DGET`, `DHAS`, `DSET` and `DREM` read, test,
+  set and take out a key, the changes through a reference to its variable as a list's are: the
+  record copied first if something else holds it, each list then copied as a list is. `Count` is
+  its keys' list's; `Clear` puts a new empty dictionary in the variable. `foreach` reads each pair
+  from the dictionary it holds, by index, as `p.key` and `p.value`.
 
 ### 2.6 Memory map
 
@@ -263,7 +273,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 15,038 bytes (`hvmf` 19,051) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 15,912 bytes (`hvmf` 19,925) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -332,9 +342,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **15,038** (measured) |
-| `hvmf`: `hvm` and the float part | **19,051** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **19,844** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **15,912** (measured) |
+| `hvmf`: `hvm` and the float part | **19,925** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **20,718** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -430,7 +440,7 @@ estimate here.
 | 2. References (built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. Speed | Fused and specialised forms chosen from traces of the benchmarks | Each kept for a measured cycle reduction |
-| Later | Dictionaries and pairs; `variant`, `type`, `typeof` | |
+| Later | `variant`, `type`, `typeof` | |
 
 ## 8. Open issues
 

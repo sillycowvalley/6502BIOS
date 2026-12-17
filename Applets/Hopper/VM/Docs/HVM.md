@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 15,038 |
-| `hvmf` | 19,051 |
-| `hvmd` | 19,844 (`hvmf` and 793) |
+| `hvm` | 15,912 |
+| `hvmf` | 19,925 |
+| `hvmd` | 20,718 (`hvmf` and 793) |
 
 ## The machine
 
@@ -88,7 +88,7 @@ arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argum
 
 ### Objects
 
-Strings, arrays, records and lists are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished
+Strings, arrays, records, lists and dictionaries are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished
 objects in the program's image (string literals):
 
 | Offset | Holds |
@@ -109,6 +109,13 @@ reference to it (`PUSHLA`'s slot or `PUSHA`'s global), since a change can move i
 to a block twice as large (4 elements at first); one that something else holds is copied first,
 its object elements gaining a holder; one that goes lets go of them. An index outside the list
 faults 0x01 (`LINS` takes the length too: it appends).
+
+A dictionary is a record (type 3) whose descriptor is the VM's own (two members, both objects): its
+keys' list at 6 and its values' list at 8, an entry at the same index in each. A new key goes at the
+end of both, so it keeps its keys' order; a key is found by going along the keys, a string key by
+its characters. `DSET` and `DREM` take a reference to its variable: the record is copied first if
+something else holds it, then each list changes through its member as a list changes through a
+variable. A missing key faults 0x03 (`DGET`, `DREM`).
 
 A value on the stack, a local or a global that holds an object is one of its holders. `PUSHC`,
 `PUSHLR` and `PUSHGR` add one; `DROPR`, `RELL`, `STLR` and `STGR` (for the object they replace),
@@ -301,6 +308,11 @@ Behind `EXT`:
 | `0x88` | `WADDL` | | *s* + *t*, `long`, wrapping |
 | `0x8A` | `WSUBL` | | *s* - *t*, `long`, wrapping |
 | `0x8C` | `WNEGL` | | -*t*, `long`, wrapping |
+| `0x8E` | `DNEW` | k | A new empty dictionary; *k*: the values' kind (1 words, 2 longs, 3 objects) in the low four bits, the keys' (1 words, 3 strings) in the high four |
+| `0x90` | `DGET` | k | The dictionary *s*, the key *t*: the key's value in their place (a long: two); no key faults 0x03 |
+| `0x92` | `DSET` | k | A reference to a dictionary variable, a key, the value on top: the key's value replaced, or the key and the value added at the end |
+| `0x94` | `DHAS` | k | The dictionary *s*, the key *t*: a `bool`, whether the key is there |
+| `0x96` | `DREM` | k | A reference to a dictionary variable, the key on top: the key and its value taken out; no key faults 0x03 |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
@@ -387,6 +399,7 @@ offset into the source line. Ctrl+C or the NMI button ends it wherever it is.
 | Code | Fault |
 |---|---|
 | 0x01 | List index out of range |
+| 0x03 | No such key in a dictionary (`DGET`, `DREM`) |
 | 0x02 | Array index out of range |
 | 0x04 | Division by zero |
 | 0x05 | String index out of range |

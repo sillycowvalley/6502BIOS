@@ -39,7 +39,7 @@ unit Stub
     const byte globalsL   = stubSlots+16;  // the globals' block (the loader's), for r
     const byte globalsH   = stubSlots+17;
 
-    // Past the EXT handlers in Runtime's page 0xD9 (they end at 0xD98D; room to 0xD99F for more)
+    // Past the EXT handlers in Runtime's page 0xD9 (they end at 0xD997; room to 0xD99F for more)
     const uint bpTable    = 0xD9A0;        // 16 breakpoints: LINE operands, low byte first
     const byte bpMax      = 16;
     const uint keyBuffer  = 0xD9C0;        // 16 keys, a ring

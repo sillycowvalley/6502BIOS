@@ -239,6 +239,8 @@ public class HopperWindowTests
                 <string> words;
                 words.Append("one");
                 words.Append("two");
+                <string,long> ages;
+                ages["ann"] = 70000;
                 totals[1] = 9;
                 bool done = false;
                 char c = 'H';
@@ -282,6 +284,7 @@ public class HopperWindowTests
         Assert.Contains("minus = -7 : int", locals);
         Assert.Contains("p = {x = 2, y = -1} : Locals.Point", locals);
         Assert.Contains("words = <\"one\", \"two\"> : <string>", locals);
+        Assert.Contains("ages = <<\"ann\", 70000>> : <string,long>", locals);
         Assert.Contains("done = false : bool", locals);
         Assert.Contains("c = 'H' : char", locals);
         Assert.Contains("b = 0 : uint", locals);                      // live from its declaration's line (Reggie's rule): not stored yet

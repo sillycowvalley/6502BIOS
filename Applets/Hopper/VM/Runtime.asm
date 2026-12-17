@@ -18,6 +18,7 @@ unit Runtime
     friend LongMath;
     friend Lists;
     friend Stub;
+    friend Dicts;
 
     const byte vmSlots  = 0x59;          // 0x59..0x74 (Services: 0x75..0x7F)
 
@@ -124,7 +125,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.WNEGL + 2)
+            CPY # (ExtOpCode.DREM + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -150,6 +151,11 @@ unit Runtime
     NoDelegate()
     {
         LDA # 0x0F
+        Fault();
+    }
+    KeyNotFound()
+    {
+        LDA # 0x03
         Fault();
     }
     ListIndex()
@@ -2213,6 +2219,36 @@ WNEGL:
             LDA #0
             SBC VSHI1, X
             STA VSHI1, X
+            Next();
+DNEW:
+            Fetch();
+            STY PCY
+            Dicts.New();
+            LDY PCY
+            Next();
+DGET:
+            Fetch();
+            STY PCY
+            Dicts.Get();
+            LDY PCY
+            Next();
+DSET:
+            Fetch();
+            STY PCY
+            Dicts.Set();
+            LDY PCY
+            Next();
+DHAS:
+            Fetch();
+            STY PCY
+            Dicts.Contains();
+            LDY PCY
+            Next();
+DREM:
+            Fetch();
+            STY PCY
+            Dicts.Remove();
+            LDY PCY
             Next();
 ADDLW:
             // the long local += the int local, widened: PUSHLL, PUSHL, WIDEN, ADDL, STLL in one

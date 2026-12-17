@@ -8,6 +8,9 @@ public sealed partial class HopperCompiler
         /// <summary>The debugger's: the lines it is live on, From up to (not with) To.</summary>
         public int From { get; init; }
         public int To { get; init; } = int.MaxValue;
+
+        /// <summary>A pair (foreach over a dictionary): the hidden local holding the dictionary; <see cref="Slot"/> is the index's.</summary>
+        public Variable? Collection { get; init; }
     }
 
     /// <summary>What a name or a member names.</summary>
@@ -24,6 +27,12 @@ public sealed partial class HopperCompiler
 
     /// <summary>A string's Length (SLEN) or an array's Count (ACNT).</summary>
     private sealed record BuiltinNamed(OpCode Op, Expr Receiver) : Named;
+
+    /// <summary>A dictionary's Count: its keys' list's.</summary>
+    private sealed record DictionaryCountNamed(Expr Receiver) : Named;
+
+    /// <summary>A pair's key or value: the dictionary's entry at the loop's index.</summary>
+    private sealed record PairMemberNamed(Variable Pair, bool IsKey) : Named;
 
     private UnitInfo currentUnit = null!;
     private List<Dictionary<string, Variable>> scopes = new();
@@ -99,6 +108,12 @@ public sealed partial class HopperCompiler
         }
         if (receiver.Kind == TypeKind.String && m.Name == "Length") return new BuiltinNamed(OpCode.SLEN, m.Target);
         if (receiver.Kind is TypeKind.Array or TypeKind.List && m.Name == "Count") return new BuiltinNamed(OpCode.ACNT, m.Target);
+        if (receiver.Kind == TypeKind.Dictionary && m.Name == "Count") return new DictionaryCountNamed(m.Target);
+        if (receiver.Kind == TypeKind.Pair)
+        {
+            if (m.Name is not ("key" or "value")) throw Error(m.Place, $"a pair has 'key' and 'value', not '{m.Name}'");
+            return new PairMemberNamed(((VariableNamed)ResolveName((NameExpr)m.Target)).Variable, m.Name == "key");
+        }
         if (unitsByName.TryGetValue(receiver.UnitName, out var typeUnit) && typeUnit.Methods.TryGetValue(m.Name, out var members))
         {
             var property = members.FirstOrDefault(x => x.Decl.IsProperty && !x.Decl.IsSetter && x.Params.Count == 1 && x.Params[0].Type.SameAs(receiver));
@@ -181,12 +196,32 @@ public sealed partial class HopperCompiler
         e.Op(OpCode.CALLI);
     }
 
+    /// <summary>The dictionary a member call is made on (<c>d.Contains(k)</c>), or null.</summary>
+    private HType? DictionaryReceiver(MemberExpr m) =>
+        m.Target is NameExpr u && IsUnitName(u.Name) ? null : Infer(m.Target, null) is { Kind: TypeKind.Dictionary } d ? d : null;
+
+    /// <summary><c>d.Contains(k)</c> (a bool) or <c>d.Get(k)</c> (the value, as <c>d[k]</c>): its type, and its code when <paramref name="emit"/>.</summary>
+    private HType DictionaryQuery(MemberExpr callee, List<Argument> args, HType dictionary, SourcePlace place, bool emit)
+    {
+        if (callee.Name is "Set" or "Remove" or "Clear") throw Error(place, $"'{callee.Name}' is a method: it has no value");
+        if (callee.Name is not ("Contains" or "Get")) throw Error(callee.Place, $"a {dictionary} has no method '{callee.Name}'");
+        if (args.Count != 1 || args[0].IsRef) throw Error(place, $"{callee.Name} takes 1 argument");
+        if (emit)
+        {
+            Emit(callee.Target, null);
+            EmitAs(args[0].Value, dictionary.Key!, "the key");
+            e.Op(callee.Name == "Contains" ? OpCode.DHAS : OpCode.DGET, dictionary.DictionaryKinds);
+        }
+        return callee.Name == "Contains" ? HType.Bool : dictionary.Element!;
+    }
+
     private static HType TypeOfNamed(Named n) => n switch
     {
         VariableNamed v => v.Variable.Type,
         GlobalNamed g => g.Global.Type,
         PropertyNamed p => p.Method.Result,
         RecordMemberNamed r => r.Member.Type,
+        PairMemberNamed p => p.IsKey ? p.Pair.Type.Key! : p.Pair.Type.Element!,
         _ => HType.UInt,
     };
 
@@ -666,6 +701,8 @@ public sealed partial class HopperCompiler
             case CallExpr c when EnumCast(c) is { } e:
                 CastCode(Infer(c.Args[0].Value, null), e.Type, c.Place);
                 return e.Type;
+            case CallExpr { Callee: MemberExpr dm } c when DictionaryReceiver(dm) is { } dictionary:
+                return DictionaryQuery(dm, c.Args, dictionary, c.Place, emit: false);
             case CallExpr c: return ResolveCall(c).Method.Result;
             case CastExpr c:
             {
@@ -679,7 +716,7 @@ public sealed partial class HopperCompiler
                 return t.Kind switch
                 {
                     TypeKind.String => HType.Char,
-                    TypeKind.Array or TypeKind.List => t.Element!,
+                    TypeKind.Array or TypeKind.List or TypeKind.Dictionary => t.Element!,
                     _ => throw Error(ix.Place, $"a {t} cannot be indexed"),
                 };
             }
@@ -794,6 +831,8 @@ public sealed partial class HopperCompiler
     {
         switch (named)
         {
+            case VariableNamed { Variable: { Type.Kind: TypeKind.Pair } }:
+                throw Error(e.Place, "a pair is read as its key and its value: p.key, p.value");
             case VariableNamed { Variable: var v }:
                 if (v.IsRef) e.Op(v.Type.Slots == 2 ? OpCode.PUSHRLL : OpCode.PUSHRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.PUSHLR, v.Slot);
@@ -813,6 +852,17 @@ public sealed partial class HopperCompiler
             case RecordMemberNamed r:
                 Emit(r.Receiver, null);
                 e.Op(OpCode.RGET, r.Member.Slot);
+                break;
+            case DictionaryCountNamed d:
+                Emit(d.Receiver, null);
+                e.Op(OpCode.RGET, "0");
+                e.Op(OpCode.ACNT);
+                break;
+            case PairMemberNamed p:
+                e.Op(OpCode.PUSHLR, p.Pair.Collection!.Slot);
+                e.Op(OpCode.RGET, p.IsKey ? "0" : "1");
+                e.Op(OpCode.PUSHL, p.Pair.Slot);
+                e.Op(OpCode.LGET, HType.KindOf(p.IsKey ? p.Pair.Type.Key! : p.Pair.Type.Element!));
                 break;
         }
     }
@@ -1077,6 +1127,9 @@ public sealed partial class HopperCompiler
                 if (code != OpCode.HALT) this.e.Op(code);
                 break;
             }
+            case CallExpr { Callee: MemberExpr dm } c when DictionaryReceiver(dm) is { } dictionary:
+                DictionaryQuery(dm, c.Args, dictionary, c.Place, emit: true);
+                break;
             case CallExpr c:
             {
                 var (method, args) = ResolveCall(c);
@@ -1106,6 +1159,12 @@ public sealed partial class HopperCompiler
                     Emit(ix.Target, null);
                     EmitIndex(ix.Index);
                     e.Op(OpCode.LGET, target.ListKind);
+                }
+                else if (target.Kind == TypeKind.Dictionary)
+                {
+                    Emit(ix.Target, null);
+                    EmitAs(ix.Index, target.Key!, "the key");
+                    e.Op(OpCode.DGET, target.DictionaryKinds);
                 }
                 else if (!IsArrayVariable(ix.Target))
                 {

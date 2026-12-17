@@ -359,12 +359,48 @@ public class HopperCompilerTests
     [Theory]
     [InlineData("<int> l;\n l.Append();", "Append takes 1 argument")]
     [InlineData("<int> l;\n Change(l);", "a value parameter's list may not be changed")]
-    [InlineData("<int, string> d;", "dictionaries are not supported yet")]
     [InlineData("<int[3]> a;", "a list's elements are not arrays")]
     [InlineData("<int> l;\n l.Append(\"x\");", "does not convert to int")]
     public void ListMistakesAreRefused(string body, string message)
     {
         Refused(body, message, "    Change(<int> l) { l.Append(1); }\n");
+    }
+
+    [Theory]
+    [InlineData("<long,int> d;", "a dictionary's keys are string, bool, byte, char, uint, int")]
+    [InlineData("<string,int[3]> d;", "a dictionary's values are not arrays")]
+    [InlineData("<string,int> d;\n Change(d);", "a value parameter's dictionary may not be changed")]
+    [InlineData("<string,int> d;\n d.Contains(\"a\");", "Contains answers a bool")]
+    [InlineData("<string,int> d;\n d.Count();", "no method 'Count'")]
+    [InlineData("<string,int> d;\n d.Set(\"a\");", "Set takes 2 arguments")]
+    [InlineData("<string,int> d;\n d[1] = 2;", "does not convert to string")]
+    [InlineData("<string,int> d;\n foreach (var p in d) { IO.WriteLn(p.name); }", "a pair has 'key' and 'value'")]
+    [InlineData("<string,int> d;\n foreach (var p in d) { p = p; }", "a pair is read as its key and its value")]
+    [InlineData("<string,int> d;\n foreach (var p in d) { <string,int> e = p; }", "a pair does not convert to <string,int>")]
+    public void DictionaryMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, "    Change(<string,int> d) { d[\"a\"] = 1; }\n");
+    }
+
+    /// <summary>A dictionary's instructions carry its kinds: the values' in the low four bits, the keys' in the high.</summary>
+    [Fact]
+    public void DictionariesCompileToTheirInstructions()
+    {
+        string hasm = Compiles("""
+            <string,long> d;
+            d["a"] = 1;
+            long v = d["a"];
+            bool b = d.Contains("a");
+            d.Remove("a");
+            <uint,<int> > n;
+            uint c = n.Count;
+            """).Hasm;
+        Assert.Contains("DNEW 50", hasm);       // 0x32: string keys, long values
+        Assert.Contains("DSET 50", hasm);
+        Assert.Contains("DGET 50", hasm);
+        Assert.Contains("DHAS 50", hasm);
+        Assert.Contains("DREM 50", hasm);
+        Assert.Contains("DNEW 19", hasm);       // 0x13: word keys, object values
     }
 
     private const string Delegates = """

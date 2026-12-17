@@ -1,6 +1,7 @@
 unit Lists
 {
     friend Objects;
+    friend Dicts;
 
     // The VM's lists (Applets/Hopper/VM/Docs/HVM.md): an object of type 4 whose elements follow its header,
     // 2 bytes each (a word, an object) or 4 (a long), in a block with room for more; full, it moves
@@ -587,6 +588,11 @@ unit Lists
         ADC #0
         STA [Runtime.O0], Y
         element();
+        // the new element holds nothing yet: a removed one's old reference may still be there
+        LDA #0
+        STA [Runtime.O1]
+        LDY #1
+        STA [Runtime.O1], Y
         PLX
         store();
         INX                                // the reference

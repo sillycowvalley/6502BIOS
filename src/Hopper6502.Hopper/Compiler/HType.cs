@@ -1,13 +1,14 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory, Float }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory, Float, Dictionary, Pair }
 
 /// <summary>
-/// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
-/// flags type its name, <c>Unit.Name</c>.
+/// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for a list its
+/// element type; for a dictionary (and a pair, what foreach over one yields) its key's type and its
+/// value's (the element); for an enum or flags type its name, <c>Unit.Name</c>.
 /// </summary>
-public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, string? Name = null)
+public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, string? Name = null, HType? Key = null)
 {
     public static readonly HType Void = new(TypeKind.Void);
     public static readonly HType Bool = new(TypeKind.Bool);
@@ -25,11 +26,20 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
 
     public static HType ListOf(HType element) => new(TypeKind.List, element);
 
+    public static HType DictionaryOf(HType key, HType value) => new(TypeKind.Dictionary, value, Key: key);
+
+    public static HType PairOf(HType dictionary) => dictionary with { Kind = TypeKind.Pair };
+
     /// <summary>An enum or flags type: <paramref name="unit"/>.<paramref name="name"/>.</summary>
     public static HType Named(TypeKind kind, string unit, string name) => new(kind, Name: unit + "." + name);
 
     /// <summary>A list's elements' kind for the VM: 1 a word, 2 a long, 3 an object.</summary>
-    public int ListKind => Element!.Slots == 2 ? 2 : Element.IsObject ? 3 : 1;
+    public int ListKind => KindOf(Element!);
+
+    /// <summary>A dictionary's kinds for the VM: its values' (as a list's) | its keys' (1 a word, 3 a string) &lt;&lt; 4.</summary>
+    public int DictionaryKinds => KindOf(Element!) | KindOf(Key!) << 4;
+
+    public static int KindOf(HType t) => t.Slots == 2 ? 2 : t.IsObject ? 3 : 1;
 
     /// <summary>An enum or flags type.</summary>
     public bool IsEnum => Kind is TypeKind.Enum or TypeKind.Flags;
@@ -38,7 +48,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public int Slots => Kind is TypeKind.Long or TypeKind.Float ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
     /// <summary>A heap object: the variable holds it and lets it go (a directory is its path, a string).</summary>
-    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List or TypeKind.Directory;
+    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List or TypeKind.Directory or TypeKind.Dictionary;
 
     /// <summary>An integer type (a float is not: see <see cref="IsNumber"/>).</summary>
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
@@ -62,6 +72,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.String => "String",
         TypeKind.Array => "Array",
         TypeKind.List => "List",
+        TypeKind.Dictionary => "Dictionary",
         TypeKind.File => "File",
         TypeKind.Directory => "Directory",
         TypeKind.Enum or TypeKind.Flags or TypeKind.Record or TypeKind.Delegate => Name![..Name!.IndexOf('.')],
@@ -74,6 +85,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         if (Kind != other.Kind) return false;
         if (IsEnum || Kind is TypeKind.Record or TypeKind.Delegate) return Name == other.Name;
         if (Kind == TypeKind.List) return Element!.SameAs(other.Element!);
+        if (Kind is TypeKind.Dictionary or TypeKind.Pair) return Key!.SameAs(other.Key!) && Element!.SameAs(other.Element!);
         if (Kind != TypeKind.Array) return true;
         return Element!.SameAs(other.Element!) && (Size == other.Size || Size == 0 || other.Size == 0);
     }
@@ -82,6 +94,8 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     {
         TypeKind.Array => Element + "[" + (Size > 0 ? Size.ToString() : "") + "]",
         TypeKind.List => "<" + Element + ">",
+        TypeKind.Dictionary => "<" + Key + "," + Element + ">",
+        TypeKind.Pair => "pair",
         TypeKind.Enum or TypeKind.Flags or TypeKind.Record or TypeKind.Delegate => Name!,
         _ => Kind.ToString().ToLowerInvariant(),
     };

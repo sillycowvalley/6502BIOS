@@ -210,7 +210,12 @@ unit OpCodes
         NEGW     = 0x86,
         WADDL    = 0x88,         // and for long
         WSUBL    = 0x8A,
-        WNEGL    = 0x8C,         // (the last: Runtime copies the handlers up to it)
+        WNEGL    = 0x8C,
+        DNEW     = 0x8E,         // dictionaries: the operand the values' kind | the keys' kind << 4
+        DGET     = 0x90,
+        DSET     = 0x92,
+        DHAS     = 0x94,
+        DREM     = 0x96,         // (the last: Runtime copies the handlers up to it)
     }
 
 }

@@ -132,6 +132,8 @@ public static class HopperInspector
             case "char": return "'" + Char(word) + "'";
             case "string": return word == 0 ? "none" : String(word, peek);
         }
+        if (type.StartsWith('<') && KeyAndValue(type) is { } entry)
+            return word == 0 ? "none" : depth <= 0 ? "..." : Dictionary(symbols, entry.Key, entry.Value, word, peek, m, depth);
         if (type.EndsWith(']') || type.StartsWith('<'))
             return word == 0 ? "none" : depth <= 0 ? "..." : Elements(symbols, type, word, 0, peek, m, depth);
         if (symbols.Records.TryGetValue(type, out var members))
@@ -183,6 +185,42 @@ public static class HopperInspector
         }
         string more = length > from + Shown ? ", ..." : "";
         return (list ? "<" : "[") + string.Join(", ", parts) + more + (list ? ">" : "]");
+    }
+
+    /// <summary>A dictionary type's (<c>&lt;K,V&gt;</c>) key and value types, or null for a list's.</summary>
+    private static (string Key, string Value)? KeyAndValue(string type)
+    {
+        int depth = 0;
+        for (int i = 1; i < type.Length - 1; i++)
+        {
+            char c = type[i];
+            if (c is '<' or '[') depth++;
+            else if (c is '>' or ']') depth--;
+            else if (c == ',' && depth == 0) return (type[1..i].Trim(), type[(i + 1)..^1].Trim());
+        }
+        return null;
+    }
+
+    // A dictionary (a record of its keys' list and its values' list) as Hopper writes one: <<key, value>, ...>, eight entries
+    private static string Dictionary(HopperSymbols symbols, string key, string value, int obj, Func<int, byte?> peek, HopperMachine m, int depth)
+    {
+        int keys = Word(obj + 6, true, peek), values = Word(obj + 8, true, peek);
+        var k = Items(symbols, key, keys, peek, m, depth, out int length);
+        var v = Items(symbols, value, values, peek, m, depth, out _);
+        var parts = k.Zip(v).Select(z => "<" + z.First + ", " + z.Second + ">");
+        return "<" + string.Join(", ", parts) + (length > Shown ? ", ..." : "") + ">";
+    }
+
+    // A list's first eight items, as their type writes them
+    private static List<string> Items(HopperSymbols symbols, string item, int obj, Func<int, byte?> peek, HopperMachine m, int depth, out int length)
+    {
+        length = obj == 0 ? 0 : (peek(obj + 4) ?? 0) | (peek(obj + 5) ?? 0) << 8;
+        var parts = new List<string>();
+        for (int i = 0; i < Math.Min(length, Shown); i++)
+            parts.Add(item is "long" or "float"
+                ? Format(symbols, item, obj + 8 + i * 4, true, peek, m, depth - 1)
+                : FormatWord(symbols, item, Word(obj + 8 + i * 2, true, peek), peek, m, depth - 1));
+        return parts;
     }
 
     private static string Record(HopperSymbols symbols, List<(string Name, int Slot, string Type)> members, int obj, Func<int, byte?> peek, HopperMachine m, int depth) =>

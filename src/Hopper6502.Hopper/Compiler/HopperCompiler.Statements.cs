@@ -95,6 +95,9 @@ public sealed partial class HopperCompiler
             case TypeKind.List:
                 e.Op(OpCode.LNEW, t.ListKind);
                 return true;
+            case TypeKind.Dictionary:
+                e.Op(OpCode.DNEW, t.DictionaryKinds);
+                return true;
             case TypeKind.Record:
             {
                 // a record with every member at its default: made by its constructor when a
@@ -151,6 +154,8 @@ public sealed partial class HopperCompiler
     {
         switch (named)
         {
+            case VariableNamed { Variable: { Type.Kind: TypeKind.Pair } }:
+                throw Error(e.Place, "a pair cannot be assigned");
             case VariableNamed { Variable: var v }:
                 if (v.IsRef) e.Op(v.Type.Slots == 2 ? OpCode.STRLL : OpCode.STRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.STLR, v.Slot);
@@ -208,13 +213,13 @@ public sealed partial class HopperCompiler
         scopes[^1].Remove(temp.Name);
     }
 
-    /// <summary>Pushes a reference to the list variable (its slot, or the global's address) a change goes through.</summary>
+    /// <summary>Pushes a reference to the list or dictionary variable (its slot, or the global's address) a change goes through.</summary>
     private void EmitListReference(Expr x)
     {
         switch (ResolveName((NameExpr)x))
         {
-            case VariableNamed { Variable: { IsParam: true, IsRef: false } }:
-                throw Error(x.Place, "a value parameter's list may not be changed");
+            case VariableNamed { Variable: { IsParam: true, IsRef: false } v }:
+                throw Error(x.Place, $"a value parameter's {(v.Type.Kind == TypeKind.Dictionary ? "dictionary" : "list")} may not be changed");
             case VariableNamed { Variable: var v }:
                 e.Op(OpCode.PUSHLA, v.Slot);
                 break;
@@ -257,6 +262,39 @@ public sealed partial class HopperCompiler
                 e.Op(OpCode.LCLR, list.ListKind);
                 break;
         }
+    }
+
+    /// <summary>A change to a dictionary: <c>Set(key, value)</c>, <c>Remove(key)</c>, <c>Clear()</c>.</summary>
+    private void DictionaryCall(MemberExpr callee, List<Argument> args, SourcePlace place)
+    {
+        if (!IsRecordVariable(callee.Target))
+        {
+            Through(callee.Target, temporary => DictionaryCall(new MemberExpr(callee.Place, temporary, callee.Name), args, place), place);
+            return;
+        }
+        var dictionary = Infer(callee.Target, null);
+        int count = callee.Name switch { "Set" => 2, "Remove" => 1, _ => 0 };
+        if (args.Count != count || args.Any(a => a.IsRef)) throw Error(place, $"{callee.Name} takes {count} argument{(count == 1 ? "" : "s")}");
+        if (callee.Name == "Clear")
+        {
+            // the old dictionary let go, then a new empty one in the variable (in the blocks the old one had)
+            var variable = ResolveName((NameExpr)callee.Target);
+            if (variable is VariableNamed { Variable: { IsParam: true, IsRef: false } })
+                throw Error(callee.Target.Place, "a value parameter's dictionary may not be changed");
+            e.Op(OpCode.PUSHI0);
+            Store(variable);
+            e.Op(OpCode.DNEW, dictionary.DictionaryKinds);
+            Store(variable);
+            return;
+        }
+        EmitListReference(callee.Target);
+        EmitAs(args[0].Value, dictionary.Key!, "the key");
+        if (callee.Name == "Set")
+        {
+            EmitAs(args[1].Value, dictionary.Element!, "the value");
+            e.Op(OpCode.DSET, dictionary.DictionaryKinds);
+        }
+        else e.Op(OpCode.DREM, dictionary.DictionaryKinds);
     }
 
     private Variable NewLocal(string name, HType type, SourcePlace place)
@@ -326,6 +364,16 @@ public sealed partial class HopperCompiler
                 Assign(i.Target, i.Increment ? "+=" : "-=", new IntLiteral(i.Place, 1), i.Place);
                 break;
             }
+            case CallStmt { Call: CallExpr { Callee: MemberExpr dictionaryCallee } dictionaryCall }
+                when DictionaryReceiver(dictionaryCallee) is { } dictionaryType:
+                if (dictionaryCallee.Name is "Contains" or "Get")
+                {
+                    DictionaryQuery(dictionaryCallee, dictionaryCall.Args, dictionaryType, s.Place, emit: false);
+                    throw Error(s.Place, $"{dictionaryCallee.Name} answers a {(dictionaryCallee.Name == "Get" ? dictionaryType.Element : HType.Bool)}: use it, or discard it with '_ ='");
+                }
+                if (dictionaryCallee.Name is not ("Set" or "Remove" or "Clear")) throw Error(dictionaryCallee.Place, $"a {dictionaryType} has no method '{dictionaryCallee.Name}'");
+                DictionaryCall(dictionaryCallee, dictionaryCall.Args, s.Place);
+                break;
             case CallStmt { Call: CallExpr { Callee: MemberExpr listCallee } listCall } when ListChanges.Contains(listCallee.Name)
                 && Infer(listCallee.Target, null).Kind == TypeKind.List:
                 ListCall(listCallee, listCall.Args, s.Place);
@@ -464,6 +512,24 @@ public sealed partial class HopperCompiler
             && Infer(arrayMember.Target, null).Kind == TypeKind.Record)
         {
             AssignThrough(arrayMember, t => new IndexExpr(element.Place, t, element.Index), op, value, place);
+            return;
+        }
+        if (target is IndexExpr entry && Infer(entry.Target, null) is { Kind: TypeKind.Dictionary } dictionary)
+        {
+            if (!IsRecordVariable(entry.Target))
+            {
+                AssignThrough(entry.Target, t => new IndexExpr(entry.Place, t, entry.Index), op, value, place);
+                return;
+            }
+            EmitListReference(entry.Target);
+            EmitAs(entry.Index, dictionary.Key!, "the key");
+            if (op == "=") EmitAs(value, dictionary.Element!, "the value assigned");
+            else
+            {
+                Emit(entry, null);
+                OperateAndNarrow(dictionary.Element!, op, value, place);
+            }
+            e.Op(OpCode.DSET, dictionary.DictionaryKinds);
             return;
         }
         if (target is IndexExpr listElement && Infer(listElement.Target, null) is { Kind: TypeKind.List } list)
@@ -605,6 +671,7 @@ public sealed partial class HopperCompiler
         {
             TypeKind.String => HType.Char,
             TypeKind.Array or TypeKind.List => t.Element!,
+            TypeKind.Dictionary => HType.PairOf(t),
             _ => throw Error(f.Collection.Place, $"foreach does not take a {t}"),
         };
         scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
@@ -620,16 +687,24 @@ public sealed partial class HopperCompiler
         var count = NewLocal(" count" + nextSlot, HType.UInt, f.Place);
         scopes[^1][count.Name] = count;
         e.Op(OpCode.PUSHLR, collection.Slot);
+        if (t.Kind == TypeKind.Dictionary) e.Op(OpCode.RGET, "0");
         e.Op(t.Kind == TypeKind.String ? OpCode.SLEN : OpCode.ACNT);
         e.Op(OpCode.STL, count.Slot);
-        var item = NewLocal(f.Name, element, f.Place);
+        // a pair holds nothing of its own: its key and value are the dictionary's at the index
+        if (FindVariable(f.Name) != null) throw Error(f.Place, $"'{f.Name}' repeats the name of a local or parameter in scope");
+        var item = t.Kind == TypeKind.Dictionary
+            ? new Variable(f.Name, element, index.Slot, false, false) { Collection = collection }
+            : NewLocal(f.Name, element, f.Place);
         scopes[^1][item.Name] = item;
 
         string body = e.NewLabel(), step = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
         e.Jump(JumpKind.Always, test);
         e.Label(body);
-        Emit(new IndexExpr(f.Place, new NameExpr(f.Place, collection.Name), new NameExpr(f.Place, index.Name)), null);
-        Store(new VariableNamed(item));
+        if (t.Kind != TypeKind.Dictionary)
+        {
+            Emit(new IndexExpr(f.Place, new NameExpr(f.Place, collection.Name), new NameExpr(f.Place, index.Name)), null);
+            Store(new VariableNamed(item));
+        }
         Loop(f.Body, end, step);
         e.Label(step);
         e.Op(OpCode.INCLU, index.Slot);
