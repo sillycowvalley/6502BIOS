@@ -132,6 +132,40 @@ public class HopperTests
         Assert.StartsWith("fault 0x0D at 0x", Run(body).TrimStart());
     }
 
+    /// <summary>
+    /// #define UNCHECKED (§9.2): + - * ++ -- op= and unary minus wrap in the program's own units, a
+    /// byte target modulo 256, int and uint modulo 65,536, long modulo 2^32; without it they fault.
+    /// </summary>
+    [Fact]
+    public void UncheckedArithmeticWraps()
+    {
+        string body = """
+            int i = 32767;
+            i = i + 1;
+            IO.Write(i.ToString() + " ");
+            i = -32768;
+            i--;
+            IO.Write(i.ToString() + " ");
+            uint u = 0;
+            u = u - 1;
+            IO.Write(u.ToString() + " ");
+            u = 300;
+            u = u * 300;
+            IO.Write(u.ToString() + " ");
+            byte b = 250;
+            b += 10;
+            IO.Write(b.ToString() + " ");
+            int m = -32768;
+            m = -m;
+            IO.Write(m.ToString() + " ");
+            long l = 2147483647;
+            l = l + 1;
+            IO.WriteLn(l.ToString());
+            """;
+        Assert.Equal("-32768 32767 65535 24464 4 -32768 -2147483648\n", Run("#define UNCHECKED\n" + body).Replace("\r", ""));
+        Assert.StartsWith("fault 0x0D at 0x", Run(body).TrimStart());
+    }
+
     [Fact]
     public void HelloWorld()
     {

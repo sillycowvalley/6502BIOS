@@ -142,6 +142,35 @@ unit IntMath
         }
     }
 
+    // MULW (UNCHECKED): the low 16 bits of the product, which are the same signed or unsigned
+    MulWrap()
+    {
+        load();
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }
+            LSR ZP.TOP1
+            ROR ZP.TOP0
+            if (C)
+            {
+                CLC
+                LDA ZP.ACCL
+                ADC ZP.NEXT0
+                STA ZP.ACCL
+                LDA ZP.ACCH
+                ADC ZP.NEXT1
+                STA ZP.ACCH
+            }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+        }
+        storeAcc();
+    }
+
     MulUnsigned()
     {
         load();

@@ -179,16 +179,16 @@ public sealed class HopperRemote
 
     /// <summary>
     /// The lines to send for keys typed (or pasted) at the console while the program runs on hvmd,
-    /// 16 keys a line, or null to send them as they are (Ctrl+C goes as it is: the BIOS breaks the program).
+    /// 12 keys a line (hvmd reads 47 characters), or null to send them as they are (Ctrl+C goes as it is: the BIOS breaks the program).
     /// </summary>
     public List<string>? KeysLines(IReadOnlyList<byte> keys)
     {
         if (!Active || keys.Count == 0 || keys.Contains((byte)0x03)) return null;
         var lines = new List<string>();
-        for (int i = 0; i < keys.Count; i += 16)
+        for (int i = 0; i < keys.Count; i += 12)
         {
             var sb = new StringBuilder("k");
-            for (int j = i; j < Math.Min(keys.Count, i + 16); j++) sb.Append(' ').Append(keys[j].ToString("X2"));
+            for (int j = i; j < Math.Min(keys.Count, i + 12); j++) sb.Append(' ').Append(keys[j].ToString("X2"));
             lines.Add(sb.ToString());
         }
         return lines;

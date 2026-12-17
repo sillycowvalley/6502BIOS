@@ -124,7 +124,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.ADDLLJLELI + 2)
+            CPY # (ExtOpCode.WNEGL + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -2130,6 +2130,90 @@ ADDLLJLELI:
             if (V) { Overflow(); }
             LDY PCY
             JMP jleTest
+ADDW:
+            // UNCHECKED: + that wraps (the same bits for int and uint)
+            CLC
+            LDA VSLO1, X
+            ADC VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            ADC VSHI, X
+            STA VSHI1, X
+            INX
+            Next();
+SUBW:
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            STA VSHI1, X
+            INX
+            Next();
+MULW:
+            STY PCY
+            IntMath.MulWrap();
+            LDY PCY
+            Next();
+NEGW:
+            SEC
+            LDA #0
+            SBC VSLO, X
+            STA VSLO, X
+            LDA #0
+            SBC VSHI, X
+            STA VSHI, X
+            Next();
+WADDL:
+            CLC
+            LDA VSLO2, X
+            ADC VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            ADC VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            ADC VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            ADC VSHI1, X
+            STA VSHI3, X
+            INX
+            INX
+            Next();
+WSUBL:
+            SEC
+            LDA VSLO2, X
+            SBC VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            SBC VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            SBC VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            SBC VSHI1, X
+            STA VSHI3, X
+            INX
+            INX
+            Next();
+WNEGL:
+            SEC
+            LDA #0
+            SBC VSLO, X
+            STA VSLO, X
+            LDA #0
+            SBC VSHI, X
+            STA VSHI, X
+            LDA #0
+            SBC VSLO1, X
+            STA VSLO1, X
+            LDA #0
+            SBC VSHI1, X
+            STA VSHI1, X
+            Next();
 ADDLW:
             // the long local += the int local, widened: PUSHLL, PUSHL, WIDEN, ADDL, STLL in one
             twoLocals();
