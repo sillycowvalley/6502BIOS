@@ -841,6 +841,23 @@ public class HopperTests
             """, "    uses \"/Source/System/Time\"\n    uint Add(uint a, uint b) { return a + b; }\n"));
     }
 
+    /// <summary>
+    /// A unit's method named as a list's change (Append, Insert, Remove, Clear) is the unit's when
+    /// called through the unit's name: File.Append(f, s) as a statement.
+    /// </summary>
+    [Fact]
+    public void AUnitsMethodNamedAsAListChange()
+    {
+        Assert.Equal("hi!\n", Run("""
+            file f = File.Create("/note");
+            File.Append(f, "hi");
+            File.Append(f, '!');
+            f.Flush();
+            file g = File.Open("/note");
+            IO.WriteLn(g.ReadLine());
+            """));
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
