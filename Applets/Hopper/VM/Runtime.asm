@@ -1415,14 +1415,22 @@ CALL:
             LDA T1
             STA CODEH
             LDY T0
-            // a method starts with ENTER: run it without a dispatch
+            // a method starts with ENTER: run it without a dispatch, and ENTER 0 (no locals)
+            // here: BP = X once the stack's headroom is checked
             LDA [CODE], Y
             CMP # OpCode.ENTER
             if (Z)
             {
                 INY
                 if (Z) { INC CODEH }
-                JMP ENTER
+                LDA [CODE], Y
+                if (NZ) { JMP ENTER }
+                INY
+                if (Z) { INC CODEH }
+                CPX # headroom
+                if (NC) { STY PCY StackOverflow(); }
+                STX BP
+                Next();
             }
             Next();
 ENTER:

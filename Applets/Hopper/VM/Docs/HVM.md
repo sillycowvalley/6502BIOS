@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,531 |
-| `hvmf` | 21,544 |
-| `hvmd` | 22,353 (`hvmf` and 809) |
+| `hvm` | 17,563 |
+| `hvmf` | 21,576 |
+| `hvmd` | 22,385 (`hvmf` and 809) |
 
 ## The machine
 
@@ -84,7 +84,8 @@ the call stack. The method's first instruction is `ENTER n`: *n* locals, zeroed,
 arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argument *j* of *a* is at
 `BP + n + (a - 1 - j)`. `RET k` drops *k* values (the locals and the arguments) and returns;
 `RET1 k` and `RET2 k` keep a result of one value or two. The entry's return ends the program.
-`ENTER` faults 0x07 unless 32 values stay free above the frame.
+`ENTER` faults 0x07 unless 32 values stay free above the frame. `CALL` runs the method's `ENTER`
+without a dispatch, and `ENTER 0` (no locals) itself: the headroom check and `BP` = X.
 
 ### Objects
 
@@ -478,8 +479,8 @@ The samples (`Applets/Hopper/VM/Samples`, built by the IDE), from the Enter to t
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 380,107 | 0.026 |
-| `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
+| `hello` | 389,156 | 0.026 |
+| `fibo` (Fibo(16), 3193 calls) | 2,591,883 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |
 | `crunch` | 90,226,102 | 6.12 |
