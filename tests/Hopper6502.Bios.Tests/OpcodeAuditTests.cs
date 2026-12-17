@@ -335,7 +335,7 @@ public class OpcodeAuditTests
         sb.AppendLine();
         sb.AppendLine("Benchmark cycles: " + string.Join(", ", benches.Select(b => $"{Short(b)} {baseCycles[b]:N0}")) + ".");
         sb.AppendLine();
-        sb.AppendLine("Instructions dispatched: " + string.Join(", ", traces.Select(t => $"{(t.Key.StartsWith('h') ? Short(t.Key) : t.Key)} {t.Value.Ops.Values.Sum():N0}")) + ".");
+        sb.AppendLine("Instructions dispatched: " + string.Join(", ", traces.Select(t => $"{(benches.Contains(t.Key) ? Short(t.Key) : t.Key)} {t.Value.Ops.Values.Sum():N0}")) + ".");
         sb.AppendLine();
         sb.AppendLine($"Rankings are over the five integer benchmarks ({string.Join(", ", five.Select(Short))}); fmandel (hvmf) is shown beside them.");
         sb.AppendLine();
