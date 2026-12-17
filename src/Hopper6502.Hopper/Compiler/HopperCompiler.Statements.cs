@@ -429,6 +429,7 @@ public sealed partial class HopperCompiler
                 DictionaryCall(dictionaryCallee, dictionaryCall.Args, s.Place);
                 break;
             case CallStmt { Call: CallExpr { Callee: MemberExpr listCallee } listCall } when ListChanges.Contains(listCallee.Name)
+                && !(listCallee.Target is NameExpr owner && IsUnitName(owner.Name))       // File.Append(f, s): the unit's method
                 && Infer(listCallee.Target, null).Kind == TypeKind.List:
                 ListCall(listCallee, listCall.Args, s.Place);
                 break;

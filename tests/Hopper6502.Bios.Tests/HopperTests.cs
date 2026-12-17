@@ -868,6 +868,76 @@ public class HopperTests
             """));
     }
 
+    /// A unit's method named as a list's change (Append, Insert, Remove, Clear) is the unit's when
+    /// called through the unit's name: File.Append(f, s) as a statement.
+    /// </summary>
+    [Fact]
+    public void AUnitsMethodNamedAsAListChange()
+    {
+        Assert.Equal("hi!\n", Run("""
+            file f = File.Create("/note");
+            File.Append(f, "hi");
+            File.Append(f, '!');
+            f.Flush();
+            file g = File.Open("/note");
+            IO.WriteLn(g.ReadLine());
+            """));
+    }
+
+    /// <summary>
+    /// The console units: Screen's VT100 sequences (only a changed colour sent), Keyboard's keys
+    /// from bytes and an arrow's sequence (with Releases, each key then its release), Sound's
+    /// silence, UInt.Random's xorshift from 1, and Diagnostics.SetError's exit status.
+    /// </summary>
+    [Fact]
+    public void TheConsoleUnits()
+    {
+        var result = Compile("""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "/Source/System/Screen"
+                uses "/Source/System/Keyboard"
+                uses "/Source/System/Sound"
+                uses "/Source/System/Colour"
+                Hopper()
+                {
+                    Screen.Clear();
+                    Screen.ShowCursor = false;
+                    Screen.DrawChar(2, 1, '#', Colour.Red, Colour.Black);
+                    Screen.Print("ab", Colour.Red, Colour.Black);
+                    Screen.SetCursor(0, 3);
+                    Keyboard.Releases = true;
+                    uint up = uint(Keyboard.ReadKey());
+                    uint released = uint(Keyboard.ReadKey());
+                    uint q = uint(Keyboard.ReadKey());
+                    bool more = Keyboard.IsAvailable;          // q's release is waiting
+                    uint r1 = UInt.Random();
+                    uint r2 = UInt.Random();
+                    IO.WriteLn("|" + up.ToString() + " " + released.ToString() + " " + q.ToString() + " " + more.ToString()
+                        + " " + Sound.Busy(0).ToString() + " " + r1.ToString() + " " + r2.ToString() + " " + Screen.ShowCursor.ToString());
+                    Diagnostics.SetError(5);
+                }
+            }
+            """);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("prog", result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        m.Mark();
+        m.Type("hvm prog\r\u001b[A");
+        m.Run(20_000_000);
+        m.Type("q");
+        string text = m.WaitFor(m.Prompt, 400_000_000).Replace("\r", "");
+        log.WriteLine(text.Replace("\u001b", "ESC"));
+        Assert.Contains("\u001b[0m\u001b[2J\u001b[H\u001b[?25l", text);
+        Assert.Contains("\u001b[2;3H\u001b[91m\u001b[40m#\u001b[1;1H", text);                // DrawChar: the colours once, the cursor put back
+        Assert.Contains("\u001b[1;1Hab\u001b[4;1H", text);                                        // the same colours: none sent again
+        Assert.Contains("|57461 59509 113 true 0 385 24609 false\n", text);
+        Assert.Equal(5, m.Sbc.PeekRam(0x0642));                                                    // Address.ExitStatus
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
