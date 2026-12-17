@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
-public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal }
+public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal, ArrayIfZero, AddWideIncrementCompareLocal }
 
 /// <summary>
 /// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
@@ -75,6 +75,12 @@ public sealed class Emitter
             items[^1] = previous with { Op = OpCode.PUSHL2, Operand = previous.Operand + " " + operand };
             return;
         }
+        // a local copied into a local: one instruction
+        if (op == OpCode.STL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL } source)
+        {
+            items[^1] = source with { Op = OpCode.MOVL, Operand = source.Operand + " " + operand };
+            return;
+        }
         // a local, then a byte added or taken away: one instruction
         if (op is OpCode.ADDI or OpCode.ADDUI or OpCode.SUBI or OpCode.SUBUI && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL } local)
         {
@@ -130,6 +136,12 @@ public sealed class Emitter
     public void Jump(JumpKind kind, string label, OpCode compare = OpCode.HALT)
     {
         MarkLine();
+        // a byte array's element tested and jumped on, never pushed (the sieve's scan): AGETGLBJZB
+        if (kind == JumpKind.IfZero && items.Count > 0 && items[^1] is OpItem { Op: OpCode.AGETGLB } element)
+        {
+            items[^1] = new JumpItem(JumpKind.ArrayIfZero, OpCode.HALT, label, element.Place) { Addend = element.Operand! };
+            return;
+        }
         items.Add(new JumpItem(kind, compare, label, Place));
     }
 
@@ -224,6 +236,21 @@ public sealed class Emitter
     /// </summary>
     public void Optimise()
     {
+        // a long sum's loop: ADDLW, then the loop's INCJLELI (only an unused label between them), as one
+        var targets = items.OfType<JumpItem>().Select(j => j.Label).ToHashSet();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not OpItem { Op: OpCode.ADDLW } sum) continue;
+            int k = i + 1;
+            while (k < items.Count && items[k] is LabelItem label && !targets.Contains(label.Name)) k++;
+            if (k < items.Count && items[k] is JumpItem { Kind: JumpKind.IncrementCompareLocal } step)
+            {
+                items[k] = new JumpItem(JumpKind.AddWideIncrementCompareLocal, OpCode.JLELI, step.Label, sum.Place)
+                    { Local = step.Local, Constant = step.Constant, Addend = sum.Operand! };
+                items.RemoveAt(i);
+            }
+        }
+
         for (int i = 0; i < items.Count; i++)
         {
             bool ends = items[i] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.HALT } or JumpItem { Kind: JumpKind.Always };
@@ -284,6 +311,8 @@ public sealed class Emitter
                 j.Local = Slot(j.Local);
                 if (j.Kind == JumpKind.AddCompareLocal) j.Addend = Slot(j.Addend);
             }
+            else if (items[i] is JumpItem { Kind: JumpKind.ArrayIfZero } a)
+                a.Addend = string.Join(" ", a.Addend.Split(' ').Select(Slot));
         }
     }
 
@@ -304,6 +333,10 @@ public sealed class Emitter
         JumpItem { Kind: JumpKind.IncrementCompareLocal } => 5 + 2 + 3,      // to a JMP beside it, a JMPB round it
         JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } => 7,
         JumpItem { Kind: JumpKind.AddCompareLocal } => 7 + 2 + 3,
+        JumpItem { Kind: JumpKind.AddWideIncrementCompareLocal, Long: false } => 7,
+        JumpItem { Kind: JumpKind.AddWideIncrementCompareLocal } => 3 + 5 + 2 + 3,      // ADDLW, then INCJLELI's island
+        JumpItem { Kind: JumpKind.ArrayIfZero, Long: false } => 5,
+        JumpItem { Kind: JumpKind.ArrayIfZero } => 4 + 3,                            // AGETGLB, then JZ
         JumpItem { Long: false } => 2,
         JumpItem { Kind: JumpKind.Compare } => 2 + 3,                       // the inverse over a JMP
         JumpItem => 3,
@@ -368,6 +401,21 @@ public sealed class Emitter
                     break;
                 // a fused jump out of reach keeps its fused form: a loop's step and test jump to a JMP
                 // beside them (a JMPB round it when the loop ends); a compare's inverse jumps over a JMP
+                case JumpItem { Kind: JumpKind.AddWideIncrementCompareLocal, Long: false } j:
+                    Instruction("ADDLWINCJLELI", $"{j.Addend} {j.Local} {j.Constant} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.AddWideIncrementCompareLocal } j:
+                    Instruction("ADDLW", j.Addend, j.Place);
+                    Instruction("INCJLELI", $"{j.Local} {j.Constant} F{++islands}", j.Place);
+                    Island(j, islands);
+                    break;
+                case JumpItem { Kind: JumpKind.ArrayIfZero, Long: false } j:
+                    Instruction("AGETGLBJZB", $"{j.Addend} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.ArrayIfZero } j:
+                    Instruction("AGETGLB", j.Addend, j.Place);
+                    Instruction("JZ", j.Label, j.Place);
+                    break;
                 case JumpItem { Kind: JumpKind.AddCompareLocal } j:
                     Instruction("ADDLLJLELI", $"{j.Local} {j.Addend} {j.Constant} F{++islands}", j.Place);
                     Island(j, islands);

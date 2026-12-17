@@ -67,6 +67,9 @@ unit OpCodes
         ASETGLIB = 0x74,
         AGETLLB  = 0x76,
         ASETLLB  = 0x78,
+        MOVL     = 0x7A,         // fused: a local copied into a local
+        AGETGLBJZB = 0x7C,       // fused: AGETGLB and JZB
+        ADDLWINCJLELI = 0x7E,    // fused: ADDLW and INCJLELI (a long sum's loop)
         JMP      = 0x80,
         JZ       = 0x82,
         JNZ      = 0x84,

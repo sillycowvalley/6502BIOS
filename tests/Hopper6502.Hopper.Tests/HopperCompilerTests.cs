@@ -55,6 +55,24 @@ public class HopperCompilerTests
         Assert.DoesNotContain("ADDW", library);                  // IO's and System's code: checked
     }
 
+    /// <summary>MOVL (a local copied), AGETGLBJZB (a byte array's element tested) and ADDLWINCJLELI (a long sum's loop).</summary>
+    [Fact]
+    public void LoadsTestsAndSumsFuse()
+    {
+        string hasm = Compiles("""
+            int a = 7;
+            int c = a;
+            uint i = 1;
+            if (marks[i]) { c = 0; }
+            long s = 0;
+            int j;
+            for (j = 1; j <= 100; j++) { s = s + j; }
+            """, "    bool[10] marks;\n").Hasm;
+        Assert.Contains("MOVL 0 1", hasm);
+        Assert.Matches(@"AGETGLBJZB Probe\.marks \d+ L\d+", hasm);
+        Assert.Matches(@"ADDLWINCJLELI \d+ \d+ \d+ 100 L\d+", hasm);
+    }
+
     /// <summary>A fused jump out of reach keeps its fused form: an island JMP beside it, not PUSHL, PUSHI, compare, JNZ.</summary>
     [Fact]
     public void FarFusedJumpsKeepTheirFusion()
@@ -317,7 +335,7 @@ public class HopperCompilerTests
     [InlineData("uint b = uint(Colour.Blue);", "PUSHIB 6")]
     [InlineData("Style s = Style.Bold | Style.Under;", "PUSHIB 5")]
     [InlineData("Colour c = Colour(5);", "PUSHIB 5")]
-    [InlineData("uint u = 2;\n Colour c = Colour(u);", "PUSHL 0\n    STL 1")]
+    [InlineData("uint u = 2;\n Colour c = Colour(u);", "MOVL 0 1")]
     [InlineData("int i = 2;\n Colour c = Colour(i);", "CHK15")]
     [InlineData("Colour c = Colour.Red;\n byte b = byte(c);", "CNVB")]
     [InlineData("Colour[3] cs;\n cs[1] = Colour.Blue;", "ANEW 2")]

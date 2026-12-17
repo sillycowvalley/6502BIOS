@@ -334,6 +334,31 @@ unit Runtime
         }
     }
 
+    // ADDLW's work: the long local at slot T2 += the int local at slot Y (twoLocals'); fault 0x0D past a long
+    addLongWord() inline
+    {
+        STZ T3               // the int's sign: the long's high word gets it
+        LDA VSHI, Y
+        if (MI) { DEC T3 }
+        STX SPX
+        LDX T2
+        CLC
+        LDA VSLO, X
+        ADC VSLO, Y
+        STA VSLO, X
+        LDA VSHI, X
+        ADC VSHI, Y
+        STA VSHI, X
+        LDA VSLO1, X
+        ADC T3
+        STA VSLO1, X
+        LDA VSHI1, X
+        ADC T3
+        STA VSHI1, X
+        LDX SPX
+        if (V) { Overflow(); }
+    }
+
     // The byte array O0, the index in the local at slot T2: O1 = O0 + the index, so the element is
     // at O1 + 6 (the typed forms: no test of the element's size). Faults 0x02 outside the array.
     slotByte() inline
@@ -2310,28 +2335,15 @@ TYPEV:
 ADDLW:
             // the long local += the int local, widened: PUSHLL, PUSHL, WIDEN, ADDL, STLL in one
             twoLocals();
-            STZ T3               // the int's sign: the long's high word gets it
-            LDA VSHI, Y
-            if (MI) { DEC T3 }
-            STX SPX
-            LDX T2
-            CLC
-            LDA VSLO, X
-            ADC VSLO, Y
-            STA VSLO, X
-            LDA VSHI, X
-            ADC VSHI, Y
-            STA VSHI, X
-            LDA VSLO1, X
-            ADC T3
-            STA VSLO1, X
-            LDA VSHI1, X
-            ADC T3
-            STA VSHI1, X
-            LDX SPX
-            if (V) { Overflow(); }
+            addLongWord();
             LDY PCY
             Next();
+ADDLWINCJLELI:
+            // ADDLW, then INCJLELI: NRL's loop, a sum and its step and test
+            twoLocals();
+            addLongWord();
+            LDY PCY
+            JMP INCJLELI
 ADDULL:
             twoLocals();
             STX SPX
@@ -2577,6 +2589,38 @@ AGETGLB:
             LDA [O1], Y
             STA VSLO, X
             STZ VSHI, X
+            LDY PCY
+            Next();
+AGETGLBJZB:
+            // AGETGLB and JZB: the byte element tested and jumped on, never pushed (the sieve's scan)
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            slotByte();
+            LDY #6
+            LDA [O1], Y
+            LDY PCY
+            CMP #0               // (LDY set the flags)
+            if (Z) { JMP JMPB }
+            JMP skipB
+MOVL:
+            // PUSHL and STL: a local copied into a local
+            twoLocals();
+            STX SPX
+            LDX T2
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            LDX SPX
             LDY PCY
             Next();
 ASETGLB:

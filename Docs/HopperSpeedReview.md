@@ -31,11 +31,11 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 118,341,767 | 10,591,381 | 11.2× |
-| Fibo(16) | 1,975,802 | 121,801 | ≈16× |
-| Mandelbrot | 85,288,885 | 43,159,278 | 2.0× |
-| Interface Age / Crunch | 72,167,102 | 27,974,689 | 2.6× |
-| NRL | 2,959,764 | 1,438,197 | 2.1× |
+| BYTE sieve | 114,715,145 | 10,591,381 | 10.8× |
+| Fibo(16) | 1,977,054 | 121,801 | ≈16× |
+| Mandelbrot | 84,486,648 | 43,159,278 | 2.0× |
+| Interface Age / Crunch | 72,078,518 | 27,974,689 | 2.6× |
+| NRL | 2,770,018 | 1,438,197 | 1.9× |
 
 (Ratios computed from the cycles in `Benchmarks/README.md`; `Hopper.md`'s table rounds Fibo to 10× against a 0.19 M reference.)
 
@@ -64,9 +64,10 @@ This is the cheapest way to extend the approach that just worked. The sieve's re
 
 ### 1.2 Local copies and in-place arithmetic
 
-Still open, low risk, broad reach:
+- **`MOVL`** (done): `PUSHL x; STL y` is one instruction (`0x7A`). Mandelbrot runs it 17,346 times (`a = c`, `b = d`, `a = t`): 85,288,885 → 84,486,648 cycles (−0.9%).
 
-- **`MOVL`**: `PUSHL x; STL y` → one instruction. Mandelbrot emits this pattern repeatedly (`a = c` is `PUSHL 5; STL 3`, `b = d` is `PUSHL 6; STL 4`, `a = t` is `PUSHL 11; STL 3`). It appears in almost every program.
+Still open:
+
 - **In-place local-to-local arithmetic**: `ADDLL` and `ADDULL` exist (first local += second), but not subtraction, multiply or divide in place, and not with a constant wider than a byte. `x = x + 1000` still emits `PUSHL x; PUSHI 1000; ADD; STL x`.
 - **Unsigned fusion gaps**: `Emitter.Op` fuses `MUL`/`DIV` only, not `MULU`/`DIVU`; `DIVIB` is signed only.
 - **Destination forms**: `MULLL`/`DIVLL` push their results, so `t = a * b` still needs `STL`; a fused `MULLL`-with-store or `PUSHL x; STL y`-style result store removes a dispatch from three-address code.
@@ -74,17 +75,10 @@ Still open, low risk, broad reach:
 
 ### 1.3 The new loop bodies and array load-and-branch
 
-Now that the sieve's inner loop fuses to two instructions, its remaining sequence is:
+The sieve's inner loop is two instructions (`ASETGLIB 0 Sieve.flag 2; ADDLLJLELI 2 1 8190 L14`). Done beside it:
 
-```text
-ASETGLI 0 Sieve.flag 2
-ADDLLJLELI 2 1 8190 L14
-```
-
-Two more patterns sit right beside it:
-
-- **Array load + branch**: Sieve's outer scan is `AGETGL Sieve.flag 0; JZB L13` — two instructions that push and immediately pop a value. A fused load-and-branch (or load-and-compare-branch) avoids the stack round trip and a dispatch; the same applies to `AGETLL`, `AGETG`, `AGETL`.
-- **`ADDLW` + `INCJLELI`**: NRL's inner loop is now exactly `ADDLW 2 1; INCJLELI 1 1000 L5`. NRL just became the clearest superinstruction win in the suite; combining the accumulating add and the loop counter/test into one extended instruction would cut its remaining per-iteration dispatch in half.
+- **Array load + branch**: the sieve's outer scan, `AGETGLB Sieve.flag 0; JZB L13`, is `AGETGLBJZB` (`0x7C`): the element tested and jumped on, never pushed. The sieve went from 118,341,767 to 114,715,145 cycles (−3.1%). `AGETLL`, `AGETG` and `AGETL` with a branch, and the `JNZB` form, wait for a benchmark that runs them.
+- **`ADDLW` + `INCJLELI`**: NRL's inner loop is `ADDLWINCJLELI` (`0x7E`), one instruction a pass: 2,959,764 → 2,770,018 cycles (−6.4%).
 
 ### 1.4 Fused jumps out of reach keep their fusion
 
@@ -167,8 +161,8 @@ Measured (each against the same programs just before): the sieve 127,007,717 →
 (−2.6%), NRL 3,162,188 → 2,948,743 (−6.8%), FMandelbrot 505,478,897 → 490,738,218 (−2.9%); Fibo,
 Crunch and Mandelbrot run none of the moved or promoted forms and move by +0.4%, +0.02% and +0.1%,
 code layout (the handlers after the longer `EXT` table shifted, a few branches now crossing a page).
-The typed byte-array forms (§2.1) took five; four primary slots are free (`0x7A`-`0x7E`, `0xC0`) for
-the next hot fused form; `EXT` has room for 34 more.
+The typed byte-array forms (§2.1) took five; one primary slot is free (`0xC0`) after
+`MOVL`, `AGETGLBJZB` and `ADDLWINCJLELI` (§1.2, §1.3); `EXT` has room for 34 more.
 
 ### 2.3 Long arithmetic after `ADDLW`
 
@@ -201,7 +195,7 @@ Crunch and Mandelbrot are already closer to assembly (2.6× and 2.0×) and `MUL`
 ## Recommended priority
 
 1. **Typed array opcodes + tightened array handlers** — done for byte arrays (§2.1): `ASETGLIB` is 183 of the sieve's 328 cycles per flag.
-2. **Continue the measured superinstruction batch** — extend immediate stores to local/word arrays, add `MOVL`, array load + branch, `ADDLW` + `INCJLELI`, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving.
+2. **Continue the measured superinstruction batch** — `MOVL`, array load + branch and `ADDLW` + `INCJLELI` done (§1.2, §1.3); still open: immediate stores to local/word arrays, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving. One primary slot is free (`0xC0`).
 3. **Free primary opcode slots** — done (§2.2): 15 cold primaries behind `EXT`, 6 hot `EXT` forms promoted, nine primary slots free.
 4. **Range/ownership analysis for unchecked, no-copy-on-write array variants** — highest ceiling for the sieve; medium/high effort and soundness risk.
 5. **Long arithmetic beyond `ADDLW`** — `long += long`, long compare-and-branch, handler-level `LongMath` improvements.
