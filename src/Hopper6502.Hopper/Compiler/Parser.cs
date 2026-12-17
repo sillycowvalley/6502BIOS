@@ -86,6 +86,21 @@ public sealed class Parser
         return new FileSyntax(path, isProgram, name, uses, decls);
     }
 
+    // a constant's list of values: { a, b, c } (a comma after the last allowed)
+    private ListLiteral ListValue()
+    {
+        var open = Take();
+        var items = new List<Expr>();
+        while (!Peek().Is("}"))
+        {
+            items.Add(Expression());
+            if (!Peek().Is(",")) break;
+            Take();
+        }
+        Expect("}");
+        return new ListLiteral(open.Place, items);
+    }
+
     private Decl TopLevel(bool isProgram)
     {
         var t = Peek();
@@ -95,7 +110,7 @@ public sealed class Parser
             var type = Type();
             var name = ExpectIdentifier();
             Expect("=");
-            var value = Expression();
+            var value = Peek().Is("{") ? ListValue() : Expression();
             Expect(";");
             return new ConstDecl(name.Place, name.Text, type, value);
         }

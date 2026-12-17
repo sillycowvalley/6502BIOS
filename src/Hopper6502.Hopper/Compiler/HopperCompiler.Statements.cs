@@ -46,6 +46,7 @@ public sealed partial class HopperCompiler
         }
         e.Place = m.Decl.Place;
         e.Op(OpCode.ENTER, "@0");
+        if (isEntry) FillConstantArrays();
         var body = m.Decl.Body!;
         Block(body);
         if (m.Result.Kind != TypeKind.Void)
@@ -66,6 +67,36 @@ public sealed partial class HopperCompiler
             int slot = v.Slot.StartsWith('@') ? nextSlot + int.Parse(v.Slot[1..]) : int.Parse(v.Slot);
             variables.Add(new HopperVariable(e.Name, slot, (int)v.Type.Kind + (v.IsRef ? 128 : 0), v.IsParam ? 0 : v.From, v.To, v.Type.ToString(), v.Name));
         }
+    }
+
+    // set while the entry fills the constant arrays, the one code that may store into them
+    private bool fillingConstants;
+
+    /// <summary>
+    /// The entry's first work: each constant array (const byte[] X = { ... }) filled from a string of
+    /// its bytes, by a for loop over a local of its own: for (uint i = 0; i &lt; N; i++) { X[i] = byte(S[i]); }.
+    /// </summary>
+    private void FillConstantArrays()
+    {
+        var lineWord = e.LineWord;
+        e.LineWord = null;
+        fillingConstants = true;
+        foreach (var g in globals.Where(g => g.Bytes != null))
+        {
+            var at = g.Decl.Place;
+            var index = new NameExpr(at, "constant#index");
+            var array = new NameExpr(at, g.Decl.Name);
+            currentUnit = g.Unit;
+            var element = new CastExpr(at, g.Type.Element!.Kind == TypeKind.Char ? "char" : "byte", new IndexExpr(at, new StringLiteral(at, g.Bytes!), index));
+            Statement(new ForStmt(at,
+                new LocalStmt(at, index.Name, new TypeSyntax("uint", at), new IntLiteral(at, 0)),
+                new BinaryExpr(at, "<", index, new IntLiteral(at, g.Bytes!.Length)),
+                new IncDecStmt(at, index, true),
+                new BlockStmt(at, new List<Stmt> { new AssignStmt(at, new IndexExpr(at, array, index), "=", element) })));
+        }
+        currentUnit = method.Unit;
+        fillingConstants = false;
+        e.LineWord = lineWord;
     }
 
     private void EmitGlobalInitialisers()
@@ -591,6 +622,7 @@ public sealed partial class HopperCompiler
             if (Infer(ix.Target, null).Kind != TypeKind.Array) throw Error(place, "only an array's element can be assigned by index");
             named = ArrayVariable(ix.Target);
             if (named is VariableNamed { Variable.IsParam: true }) throw Error(place, "a value parameter's array may not be changed");
+            if (named is GlobalNamed { Global.Bytes: not null } && !fillingConstants) throw Error(place, "a constant array's elements may not be changed");
             index = ix.Index;
             type = TypeOfNamed(named).Element!;
         }
@@ -606,6 +638,7 @@ public sealed partial class HopperCompiler
                 throw Error(place, "the property has no set");
             if (named is not (VariableNamed or GlobalNamed or RecordMemberNamed or PropertyNamed))
                 throw Error(place, "this cannot be assigned");
+            if (named is GlobalNamed { Global.Bytes: not null }) throw Error(place, "a constant array cannot be assigned");
             type = TypeOfNamed(named);
         }
 

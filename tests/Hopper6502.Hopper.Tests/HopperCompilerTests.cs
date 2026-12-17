@@ -84,6 +84,21 @@ public class HopperCompilerTests
     /// the body; the array T[N] with N past the largest index, never assigned whole): the store and the
     /// test of its element run without the bounds test (ASETGLIBU, AGETGLBJZBU).
     /// </summary>
+    /// <summary>A constant array or a string of bytes: what the compiler refuses.</summary>
+    [Theory]
+    [InlineData("const byte[] T = { 1, 2 };", "T[0] = 3;", "a constant array's elements may not be changed")]
+    [InlineData("const byte[] T = { 1, 2 };", "byte[2] u; T = u;", "a constant array cannot be assigned")]
+    [InlineData("const uint[] T = { 1, 2 };", "", "a constant array's elements are byte or char")]
+    [InlineData("const byte[2] T = { 1, 2 };", "", "a constant array's size is its list's")]
+    [InlineData("const byte[] T = { 1, 256 };", "", "each value in the list is a byte (0 to 255)")]
+    [InlineData("const uint T = { 1, 2 };", "uint x = T;", "a list of values is a constant string's or a constant array's")]
+    public void AConstantListIsChecked(string declaration, string body, string message)
+    {
+        var result = Compile(Program(body, "    " + declaration + "\n"));
+        Assert.False(result.Success, result.Hasm);
+        Assert.Contains(message, string.Join("\n", result.Messages));
+    }
+
     [Fact]
     public void AProvedIndexNeedsNoBoundsTest()
     {
