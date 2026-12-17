@@ -19,6 +19,7 @@ BIOS through a single system-call vector.
 | [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
 | [BoardPage.md](BoardPage.md) | The board page: the emulated board in the browser, beside the infosheets |
 | [Hopper.md](Hopper.md) | Hopper on the board (specified, not built): the language subset, the VM, the compilers, the stages |
+| [HopperSpeedReview.md](HopperSpeedReview.md) | A review of Hopper code-generation and VM execution speed, with ranked optimisation opportunities |
 | [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbcV2` / `HopperSbcV3` API |
 | [Infographics/](Infographics/README.md) | One-page quick-reference sheets: the IDE, the applets, the board, the BIOS, Hopper Assembly, memory, the 65C02 |
 
