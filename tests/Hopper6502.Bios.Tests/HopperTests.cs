@@ -785,6 +785,28 @@ public class HopperTests
         Assert.StartsWith("fault 0x0D at 0x", Run("long s = 2147483000; int j; for (j = 1; j <= 1000; j++) { s = s + j; }").TrimStart());
     }
 
+    /// <summary>
+    /// A for loop's index proved in range runs the unchecked forms (ASETGLIBU, AGETGLBJZBU) to the same
+    /// answers; one past the array keeps its test and faults 0x02; RET2 (behind EXT) returns a long.
+    /// </summary>
+    [Fact]
+    public void ProvedIndicesNeedNoBoundsTest()
+    {
+        Assert.Equal("5 4000000\n", Run("""
+            uint count = 0;
+            for (uint i = 0; i <= 9; i++)
+            {
+                marks[i] = (i & 1) == 0;
+            }
+            for (uint i = 0; i <= 9; i++)
+            {
+                if (marks[i]) { count++; }
+            }
+            IO.WriteLn(count.ToString() + " " + Big().ToString());
+            """, "    bool[10] marks;\n    long Big() { long b = 2000000; return b + b; }\n"));
+        Assert.StartsWith("fault 0x02 at 0x", Run("for (uint i = 0; i <= 10; i++) { marks[i] = true; }", "    bool[10] marks;\n").TrimStart());
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()

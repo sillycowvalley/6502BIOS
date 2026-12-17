@@ -472,7 +472,10 @@ public sealed partial class HopperCompiler
                 int entry = e.Count;
                 e.Jump(JumpKind.Always, test);
                 e.Label(body);
+                var proven = ProvenIndex(f);
+                if (proven != null) provenIndices.Add(proven.Value);
                 Loop(f.Body, end, step);
+                if (proven != null) provenIndices.RemoveAt(provenIndices.Count - 1);
                 e.Label(step);
                 if (f.Step != null) Statement(f.Step);
                 e.Label(test);

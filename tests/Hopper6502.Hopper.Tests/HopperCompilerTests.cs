@@ -73,6 +73,46 @@ public class HopperCompilerTests
         Assert.Matches(@"ADDLWINCJLELI \d+ \d+ \d+ 100 L\d+", hasm);
     }
 
+    private const string Marks = """
+            bool[10] marks;
+            bool[] other;
+            Bump(ref uint n) { n++; }
+        """;
+
+    /// <summary>
+    /// A for loop's index proved inside a global byte array (constant bounds, lo >= 0, never changed in
+    /// the body; the array T[N] with N past the largest index, never assigned whole): the store and the
+    /// test of its element run without the bounds test (ASETGLIBU, AGETGLBJZBU).
+    /// </summary>
+    [Fact]
+    public void AProvedIndexNeedsNoBoundsTest()
+    {
+        string hasm = Compiles("""
+            uint count = 0;
+            for (uint i = 0; i <= 9; i++)
+            {
+                marks[i] = true;
+                if (marks[i]) { count++; }
+            }
+            """, Marks).Hasm;
+        Assert.Contains("ASETGLIBU 1 Probe.marks", hasm);
+        Assert.Contains("AGETGLBJZBU Probe.marks", hasm);
+    }
+
+    /// <summary>Each case outside the rule keeps the bounds test.</summary>
+    [Theory]
+    [InlineData("for (uint i = 0; i <= 9; i++) { marks[i] = true; i = i + 1; }", "")]                 // the index assigned
+    [InlineData("for (uint i = 0; i <= 9; i++) { marks[i] = true; Bump(ref i); }", "")]                // passed by ref
+    [InlineData("for (uint i = 0; i <= 9; i++) { marks[i] = true; }", "    Swap() { marks = other; }\n")] // the array assigned whole
+    [InlineData("for (uint i = 0; i <= 10; i++) { marks[i] = true; }", "")]                            // N <= the largest index
+    [InlineData("uint n = 9;\n for (uint i = 0; i <= n; i++) { marks[i] = true; }", "")]                // a bound that is not constant
+    public void OutsideTheRuleTheBoundsTestStays(string body, string more)
+    {
+        string hasm = Compiles(body, Marks + more).Hasm;
+        Assert.Contains("ASETGLIB 1 Probe.marks", hasm);
+        Assert.DoesNotContain("ASETGLIBU", hasm);
+    }
+
     /// <summary>A fused jump out of reach keeps its fused form: an island JMP beside it, not PUSHL, PUSHI, compare, JNZ.</summary>
     [Fact]
     public void FarFusedJumpsKeepTheirFusion()

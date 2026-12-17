@@ -80,12 +80,13 @@ unit OpCodes
         ENTER    = 0x8E,
         RET      = 0x90,
         RET1     = 0x92,
-        RET2     = 0x94,
+        ASETGLIBU = 0x94,        // ASETGLIB and AGETGLBJZB without the bounds test: the compiler proved the index in range
         SLEN     = 0xB6,
         SGET     = 0xB8,
         SCAT     = 0xBA,
         SCATC    = 0xBC,
         SEQ      = 0xBE,
+        AGETGLBJZBU = 0xC0,
         AGETL    = 0xC2,
         ASETL    = 0xC4,
         AGETG    = 0xC6,
@@ -226,7 +227,8 @@ unit OpCodes
         DUP      = 0xB4,
         DROP2    = 0xB6,
         PUSHIM1  = 0xB8,
-        ANEW     = 0xBA,         // (the last: Runtime copies the handlers up to it)
+        ANEW     = 0xBA,
+        RET2     = 0xBC,         // (the last: Runtime copies the handlers up to it)
     }
 
 }
