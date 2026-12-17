@@ -157,6 +157,21 @@ public static class Opcodes
         _ => throw new ArgumentException(branch),
     };
 
+    /// <summary>The instruction an opcode is on <paramref name="cpu"/>, for the disassembler; false if none.</summary>
+    public static bool TryDecode(byte opcode, CpuKind cpu, out string mnemonic, out Mode mode)
+    {
+        foreach (var ((name, m), entry) in table)
+        {
+            if (entry.opcode != opcode || entry.minimum > cpu) continue;
+            mnemonic = name;
+            mode = m;
+            return true;
+        }
+        mnemonic = "";
+        mode = Mode.Implied;
+        return false;
+    }
+
     /// <summary>All mnemonics, for syntax highlighting.</summary>
     public static IReadOnlyCollection<string> AllMnemonics => mnemonics;
 
