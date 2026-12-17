@@ -52,7 +52,7 @@ unit OpCodes
         AND      = 0x56,
         OR       = 0x58,
         XOR      = 0x5A,
-        COM      = 0x5C,
+        RETL     = 0x5C,         // fused: PUSHL and RET1 (a local returned)
         NOT      = 0x5E,
         SHL      = 0x60,
         SHR      = 0x62,
@@ -228,7 +228,8 @@ unit OpCodes
         DROP2    = 0xB6,
         PUSHIM1  = 0xB8,
         ANEW     = 0xBA,
-        RET2     = 0xBC,         // (the last: Runtime copies the handlers up to it)
+        RET2     = 0xBC,
+        COM      = 0xBE,         // (the last: Runtime copies the handlers up to it)
     }
 
 }

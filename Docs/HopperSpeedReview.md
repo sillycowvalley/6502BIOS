@@ -108,8 +108,7 @@ RET1 1
 
 - The recursion is not tail-recursive (`fibo(n-1) + fibo(n-2)`), so tail-call optimisation does not help Fibo directly — but it is broadly valuable and cheap for genuine tail calls.
 - Inline small/leaf methods and property-like getters/setters.
-- Fuse simple returns such as `PUSHL x; RET1`.
-- `CALL` runs `ENTER 0` itself (the headroom check and `BP`, no jump into `ENTER`): Fibo 1,984,179 → 1,920,291 cycles. The rest of the frame protocol (the three call-stack saves and `RET1`'s move and restores) is what each call still costs.
+- `CALL` runs `ENTER 0` itself (the headroom check and `BP`, no jump into `ENTER`), and a local returned is one instruction, `RETL` (`PUSHL x; RET1 n`; `COM` moved behind `EXT` for its slot): Fibo 1,984,179 → 1,842,090 cycles. The rest of the frame protocol (the three call-stack saves and the return's move and restores) is what each call still costs.
 - Compiler-side constant propagation for small recursive calls is not possible, but a specialised `call-with-argument` pair (e.g. `PSUBUI` + `CALL`) would collapse two of the six instructions in the hot recursive block.
 
 ### 1.7 Lower-priority compiler work

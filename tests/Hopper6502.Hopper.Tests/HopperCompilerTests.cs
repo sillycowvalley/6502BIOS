@@ -99,6 +99,17 @@ public class HopperCompilerTests
         Assert.Contains("AGETGLBJZBU Probe.marks", hasm);
     }
 
+    /// <summary>A local returned is one instruction, RETL: the local's slot and the frame's size.</summary>
+    [Fact]
+    public void ALocalReturnedIsOneInstruction()
+    {
+        string hasm = Compiles("IO.WriteLn(Pick(3, 4).ToString());",
+            "    uint Pick(uint a, uint b) { uint c = a + b; if (c > 5) { return c; } return a; }\n").Hasm;
+        Assert.Contains("RETL 0 3", hasm);       // c: local 0, the frame 1 local and 2 arguments
+        Assert.Contains("RETL 2 3", hasm);       // a: past the local and b
+        Assert.DoesNotContain("RET1", hasm.Split(".FUNC").First(f => f.Contains("Pick")));
+    }
+
     /// <summary>Each case outside the rule keeps the bounds test.</summary>
     [Theory]
     [InlineData("for (uint i = 0; i <= 9; i++) { marks[i] = true; i = i + 1; }", "")]                 // the index assigned

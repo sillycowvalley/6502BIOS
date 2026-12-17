@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,563 |
-| `hvmf` | 21,576 |
-| `hvmd` | 22,385 (`hvmf` and 809) |
+| `hvm` | 17,599 |
+| `hvmf` | 21,612 |
+| `hvmd` | 22,421 (`hvmf` and 809) |
 
 ## The machine
 
@@ -83,7 +83,7 @@ A call pushes its arguments (the first deepest), then `CALL` saves the return ad
 the call stack. The method's first instruction is `ENTER n`: *n* locals, zeroed, below the
 arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argument *j* of *a* is at
 `BP + n + (a - 1 - j)`. `RET k` drops *k* values (the locals and the arguments) and returns;
-`RET1 k` and `RET2 k` keep a result of one value or two. The entry's return ends the program.
+`RET1 k` and `RET2 k` keep a result of one value or two; `RETL x k` returns local *x*. The entry's return ends the program.
 `ENTER` faults 0x07 unless 32 values stay free above the frame. `CALL` runs the method's `ENTER`
 without a dispatch, and `ENTER 0` (no locals) itself: the headroom check and `BP` = X.
 
@@ -206,7 +206,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x56` | `AND` | | *s* & *t* |
 | `0x58` | `OR` | | *s* \| *t* |
 | `0x5A` | `XOR` | | *s* ^ *t* |
-| `0x5C` | `COM` | | ~*t* |
+| `0x5C` | `RETL` | b b | Fused: `PUSHL` *b1* and `RET1` *b2*, a local returned |
 | `0x5E` | `NOT` | | !*t* (a `bool`) |
 | `0x60` | `SHL` | | *s* << *t*; *t* 0-15, else 0x0D |
 | `0x62` | `SHR` | | *s* >> *t*, zeros in; *t* 0-15, else 0x0D |
@@ -336,6 +336,7 @@ Behind `EXT`:
 | `0xB8` | `PUSHIM1` | | Pushes -1 (the compiler pushes it with `PUSHI`) |
 | `0xBA` | `ANEW` | b | A new array of *t* elements of type *b* (1 bytes, 2 words), zeroed |
 | `0xBC` | `RET2` | b | Returns the top two values (a `long` or float) |
+| `0xBE` | `COM` | | ~*t* |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
@@ -479,7 +480,7 @@ The samples (`Applets/Hopper/VM/Samples`, built by the IDE), from the Enter to t
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 389,156 | 0.026 |
+| `hello` | 389,582 | 0.026 |
 | `fibo` (Fibo(16), 3193 calls) | 2,591,883 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |
