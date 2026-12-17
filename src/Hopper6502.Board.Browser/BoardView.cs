@@ -76,7 +76,7 @@ public sealed class BoardView : UserControl
         {
             ("cc: C on the board", "docs/cc.html"),
             ("The C language", "docs/c.html"),
-            ("asm: assembly on the board", "docs/asm.html"),
+            ("asm: assembly", "docs/asm.html"),
             ("BIOS system calls", "docs/api.html"),
             ("The shell", "docs/shell.html"),
         }),
