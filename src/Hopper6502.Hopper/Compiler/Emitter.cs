@@ -310,11 +310,11 @@ public sealed class Emitter
     {
         OpItem o => OpCodes.SizeOf(o.Op),
         JumpItem { Kind: JumpKind.CompareLocal, Long: false } => 5,
-        JumpItem { Kind: JumpKind.CompareLocal } => 2 + 3 + 1 + 3,
+        JumpItem { Kind: JumpKind.CompareLocal } => 5 + 3,                  // the inverse over a JMP
         JumpItem { Kind: JumpKind.IncrementCompareLocal, Long: false } => 5,
-        JumpItem { Kind: JumpKind.IncrementCompareLocal } => 2 + 2 + 3 + 1 + 3,
+        JumpItem { Kind: JumpKind.IncrementCompareLocal } => 5 + 2 + 3,      // to a JMP beside it, a JMPB round it
         JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } => 7,
-        JumpItem { Kind: JumpKind.AddCompareLocal } => 3 + 2 + 3 + 1 + 3,
+        JumpItem { Kind: JumpKind.AddCompareLocal } => 7 + 2 + 3,
         JumpItem { Long: false } => 2,
         JumpItem { Kind: JumpKind.Compare } => 4,
         JumpItem => 3,
@@ -356,6 +356,7 @@ public sealed class Emitter
         sb.Append(isMain ? ".MAIN" : ".FUNC " + Name).Append('\n');
         places.Add(null);
         SourcePlace? line = null;
+        int islands = 0;
         foreach (var item in items)
         {
             switch (item)
@@ -376,25 +377,20 @@ public sealed class Emitter
                 case JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } j:
                     Instruction("ADDLLJLELI", $"{j.Local} {j.Addend} {j.Constant} {j.Label}", j.Place);
                     break;
+                // a fused jump out of reach keeps its fused form: a loop's step and test jump to a JMP
+                // beside them (a JMPB round it when the loop ends); a compare's inverse jumps over a JMP
                 case JumpItem { Kind: JumpKind.AddCompareLocal } j:
-                    Instruction("ADDLL", $"{j.Local} {j.Addend}", j.Place);
-                    Instruction("PUSHL", j.Local, j.Place);
-                    Instruction("PUSHI", j.Constant.ToString(), j.Place);
-                    Instruction("LE", null, j.Place);
-                    Instruction("JNZ", j.Label, j.Place);
+                    Instruction("ADDLLJLELI", $"{j.Local} {j.Addend} {j.Constant} F{++islands}", j.Place);
+                    Island(j, islands);
                     break;
                 case JumpItem { Kind: JumpKind.IncrementCompareLocal } j:
-                    Instruction("INCL", j.Local, j.Place);
-                    Instruction("PUSHL", j.Local, j.Place);
-                    Instruction("PUSHI", j.Constant.ToString(), j.Place);
-                    Instruction("LE", null, j.Place);
-                    Instruction("JNZ", j.Label, j.Place);
+                    Instruction("INCJLELI", $"{j.Local} {j.Constant} F{++islands}", j.Place);
+                    Island(j, islands);
                     break;
                 case JumpItem { Kind: JumpKind.CompareLocal } j:
-                    Instruction("PUSHL", j.Local, j.Place);
-                    Instruction("PUSHI", j.Constant.ToString(), j.Place);
-                    Instruction(CompareOf(j.Compare).ToString(), null, j.Place);
-                    Instruction("JNZ", j.Label, j.Place);
+                    Instruction(Inverse(j.Compare).ToString(), $"{j.Local} {j.Constant} F{++islands}", j.Place);
+                    Instruction("JMP", j.Label, j.Place);
+                    Label($"F{islands}");
                     break;
                 case JumpItem j when !j.Long:
                     Instruction(ShortOf(j).ToString(), j.Label, j.Place);
@@ -412,6 +408,20 @@ public sealed class Emitter
                     }
                     break;
             }
+        }
+
+        void Island(JumpItem j, int n)
+        {
+            Instruction("JMPB", $"G{n}", j.Place);
+            Label($"F{n}");
+            Instruction("JMP", j.Label, j.Place);
+            Label($"G{n}");
+        }
+
+        void Label(string name)
+        {
+            sb.Append(name).Append(":\n");
+            places.Add(null);
         }
 
         void Instruction(string op, string? operand, SourcePlace? source)
