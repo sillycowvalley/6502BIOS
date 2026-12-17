@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,098 |
-| `hvmf` | 21,111 |
-| `hvmd` | 21,908 (`hvmf` and 797) |
+| `hvm` | 17,339 |
+| `hvmf` | 21,352 |
+| `hvmd` | 22,161 (`hvmf` and 809) |
 
 ## The machine
 
@@ -220,7 +220,9 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x74` | `ASETGLIB` | b g l | `ASETGLI` *b g l* for a byte array (the sieve's `flag[k] = false`) |
 | `0x76` | `AGETLLB` | a l | `AGETLL` *a l* for a byte array |
 | `0x78` | `ASETLLB` | a l | `ASETLL` *a l* for a byte array |
-| `0x7A`-`0x7E` | | | Free |
+| `0x7A` | `MOVL` | a b | The local *a* copied into the local *b* (`PUSHL` *a*, `STL` *b*) |
+| `0x7C` | `AGETGLBJZB` | g l r | `AGETGLB` *g l*, then `JZB` *r*: a byte array's element tested and jumped on, never pushed (the sieve's scan) |
+| `0x7E` | `ADDLWINCJLELI` | a b i w r | `ADDLW` *a b*, then `INCJLELI` *i w r*: a long sum's for loop (NRL's) |
 | `0x80` | `JMP` | a | Jumps |
 | `0x82` | `JZ` | a | Pops; jumps if 0 |
 | `0x84` | `JNZ` | a | Pops; jumps if not 0 |

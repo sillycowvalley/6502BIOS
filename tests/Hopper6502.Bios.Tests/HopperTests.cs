@@ -741,6 +741,50 @@ public class HopperTests
         Assert.StartsWith("fault 0x02 at 0x", Run(body, "    byte[4] gb;\n").TrimStart());
     }
 
+    /// <summary>
+    /// MOVL, AGETGLBJZB and ADDLWINCJLELI give what the instructions they fuse give, near and (a long
+    /// body) far: a local copied, a byte array's element tested, a long sum's loop; and its overflow.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FusedLoadsTestsAndSumsComputeAsTheirParts(bool far)
+    {
+        string filler = far ? string.Concat(Enumerable.Repeat("            spare = spare + 1;\n", 40)) : "";
+        Assert.Equal("7 3 5050\n", Run($$"""
+            int spare = 0;
+            int a = 7;
+            int c = a;
+            marks[2] = true;
+            marks[5] = true;
+            marks[9] = true;
+            int count = 0;
+            uint i;
+            for (i = 0; i <= 9; i++)
+            {
+                if (marks[i])
+                {
+                    count++;
+            {{filler}}
+                }
+            }
+            long s = 0;
+            int j;
+            for (j = 1; j <= 100; j++)
+            {
+                s = s + j;
+            {{filler}}
+            }
+            IO.WriteLn(c.ToString() + " " + count.ToString() + " " + s.ToString());
+            """, "    bool[10] marks;\n"));
+    }
+
+    [Fact]
+    public void AFusedLongSumFaultsOnOverflow()
+    {
+        Assert.StartsWith("fault 0x0D at 0x", Run("long s = 2147483000; int j; for (j = 1; j <= 1000; j++) { s = s + j; }").TrimStart());
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
