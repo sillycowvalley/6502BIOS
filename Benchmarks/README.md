@@ -94,7 +94,7 @@ without its title.
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
 | BYTE sieve | `Sieve.hs` | 110,884,330 | 7.52 | 10.5 x |
-| Fibo | `Fibo.hs` | 1,920,291 | 0.13 | 16 x |
+| Fibo | `Fibo.hs` | 1,842,090 | 0.12 | 15 x |
 | Mandelbrot | `Mandelbrot.hs` | 84,610,338 | 5.74 | 2.0 x |
 | NRL | `NRL.hs` (a long sum) | 2,777,069 | 0.19 | 1.9 x |
 | Interface Age | `Crunch.hs` | 72,125,457 | 4.89 | 2.6 x |

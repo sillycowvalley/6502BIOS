@@ -126,7 +126,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.RET2 + 2)
+            CPY # (ExtOpCode.COM + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -1467,6 +1467,25 @@ RET:
             BRA doReturn
 RET1:
             // the top value, then the frame dropped under it
+            LDA [CODE], Y
+            CLC
+            ADC BP
+            TAY
+            DEY
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            TYA
+            TAX
+            BRA doReturn
+RETL:
+            // fused: PUSHL x and RET1 n: the local x, then the frame dropped under it
+            LDA [CODE], Y
+            CLC
+            ADC BP
+            TAX                 // the local's slot (the stack's pointer is about to be replaced)
+            stepY();
             LDA [CODE], Y
             CLC
             ADC BP

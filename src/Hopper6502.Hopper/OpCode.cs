@@ -48,7 +48,7 @@ public enum OpCode : ushort
     DROP = 0x38, ADDLW = 0x3A, FMULL = 0x3C, FADDL = 0x3E,
     ADD = 0x40, SUB = 0x42, MUL = 0x44, DIV = 0x46, MOD = 0x48, NEG = 0x4A,
     ADDU = 0x4C, SUBU = 0x4E, MULU = 0x50, DIVU = 0x52, MODU = 0x54,
-    AND = 0x56, OR = 0x58, XOR = 0x5A, COM = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
+    AND = 0x56, OR = 0x58, XOR = 0x5A, RETL = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
     ADDI = 0x64, ADDUI = 0x66, CHKB = 0x68, CHK15 = 0x6A,
     FSUBL = 0x6C, FGT = 0x6E,
     // typed: a byte array's (bool, byte, char) element by a local index, no test of the element's size
@@ -105,7 +105,7 @@ public enum OpCode : ushort
     // cold (the trace audit: none ran on the benchmarks or the samples), behind EXT so hot forms have primary slots:
     // the compares that give a bool, the stack's shuffles, -1, a new array
     EQ = 0x19E, NE = 0x1A0, LT = 0x1A2, LE = 0x1A4, GT = 0x1A6, GE = 0x1A8, LTU = 0x1AA, LEU = 0x1AC, GTU = 0x1AE, GEU = 0x1B0,
-    SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA, RET2 = 0x1BC,
+    SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA, RET2 = 0x1BC, COM = 0x1BE,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -155,7 +155,7 @@ public static class OpCodes
             or OpCode.JGT or OpCode.JGE or OpCode.JLTU or OpCode.JLEU or OpCode.JGTU or OpCode.JGEU => Operand.Relative,
         OpCode.JEQLI or OpCode.JNELI or OpCode.JLTLI or OpCode.JLELI or OpCode.JGTLI or OpCode.JGELI
             or OpCode.JLTULI or OpCode.JLEULI or OpCode.JGTULI or OpCode.JGEULI or OpCode.INCJLELI => Operand.ByteWordRelative,
-        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.AGETLLB or OpCode.ASETLLB or OpCode.MOVL or OpCode.PUSHL2 or OpCode.RSETL
+        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.AGETLLB or OpCode.ASETLLB or OpCode.MOVL or OpCode.PUSHL2 or OpCode.RSETL or OpCode.RETL
             or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL or OpCode.ADDLW => Operand.ByteByte,
         OpCode.AGETGL or OpCode.ASETGL or OpCode.AGETGLB or OpCode.ASETGLB or OpCode.RSETG => Operand.AddressByte,
         OpCode.ASETGLI or OpCode.ASETGLIB or OpCode.ASETGLIBU => Operand.ByteAddressByte,

@@ -270,7 +270,7 @@ public sealed class Emitter
 
         for (int i = 0; i < items.Count; i++)
         {
-            bool ends = items[i] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.HALT } or JumpItem { Kind: JumpKind.Always };
+            bool ends = items[i] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.RETL or OpCode.HALT } or JumpItem { Kind: JumpKind.Always };
             if (!ends) continue;
             int k = i + 1;
             while (k < items.Count && items[k] is not LabelItem) k++;
@@ -294,7 +294,7 @@ public sealed class Emitter
 
     /// <summary>Whether the last thing emitted ends the code's flow (a return, a jump).</summary>
     public bool EndsFlow =>
-        items.Count > 0 && (items[^1] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.HALT }
+        items.Count > 0 && (items[^1] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.RETL or OpCode.HALT }
             or JumpItem { Kind: JumpKind.Always });
 
     /// <summary>
@@ -330,6 +330,15 @@ public sealed class Emitter
             }
             else if (items[i] is JumpItem { Kind: JumpKind.ArrayIfZero } a)
                 a.Addend = string.Join(" ", a.Addend.Split(' ').Select(Slot));
+        }
+        // a local returned: PUSHL x and RET1 n as one instruction (the frame's size is known now)
+        for (int i = items.Count - 1; i > 0; i--)
+        {
+            if (items[i] is OpItem { Op: OpCode.RET1 } ret && items[i - 1] is OpItem { Op: OpCode.PUSHL } local)
+            {
+                items[i - 1] = local with { Op = OpCode.RETL, Operand = local.Operand + " " + ret.Operand };
+                items.RemoveAt(i);
+            }
         }
     }
 

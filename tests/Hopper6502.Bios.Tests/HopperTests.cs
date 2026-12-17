@@ -807,6 +807,23 @@ public class HopperTests
         Assert.StartsWith("fault 0x02 at 0x", Run("for (uint i = 0; i <= 10; i++) { marks[i] = true; }", "    bool[10] marks;\n").TrimStart());
     }
 
+    /// <summary>
+    /// RETL returns a local from frames with and without locals (Fibo's recursion among them); ~
+    /// (COM, behind EXT) still complements.
+    /// </summary>
+    [Fact]
+    public void ALocalReturnedByRetl()
+    {
+        Assert.Equal("987 7 3 -6\n", Run("""
+            int five = 5;
+            IO.WriteLn(Fibo(16).ToString() + " " + Pick(3, 4).ToString() + " " + Pick(3, 1).ToString() + " " + (~five).ToString());
+            """, """
+                uint Fibo(uint n) { if (n <= 1) { return n; } return Fibo(n - 1) + Fibo(n - 2); }
+                uint Pick(uint a, uint b) { uint c = a + b; if (c > 5) { return c; } return a; }
+
+            """));
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
