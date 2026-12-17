@@ -457,7 +457,7 @@ The samples (`Applets/Hopper/VM/Samples`, built by the IDE), from the Enter to t
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 312,763 | 0.021 |
+| `hello` | 358,856 | 0.024 |
 | `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |
