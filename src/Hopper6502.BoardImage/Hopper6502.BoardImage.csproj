@@ -17,4 +17,8 @@
     <ProjectReference Include="..\Hopper6502.Ui\Hopper6502.Ui.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
+  </ItemGroup>
+
 </Project>

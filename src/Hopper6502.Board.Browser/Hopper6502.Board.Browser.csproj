@@ -62,6 +62,11 @@
              Link="wwwroot\files\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The documents published as pages of their own (DocPage, written by Hopper6502.BoardImage from their Markdown). -->
+  <ItemGroup>
+    <Content Include="$(BoardReleaseFolder)docs\cc.html;$(BoardReleaseFolder)docs\c.html;$(BoardReleaseFolder)docs\asm.html;$(BoardReleaseFolder)docs\api.html;$(BoardReleaseFolder)docs\shell.html" Link="wwwroot\docs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The release: the BIOS ROM and the card with /bin and /usr, built from the repository. -->
   <ItemGroup>
     <BoardReleaseInput Include="..\..\BIOS\*.asm;..\..\Interface\**\*.asm;..\..\Applets\**\*.*;..\..\Benchmarks\*.asm;..\..\Docs\Man\**\*.*;..\Hopper6502.Asm\**\*.cs;..\Hopper6502.Ui\Core\*.cs;..\Hopper6502.BoardImage\*.cs;..\..\Boards\HopperSBCv2\BringUp\*.hex;..\..\Boards\HopperSBCv2\GAL\*;..\..\Boards\HopperSBCv2\*.pdf;..\..\Boards\HopperSBCv2\*.zip;..\..\Boards\HopperSBCv2\*.epro2;..\..\Boards\HopperSBCv2\*.md;..\..\Boards\HopperSBCv2\Infographics\*.png"
@@ -70,7 +75,7 @@
     <EmbeddedResource Include="$(BoardReleaseFolder)card.bin" LogicalName="release/card.bin" />
   </ItemGroup>
 
-  <Target Name="BuildBoardRelease" BeforeTargets="BeforeBuild" Inputs="@(BoardReleaseInput)" Outputs="$(BoardReleaseFolder)bios.rom;$(BoardReleaseFolder)card.bin;$(BoardReleaseFolder)files\hopper-kitchen-sink.zip">
+  <Target Name="BuildBoardRelease" BeforeTargets="BeforeBuild" Inputs="@(BoardReleaseInput)" Outputs="$(BoardReleaseFolder)bios.rom;$(BoardReleaseFolder)card.bin;$(BoardReleaseFolder)files\hopper-kitchen-sink.zip;$(BoardReleaseFolder)docs\cc.html">
     <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../Hopper6502.BoardImage/Hopper6502.BoardImage.csproj&quot; -c Release -- &quot;$(MSBuildProjectDirectory)/../..&quot; &quot;$(BoardReleaseFolder)&quot;" />
   </Target>
 

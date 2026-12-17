@@ -624,3 +624,330 @@ and subtracts that carry into a high byte), `signs.c` (the unsigned routines onl
 sides are known not negative), `fsteps.c` (`++` and `--` on floats, `double`),
 signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
 either half stopping the chain), `OledTests.cs`, and the benchmarks.
+
+## Appendix: sieve.c, compiled
+
+`sieve.c` (`Applets/C/Samples/sieve.c`, the Speed table's sieve), and the whole program cc and asm
+make from it now: 512 bytes at 0x0B00-0x0CFF, every routine (`cmain`, cc's own
+`cbreak` and `Hopper`, and those of the runtime it uses) and its strings. Each row is an address,
+its bytes and the instruction there, disassembled; after the `;`, the line of cc's output (`sieve.asm`)
+or of the runtime's source it came from, where that line is not the instruction as it is. cc writes
+no C line numbers into its output, so the code follows the C in order but is not marked by line.
+`CcAppendixTests` makes this appendix: it fails, and rewrites it, when cc writes something else.
+
+### The C source
+
+```c
+// The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10 iterations.
+// The same work as Benchmarks/Sieve.asm and VM/Samples/Sieve.vma: prints "1899 primes". Time it with `time sieve`.
+const int size = 8190;
+
+void main() {
+    char* flags;
+    int iter;
+    int count;
+    int i;
+    int k;
+    int prime;
+
+    flags = malloc(size + 1);
+    if (flags == 0) {
+        printf("Not enough memory\n");
+        return;
+    }
+    printf("10 iterations\n");
+    for (iter = 1; iter <= 10; iter++) {
+        count = 0;
+        for (i = 0; i <= size; i++) {
+            flags[i] = 1;
+        }
+        for (i = 0; i <= size; i++) {
+            if (flags[i]) {
+                prime = i + i + 3;
+                k = i + prime;
+                while (k <= size) {
+                    flags[k] = 0;
+                    k += prime;
+                }
+                count++;
+            }
+        }
+    }
+    printf("\n%d primes\n", count);
+    free(flags);
+}
+```
+
+### The program
+
+```
+; CProgram.Hopper()   sieve.asm   3 bytes
+0B00  4C 03 0B  JMP 0x0B03          ; cmain();
+
+; CProgram.cmain()   sieve.asm   384 bytes
+0B03  BA        TSX
+0B04  86 66     STX 0x66
+0B06  A9 83     LDA #0x83           ; LDA #(cbreak % 256)
+0B08  8D 43 06  STA 0x0643
+0B0B  A9 0C     LDA #0x0C           ; LDA #(cbreak / 256)
+0B0D  8D 44 06  STA 0x0644
+0B10  A9 FF     LDA #0xFF
+0B12  85 12     STA 0x12            ; STA ZP.TOP0
+0B14  A9 1F     LDA #0x1F
+0B16  85 13     STA 0x13            ; STA ZP.TOP1
+0B18  20 87 0C  JSR 0x0C87          ; CIo.Malloc();
+0B1B  A5 12     LDA 0x12            ; LDA ZP.TOP0
+0B1D  85 70     STA 0x70
+0B1F  A5 13     LDA 0x13            ; LDA ZP.TOP1
+0B21  85 71     STA 0x71
+0B23  A5 70     LDA 0x70
+0B25  05 71     ORA 0x71
+0B27  D0 08     BNE 0x0B31          ; BNE L00
+0B29  A9 D5     LDA #0xD5           ; LDA #(s0000 % 256)
+0B2B  A0 0C     LDY #0x0C           ; LDY #(s0000 / 256)
+0B2D  20 9D 0C  JSR 0x0C9D          ; CPrint.Text();
+0B30  60        RTS                 ; return;
+0B31  A9 E8     LDA #0xE8           ; LDA #(s0001 % 256)
+0B33  A0 0C     LDY #0x0C           ; LDY #(s0001 / 256)
+0B35  20 9D 0C  JSR 0x0C9D          ; CPrint.Text();
+0B38  A9 01     LDA #0x01
+0B3A  85 72     STA 0x72
+0B3C  64 73     STZ 0x73
+0B3E  A9 0A     LDA #0x0A
+0B40  C5 72     CMP 0x72
+0B42  A9 00     LDA #0x00
+0B44  E5 73     SBC 0x73
+0B46  50 02     BVC 0x0B4A          ; BVC +2
+0B48  49 80     EOR #0x80
+0B4A  10 03     BPL 0x0B4F          ; BMI L02
+0B4C  4C 60 0C  JMP 0x0C60
+0B4F  64 74     STZ 0x74
+0B51  64 75     STZ 0x75
+0B53  18        CLC
+0B54  A5 70     LDA 0x70
+0B56  69 FF     ADC #0xFF
+0B58  85 7E     STA 0x7E
+0B5A  A5 71     LDA 0x71
+0B5C  69 1F     ADC #0x1F
+0B5E  85 7F     STA 0x7F
+0B60  38        SEC
+0B61  A5 70     LDA 0x70
+0B63  E5 7E     SBC 0x7E
+0B65  A8        TAY
+0B66  A5 71     LDA 0x71
+0B68  E9 00     SBC #0x00
+0B6A  85 7D     STA 0x7D
+0B6C  A5 7E     LDA 0x7E
+0B6E  85 7C     STA 0x7C
+0B70  38        SEC
+0B71  E5 70     SBC 0x70
+0B73  85 7E     STA 0x7E
+0B75  A9 00     LDA #0x00
+0B77  E5 71     SBC 0x71
+0B79  85 84     STA 0x84
+0B7B  A9 01     LDA #0x01
+0B7D  91 7C     STA [0x7C], Y
+0B7F  C8        INY
+0B80  D0 F9     BNE 0x0B7B          ; BNE L04
+0B82  E6 7D     INC 0x7D
+0B84  A5 7D     LDA 0x7D
+0B86  C5 7F     CMP 0x7F
+0B88  D0 F1     BNE 0x0B7B          ; BNE L04
+0B8A  18        CLC
+0B8B  A5 70     LDA 0x70
+0B8D  69 FF     ADC #0xFF
+0B8F  85 7E     STA 0x7E
+0B91  A5 71     LDA 0x71
+0B93  69 1F     ADC #0x1F
+0B95  85 7F     STA 0x7F
+0B97  38        SEC
+0B98  A5 70     LDA 0x70
+0B9A  E5 7E     SBC 0x7E
+0B9C  A8        TAY
+0B9D  A5 71     LDA 0x71
+0B9F  E9 00     SBC #0x00
+0BA1  85 7D     STA 0x7D
+0BA3  A5 7E     LDA 0x7E
+0BA5  85 7C     STA 0x7C
+0BA7  38        SEC
+0BA8  E5 70     SBC 0x70
+0BAA  85 7E     STA 0x7E
+0BAC  A9 00     LDA #0x00
+0BAE  E5 71     SBC 0x71
+0BB0  85 84     STA 0x84
+0BB2  B1 7C     LDA [0x7C], Y
+0BB4  D0 03     BNE 0x0BB9          ; BEQ L08
+0BB6  4C 46 0C  JMP 0x0C46
+0BB9  18        CLC
+0BBA  98        TYA
+0BBB  65 7E     ADC 0x7E
+0BBD  85 76     STA 0x76
+0BBF  A5 7D     LDA 0x7D
+0BC1  65 84     ADC 0x84
+0BC3  85 77     STA 0x77
+0BC5  18        CLC
+0BC6  A5 76     LDA 0x76
+0BC8  65 76     ADC 0x76
+0BCA  85 12     STA 0x12            ; STA ZP.TOP0
+0BCC  A5 77     LDA 0x77
+0BCE  65 77     ADC 0x77
+0BD0  85 13     STA 0x13            ; STA ZP.TOP1
+0BD2  18        CLC
+0BD3  A5 12     LDA 0x12            ; LDA ZP.TOP0
+0BD5  69 03     ADC #0x03
+0BD7  85 7A     STA 0x7A
+0BD9  A5 13     LDA 0x13            ; LDA ZP.TOP1
+0BDB  69 00     ADC #0x00
+0BDD  85 7B     STA 0x7B
+0BDF  18        CLC
+0BE0  A5 76     LDA 0x76
+0BE2  65 7A     ADC 0x7A
+0BE4  85 78     STA 0x78
+0BE6  A5 77     LDA 0x77
+0BE8  65 7B     ADC 0x7B
+0BEA  85 79     STA 0x79
+0BEC  A9 FE     LDA #0xFE
+0BEE  C5 78     CMP 0x78
+0BF0  A9 1F     LDA #0x1F
+0BF2  E5 79     SBC 0x79
+0BF4  50 02     BVC 0x0BF8          ; BVC +2
+0BF6  49 80     EOR #0x80
+0BF8  30 46     BMI 0x0C40          ; if (PL)
+0BFA  18        CLC
+0BFB  A5 70     LDA 0x70
+0BFD  69 FE     ADC #0xFE
+0BFF  85 82     STA 0x82
+0C01  A5 71     LDA 0x71
+0C03  69 1F     ADC #0x1F
+0C05  85 83     STA 0x83
+0C07  90 06     BCC 0x0C0F          ; if (C)
+0C09  A9 FF     LDA #0xFF
+0C0B  85 82     STA 0x82
+0C0D  85 83     STA 0x83
+0C0F  18        CLC
+0C10  A5 70     LDA 0x70
+0C12  65 78     ADC 0x78
+0C14  85 80     STA 0x80
+0C16  A5 71     LDA 0x71
+0C18  65 79     ADC 0x79
+0C1A  85 81     STA 0x81
+0C1C  18        CLC
+0C1D  A9 00     LDA #0x00
+0C1F  92 80     STA [0x80]
+0C21  A5 80     LDA 0x80
+0C23  65 7A     ADC 0x7A
+0C25  85 80     STA 0x80
+0C27  A5 81     LDA 0x81
+0C29  65 7B     ADC 0x7B
+0C2B  85 81     STA 0x81
+0C2D  B0 11     BCS 0x0C40          ; BCS L0B
+0C2F  C5 83     CMP 0x83
+0C31  90 EA     BCC 0x0C1D          ; BCC L0A
+0C33  D0 0B     BNE 0x0C40          ; BNE L0B
+0C35  A5 80     LDA 0x80
+0C37  C5 82     CMP 0x82
+0C39  90 E2     BCC 0x0C1D          ; BCC L0A
+0C3B  D0 03     BNE 0x0C40          ; BNE L0B
+0C3D  18        CLC
+0C3E  90 DD     BCC 0x0C1D          ; BCC L0A
+0C40  E6 74     INC 0x74
+0C42  D0 02     BNE 0x0C46          ; if (Z)
+0C44  E6 75     INC 0x75
+0C46  C8        INY
+0C47  F0 03     BEQ 0x0C4C          ; BNE L06
+0C49  4C B2 0B  JMP 0x0BB2
+0C4C  E6 7D     INC 0x7D
+0C4E  A5 7D     LDA 0x7D
+0C50  C5 7F     CMP 0x7F
+0C52  F0 03     BEQ 0x0C57          ; BNE L06
+0C54  4C B2 0B  JMP 0x0BB2
+0C57  E6 72     INC 0x72
+0C59  D0 02     BNE 0x0C5D          ; if (Z)
+0C5B  E6 73     INC 0x73
+0C5D  4C 3E 0B  JMP 0x0B3E          ; }
+0C60  A9 0A     LDA #0x0A
+0C62  20 A6 0C  JSR 0x0CA6          ; CPrint.Char();
+0C65  A5 74     LDA 0x74
+0C67  85 12     STA 0x12            ; STA ZP.TOP0
+0C69  A5 75     LDA 0x75
+0C6B  85 13     STA 0x13            ; STA ZP.TOP1
+0C6D  20 AB 0C  JSR 0x0CAB          ; CPrint.PrintInt();
+0C70  A9 F7     LDA #0xF7           ; LDA #(s0002 % 256)
+0C72  A0 0C     LDY #0x0C           ; LDY #(s0002 / 256)
+0C74  20 9D 0C  JSR 0x0C9D          ; CPrint.Text();
+0C77  A5 70     LDA 0x70
+0C79  85 12     STA 0x12            ; STA ZP.TOP0
+0C7B  A5 71     LDA 0x71
+0C7D  85 13     STA 0x13            ; STA ZP.TOP1
+0C7F  20 BD 0C  JSR 0x0CBD          ; CIo.Free();
+0C82  60        RTS                 ; }
+
+; CProgram.cbreak()   sieve.asm   4 bytes
+0C83  A6 66     LDX 0x66
+0C85  9A        TXS
+0C86  60        RTS                 ; }
+
+; CIo.Malloc()   cio.asm   22 bytes
+0C87  A5 12     LDA 0x12            ; LDA ZP.TOP0
+0C89  85 10     STA 0x10            ; STA ZP.ACCL
+0C8B  A5 13     LDA 0x13            ; LDA ZP.TOP1
+0C8D  85 11     STA 0x11            ; STA ZP.ACCH
+0C8F  A2 00     LDX #0x00           ; LDX #sysMemAllocate bios();
+0C91  20 CF 0C  JSR 0x0CCF
+0C94  A5 1A     LDA 0x1A            ; LDA ZP.IDXL
+0C96  85 12     STA 0x12            ; STA ZP.TOP0
+0C98  A5 1B     LDA 0x1B            ; LDA ZP.IDXH
+0C9A  85 13     STA 0x13            ; STA ZP.TOP1
+0C9C  60        RTS                 ; }
+
+; CPrint.Text()   cprint.asm   9 bytes
+0C9D  85 1E     STA 0x1E            ; STA ZP.STRL
+0C9F  84 1F     STY 0x1F            ; STY ZP.STRH
+0CA1  A2 22     LDX #0x22           ; LDX #sysPrintString bios();
+0CA3  4C D2 0C  JMP 0x0CD2
+
+; CPrint.Char()   cprint.asm   5 bytes
+0CA6  A2 24     LDX #0x24           ; LDX #sysPrintChar
+0CA8  6C 22 00  JMP [0x0022]        ; JMP [ZP.BIOSDISPATCH]
+
+; CPrint.PrintInt()   cprint.asm   18 bytes
+0CAB  A5 13     LDA 0x13            ; LDA ZP.TOP1
+0CAD  0A        ASL A
+0CAE  A9 00     LDA #0x00           ; LDA #0
+0CB0  90 02     BCC 0x0CB4          ; if (C) { LDA #0xFF }
+0CB2  A9 FF     LDA #0xFF
+0CB4  85 14     STA 0x14            ; STA ZP.TOP2
+0CB6  85 15     STA 0x15            ; STA ZP.TOP3
+0CB8  A2 3E     LDX #0x3E           ; LDX #sysLongPrint bios();
+0CBA  4C D2 0C  JMP 0x0CD2
+
+; CIo.Free()   cio.asm   18 bytes
+0CBD  A5 12     LDA 0x12            ; LDA ZP.TOP0
+0CBF  85 1A     STA 0x1A            ; STA ZP.IDXL
+0CC1  05 13     ORA 0x13            ; ORA ZP.TOP1
+0CC3  D0 01     BNE 0x0CC6          ; if (Z) { return; }
+0CC5  60        RTS
+0CC6  A5 13     LDA 0x13            ; LDA ZP.TOP1
+0CC8  85 1B     STA 0x1B            ; STA ZP.IDXH
+0CCA  A2 02     LDX #0x02           ; LDX #sysMemFree bios();
+0CCC  4C CF 0C  JMP 0x0CCF
+
+; CIo.bios()   cio.asm   3 bytes
+0CCF  6C 22 00  JMP [0x0022]        ; JMP [ZP.BIOSDISPATCH]
+
+; CPrint.bios()   cprint.asm   3 bytes
+0CD2  6C 22 00  JMP [0x0022]        ; JMP [ZP.BIOSDISPATCH]
+
+; CProgram.s0000   19 bytes
+0CD5  4E 6F 74 20 65 6E 6F 75  Not enou
+0CDD  67 68 20 6D 65 6D 6F 72  gh memor
+0CE5  79 0A 00                 y..
+
+; CProgram.s0001   15 bytes
+0CE8  31 30 20 69 74 65 72 61  10 itera
+0CF0  74 69 6F 6E 73 0A 00     tions..
+
+; CProgram.s0002   9 bytes
+0CF7  20 70 72 69 6D 65 73 0A   primes.
+0CFF  00                       .
+```

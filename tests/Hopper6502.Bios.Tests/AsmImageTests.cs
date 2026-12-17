@@ -18,7 +18,10 @@ public class AsmImageTests
     private static string Hex(byte[] bytes) => string.Join(" ", bytes.Select(b => b.ToString("X2")));
 
     /// <summary>The IDE's build of a program, as the board's asm makes it, on the card, reading the card's files.</summary>
-    internal static byte[] BoardOnCard(BiosMachine m, string path)
+    internal static byte[] BoardOnCard(BiosMachine m, string path) => BuildOnCard(m, path).Image;
+
+    /// <summary>As <see cref="BoardOnCard"/>, the whole result: the image, the lines, the methods and the sources.</summary>
+    internal static AssemblyResult BuildOnCard(BiosMachine m, string path)
     {
         var files = m.Disk.AllFiles().ToDictionary(f => f.Path.ToLowerInvariant(), f => f.Path);
         string? Read(string p)
@@ -35,7 +38,7 @@ public class AsmImageTests
         }
         var result = Assembler.Assemble(path, new AssemblerOptions { ReadFile = Read, AsTheBoard = true });
         Assert.True(result.Success, string.Join("\n", result.Messages));
-        return result.Image;
+        return result;
     }
 
     [Theory]
