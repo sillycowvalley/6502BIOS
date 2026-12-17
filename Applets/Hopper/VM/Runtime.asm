@@ -124,11 +124,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-#ifdef DEBUGGER
-            CPY # (ExtOpCode.LINE + 2)
-#else
-            CPY # (ExtOpCode.STRLL + 2)
-#endif
+            CPY # (ExtOpCode.ADDLLJLELI + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -2119,6 +2115,46 @@ ADDLL:
             if (V) { Overflow(); }
             LDY PCY
             Next();
+ADDLLJLELI:
+            // ADDLL and JLELI on the first local: a while loop's step and test (the compiler's loop rotation)
+            twoLocals();
+            STX SPX
+            LDX T2
+            CLC
+            LDA VSLO, X
+            ADC VSLO, Y
+            STA VSLO, X
+            LDA VSHI, X
+            ADC VSHI, Y
+            STA VSHI, X
+            if (V) { Overflow(); }
+            LDY PCY
+            JMP jleTest
+ADDLW:
+            // the long local += the int local, widened: PUSHLL, PUSHL, WIDEN, ADDL, STLL in one
+            twoLocals();
+            STZ T3               // the int's sign: the long's high word gets it
+            LDA VSHI, Y
+            if (MI) { DEC T3 }
+            STX SPX
+            LDX T2
+            CLC
+            LDA VSLO, X
+            ADC VSLO, Y
+            STA VSLO, X
+            LDA VSHI, X
+            ADC VSHI, Y
+            STA VSHI, X
+            LDA VSLO1, X
+            ADC T3
+            STA VSLO1, X
+            LDA VSHI1, X
+            ADC T3
+            STA VSHI1, X
+            LDX SPX
+            if (V) { Overflow(); }
+            LDY PCY
+            Next();
 ADDULL:
             twoLocals();
             STX SPX
@@ -2282,6 +2318,13 @@ ASETGL:
             popElement();
             LDY PCY
             Next();
+ASETGLI:
+            // a byte constant, then ASETGL: the byte pushed, on into ASETGL
+            Fetch();
+            DEX
+            STA VSLO, X
+            STZ VSHI, X
+            JMP ASETGL
 AGETLL:
             // the array in the first local, its element at the second local's index
             twoLocals();

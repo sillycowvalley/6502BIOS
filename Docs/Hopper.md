@@ -203,7 +203,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
 | `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
-| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
+| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `ADDLLJLELI` (a while loop's `k += p` and `k <= n` together, the same way); `ADDLW` (a `long` local += an `int` local); `ASETGLI` (a byte constant into a global array's element); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2`; `CALLI` (a delegate, behind `EXT`) |
 | `long` (behind `EXT`) | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU`, `ANDL` `ORL` `XORL` `COML` `SHLL` `SHRL` |
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `SCMP` (ordering, behind `EXT`), `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
@@ -262,7 +262,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 14,549 bytes (`hvmf` 18,562) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 14,724 bytes (`hvmf` 18,737) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -331,9 +331,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,549** (measured) |
-| `hvmf`: `hvm` and the float part | **18,562** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **19,339** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,724** (measured) |
+| `hvmf`: `hvm` and the float part | **18,737** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **19,512** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -353,27 +353,26 @@ The same work compiled from Reggie's listings by the IDE's compiler, which uses 
 
 | Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly |
 |---|---:|---:|
-| BYTE sieve | 136.2 M | 12.8 x |
-| Fibo(16) | 1.91 M | 9.9 x |
+| BYTE sieve | 130.2 M | 12.3 x |
+| Fibo(16) | 1.93 M | 10 x |
 | Mandelbrot | 85.5 M | 2.0 x |
 | Interface Age | 72.0 M | 2.5 x |
-| NRL | 5.77 M | |
+| NRL | 3.13 M | |
 
 Without the fused forms and the faster `MUL` and `DIV` they were 218.4 M, 2.34 M, 107.5 M,
 115.1 M and 6.84 M.
 
-**Why the sieve is at 13 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
+**Why the sieve is at 12 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
 (`Hopper_VM.md` §8.4) on its own machine, and `vm` runs `Sieve.vma` through unchecked pointer
 forms. Here the sieve's inner loop,
-`flag[k] = false; k = k + prime;` and its test `k <= size`, is four instructions, about 430
-cycles a flag against about 40 in assembly:
+`flag[k] = false; k = k + prime;` and its test `k <= size`, is two fused instructions (loop
+rotation puts the step and the test together), about 400 cycles a flag against about 40 in
+assembly:
 
 | Instruction | Cycles | Where they go |
 |---|---:|---|
-| `PUSHI0` | 34 | The dispatch (21 of every instruction: `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]`) and a push to the split 16-bit stack |
-| `ASETGL flag k` | 189 | Three operand bytes (about 9 cycles each), the array's holders (copy-on-write), the bounds (fault 0x02), the element's size, its address, the store |
-| `ADDLL k prime` | 103 | Two operands, both slots from `BP`, the add, the overflow test |
-| `JLELI k 8190 L` | 106 | Four operand bytes, the signed compare, the jump |
+| `ASETGLI 0 flag k` | 229 | The constant pushed (no dispatch of its own), then `ASETGL`'s work: three operand bytes (about 9 cycles each), the array's holders (copy-on-write), the bounds (fault 0x02), the element's size, its address, the store. A dispatch is 21 cycles of every instruction: `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
+| `ADDLLJLELI k prime 8190 L` | 167 | Behind `EXT`: two slots from `BP`, the add, the overflow test, the signed compare with the constant, the jump |
 
 With dispatch and operand fetches as they are, split stacks and every element checked, a flag
 cannot cost much under 300 cycles: about 10 times assembly. Faster would need unchecked pointer
@@ -386,6 +385,7 @@ and copied on write, and 10-13 times assembly is the sieve's figure.
 |---|---|
 | The compiler | `src/Hopper6502.Hopper`: UI-free, C#. The VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`), `Hasm`, and the compiler in `Compiler/`: `Lexer` (with the preprocessor), `Parser` (the syntax tree, `Syntax.cs`), `HopperCompiler` (declarations, types, code), `Emitter` (a method's code, each jump short or long as its reach needs) and `Library` (the `system;` members and their VM code). `HopperCompiler.Compile(path, options)` returns a `HopperResult`: the program file, messages, the `.hsa` source it assembled, a line map (image offset to file and line) and the methods' offsets |
 | How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into `.hsa` source, which `Hasm` assembles |
+| Its optimiser (after Reggie-16's `h2`) | As it emits: constants folded; the fused forms ([§2.4](#24-instructions)) made from instructions next to each other, which no jump lands between; a for loop's and a while loop's test turned to the top (loop rotation) so the step and test at the bottom fuse. Once a method is done: code no path reaches goes, and a jump to an unconditional jump goes to its target. Each fused form is in because a benchmark measured the cycles it saves (`Benchmarks/README.md`) |
 | Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against hvm's, `Hasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
 | Not yet (stage 1's compiler) | Indexing anything but an array variable, `ref` of an object; each is refused with an error that says so |

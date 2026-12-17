@@ -199,7 +199,7 @@ public static class Hasm
                         break;
                     }
                     result.Lines[image.Count] = line;
-                    if ((op >= OpCode.FADD && op != OpCode.LINE) || (op == OpCode.SYS && Value(tokens[i + 1], names) >= (int)Service.FloatToString)) flags |= 1;
+                    if ((op >= OpCode.FADD && op <= OpCode.FMULL) || (op == OpCode.SYS && Value(tokens[i + 1], names) >= (int)Service.FloatToString)) flags |= 1;
                     if (op == OpCode.LINE) flags |= 2;
                     if (OpCodes.IsExtended(op)) image.Add((byte)OpCode.EXT);
                     image.Add((byte)op);

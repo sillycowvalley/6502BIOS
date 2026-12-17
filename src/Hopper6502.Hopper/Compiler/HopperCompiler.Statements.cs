@@ -57,6 +57,7 @@ public sealed partial class HopperCompiler
             e.Op(OpCode.RET, "@" + argumentSlots);
         }
         e.Finish(nextSlot, objectSlots);
+        e.Optimise();
         e.Relax();
         // the named variables, for the debugger: the arguments' slots are past the locals
         foreach (var v in named)
@@ -365,12 +366,14 @@ public sealed partial class HopperCompiler
             case WhileStmt w:
             {
                 string body = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
+                int entry = e.Count;
                 e.Jump(JumpKind.Always, test);
                 e.Label(body);
                 Loop(w.Body, end, test);
                 e.Label(test);
                 e.Place = w.Place;
                 JumpIf(w.Condition, true, body);
+                e.RotateLoop(entry, test, end);
                 e.Label(end);
                 break;
             }

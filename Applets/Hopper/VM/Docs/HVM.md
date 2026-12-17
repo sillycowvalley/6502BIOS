@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 14,549 |
-| `hvmf` | 18,562 |
-| `hvmd` | 19,339 (`hvmf` and 777) |
+| `hvm` | 14,724 |
+| `hvmf` | 18,737 |
+| `hvmd` | 19,512 (`hvmf` and 775) |
 
 ## The machine
 
@@ -246,6 +246,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xF6` | `DIVLL` | l l | The first local over the second, pushed (`PUSHL2` and `DIV`) |
 | `0xF8` | `DIVIB` | b | *t* / *b* (`PUSHIB` and `DIV`) |
 | `0xFA` | `INCJLELI` | l w r | `INCL` *l*, then `JLELI` *l w r*: a for loop's step and test (its entry tests first, `JGTLI` to the loop's end) |
+| `0xFC` | `ASETGLI` | b g l | `PUSHIB` *b*, then `ASETGL` *g l*: a byte constant into a global array's element at a local index (the sieve's `flag[k] = false`) |
 | `0xFE` | `EXT` | n | The instruction *n* of the second table, below |
 
 Behind `EXT`:
@@ -291,6 +292,8 @@ Behind `EXT`:
 | `0x74` | `SCMP` | | The strings *s* and *t* compared by their bytes (a shorter first): -1, 0 or 1, an `int`; both let go |
 | `0x76` | `PUSHRLL` | b | Pushes the `long` or float that the reference in local *b* names (its two slots, or a global's four bytes) |
 | `0x78` | `STRLL` | b | Pops a `long` or float into what the reference in local *b* names |
+| `0x7C` | `ADDLW` | a b | The `long` local *a* += the `int` local *b* (`PUSHLL` *a*, `PUSHL` *b*, `WIDEN`, `ADDL`, `STLL` *a*), checked |
+| `0x7E` | `ADDLLJLELI` | a b w r | `ADDLL` *a b*, then `JLELI` *a w r*: a while loop's step and test (the compiler turns its test to the top) |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
@@ -500,12 +503,13 @@ Numbers are hex, and each line ends with CR or LF.
 
 What debugging costs: `hvm` and `hvmf` nothing (the stub is only in `hvmd`). A debug build is
 bigger by 4 bytes a line, and it runs slower on `hvmd`, which asks the BIOS at each line whether
-the debugger has sent anything. Measured with the debugger going on from the first stop:
+the debugger has sent anything (and a `LINE` between two instructions keeps the optimiser from
+fusing them). Measured with the debugger going on from the first stop:
 
 | Benchmark | Plain build on `hvmf` | Debug build on `hvmd` |
 |---|---:|---:|
-| Sieve (191 bytes; debug 285) | 136,529,977 cycles | 311,524,454 cycles (2.3 times) |
-| Fibo (125 bytes; debug 157) | 2,020,143 cycles | 3,360,274 cycles (1.7 times) |
+| Sieve (193 bytes; debug 285) | 130,348,815 cycles | 308,945,479 cycles (2.4 times) |
+| Fibo (125 bytes; debug 157) | 2,020,137 cycles | 3,380,320 cycles (1.7 times) |
 
 Tests: `tests/Hopper6502.Bios.Tests/HvmdTests.cs` (the protocol on the emulated board), and
 `DebugBuildTests` and `HopperRemoteTests` (the build and the IDE's side).
