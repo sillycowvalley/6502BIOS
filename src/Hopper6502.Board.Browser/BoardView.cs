@@ -21,8 +21,9 @@ namespace Hopper6502;
 public sealed class BoardView : UserControl
 {
     /// <summary>
-    /// The contents, by group: an infosheet (a .png in sheets/, shown in the middle) or a file to
-    /// download (files/). Everything is served from the page's own site: the repository is private.
+    /// The contents, by group: an infosheet (a .png in sheets/, shown in the middle), a document
+    /// (a page in docs/, DocPage, opened in a tab of its own) or a file to download (files/). Everything is served from
+    /// the page's own site: the repository is private.
     /// </summary>
     public static readonly (string Group, (string Title, string Target)[] Entries)[] Groups =
     {
@@ -70,6 +71,14 @@ public sealed class BoardView : UserControl
             ("Sieve", "Sieve_History.png"),
             ("Interface Age", "InterfaceAge_History.png"),
             ("C compilers", "C_Compilers_Shootout.png"),
+        }),
+        ("Documentation", new[]
+        {
+            ("cc: C on the board", "docs/cc.html"),
+            ("The C language", "docs/c.html"),
+            ("asm: assembly on the board", "docs/asm.html"),
+            ("BIOS system calls", "docs/api.html"),
+            ("The shell", "docs/shell.html"),
         }),
     };
 
@@ -277,7 +286,7 @@ public sealed class BoardView : UserControl
         };
     }
 
-    /// <summary>An entry of the contents: a sheet shows in the middle; a file downloads.</summary>
+    /// <summary>An entry of the contents: a sheet shows in the middle; a document opens in a tab; a file downloads.</summary>
     private Border EntryItem((string Title, string Target) entry)
     {
         var (title, target) = entry;
@@ -286,6 +295,12 @@ public sealed class BoardView : UserControl
             var sheet = Item(title, () => ShowSheet(target));
             sheetItems[target] = sheet;
             return sheet;
+        }
+        if (target.EndsWith(".html", StringComparison.Ordinal))
+        {
+            var page = Item(title + "  ↗", () => Open(new Uri(http.BaseAddress!, target)));
+            ToolTip.SetTip(page, "Opens in a new tab");
+            return page;
         }
         var item = Item(title + "  ↓", () => Download(target));
         ToolTip.SetTip(item, "Download");

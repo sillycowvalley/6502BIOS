@@ -4,7 +4,7 @@ namespace Hopper6502;
 /// Writes the board page's release into a folder: bios.rom (BoardRelease.RomFile) and card.bin
 /// (the card packed, ImagePacking), which the page carries; and in files/ what the page's
 /// "Build your own" section offers: the BIOS ROM for 14, 10 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
-/// files (zipped). Exit code 1, with the reasons, if it does not build.
+/// files (zipped); and in docs/ the documents published as pages of their own (DocPage). Exit code 1, with the reasons, if it does not build.
 /// </summary>
 internal static class Program
 {
@@ -52,6 +52,7 @@ internal static class Program
         foreach (string f in Directory.GetFiles(Path.Combine(board, "GAL")).Order()) sink.Add(("GAL/" + Path.GetFileName(f), File.ReadAllBytes(f)));
         foreach (string f in Directory.GetFiles(Path.Combine(board, "BringUp"), "*.hex").Order()) sink.Add(("BringUp/" + Path.GetFileName(f), File.ReadAllBytes(f)));
         Zip(Path.Combine(downloads, "hopper-kitchen-sink.zip"), sink);
+        DocPage.WriteAll(root, Path.Combine(output, "docs"));
         var files = new CardWriter(card).Items();
         Console.WriteLine($"Board release: {files.Count(f => !f.IsFolder)} files, card packed to {packed.Length:N0} bytes, in {output}");
         return 0;

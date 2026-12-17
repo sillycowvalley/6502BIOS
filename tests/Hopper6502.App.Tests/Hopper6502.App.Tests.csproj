@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hopper6502\Hopper6502.csproj" />
+    <ProjectReference Include="..\..\src\Hopper6502.BoardImage\Hopper6502.BoardImage.csproj" />
   </ItemGroup>
 
 </Project>

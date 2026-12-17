@@ -1,6 +1,8 @@
 # Publishes to GitHub Pages, whenever main changes something they are built from:
 #   https://sillycowvalley.github.io/6502BIOS/      the board page (src/Hopper6502.Board.Browser,
 #                                                   Docs/BoardPage.md): the emulated board and the infosheets
+#   https://sillycowvalley.github.io/6502BIOS/docs/     documents as pages (DocPage): cc.html, c.html, asm.html,
+#                                                   api.html, shell.html
 #   https://sillycowvalley.github.io/6502BIOS/ide/  the IDE in the browser (src/Hopper6502.Browser)
 #   https://sillycowvalley.github.io/6502BIOS/Hopper/  the same build, which starts in Hopper mode there
 # It runs the tests first, then publishes both with AOT compilation (the emulator runs much
