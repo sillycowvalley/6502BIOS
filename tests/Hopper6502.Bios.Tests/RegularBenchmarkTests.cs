@@ -295,7 +295,7 @@ public class RegularBenchmarkTests
         public const long InterfaceAgeC = 25_700_511;
         public const long FiboC = 262_081;
         public const long FloatMandelbrotC = 333_347_564;
-        public const long SieveHopper = 130_496_543;
+        public const long SieveHopper = 127_007_717;
         public const long FiboHopper = 1_957_235;
         public const long MandelbrotHopper = 85_199_088;
         public const long InterfaceAgeHopper = 72_034_950;

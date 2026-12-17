@@ -258,7 +258,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xF6` | `DIVLL` | l l | The first local over the second, pushed (`PUSHL2` and `DIV`) |
 | `0xF8` | `DIVIB` | b | *t* / *b* (`PUSHIB` and `DIV`) |
 | `0xFA` | `INCJLELI` | l w r | `INCL` *l*, then `JLELI` *l w r*: a for loop's step and test (its entry tests first, `JGTLI` to the loop's end) |
-| `0xFC` | `ASETGLI` | b g l | `PUSHIB` *b*, then `ASETGL` *g l*: a byte constant into a global array's element at a local index (the sieve's `flag[k] = false`) |
+| `0xFC` | `ASETGLI` | b g l | `ASETGL` *g l* of the constant *b* (its own path: *b* is never on the value stack): a byte constant into a global array's element at a local index (the sieve's `flag[k] = false`) |
 | `0xFE` | `EXT` | n | The instruction *n* of the second table, below |
 
 Behind `EXT`:

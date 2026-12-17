@@ -389,7 +389,7 @@ assembly:
 
 | Instruction | Cycles | Where they go |
 |---|---:|---|
-| `ASETGLI 0 flag k` | 229 | The constant pushed (no dispatch of its own), then `ASETGL`'s work: three operand bytes (about 9 cycles each), the array's holders (copy-on-write), the bounds (fault 0x02), the element's size, its address, the store. A dispatch is 21 cycles of every instruction: `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
+| `ASETGLI 0 flag k` | 214 | The constant held on the 6502 stack (not pushed and popped), then `ASETGL`'s work: three operand bytes (about 9 cycles each), the array's holders (copy-on-write), the bounds (fault 0x02), the element's size, its address, the store. A dispatch is 21 cycles of every instruction: `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
 | `ADDLLJLELI k prime 8190 L` | 167 | Behind `EXT`: two slots from `BP`, the add, the overflow test, the signed compare with the constant, the jump |
 
 With dispatch and operand fetches as they are, split stacks and every element checked, a flag
@@ -449,7 +449,7 @@ estimate here.
 
 ## 8. Open issues
 
-1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.9 times assembly and the sieve at 12.8
+1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 16 times assembly and the sieve at 12.0
    (every element checked); stage 4's fused forms, chosen from traces, continue.
 2. **Faults on the board** name the offset; the source line is the IDE's line map's to give.
 3. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1

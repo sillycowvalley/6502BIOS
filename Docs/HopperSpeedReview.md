@@ -31,7 +31,7 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 130,496,543 | 10,591,381 | 12.3× |
+| BYTE sieve | 127,007,717 | 10,591,381 | 12.0× |
 | Fibo(16) | 1,957,235 | 121,801 | ≈16× |
 | Mandelbrot | 85,199,088 | 43,159,278 | 2.0× |
 | Interface Age / Crunch | 72,034,950 | 27,974,689 | 2.6× |
@@ -135,13 +135,13 @@ Strength reduction of constant multiply/divide (powers of two and simple constan
 ### Where the time goes now
 
 - **Dispatch**: ~22 cycles per instruction (21 in `Hopper.md`'s accounting). The alternative 18-cycle `JMP (table,X)` design was measured 1.7% slower on the sieve because every stack access would need a zero-page pointer load; do not prioritise replacing dispatch itself. **Reduce instruction count instead.**
-- **Arrays**: `ASETGLI` is measured at **229 cycles**, and the sieve inner loop is 229 (**array store**) + 167 (`ADDLLJLELI`) = **396 cycles a flag**, matching the documented "about 400". `ASETGLI` still does all of `ASETGL`'s work: operand fetches, the array pointer, copy-on-write holders, bounds check, element-size dispatch, address calculation, store, dispatch. It still pushes the constant to the value stack and reuses `ASETGL`'s pop path.
+- **Arrays**: `ASETGLI` is measured at **214 cycles**, and the sieve inner loop is 214 (**array store**) + 167 (`ADDLLJLELI`) = **381 cycles a flag**. `ASETGLI` has its own path (the constant held on the 6502 stack, never pushed and popped: 15 cycles off) but still does all of `ASETGL`'s work: operand fetches, the array pointer, copy-on-write holders, bounds check, element-size dispatch, address calculation, store, dispatch.
 - **`EXT`**: `ADDLLJLELI` takes 167 cycles and pays the 22-cycle `EXT` dispatch, as do `ADDLW` and every other long, record, list and BIOS instruction.
 - **Calls**: `CALL`/`ENTER`/`RET`/`RET1` do split-stack saves, headroom checks, frame setup, zeroing, return-value moves and restores.
 
 ### 2.1 Typed array opcodes and tighter array handlers
 
-This is now the clear first VM priority. `ASETGLI` removed the push handler from the sieve and the remaining 229 cycles are almost entirely array work. Two changes:
+This is now the clear first VM priority. `ASETGLI` removed the push handler from the sieve and the remaining 214 cycles are almost entirely array work. Two changes:
 
 - **Typed array opcodes**: the compiler knows whether an element is a byte or a word, yet the VM branches on the object's element type on every access (`[O0]+3 == 2`) and takes the word-index shift path for byte arrays. Split into byte-array and word-array forms.
 - **Streamline the handler**: inline the immediate constant without the value stack; order the common global-array path first; combine the ownership and bounds fast paths.
@@ -188,7 +188,7 @@ Crunch and Mandelbrot are already closer to assembly (2.6× and 2.0×) and `MUL`
 
 ## Recommended priority
 
-1. **Typed array opcodes + tightened array handlers** — `ASETGLI` is 229 of the sieve's 396 cycles per flag; this helps every array-heavy program and is safe to do VM-side.
+1. **Typed array opcodes + tightened array handlers** — `ASETGLI` is 214 of the sieve's 381 cycles per flag; this helps every array-heavy program and is safe to do VM-side.
 2. **Continue the measured superinstruction batch** — extend immediate stores to local/word arrays, add `MOVL`, array load + branch, `ADDLW` + `INCJLELI`, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving.
 3. **Free primary opcode slots** — promote the hottest existing `EXT` forms (`ADDLLJLELI`, `ADDLW`) and house new typed/super instructions in the primary table instead of paying `EXT`'s 22 cycles. Needs trace counts of cold primaries.
 4. **Range/ownership analysis for unchecked, no-copy-on-write array variants** — highest ceiling for the sieve; medium/high effort and soundness risk.

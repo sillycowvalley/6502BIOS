@@ -2459,12 +2459,38 @@ ASETGL:
             LDY PCY
             Next();
 ASETGLI:
-            // a byte constant, then ASETGL: the byte pushed, on into ASETGL
+            // a byte constant into the global array's element at the local index: ASETGL's work,
+            // the constant held on the 6502 stack rather than pushed and popped
             Fetch();
-            DEX
-            STA VSLO, X
-            STZ VSHI, X
-            JMP ASETGL
+            PHA
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayOwnGlobal();
+            slotElement();
+            if (Z)
+            {
+                LDY #7               // a word: its high byte 0
+                LDA #0
+                STA [O1], Y
+                DEY
+            }
+            else
+            {
+                LDY #6
+            }
+            PLA
+            STA [O1], Y
+            LDY PCY
+            Next();
 AGETLL:
             // the array in the first local, its element at the second local's index
             twoLocals();
