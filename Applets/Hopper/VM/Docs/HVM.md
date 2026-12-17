@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 16,453 |
-| `hvmf` | 20,466 |
-| `hvmd` | 21,263 (`hvmf` and 797) |
+| `hvm` | 16,483 |
+| `hvmf` | 20,496 |
+| `hvmd` | 21,293 (`hvmf` and 797) |
 
 ## The machine
 
@@ -163,7 +163,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x04` | `PUSHIB` | b | Pushes the byte (0-255) |
 | `0x06` | `PUSHI0` | | Pushes 0 |
 | `0x08` | `PUSHI1` | | Pushes 1 |
-| `0x0A` | `PUSHIM1` | | Pushes -1 |
+| `0x0A` | `ADDLLJLELI` | a b w r | `ADDLL` *a b*, then `JLELI` *a w r*: a while loop's step and test (the compiler turns its test to the top) |
 | `0x0C` | `PUSHA` | a | Pushes an address in the program (data, a global, a method) |
 | `0xDC` | `PUSHC` | a | Pushes a constant object (a string literal): a holder |
 | `0x0E` | `PUSHL` | b | Pushes local *b* |
@@ -188,9 +188,9 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x34` | `PUSHRL` | b | Pushes the value that the reference in local *b* names (a slot or a global) |
 | `0x36` | `STRL` | b | Pops into what the reference in local *b* names |
 | `0x38` | `DROP` | | Drops the top |
-| `0x3A` | `DROP2` | | Drops two values |
-| `0x3C` | `DUP` | | Pushes the top again |
-| `0x3E` | `SWAP` | | Swaps the top two |
+| `0x3A` | `ADDLW` | a b | The `long` local *a* += the `int` local *b* (`PUSHLL` *a*, `PUSHL` *b*, `WIDEN`, `ADDL`, `STLL` *a*), checked |
+| `0x3C` | `FMULL` | l | `hvmf`: *t* * the float local *l* (`PUSHLL` *l* and `FMUL`) |
+| `0x3E` | `FADDL` | l | `hvmf`: *t* + the float local *l* (`PUSHLL` *l* and `FADD`) |
 | `0x40` | `ADD` | | *s* + *t*, checked `int` |
 | `0x42` | `SUB` | | *s* - *t*, checked `int` |
 | `0x44` | `MUL` | | *s* × *t*, checked `int` |
@@ -213,7 +213,9 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x66` | `ADDUI` | b | *t* + *b*, checked `uint` |
 | `0x68` | `CHKB` | | *t* must be 0-255 |
 | `0x6A` | `CHK15` | | *t* must be 0-32767 (the casts between `int` and `uint`), else 0x08 |
-| `0x6C`-`0x7E` | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` | | *s* against *t*, a `bool`; `LT`-`GE` signed, the `U` forms unsigned |
+| `0x6C` | `FSUBL` | l | `hvmf`: *t* - the float local *l* (`PUSHLL` *l* and `FSUB`) |
+| `0x6E` | `FGT` | | `hvmf`: *s* > *t*, floats |
+| `0x70`-`0x7E` | | | Free |
 | `0x80` | `JMP` | a | Jumps |
 | `0x82` | `JZ` | a | Pops; jumps if 0 |
 | `0x84` | `JNZ` | a | Pops; jumps if not 0 |
@@ -240,7 +242,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xBA` | `SCAT` | | *s* + *t*: a new string (both let go) |
 | `0xBC` | `SCATC` | | String *s* + character *t*: a new string |
 | `0xBE` | `SEQ` | | *s* == *t* (strings), a `bool` |
-| `0xC0` | `ANEW` | b | A new array of *t* elements of type *b* (1 bytes, 2 words), zeroed |
+| `0xC0` | | | Free |
 | `0xC2` | `AGETL` | b | Element *t* of the array in local *b*; out of range faults 0x02 |
 | `0xC4` | `ASETL` | b | Element *s* of the array in local *b* = *t* |
 | `0xC6` | `AGETG` | a | Element *t* of the array in the global |
@@ -304,8 +306,6 @@ Behind `EXT`:
 | `0x74` | `SCMP` | | The strings *s* and *t* compared by their bytes (a shorter first): -1, 0 or 1, an `int`; both let go |
 | `0x76` | `PUSHRLL` | b | Pushes the `long` or float that the reference in local *b* names (its two slots, or a global's four bytes) |
 | `0x78` | `STRLL` | b | Pops a `long` or float into what the reference in local *b* names |
-| `0x7C` | `ADDLW` | a b | The `long` local *a* += the `int` local *b* (`PUSHLL` *a*, `PUSHL` *b*, `WIDEN`, `ADDL`, `STLL` *a*), checked |
-| `0x7E` | `ADDLLJLELI` | a b w r | `ADDLL` *a b*, then `JLELI` *a w r*: a while loop's step and test (the compiler turns its test to the top) |
 | `0x80` | `ADDW` | | *s* + *t*, wrapping (`int` or `uint`): `UNCHECKED` |
 | `0x82` | `SUBW` | | *s* - *t*, wrapping |
 | `0x84` | `MULW` | | *s* × *t*, the low 16 bits |
@@ -321,6 +321,12 @@ Behind `EXT`:
 | `0x98` | `BOX` | b w | The value on top (a `long` or float: two) boxed into a variant: *b* its type number, *w* its exact type's id |
 | `0x9A` | `UNBOX` | w | The variant on top: its value in its place (two for a `long` or float; an object gains a holder); a box of another id than *w* faults 0x09 |
 | `0x9C` | `TYPEV` | | The variant on top: the type number of what it holds |
+| `0x9E`-`0xB0` | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` | | *s* against *t*, a `bool`; `LT`-`GE` signed, the `U` forms unsigned (behind `EXT` since the trace audit found them cold: a compare-and-jump is the common form) |
+| `0xB2` | `SWAP` | | Swaps the top two |
+| `0xB4` | `DUP` | | Pushes the top again |
+| `0xB6` | `DROP2` | | Drops two values |
+| `0xB8` | `PUSHIM1` | | Pushes -1 (the compiler pushes it with `PUSHI`) |
+| `0xBA` | `ANEW` | b | A new array of *t* elements of type *b* (1 bytes, 2 words), zeroed |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
@@ -336,13 +342,11 @@ single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
 | `0x54` | `FNE` | | *s* != *t* |
 | `0x56` | `FLT` | | *s* < *t* |
 | `0x58` | `FLE` | | *s* <= *t* |
-| `0x5A` | `FGT` | | *s* > *t* |
+| `0x5A` | | | (`FGT`: a primary instruction) |
 | `0x5C` | `FGE` | | *s* >= *t* |
 | `0x5E` | `FFROML` | | The `long` *t* as a float |
 | `0x60` | `FTOL` | | The float *t* as a `long`, toward zero; past a `long` faults 0x08 |
-| `0x62` | `FADDL` | l | *t* + the float local *l* (`PUSHLL` *l* and `FADD`) |
-| `0x64` | `FSUBL` | l | *t* - the float local *l* (`PUSHLL` *l* and `FSUB`) |
-| `0x66` | `FMULL` | l | *t* * the float local *l* (`PUSHLL` *l* and `FMUL`) |
+| `0x62`-`0x66` | | | (`FADDL`, `FSUBL`, `FMULL`: primary instructions) |
 
 ## Services
 

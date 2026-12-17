@@ -195,31 +195,33 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-123 one-byte opcodes, even numbers, and 44 more behind the prefix `EXT` (the `long` instructions,
-`BIOS`, the machine's, the records', the lists', `CALLI`, `SCMP` and the two-slot `ref`'s, which programs use less); HVM.md has the tables. Built:
+118 one-byte opcodes, even numbers, and 87 more behind the prefix `EXT` (22 cycles more each: the `long`
+instructions, `BIOS`, the machine's, the records', the lists', the dictionaries', the variants', `CALLI`,
+`SCMP`, the two-slot `ref`'s, and the cold ones a trace of the benchmarks and samples never ran: the
+compares that give a `bool`, the stack's shuffles, -1 and `ANEW`); HVM.md has the tables. Built:
 
 | Family | Instructions |
 |---|---|
-| Constants | `PUSHI` `PUSHIB` `PUSHI0` `PUSHI1` `PUSHIM1`, `PUSHA` (an address), `PUSHC` (a string literal) |
+| Constants | `PUSHI` `PUSHIB` `PUSHI0` `PUSHI1`, `PUSHIM1` (behind `EXT`), `PUSHA` (an address), `PUSHC` (a string literal) |
 | Locals, globals | `PUSHL` `STL` `PUSHLL` `STLL` `INCL` `INCLU` `DECL` `DECLU`, `PUSHG` `STG` `PUSHGL` `STGL` |
 | Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
 | `ref` | `PUSHLA` `PUSHRL` `STRL`; `PUSHRLL` `STRLL` (a `long` or `float`, behind `EXT`) |
-| Stack | `DROP` `DROP2` `DUP` `SWAP` |
+| Stack | `DROP`; `DROP2` `DUP` `SWAP` (behind `EXT`) |
 | `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked; `ADDW` `SUBW` `MULW` `NEGW` and `WADDL` `WSUBL` `WNEGL` (behind `EXT`) wrap, for `UNCHECKED` |
-| Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
+| Comparisons | The compare-and-jumps `JEQ` ... `JGEU` (short; out of reach, the inverse over a `JMP`); `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`, behind `EXT`) |
 | Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `ADDLLJLELI` (a while loop's `k += p` and `k <= n` together, the same way); `ADDLW` (a `long` local += an `int` local); `ASETGLI` (a byte constant into a global array's element); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2`; `CALLI` (a delegate, behind `EXT`) |
 | `long` (behind `EXT`) | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU`, `ANDL` `ORL` `XORL` `COML` `SHLL` `SHRL` |
-| Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `SCMP` (ordering, behind `EXT`), `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
+| Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `SCMP` (ordering, behind `EXT`), `ANEW` (behind `EXT`) `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
 | Records (behind `EXT`) | `RNEW` `RGET` `RSETL` `RSETG` |
 | Lists (behind `EXT`) | `LNEW` `LGET` `LSET` `LAPP` `LINS` `LREM` `LCLR` (and `ACNT` for `Count`) |
 | Variants (behind `EXT`) | `BOX` `UNBOX` `TYPEV` |
 | Dictionaries (behind `EXT`) | `DNEW` `DGET` `DSET` `DHAS` `DREM` (and `RGET` 0 and `ACNT` for `Count`) |
 | Services, the machine | `SYS`, `HALT`; behind `EXT`: `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW` |
 
-| Floats (behind `EXT`, `hvmf` only) | `FADD` `FSUB` `FMUL` `FDIV` `FNEG`, `FEQ` `FNE` `FLT` `FLE` `FGT` `FGE`, `FFROML` `FTOL`; `FADDL` `FSUBL` `FMULL` (the top and a `float` local: `PUSHLL` and the operation in one) |
+| Floats (`hvmf` only) | Behind `EXT`: `FADD` `FSUB` `FMUL` `FDIV` `FNEG`, `FEQ` `FNE` `FLT` `FLE` `FGE`, `FFROML` `FTOL`; one byte: `FGT`, and `FADDL` `FSUBL` `FMULL` (the top and a `float` local: `PUSHLL` and the operation in one) |
 
-`EXT` has room for 67 more; one one-byte opcode is free.
+`EXT` has room for 34 more; nine one-byte opcodes are free (`0x70`-`0x7E`, `0xC0`).
 
 ### 2.5 Objects, counts and copy-on-write
 
@@ -280,7 +282,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 16,453 bytes (`hvmf` 20,466) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 16,483 bytes (`hvmf` 20,496) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -349,9 +351,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **16,453** (measured) |
-| `hvmf`: `hvm` and the float part | **20,466** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **21,263** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **16,483** (measured) |
+| `hvmf`: `hvm` and the float part | **20,496** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **21,293** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -390,7 +392,7 @@ assembly:
 | Instruction | Cycles | Where they go |
 |---|---:|---|
 | `ASETGLI 0 flag k` | 214 | The constant held on the 6502 stack (not pushed and popped), then `ASETGL`'s work: three operand bytes (about 9 cycles each), the array's holders (copy-on-write), the bounds (fault 0x02), the element's size, its address, the store. A dispatch is 21 cycles of every instruction: `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
-| `ADDLLJLELI k prime 8190 L` | 167 | Behind `EXT`: two slots from `BP`, the add, the overflow test, the signed compare with the constant, the jump |
+| `ADDLLJLELI k prime 8190 L` | 145 | Two slots from `BP`, the add, the overflow test, the signed compare with the constant, the jump |
 
 With dispatch and operand fetches as they are, split stacks and every element checked, a flag
 cannot cost much under 300 cycles: about 10 times assembly. Faster would need unchecked pointer
@@ -449,7 +451,7 @@ estimate here.
 
 ## 8. Open issues
 
-1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 16 times assembly and the sieve at 12.0
+1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 16 times assembly and the sieve at 11.7
    (every element checked); stage 4's fused forms, chosen from traces, continue.
 2. **Faults on the board** name the offset; the source line is the IDE's line map's to give.
 3. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1

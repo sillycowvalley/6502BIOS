@@ -31,11 +31,11 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 127,007,717 | 10,591,381 | 12.0× |
-| Fibo(16) | 1,957,235 | 121,801 | ≈16× |
-| Mandelbrot | 85,199,088 | 43,159,278 | 2.0× |
-| Interface Age / Crunch | 72,034,950 | 27,974,689 | 2.6× |
-| NRL | 3,162,188 | 1,438,197 | 2.2× |
+| BYTE sieve | 123,692,277 | 10,591,381 | 11.7× |
+| Fibo(16) | 1,964,823 | 121,801 | ≈16× |
+| Mandelbrot | 85,288,523 | 43,159,278 | 2.0× |
+| Interface Age / Crunch | 72,048,877 | 27,974,689 | 2.6× |
+| NRL | 2,948,743 | 1,438,197 | 2.1× |
 
 (Ratios computed from the cycles in `Benchmarks/README.md`; `Hopper.md`'s table rounds Fibo to 10× against a 0.19 M reference.)
 
@@ -135,8 +135,8 @@ Strength reduction of constant multiply/divide (powers of two and simple constan
 ### Where the time goes now
 
 - **Dispatch**: ~22 cycles per instruction (21 in `Hopper.md`'s accounting). The alternative 18-cycle `JMP (table,X)` design was measured 1.7% slower on the sieve because every stack access would need a zero-page pointer load; do not prioritise replacing dispatch itself. **Reduce instruction count instead.**
-- **Arrays**: `ASETGLI` is measured at **214 cycles**, and the sieve inner loop is 214 (**array store**) + 167 (`ADDLLJLELI`) = **381 cycles a flag**. `ASETGLI` has its own path (the constant held on the 6502 stack, never pushed and popped: 15 cycles off) but still does all of `ASETGL`'s work: operand fetches, the array pointer, copy-on-write holders, bounds check, element-size dispatch, address calculation, store, dispatch.
-- **`EXT`**: `ADDLLJLELI` takes 167 cycles and pays the 22-cycle `EXT` dispatch, as do `ADDLW` and every other long, record, list and BIOS instruction.
+- **Arrays**: `ASETGLI` is measured at **214 cycles**, and the sieve inner loop is 214 (**array store**) + 145 (`ADDLLJLELI`) = **359 cycles a flag**. `ASETGLI` has its own path (the constant held on the 6502 stack, never pushed and popped: 15 cycles off) but still does all of `ASETGL`'s work: operand fetches, the array pointer, copy-on-write holders, bounds check, element-size dispatch, address calculation, store, dispatch.
+- **`EXT`**: every long, record, list, dictionary, variant and BIOS instruction pays the 22-cycle `EXT` dispatch; `ADDLLJLELI` (145 cycles) and `ADDLW` are primary since the trace audit (§2.2).
 - **Calls**: `CALL`/`ENTER`/`RET`/`RET1` do split-stack saves, headroom checks, frame setup, zeroing, return-value moves and restores.
 
 ### 2.1 Typed array opcodes and tighter array handlers
@@ -148,15 +148,27 @@ This is now the clear first VM priority. `ASETGLI` removed the push handler from
 
 Even without range analysis, these help every array-heavy program. With the analysis from §1.5, the compiler emits unchecked/no-copy forms and the VM supplies the matching lean handlers.
 
-### 2.2 Primary-opcode space is now full
+### 2.2 Primary-opcode space, after the trace audit
 
-With `ASETGLI` at `0xFC`, every new fused or specialised instruction must be `EXT` (paying 22 cycles) or swap a cold primary opcode into `EXT`. This is now an explicit trade-off to manage:
+A trace of every instruction the six benchmarks and the four samples run (4,185,443 of them) found 15
+primary opcodes none of them ran: the ten compares that give a `bool` (`EQ` ... `GEU`; a compare-and-jump
+is the common form, and one out of reach is now its inverse over a `JMP`), `SWAP` (never emitted),
+`DUP`, `DROP2`, `PUSHIM1` (the compiler pushes -1 with `PUSHI`) and `ANEW`. They are behind `EXT` now,
+22 cycles more each where a program does run one. Six hot `EXT` forms took their slots, each 22 cycles
+less a run:
 
-- Move rarely executed primary opcodes (candidates should be chosen from trace counts) behind `EXT`, freeing primary slots for `ADDLLJLELI`, `ADDLW`, typed array operations or the next hot superinstruction.
-- The extra 22 cycles on a cold instruction that runs rarely is far less than the 22 cycles saved every iteration of a hot one.
-- This deserves a short trace-based audit before the next batch of superinstructions, because every future fusion decision depends on it.
+| Promoted | Runs in the trace | Where |
+|---|---:|---|
+| `FMULL`, `FADDL`, `FSUBL`, `FGT` | 298,568, 220,755, 71,471, 77,813 | FMandelbrot |
+| `ADDLLJLELI` | 149,990 | the sieve's inner loop: 167 → 145 cycles |
+| `ADDLW` | 10,000 | NRL's inner loop |
 
-Making `ADDLLJLELI` primary, for example, removes 22 cycles from every iteration of the sieve's inner loop (167 → ~145, about 5–6% of the flag cost), and the same for `ADDLW` in NRL.
+Measured (each against the same programs just before): the sieve 127,007,717 → 123,692,277 cycles
+(−2.6%), NRL 3,162,188 → 2,948,743 (−6.8%), FMandelbrot 505,478,897 → 490,738,218 (−2.9%); Fibo,
+Crunch and Mandelbrot run none of the moved or promoted forms and move by +0.4%, +0.02% and +0.1%,
+code layout (the handlers after the longer `EXT` table shifted, a few branches now crossing a page).
+Nine primary slots are free (`0x70`-`0x7E`, `0xC0`) for typed array forms and the next hot fused
+form; `EXT` has room for 34 more.
 
 ### 2.3 Long arithmetic after `ADDLW`
 
@@ -190,7 +202,7 @@ Crunch and Mandelbrot are already closer to assembly (2.6× and 2.0×) and `MUL`
 
 1. **Typed array opcodes + tightened array handlers** — `ASETGLI` is 214 of the sieve's 381 cycles per flag; this helps every array-heavy program and is safe to do VM-side.
 2. **Continue the measured superinstruction batch** — extend immediate stores to local/word arrays, add `MOVL`, array load + branch, `ADDLW` + `INCJLELI`, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving.
-3. **Free primary opcode slots** — promote the hottest existing `EXT` forms (`ADDLLJLELI`, `ADDLW`) and house new typed/super instructions in the primary table instead of paying `EXT`'s 22 cycles. Needs trace counts of cold primaries.
+3. **Free primary opcode slots** — done (§2.2): 15 cold primaries behind `EXT`, 6 hot `EXT` forms promoted, nine primary slots free.
 4. **Range/ownership analysis for unchecked, no-copy-on-write array variants** — highest ceiling for the sieve; medium/high effort and soundness risk.
 5. **Long arithmetic beyond `ADDLW`** — `long += long`, long compare-and-branch, handler-level `LongMath` improvements.
 6. **Call/return fast paths, tail calls, small-method inlining** — Fibo is flat since the first review.

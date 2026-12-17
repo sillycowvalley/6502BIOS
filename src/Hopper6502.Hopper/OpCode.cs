@@ -35,26 +35,25 @@ public enum Operand
 public enum OpCode : ushort
 {
     HALT = 0x00,
-    PUSHI = 0x02, PUSHIB = 0x04, PUSHI0 = 0x06, PUSHI1 = 0x08, PUSHIM1 = 0x0A, PUSHA = 0x0C,
+    PUSHI = 0x02, PUSHIB = 0x04, PUSHI0 = 0x06, PUSHI1 = 0x08, ADDLLJLELI = 0x0A, PUSHA = 0x0C,
     PUSHL = 0x0E, STL = 0x10, PUSHLL = 0x12, STLL = 0x14,
     INCL = 0x16, INCLU = 0x18, DECL = 0x1A, DECLU = 0x1C,
     PUSHG = 0x1E, STG = 0x20, PUSHGL = 0x22, STGL = 0x24,
     PUSHLR = 0x26, STLR = 0x28, PUSHGR = 0x2A, STGR = 0x2C, DROPR = 0x2E, RELL = 0x30,
     PUSHLA = 0x32, PUSHRL = 0x34, STRL = 0x36,
-    DROP = 0x38, DROP2 = 0x3A, DUP = 0x3C, SWAP = 0x3E,
+    DROP = 0x38, ADDLW = 0x3A, FMULL = 0x3C, FADDL = 0x3E,
     ADD = 0x40, SUB = 0x42, MUL = 0x44, DIV = 0x46, MOD = 0x48, NEG = 0x4A,
     ADDU = 0x4C, SUBU = 0x4E, MULU = 0x50, DIVU = 0x52, MODU = 0x54,
     AND = 0x56, OR = 0x58, XOR = 0x5A, COM = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
     ADDI = 0x64, ADDUI = 0x66, CHKB = 0x68, CHK15 = 0x6A,
-    EQ = 0x6C, NE = 0x6E, LT = 0x70, LE = 0x72, GT = 0x74, GE = 0x76,
-    LTU = 0x78, LEU = 0x7A, GTU = 0x7C, GEU = 0x7E,
+    FSUBL = 0x6C, FGT = 0x6E,
     JMP = 0x80, JZ = 0x82, JNZ = 0x84, JMPB = 0x86, JZB = 0x88, JNZB = 0x8A,
     CALL = 0x8C, ENTER = 0x8E, RET = 0x90, RET1 = 0x92, RET2 = 0x94,
     JEQLI = 0x96, JNELI = 0x98, JLTLI = 0x9A, JLELI = 0x9C, JGTLI = 0x9E, JGELI = 0xA0,
     JLTULI = 0xA2, JLEULI = 0xA4, JGTULI = 0xA6, JGEULI = 0xA8,
     ADDLL = 0xAA, ADDULL = 0xAC, AGETGL = 0xAE, ASETGL = 0xB0, AGETLL = 0xB2, ASETLL = 0xB4,
     SLEN = 0xB6, SGET = 0xB8, SCAT = 0xBA, SCATC = 0xBC, SEQ = 0xBE,
-    ANEW = 0xC0, AGETL = 0xC2, ASETL = 0xC4, AGETG = 0xC6, ASETG = 0xC8, ACNT = 0xCA,
+    AGETL = 0xC2, ASETL = 0xC4, AGETG = 0xC6, ASETG = 0xC8, ACNT = 0xCA,
     SYS = 0xCC, PUSHL2 = 0xCE, SUBI = 0xD0, SUBUI = 0xD2,
     PADDI = 0xD4, PADDUI = 0xD6, PSUBI = 0xD8, PSUBUI = 0xDA, PUSHC = 0xDC,
     JEQ = 0xDE, JNE = 0xE0, JLT = 0xE2, JLE = 0xE4, JGT = 0xE6, JGE = 0xE8,
@@ -72,8 +71,7 @@ public enum OpCode : ushort
 
     // the float part's (hvmf only): a float is two values like a long
     FADD = 0x148, FSUB = 0x14A, FMUL = 0x14C, FDIV = 0x14E, FNEG = 0x150,
-    FEQ = 0x152, FNE = 0x154, FLT = 0x156, FLE = 0x158, FGT = 0x15A, FGE = 0x15C, FFROML = 0x15E, FTOL = 0x160,
-    FADDL = 0x162, FSUBL = 0x164, FMULL = 0x166,
+    FEQ = 0x152, FNE = 0x154, FLT = 0x156, FLE = 0x158, FGE = 0x15C, FFROML = 0x15E, FTOL = 0x160,
 
     // long's & | ^ ~ << >>, and strings' ordering (-1, 0 or 1)
     ANDL = 0x168, ORL = 0x16A, XORL = 0x16C, COML = 0x16E, SHLL = 0x170, SHRL = 0x172, SCMP = 0x174,
@@ -84,8 +82,6 @@ public enum OpCode : ushort
     // a debug build's (hvmd only): a statement starts, its operand the file's number times 2048 plus its line
     LINE = 0x17A,
 
-    // fused (Reggie-16's h2): long local += int local (PUSHLL PUSHL WIDEN ADDL STLL); ADDLL and JLELI on the first local
-    ADDLW = 0x17C, ADDLLJLELI = 0x17E,
 
     // UNCHECKED (#define UNCHECKED: the program's own units, not the library's): + - * and unary minus that wrap
     ADDW = 0x180, SUBW = 0x182, MULW = 0x184, NEGW = 0x186, WADDL = 0x188, WSUBL = 0x18A, WNEGL = 0x18C,
@@ -95,6 +91,11 @@ public enum OpCode : ushort
 
     // variants: a value boxed (its type number, Hopper_Language.md §3.9, and its exact type's id), unboxed (the id checked), its type number
     BOX = 0x198, UNBOX = 0x19A, TYPEV = 0x19C,
+
+    // cold (the trace audit: none ran on the benchmarks or the samples), behind EXT so hot forms have primary slots:
+    // the compares that give a bool, the stack's shuffles, -1, a new array
+    EQ = 0x19E, NE = 0x1A0, LT = 0x1A2, LE = 0x1A4, GT = 0x1A6, GE = 0x1A8, LTU = 0x1AA, LEU = 0x1AC, GTU = 0x1AE, GEU = 0x1B0,
+    SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>

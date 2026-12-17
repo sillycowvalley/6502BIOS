@@ -11,7 +11,7 @@ unit OpCodes
         PUSHIB   = 0x04,
         PUSHI0   = 0x06,
         PUSHI1   = 0x08,
-        PUSHIM1  = 0x0A,
+        ADDLLJLELI = 0x0A,         // fused: ADDLL and JLELI on the first local (a while loop's step and test)
         PUSHA    = 0x0C,
         PUSHL    = 0x0E,
         STL      = 0x10,
@@ -35,9 +35,9 @@ unit OpCodes
         PUSHRL   = 0x34,
         STRL     = 0x36,
         DROP     = 0x38,
-        DROP2    = 0x3A,
-        DUP      = 0x3C,
-        SWAP     = 0x3E,
+        ADDLW    = 0x3A,         // fused: long local += int local
+        FMULL    = 0x3C,         // the float part's (hvmf): PUSHLL and FMUL
+        FADDL    = 0x3E,         // and FADD
         ADD      = 0x40,
         SUB      = 0x42,
         MUL      = 0x44,
@@ -60,16 +60,8 @@ unit OpCodes
         ADDUI    = 0x66,
         CHKB     = 0x68,
         CHK15    = 0x6A,
-        EQ       = 0x6C,
-        NE       = 0x6E,
-        LT       = 0x70,
-        LE       = 0x72,
-        GT       = 0x74,
-        GE       = 0x76,
-        LTU      = 0x78,
-        LEU      = 0x7A,
-        GTU      = 0x7C,
-        GEU      = 0x7E,
+        FSUBL    = 0x6C,         // and FSUB
+        FGT      = 0x6E,         // a float compare (hvmf)
         JMP      = 0x80,
         JZ       = 0x82,
         JNZ      = 0x84,
@@ -86,7 +78,6 @@ unit OpCodes
         SCAT     = 0xBA,
         SCATC    = 0xBC,
         SEQ      = 0xBE,
-        ANEW     = 0xC0,
         AGETL    = 0xC2,
         ASETL    = 0xC4,
         AGETG    = 0xC6,
@@ -183,13 +174,9 @@ unit OpCodes
         FNE      = 0x54,
         FLT      = 0x56,
         FLE      = 0x58,
-        FGT      = 0x5A,
         FGE      = 0x5C,
         FFROML   = 0x5E,
         FTOL     = 0x60,
-        FADDL    = 0x62,         // fused: PUSHLL and FADD, FSUB, FMUL
-        FSUBL    = 0x64,
-        FMULL    = 0x66,
         ANDL     = 0x68,         // long: & | ^ ~ << >>
         ORL      = 0x6A,
         XORL     = 0x6C,
@@ -202,8 +189,6 @@ unit OpCodes
 #ifdef DEBUGGER
         LINE     = 0x7A,         // a debug build's statement (hvmd only): the file's number * 2048 + the line
 #endif
-        ADDLW    = 0x7C,         // fused: long local += int local
-        ADDLLJLELI = 0x7E,       // fused: ADDLL and JLELI on the first local
         ADDW     = 0x80,         // UNCHECKED (the program's own units): + - * and unary minus that wrap
         SUBW     = 0x82,
         MULW     = 0x84,
@@ -218,7 +203,22 @@ unit OpCodes
         DREM     = 0x96,
         BOX      = 0x98,         // variants: a value boxed (its type number, its exact type's id), unboxed, its type
         UNBOX    = 0x9A,
-        TYPEV    = 0x9C,         // (the last: Runtime copies the handlers up to it)
+        TYPEV    = 0x9C,
+        EQ       = 0x9E,         // cold, behind EXT: the compares that give a bool, the stack's shuffles, -1, a new array
+        NE       = 0xA0,
+        LT       = 0xA2,
+        LE       = 0xA4,
+        GT       = 0xA6,
+        GE       = 0xA8,
+        LTU      = 0xAA,
+        LEU      = 0xAC,
+        GTU      = 0xAE,
+        GEU      = 0xB0,
+        SWAP     = 0xB2,
+        DUP      = 0xB4,
+        DROP2    = 0xB6,
+        PUSHIM1  = 0xB8,
+        ANEW     = 0xBA,         // (the last: Runtime copies the handlers up to it)
     }
 
 }

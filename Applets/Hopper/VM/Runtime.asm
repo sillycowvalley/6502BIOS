@@ -126,7 +126,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.TYPEV + 2)
+            CPY # (ExtOpCode.ANEW + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
