@@ -48,6 +48,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | `foreach` over a string, an array and a list | In (built): the collection as the loop starts, held while it runs; over a dictionary when dictionaries come back |
 | Properties (`Unit.P` read, `=` written) | In: `T P { get { ... } set { ... } }`, the `set` optional and after the `get`, a method of its own taking `value`; `=`, `op=` and `++` on a property call its `set` (`op=` its `get` first). A value type's property (`s.Length`) has no `set` |
 | The preprocessor (`#define`, `#ifdef`, `#ifndef`, `#if`, `#else`, `#endif`, `#error`) | In |
+| `#define UNCHECKED` | In: `+`, `-`, `*`, `++`, `--`, their `op=` forms and unary minus wrap instead of faulting 0x0D (`int`, `uint`, `long`; a `byte` keeps its low 8 bits), in the program's own units only: the library stays checked. Division and conversions stay checked |
 | `system;` bodies (runtime services) | In: the VM provides them ([§2.7](#27-services)) |
 | `friend` | In |
 | Exceptions | None in Hopper: a fault stops the program |
@@ -201,7 +202,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
 | `ref` | `PUSHLA` `PUSHRL` `STRL`; `PUSHRLL` `STRLL` (a `long` or `float`, behind `EXT`) |
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
-| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
+| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked; `ADDW` `SUBW` `MULW` `NEGW` and `WADDL` `WSUBL` `WNEGL` (behind `EXT`) wrap, for `UNCHECKED` |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
 | Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `ADDLLJLELI` (a while loop's `k += p` and `k <= n` together, the same way); `ADDLW` (a `long` local += an `int` local); `ASETGLI` (a byte constant into a global array's element); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2`; `CALLI` (a delegate, behind `EXT`) |
@@ -262,7 +263,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 14,724 bytes (`hvmf` 18,737) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 15,038 bytes (`hvmf` 19,051) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -331,9 +332,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,724** (measured) |
-| `hvmf`: `hvm` and the float part | **18,737** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **19,530** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **15,038** (measured) |
+| `hvmf`: `hvm` and the float part | **19,051** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **19,844** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -438,3 +439,5 @@ estimate here.
 2. **Faults on the board** name the offset; the source line is the IDE's line map's to give.
 3. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
    is not caught.
+4. **`UNCHECKED` division**: `int` division of -32768 by -1 still faults 0x0D (there is no wrapping
+   `DIV`).

@@ -67,6 +67,6 @@ public class HopperRemoteTests
         Feed(remote, "\x1B_stop 000E\x1B\\");
         Assert.Equal(new[] { "k 41 0D" }, remote.KeysLines(new byte[] { 0x41, 0x0D }));
         Assert.Null(remote.KeysLines(new byte[] { 0x03 }));          // Ctrl+C: as it is, the BIOS breaks the program
-        Assert.Equal(2, remote.KeysLines(new byte[20])!.Count);      // 16 a line
+        Assert.Equal(2, remote.KeysLines(new byte[20])!.Count);      // 12 a line
     }
 }

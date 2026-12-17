@@ -37,6 +37,24 @@ public class HopperCompilerTests
         return result;
     }
 
+    /// <summary>UNCHECKED wraps the program's own arithmetic; the library's stays checked.</summary>
+    [Fact]
+    public void UncheckedWrapsOnlyTheProgramsOwnUnits()
+    {
+        string hasm = Compile("#define UNCHECKED\n" + Program("""
+            uint u = 7;
+            u = u * 3 + 1;
+            IO.WriteLn(u.ToString());
+            """)).Hasm;
+        string main = hasm[hasm.IndexOf(".MAIN")..];
+        main = main[..main.IndexOf(".FUNC")];
+        Assert.Contains("MULW", main);
+        Assert.Contains("ADDW", main);
+        Assert.DoesNotContain("ADDUI", main);
+        string library = hasm[hasm.IndexOf(".FUNC")..];
+        Assert.DoesNotContain("ADDW", library);                  // IO's and System's code: checked
+    }
+
     /// <summary>The optimiser's fused forms and loop rotation (Reggie-16's h2), where they apply and not where they do not.</summary>
     [Fact]
     public void TheOptimiserFusesWhatTheBenchmarksDo()

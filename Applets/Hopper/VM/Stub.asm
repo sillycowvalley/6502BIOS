@@ -39,12 +39,12 @@ unit Stub
     const byte globalsL   = stubSlots+16;  // the globals' block (the loader's), for r
     const byte globalsH   = stubSlots+17;
 
-    // Past the EXT handlers in Runtime's page 0xD9 (they end at 0xD97B)
-    const uint bpTable    = 0xD980;        // 16 breakpoints: LINE operands, low byte first
+    // Past the EXT handlers in Runtime's page 0xD9 (they end at 0xD98D; room to 0xD99F for more)
+    const uint bpTable    = 0xD9A0;        // 16 breakpoints: LINE operands, low byte first
     const byte bpMax      = 16;
-    const uint keyBuffer  = 0xD9A0;        // 32 keys, a ring
-    const uint cmdBuffer  = 0xD9C0;        // the line read (63 characters and a 0)
-    const byte cmdMax     = 63;
+    const uint keyBuffer  = 0xD9C0;        // 16 keys, a ring
+    const uint cmdBuffer  = 0xD9D0;        // the line read (47 characters and a 0)
+    const byte cmdMax     = 47;
 
     const string sStop    = "stop ";
     const string sEnd     = "end";
@@ -195,7 +195,7 @@ unit Stub
         PHA
         INX
         TXA
-        AND #0x1F
+        AND #0x0F
         STA keyHead
         PLA
     }
@@ -391,7 +391,7 @@ unit Stub
             if (NC) { break; }
             LDA keyTail
             INC A
-            AND #0x1F
+            AND #0x0F
             CMP keyHead
             if (NZ)                      // room
             {

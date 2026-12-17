@@ -917,6 +917,34 @@ public sealed partial class HopperCompiler
         else e.Op(store ? OpCode.ASETG : OpCode.AGETG, ((GlobalNamed)array).Global.Label);
     }
 
+    /// <summary>
+    /// True when + - * and unary minus wrap (§9.2): the program defines UNCHECKED and the code being
+    /// compiled is in one of its own units, not the library's (the root's Source folder).
+    /// </summary>
+    private bool Wrapping => defines.Contains("UNCHECKED") && !IsLibrary(currentUnit);
+
+    private bool IsLibrary(UnitInfo unit)
+    {
+        string library = Path.GetFullPath(Path.Combine(options.Root, "Source")) + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(unit.File.Path).StartsWith(library, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>An operator's instruction: <see cref="ArithmeticOp"/>, or its wrapping twin where <see cref="Wrapping"/>.</summary>
+    private OpCode Arithmetic(string op, HType t, SourcePlace place)
+    {
+        var code = ArithmeticOp(op, t, place);
+        if (!Wrapping) return code;
+        return code switch
+        {
+            OpCode.ADD or OpCode.ADDU => OpCode.ADDW,
+            OpCode.SUB or OpCode.SUBU => OpCode.SUBW,
+            OpCode.MUL or OpCode.MULU => OpCode.MULW,
+            OpCode.ADDL => OpCode.WADDL,
+            OpCode.SUBL => OpCode.WSUBL,
+            _ => code,
+        };
+    }
+
     private static OpCode ArithmeticOp(string op, HType t, SourcePlace place) => (op, t.Kind) switch
     {
         ("+", TypeKind.Int) => OpCode.ADD,
@@ -1112,7 +1140,7 @@ public sealed partial class HopperCompiler
                         break;
                     case "-":
                         if (operand.Kind == TypeKind.UInt) e.Op(OpCode.WIDENU);
-                        e.Op(operand.Kind is TypeKind.Long or TypeKind.UInt ? OpCode.NEGL : OpCode.NEG);
+                        e.Op(operand.Kind is TypeKind.Long or TypeKind.UInt ? (Wrapping ? OpCode.WNEGL : OpCode.NEGL) : (Wrapping ? OpCode.NEGW : OpCode.NEG));
                         break;
                     case "!":
                         e.Op(OpCode.NOT);
@@ -1200,11 +1228,11 @@ public sealed partial class HopperCompiler
         {
             Emit(b.Left, lt);
             Emit(b.Right, rt);
-            e.Op(ArithmeticOp(op, work, b.Place));
+            e.Op(Arithmetic(op, work, b.Place));
             return;
         }
         var constant = Fold(b.Right);
-        if (op is "+" or "-" && constant != null && constant.Value is >= 1 and <= 255 && work.Kind is TypeKind.Int or TypeKind.UInt)
+        if (op is "+" or "-" && constant != null && constant.Value is >= 1 and <= 255 && work.Kind is TypeKind.Int or TypeKind.UInt && !Wrapping)
         {
             EmitAs(b.Left, work, "the left operand");
             e.Op(op == "+" ? (work.Kind == TypeKind.Int ? OpCode.ADDI : OpCode.ADDUI) : (work.Kind == TypeKind.Int ? OpCode.SUBI : OpCode.SUBUI),
@@ -1213,7 +1241,7 @@ public sealed partial class HopperCompiler
         }
         EmitAs(b.Left, work, "the left operand");
         EmitAs(b.Right, work, "the right operand");
-        e.Op(ArithmeticOp(op, work, b.Place));
+        e.Op(Arithmetic(op, work, b.Place));
     }
 
     /// <summary>Jumps to <paramref name="label"/> when the condition is <paramref name="when"/>.</summary>
