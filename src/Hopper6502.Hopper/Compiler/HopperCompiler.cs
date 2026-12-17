@@ -561,6 +561,10 @@ public sealed partial class HopperCompiler
             places.Add(null);
         }
         Line("; made by the Hopper compiler");
+        // a library unit's word or long global that nothing compiled names (and no initialiser sets) takes no room
+        string library = Path.GetFullPath(Path.Combine(options.Root, "Source")) + Path.DirectorySeparatorChar;
+        globals.RemoveAll(g => g.Unit.File.Path.StartsWith(library, StringComparison.Ordinal) && !g.Type.IsObject && g.Decl.Init == null
+            && !functions.Any(f => f.Mentions(g.Label)));
         if (globals.Count > 0)
         {
             Line(".GLOBALS");

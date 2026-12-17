@@ -66,6 +66,14 @@ public sealed class Emitter
 
     public string NewLabel() => "L" + (++labels);
 
+    /// <summary>Whether an instruction names this (a global's label among its operands, or an array's in a fused jump).</summary>
+    public bool Mentions(string name) => items.Any(item => item switch
+    {
+        OpItem { Operand: { } operand } => operand.Split(' ').Contains(name),
+        JumpItem j => j.Addend.Split(' ').Contains(name),
+        _ => false,
+    });
+
     public void Label(string name) => items.Add(new LabelItem(name));
 
     // set while OpInRange emits: the array instruction's index is proved in range
