@@ -658,6 +658,53 @@ public class HopperTests
         Assert.StartsWith("fault 0x09 at 0x", Run(body).TrimStart());
     }
 
+    /// <summary>
+    /// A ref parameter of an object type (Hopper_Language.md §4.5): the callee reads and changes the
+    /// caller's variable, a string, a list, a dictionary, a record, an array, a global; passed on by
+    /// ref again; every object back on the heap.
+    /// </summary>
+    [Fact]
+    public void RefParametersChangeTheCallersObjects()
+    {
+        Assert.Equal("abxx 3 2 9 7 5 gg | true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn(" | " + (Memory.Available == before).ToString());
+            """, """
+                record Point { int x; int y; }
+                string title = "g";
+
+                Grow(ref string s) { s = s + "x"; }
+                GrowTwice(ref string s) { Grow(ref s); Grow(ref s); }
+                Add(ref <uint> l) { l.Append(l.Count); }
+                Count(ref <string,uint> d) { d["n"] = d.Count; d.Set("m", 9); }
+                Move(ref Point p) { p.x = 7; }
+                Poke(ref byte[] a) { a[2] = 5; }
+
+                Work()
+                {
+                    string s = "ab";
+                    GrowTwice(ref s);
+                    <uint> l;
+                    Add(ref l);
+                    Add(ref l);
+                    Add(ref l);
+                    <string,uint> d;
+                    Count(ref d);
+                    Point p;
+                    Move(ref p);
+                    byte[4] a;
+                    Poke(ref a);
+                    Grow(ref title);
+                    title = title.Substring(0, 1);
+                    title = title + title;
+                    IO.Write(s + " " + l.Count.ToString() + " " + l[2].ToString() + " " + d["m"].ToString() + " "
+                        + p.x.ToString() + " " + a[2].ToString() + " " + title);
+                    title = "g";
+                }
+            """));
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
@@ -1226,7 +1273,7 @@ public class HopperTests
         Assert.Equal(expected.ToString(), signs);
     }
 
-    /// <summary>FileText: whole files written and read back, as text and as lines; a missing file is empty.</summary>
+    /// <summary>FileText: whole files written and read back, as text and as lines; a missing file is empty, and leaves TryReadAll's ref as it was.</summary>
     [Fact]
     public void WholeFilesRoundTrip()
     {
@@ -1240,8 +1287,17 @@ public class HopperTests
                     IO.WriteLn("[" + FileText.ReadAllText("b.txt") + "]");
                     IO.WriteLn("[" + FileText.ReadAllText("none.txt") + "] " + FileText.ReadAllLines("none.txt").Count.ToString());
                     IO.WriteLn(FileText.WriteAllText("nowhere/c.txt", "x").ToString());
+                    string kept = "kept";
+                    <string> held;
+                    held.Append("h");
+                    bool found = FileText.TryReadAllText("none.txt", ref kept);
+                    bool listed = FileText.TryReadAllLines("none.txt", ref held);
+                    IO.WriteLn(found.ToString() + " " + kept + " " + listed.ToString() + " " + held.Count.ToString());
+                    found = FileText.TryReadAllText("a.txt", ref kept);
+                    listed = FileText.TryReadAllLines("b.txt", ref held);
+                    IO.WriteLn(found.ToString() + " " + kept.Length.ToString() + " " + listed.ToString() + " " + held.Count.ToString());
             """);
-        Assert.Equal("true\n[one\ntwo\nthree]\n3 one,two,three\ntrue\n[one\ntwo\nthree\nfour\n]\n[] 0\nfalse\n", text);
+        Assert.Equal("true\n[one\ntwo\nthree]\n3 one,two,three\ntrue\n[one\ntwo\nthree\nfour\n]\n[] 0\nfalse\nfalse kept false 1\ntrue 13 true 4\n", text);
     }
 
     /// <summary>Trig against .NET's MathF: Sin and Cos over several turns, ATan2 round the circle, within 2e-6.</summary>

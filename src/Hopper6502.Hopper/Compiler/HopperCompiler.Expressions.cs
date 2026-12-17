@@ -35,6 +35,9 @@ public sealed partial class HopperCompiler
     private sealed record PairMemberNamed(Variable Pair, bool IsKey) : Named;
 
     private UnitInfo currentUnit = null!;
+
+    // the method's hidden word local an object read through a ref parameter passes by
+    private Variable? refTemporary;
     private List<Dictionary<string, Variable>> scopes = new();
     private Emitter e = null!;
     private readonly Dictionary<CallExpr, (MethodInfo Method, List<Argument> Args)> calls = new(ReferenceEqualityComparer.Instance);
@@ -884,6 +887,15 @@ public sealed partial class HopperCompiler
         {
             case VariableNamed { Variable: { Type.Kind: TypeKind.Pair } }:
                 throw Error(e.Place, "a pair is read as its key and its value: p.key, p.value");
+            case VariableNamed { Variable: { IsRef: true, Type.IsObject: true } v }:
+            {
+                // through the reference, then the stack made one more holder: by way of a hidden word local
+                refTemporary ??= NewLocal(" ref" + nextSlot, HType.UInt, e.Place);
+                e.Op(OpCode.PUSHRL, v.Slot);
+                e.Op(OpCode.STL, refTemporary.Slot);
+                e.Op(OpCode.PUSHLR, refTemporary.Slot);
+                break;
+            }
             case VariableNamed { Variable: var v }:
                 if (v.IsRef) e.Op(v.Type.Slots == 2 ? OpCode.PUSHRLL : OpCode.PUSHRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.PUSHLR, v.Slot);

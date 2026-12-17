@@ -365,8 +365,6 @@ public sealed partial class HopperCompiler
                     {
                         if (parameters.Any(q => q.Name == p.Name)) throw Error(p.Place, $"a second parameter named '{p.Name}'");
                         var type = TypeOf(p.Type, unit, allowSize: false);
-                        if (p.IsRef && type.IsObject)
-                            throw Error(p.Place, "a ref parameter of this type is not supported yet");
                         parameters.Add(new ParamInfo(p.Name, type, p.IsRef));
                     }
                     var result = m.Result == null ? HType.Void : TypeOf(m.Result, unit, allowSize: false);
@@ -489,7 +487,6 @@ public sealed partial class HopperCompiler
         foreach (var p in d.Decl.Params)
         {
             var type = TypeOf(p.Type, d.Unit, allowSize: false);
-            if (p.IsRef && type.IsObject) throw Error(p.Place, "a ref parameter of this type is not supported yet");
             parameters.Add(new ParamInfo(p.Name, type, p.IsRef));
         }
         d.Result = d.Decl.Result == null ? HType.Void : TypeOf(d.Decl.Result, d.Unit, allowSize: false);

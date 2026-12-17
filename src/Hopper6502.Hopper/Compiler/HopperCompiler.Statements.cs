@@ -21,6 +21,7 @@ public sealed partial class HopperCompiler
         nextSlot = 0;
         objectSlots = new List<string>();
         named = new List<Variable>();
+        refTemporary = null;
         loops.Clear();
 
         // the arguments: the last one nearest the locals
@@ -161,6 +162,12 @@ public sealed partial class HopperCompiler
         {
             case VariableNamed { Variable: { Type.Kind: TypeKind.Pair } }:
                 throw Error(e.Place, "a pair cannot be assigned");
+            case VariableNamed { Variable: { IsRef: true, Type.IsObject: true } v }:
+                // through the reference: the object it held let go, the new one (the stack's holder) stored
+                e.Op(OpCode.PUSHRL, v.Slot);
+                e.Op(OpCode.DROPR);
+                e.Op(OpCode.STRL, v.Slot);
+                break;
             case VariableNamed { Variable: var v }:
                 if (v.IsRef) e.Op(v.Type.Slots == 2 ? OpCode.STRLL : OpCode.STRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.STLR, v.Slot);
@@ -191,6 +198,13 @@ public sealed partial class HopperCompiler
                 throw Error(null, "this cannot be assigned");
         }
     }
+
+    /// <summary>
+    /// A list or dictionary a change reaches in place: a variable (as <see cref="IsRecordVariable"/>), or a
+    /// <c>ref</c> parameter, whose reference the change goes through.
+    /// </summary>
+    private bool IsChangeableVariable(Expr x) =>
+        IsRecordVariable(x) || x is NameExpr n && FindVariable(n.Name) is { IsRef: true };
 
     /// <summary>A record variable (a local, an argument or a global), which a member store can change in place.</summary>
     private bool IsRecordVariable(Expr x) =>
@@ -225,6 +239,9 @@ public sealed partial class HopperCompiler
         {
             case VariableNamed { Variable: { IsParam: true, IsRef: false } v }:
                 throw Error(x.Place, $"a value parameter's {(v.Type.Kind == TypeKind.Dictionary ? "dictionary" : "list")} may not be changed");
+            case VariableNamed { Variable: { IsRef: true } v }:
+                e.Op(OpCode.PUSHL, v.Slot);
+                break;
             case VariableNamed { Variable: var v }:
                 e.Op(OpCode.PUSHLA, v.Slot);
                 break;
@@ -239,7 +256,7 @@ public sealed partial class HopperCompiler
     /// <summary>A change to a list: <c>Append(value)</c>, <c>Insert(index, value)</c>, <c>Remove(index)</c>, <c>Clear()</c>.</summary>
     private void ListCall(MemberExpr callee, List<Argument> args, SourcePlace place)
     {
-        if (!IsRecordVariable(callee.Target))
+        if (!IsChangeableVariable(callee.Target))
         {
             Through(callee.Target, temporary => ListCall(new MemberExpr(callee.Place, temporary, callee.Name), args, place), place);
             return;
@@ -272,7 +289,7 @@ public sealed partial class HopperCompiler
     /// <summary>A change to a dictionary: <c>Set(key, value)</c>, <c>Remove(key)</c>, <c>Clear()</c>.</summary>
     private void DictionaryCall(MemberExpr callee, List<Argument> args, SourcePlace place)
     {
-        if (!IsRecordVariable(callee.Target))
+        if (!IsChangeableVariable(callee.Target))
         {
             Through(callee.Target, temporary => DictionaryCall(new MemberExpr(callee.Place, temporary, callee.Name), args, place), place);
             return;
@@ -522,7 +539,7 @@ public sealed partial class HopperCompiler
         }
         if (target is IndexExpr entry && Infer(entry.Target, null) is { Kind: TypeKind.Dictionary } dictionary)
         {
-            if (!IsRecordVariable(entry.Target))
+            if (!IsChangeableVariable(entry.Target))
             {
                 AssignThrough(entry.Target, t => new IndexExpr(entry.Place, t, entry.Index), op, value, place);
                 return;
@@ -540,7 +557,7 @@ public sealed partial class HopperCompiler
         }
         if (target is IndexExpr listElement && Infer(listElement.Target, null) is { Kind: TypeKind.List } list)
         {
-            if (!IsRecordVariable(listElement.Target))
+            if (!IsChangeableVariable(listElement.Target))
             {
                 AssignThrough(listElement.Target, t => new IndexExpr(listElement.Place, t, listElement.Index), op, value, place);
                 return;
@@ -560,6 +577,12 @@ public sealed partial class HopperCompiler
         Named named;
         Expr? index = null;
         HType type;
+        if (target is IndexExpr { Target: NameExpr } through && Infer(through.Target, null).Kind == TypeKind.Array && !IsArrayVariable(through.Target))
+        {
+            // a ref parameter's array: copied out, changed, stored back through the reference
+            AssignThrough(through.Target, t => new IndexExpr(through.Place, t, through.Index), op, value, place);
+            return;
+        }
         if (target is IndexExpr ix)
         {
             if (Infer(ix.Target, null).Kind != TypeKind.Array) throw Error(place, "only an array's element can be assigned by index");
