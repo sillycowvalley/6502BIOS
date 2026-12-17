@@ -383,6 +383,7 @@ unit Services
 
     millis()
     {
+        LDX Runtime.SPX
         PHX
         Time.Millis();
         PLX
@@ -391,6 +392,7 @@ unit Services
 
     seconds()
     {
+        LDX Runtime.SPX
         PHX
         Time.Seconds();
         PLX

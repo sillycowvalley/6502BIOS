@@ -828,6 +828,23 @@ public class HopperTests
             """));
     }
 
+    /// <summary>
+    /// Time.Millis and Time.Seconds push a long where the value stack is (they once pushed it where
+    /// the service's number left X, and the next call faulted 0x07): the program carries on.
+    /// </summary>
+    [Fact]
+    public void TimeIsALongOnTheStack()
+    {
+        Assert.Equal("true true 7\n", Run("""
+            long start = Time.Millis;
+            long seconds = Time.Seconds;
+            uint sum = 0;
+            for (uint i = 0; i < 100; i++) { sum = sum + i; }
+            long end = Time.Millis;
+            IO.WriteLn((end >= start).ToString() + " " + (seconds >= 0).ToString() + " " + Add(3, 4).ToString());
+            """, "    uses \"/Source/System/Time\"\n    uint Add(uint a, uint b) { return a + b; }\n"));
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
