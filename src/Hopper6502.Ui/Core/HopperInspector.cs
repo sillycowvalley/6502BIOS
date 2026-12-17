@@ -131,6 +131,8 @@ public static class HopperInspector
             case "bool": return word != 0 ? "true" : "false";
             case "char": return "'" + Char(word) + "'";
             case "string": return word == 0 ? "none" : String(word, peek);
+            case "type": return TypeName(word);
+            case "variant": return word == 0 ? "none" : depth <= 0 ? "..." : Variant(symbols, word, peek, m, depth);
         }
         if (type.StartsWith('<') && KeyAndValue(type) is { } entry)
             return word == 0 ? "none" : depth <= 0 ? "..." : Dictionary(symbols, entry.Key, entry.Value, word, peek, m, depth);
@@ -185,6 +187,28 @@ public static class HopperInspector
         }
         string more = length > from + Shown ? ", ..." : "";
         return (list ? "<" : "[") + string.Join(", ", parts) + more + (list ? ">" : "]");
+    }
+
+    // The type numbers' names (Hopper_Language.md §3.9)
+    private static string TypeName(int number) => number switch
+    {
+        0x01 => "char", 0x02 => "int", 0x03 => "byte", 0x04 => "uint", 0x06 => "bool", 0x07 => "enum", 0x08 => "flags",
+        0x0B => "delegate", 0x0C => "type", 0x0D => "float", 0x0E => "long", 0x0F => "string", 0x10 => "pair", 0x12 => "array",
+        0x13 => "dictionary", 0x14 => "variant", 0x15 => "file", 0x16 => "directory", 0x17 => "record", 0x19 => "list",
+        _ => $"type 0x{number:X2}",
+    };
+
+    // A variant (a box: its value's type number at 3, the value at 6) as its value and the type it holds
+    private static string Variant(HopperSymbols symbols, int box, Func<int, byte?> peek, HopperMachine m, int depth)
+    {
+        string type = TypeName(peek(box + 3) ?? 0);
+        string value = type switch
+        {
+            "char" or "int" or "byte" or "uint" or "bool" or "type" or "string" or "long" or "float" =>
+                Format(symbols, type, box + 6, true, peek, m, depth - 1),
+            _ => type is "enum" or "flags" or "delegate" or "file" ? Word(box + 6, true, peek).ToString(CultureInfo.InvariantCulture) : "{...}",
+        };
+        return value + " (" + type + ")";
     }
 
     /// <summary>A dictionary type's (<c>&lt;K,V&gt;</c>) key and value types, or null for a list's.</summary>

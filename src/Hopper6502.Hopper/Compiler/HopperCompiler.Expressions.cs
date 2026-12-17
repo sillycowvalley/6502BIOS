@@ -196,6 +196,26 @@ public sealed partial class HopperCompiler
         e.Op(OpCode.CALLI);
     }
 
+    // the exact types' ids a variant holds beside its type number: a value type's is its number; an
+    // enum's, a flags', a delegate's, a record's, an array's, a list's or a dictionary's, one of its own
+    private readonly Dictionary<string, int> boxIds = new(StringComparer.Ordinal);
+
+    /// <summary>The exact type's id a variant holding <paramref name="t"/> carries, which unboxing checks.</summary>
+    private int BoxId(HType t)
+    {
+        if (t.Kind is TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate or TypeKind.Record or TypeKind.Array or TypeKind.List or TypeKind.Dictionary)
+        {
+            string key = t.Kind == TypeKind.Array ? t.Element + "[]" : t.ToString();
+            if (!boxIds.TryGetValue(key, out int id)) boxIds[key] = id = 0x100 + boxIds.Count;
+            return id;
+        }
+        if (t.Kind is TypeKind.Void or TypeKind.Pair or TypeKind.Variant) throw Error(e.Place, $"a {t} is not a variant's value");
+        return t.Number;
+    }
+
+    /// <summary>The value on top (its type <paramref name="t"/>) boxed into a variant.</summary>
+    private void EmitBox(HType t) => e.Op(OpCode.BOX, t.Number + " " + BoxId(t));
+
     /// <summary>The dictionary a member call is made on (<c>d.Contains(k)</c>), or null.</summary>
     private HType? DictionaryReceiver(MemberExpr m) =>
         m.Target is NameExpr u && IsUnitName(u.Name) ? null : Infer(m.Target, null) is { Kind: TypeKind.Dictionary } d ? d : null;
@@ -430,6 +450,11 @@ public sealed partial class HopperCompiler
                 var f = Fold(c.Value);
                 return f == null ? null : CastConstant(c, f);
             }
+            case TypeValueExpr tv:
+                return new Folded(HType.TypeT, HType.Numbers[tv.Type], null, false);
+            case TypeofExpr { Value: NameExpr or MemberExpr or IntLiteral or FloatLiteral or CharLiteral or StringLiteral or BoolLiteral } to
+                when Infer(to.Value, null) is { Kind: not TypeKind.Variant } known:
+                return new Folded(HType.TypeT, known.Number, null, false);
             case BinaryExpr b:
             {
                 var l = Fold(b.Left);
@@ -444,6 +469,18 @@ public sealed partial class HopperCompiler
     private static Folded CastConstant(CastExpr c, Folded f)
     {
         var to = Simple(c.Type) ?? throw Error(c.Place, $"the type '{c.Type}' is not supported yet");
+        if (to.Kind == TypeKind.Type)
+        {
+            if (f.Type.Kind == TypeKind.Type) return f;
+            if (f.Type.Kind != TypeKind.Byte || f.Value > 0x19) throw Error(c.Place, $"a {f.Type} {f.Value} does not cast to type");
+            return new Folded(HType.TypeT, f.Value, null, false);
+        }
+        if (f.Type.Kind == TypeKind.Type)
+        {
+            if (to.Kind is not (TypeKind.Byte or TypeKind.UInt)) throw Error(c.Place, $"a type does not cast to {to}");
+            return new Folded(to, f.Value, null, false);
+        }
+        if (to.Kind == TypeKind.Variant) throw Error(c.Place, "a constant goes into a variant without a cast");
         if (to.Kind == TypeKind.String) throw Error(c.Place, "nothing casts to string: use ToString()");
         if (f.Type.Kind == TypeKind.String) throw Error(c.Place, $"a string does not cast to {to}");
         if (to.Kind == TypeKind.Float)
@@ -680,6 +717,7 @@ public sealed partial class HopperCompiler
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Char) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Bool && equality) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == TypeKind.Delegate && lt.SameAs(rt) && equality) return (lt, rt, lt, HType.Bool);
+            if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Type && equality) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.String) return (lt, rt, lt, HType.Bool);
             throw Error(b.Place, Message());
         }
@@ -710,6 +748,9 @@ public sealed partial class HopperCompiler
                 CastCode(Infer(c.Value, null), to, c.Place);
                 return to;
             }
+            case TypeofExpr to:
+                Infer(to.Value, null);
+                return HType.TypeT;
             case IndexExpr ix:
             {
                 var t = Infer(ix.Target, null);
@@ -795,6 +836,16 @@ public sealed partial class HopperCompiler
 
     private void Widen(HType from, HType to)
     {
+        if (to.Kind == TypeKind.Variant && from.Kind != TypeKind.Variant)
+        {
+            EmitBox(from);
+            return;
+        }
+        if (from.Kind == TypeKind.Variant && to.Kind != TypeKind.Variant)
+        {
+            e.Op(OpCode.UNBOX, BoxId(to));
+            return;
+        }
         if (to.Kind == TypeKind.Float)
         {
             if (from.Kind == TypeKind.Float) return;
@@ -871,6 +922,12 @@ public sealed partial class HopperCompiler
     private static OpCode CastCode(HType from, HType to, SourcePlace place)
     {
         var f = from.Kind;
+        if (from.Kind == TypeKind.Variant) return to.Kind == TypeKind.Variant ? OpCode.HALT : OpCode.UNBOX;
+        if (to.Kind == TypeKind.Variant) return from.Kind == TypeKind.Pair ? throw Error(place, "a pair does not cast to variant") : OpCode.BOX;
+        if (to.Kind == TypeKind.Type)
+            return f is TypeKind.Type or TypeKind.Byte ? OpCode.HALT : throw Error(place, $"a {from} does not cast to type");
+        if (f == TypeKind.Type)
+            return to.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Type ? OpCode.HALT : throw Error(place, $"a type does not cast to {to}");
         if (to.Kind == TypeKind.Float)
             return from.IsNumber ? OpCode.HALT : throw Error(place, $"a {from} does not cast to float");     // EmitFloatCast's
         if (f == TypeKind.Float)
@@ -1141,8 +1198,22 @@ public sealed partial class HopperCompiler
             {
                 var from = Emit(c.Value, null);
                 var code = CastCode(from, t, c.Place);
-                if (from.Kind == TypeKind.Float || t.Kind == TypeKind.Float) EmitFloatCast(from, t);
+                if (code is OpCode.BOX or OpCode.UNBOX) Widen(from, t);
+                else if (from.Kind == TypeKind.Float || t.Kind == TypeKind.Float) EmitFloatCast(from, t);
                 else if (code != OpCode.HALT) e.Op(code);
+                break;
+            }
+            case TypeofExpr to:
+            {
+                var of = Emit(to.Value, null);
+                if (of.Kind == TypeKind.Variant)
+                {
+                    e.Op(OpCode.TYPEV);
+                    break;
+                }
+                // evaluated for what it does, then its declared type
+                e.Op(of.IsObject ? OpCode.DROPR : of.Slots == 2 ? OpCode.DROP2 : OpCode.DROP);
+                PushWord(of.Number);
                 break;
             }
             case IndexExpr ix:

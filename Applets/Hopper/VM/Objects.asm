@@ -16,6 +16,11 @@ unit Objects
     const byte typeString   = 1;
     const byte typeArray    = 2;
     const byte typeRecord   = 3;
+    const byte typeBox      = 6;    // a variant: the boxed value's type, its exact type's id, the value
+    const byte offsetBoxedType = 3;
+    const byte offsetBoxedId   = 4;
+    const byte offsetBoxed     = 6;
+    const byte boxSize         = 10;
     const byte kindObject   = 3;    // a record member's kind in its descriptor (0 a word, 1 and 2 a long's halves)
     const byte offsetDescriptor = 4;
     const byte offsetMembers    = 6;
@@ -75,6 +80,10 @@ unit Objects
         LDA [Runtime.O0], Y
         CMP # Lists.typeList
         if (Z) { Lists.ReleaseElements(); }
+        LDY # offsetType
+        LDA [Runtime.O0], Y
+        CMP # typeBox
+        if (Z) { releaseBoxed(); }
         LDA Runtime.O0L
         STA ZP.IDXL
         LDA Runtime.O0H
@@ -82,6 +91,173 @@ unit Objects
         PHX
         Memory.Free();
         PLX
+    }
+
+    // C if the type number A (Hopper_Language.md §3.9) is an object's: string 0x0F and on, but file 0x15
+    isObjectType()
+    {
+        CMP # 0x15
+        if (Z)
+        {
+            CLC
+            return;
+        }
+        CMP # 0x0F
+    }
+
+    // The box O0, going: an object it holds loses it as a holder. Keeps O0 and X.
+    releaseBoxed()
+    {
+        LDY # offsetBoxedType
+        LDA [Runtime.O0], Y
+        isObjectType();
+        if (NC) { return; }
+        LDA Runtime.O0L
+        PHA
+        LDA Runtime.O0H
+        PHA
+        LDY # offsetBoxed
+        LDA [Runtime.O0], Y
+        PHA
+        INY
+        LDA [Runtime.O0], Y
+        STA Runtime.O0H
+        PLA
+        STA Runtime.O0L
+        Release();
+        PLA
+        STA Runtime.O0H
+        PLA
+        STA Runtime.O0L
+    }
+
+    // T3 = a type number, T0/T1 = its exact type's id; the value on top (a long or float: two): a
+    // box holding it in its place
+    Box()
+    {
+        LDA # boxSize
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        allocate();                        // O1
+        LDY # offsetType
+        LDA # typeBox
+        STA [Runtime.O1], Y
+        INY
+        LDA Runtime.T3
+        STA [Runtime.O1], Y
+        INY
+        LDA Runtime.T0
+        STA [Runtime.O1], Y
+        INY
+        LDA Runtime.T1
+        STA [Runtime.O1], Y
+        INY
+        LDA Runtime.VSLO, X
+        STA [Runtime.O1], Y
+        INY
+        LDA Runtime.VSHI, X
+        STA [Runtime.O1], Y
+        LDA Runtime.T3
+        CMP # 0x0D                         // float, long: the high word too
+        if (C)
+        {
+            CMP # 0x0F
+            if (NC)
+            {
+                INY
+                LDA Runtime.VSLO1, X
+                STA [Runtime.O1], Y
+                INY
+                LDA Runtime.VSHI1, X
+                STA [Runtime.O1], Y
+                INX
+            }
+        }
+        LDA Runtime.O1L
+        STA Runtime.VSLO, X
+        LDA Runtime.O1H
+        STA Runtime.VSHI, X
+    }
+
+    // T0/T1 = an exact type's id; the box on top: its value in its place (a long or float: two; an
+    // object gains the stack as a holder); another type's: fault 0x09. The box let go.
+    Unbox()
+    {
+        LDA Runtime.VSLO, X
+        STA Runtime.O0L
+        LDA Runtime.VSHI, X
+        STA Runtime.O0H
+        LDY # offsetBoxedId
+        LDA [Runtime.O0], Y
+        CMP Runtime.T0
+        if (Z)
+        {
+            INY
+            LDA [Runtime.O0], Y
+            CMP Runtime.T1
+        }
+        if (NZ)
+        {
+            LDA # 0x09
+            Runtime.Fault();
+        }
+        LDY # offsetBoxedType
+        LDA [Runtime.O0], Y
+        STA Runtime.T3
+        CMP # 0x0D
+        if (C)
+        {
+            CMP # 0x0F
+            if (NC)
+            {
+                LDY # (offsetBoxed + 2)
+                LDA [Runtime.O0], Y
+                STA Runtime.VSLO, X
+                INY
+                LDA [Runtime.O0], Y
+                STA Runtime.VSHI, X
+                DEX
+            }
+        }
+        LDY # offsetBoxed
+        LDA [Runtime.O0], Y
+        STA Runtime.VSLO, X
+        INY
+        LDA [Runtime.O0], Y
+        STA Runtime.VSHI, X
+        LDA Runtime.T3
+        isObjectType();
+        if (C)
+        {
+            LDA Runtime.O0L
+            PHA
+            LDA Runtime.O0H
+            PHA
+            LDA Runtime.VSLO, X
+            STA Runtime.O0L
+            LDA Runtime.VSHI, X
+            STA Runtime.O0H
+            AddRef();
+            PLA
+            STA Runtime.O0H
+            PLA
+            STA Runtime.O0L
+        }
+        Release();
+    }
+
+    // The box on top: the type number of what it holds in its place; the box let go
+    TypeOf()
+    {
+        LDA Runtime.VSLO, X
+        STA Runtime.O0L
+        LDA Runtime.VSHI, X
+        STA Runtime.O0H
+        LDY # offsetBoxedType
+        LDA [Runtime.O0], Y
+        STA Runtime.VSLO, X
+        STZ Runtime.VSHI, X
+        Release();
     }
 
     // The record O0, going: its object members lose it as a holder. Keeps O0, O2, T5 and X.

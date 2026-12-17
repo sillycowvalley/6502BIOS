@@ -23,6 +23,8 @@ public enum Operand
     ByteAddressByte,
     /// <summary>Two bytes (two locals' slots), a word (a constant), a signed byte (a jump).</summary>
     ByteByteWordRelative,
+    /// <summary>A byte, then a word: BOX's type number and its exact type's id.</summary>
+    ByteWord,
 }
 
 /// <summary>
@@ -90,6 +92,9 @@ public enum OpCode : ushort
 
     // dictionaries: the operand is the values' kind (1 a word, 2 a long, 3 an object) | the keys' kind (1 a word, 3 a string) << 4
     DNEW = 0x18E, DGET = 0x190, DSET = 0x192, DHAS = 0x194, DREM = 0x196,
+
+    // variants: a value boxed (its type number, Hopper_Language.md §3.9, and its exact type's id), unboxed (the id checked), its type number
+    BOX = 0x198, UNBOX = 0x19A, TYPEV = 0x19C,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -121,7 +126,7 @@ public enum ElementType : byte
 public enum Fault : byte
 {
     ListIndex = 0x01, KeyNotFound = 0x03, ArrayIndex = 0x02, DivisionByZero = 0x04, StringIndex = 0x05,
-    CallStackOverflow = 0x06, ValueStackOverflow = 0x07, Conversion = 0x08,
+    CallStackOverflow = 0x06, ValueStackOverflow = 0x07, Conversion = 0x08, VariantType = 0x09,
     NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E, NoDelegate = 0x0F, Refused = 0x11,
 }
 
@@ -130,7 +135,8 @@ public static class OpCodes
 {
     public static Operand OperandOf(OpCode op) => op switch
     {
-        OpCode.PUSHI or OpCode.LINE => Operand.Word,
+        OpCode.PUSHI or OpCode.LINE or OpCode.UNBOX => Operand.Word,
+        OpCode.BOX => Operand.ByteWord,
         OpCode.PUSHA or OpCode.PUSHC or OpCode.PUSHG or OpCode.STG or OpCode.PUSHGL or OpCode.STGL or OpCode.PUSHGR
             or OpCode.STGR or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.CALL or OpCode.AGETG
             or OpCode.ASETG or OpCode.RNEW => Operand.Address,
@@ -166,6 +172,7 @@ public static class OpCodes
         Operand.ByteWordRelative => new[] { Operand.Byte, Operand.Word, Operand.Relative },
         Operand.ByteAddressByte => new[] { Operand.Byte, Operand.Address, Operand.Byte },
         Operand.ByteByteWordRelative => new[] { Operand.Byte, Operand.Byte, Operand.Word, Operand.Relative },
+        Operand.ByteWord => new[] { Operand.Byte, Operand.Word },
         _ => new[] { operand },
     };
 

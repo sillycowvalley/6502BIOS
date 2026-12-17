@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 15,912 |
-| `hvmf` | 19,925 |
-| `hvmd` | 20,718 (`hvmf` and 793) |
+| `hvm` | 16,279 |
+| `hvmf` | 20,292 |
+| `hvmd` | 21,085 (`hvmf` and 793) |
 
 ## The machine
 
@@ -88,13 +88,13 @@ arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argum
 
 ### Objects
 
-Strings, arrays, records, lists and dictionaries are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished
+Strings, arrays, records, lists, dictionaries and variants' boxes are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished
 objects in the program's image (string literals):
 
 | Offset | Holds |
 |---|---|
 | 0 | The count (2 bytes): how many holders the object has |
-| 2 | The type: 1 a string, 2 an array, 3 a record, 4 a list |
+| 2 | The type: 1 a string, 2 an array, 3 a record, 4 a list, 6 a box (a variant) |
 | 3 | An array's element type: 1 bytes, 2 words; a list's elements' kind: 1 words, 2 longs, 3 objects; 0 for a record |
 | 4 | A string's, an array's or a list's length (2 bytes): characters or elements; a record's descriptor's address |
 | 6 | A string's capacity (2 bytes), then (8) its characters and a 0; an array's elements; a record's members, 2 bytes a slot; a list's capacity (2 bytes), then (8) its elements, 2 bytes each (4 for a long) |
@@ -116,6 +116,11 @@ end of both, so it keeps its keys' order; a key is found by going along the keys
 its characters. `DSET` and `DREM` take a reference to its variable: the record is copied first if
 something else holds it, then each list changes through its member as a list changes through a
 variable. A missing key faults 0x03 (`DGET`, `DREM`).
+
+A variant is a box (type 6, 10 bytes): at 3 the type number of what it holds (Hopper_Language.md
+§3.9), at 4 the id of its exact type (2 bytes: a value type's number, or one the compiler gives an
+enum, flags, delegate, record, array, list or dictionary type), at 6 the value (2 bytes, 4 for a
+`long` or a float; an object's reference, which the box holds and lets go of when it goes).
 
 A value on the stack, a local or a global that holds an object is one of its holders. `PUSHC`,
 `PUSHLR` and `PUSHGR` add one; `DROPR`, `RELL`, `STLR` and `STGR` (for the object they replace),
@@ -313,6 +318,9 @@ Behind `EXT`:
 | `0x92` | `DSET` | k | A reference to a dictionary variable, a key, the value on top: the key's value replaced, or the key and the value added at the end |
 | `0x94` | `DHAS` | k | The dictionary *s*, the key *t*: a `bool`, whether the key is there |
 | `0x96` | `DREM` | k | A reference to a dictionary variable, the key on top: the key and its value taken out; no key faults 0x03 |
+| `0x98` | `BOX` | b w | The value on top (a `long` or float: two) boxed into a variant: *b* its type number, *w* its exact type's id |
+| `0x9A` | `UNBOX` | w | The variant on top: its value in its place (two for a `long` or float; an object gains a holder); a box of another id than *w* faults 0x09 |
+| `0x9C` | `TYPEV` | | The variant on top: the type number of what it holds |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
@@ -406,6 +414,7 @@ offset into the source line. Ctrl+C or the NMI button ends it wherever it is.
 | 0x06 | More than 255 calls deep |
 | 0x07 | The value stack: fewer than 32 values free above a frame |
 | 0x08 | A cast out of range (`CHK15`, `CNVB`, `FTOL`) |
+| 0x09 | A variant unboxed into another type than the one it holds (`UNBOX`) |
 | 0x0A | No such service |
 | 0x0B | The VM's pages could not be taken |
 | 0x0C | Out of memory |

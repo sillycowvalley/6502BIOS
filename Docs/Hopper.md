@@ -37,7 +37,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | record | In (built) | A reference with a fixed, typed layout: a slot a member, two for a `long`, at most 255 bytes |
 | `file`, `directory` | In (built) | A `file` is one slot: 1 while it is the open file for reading, 2 for writing, anything else invalid; **one file open at a time** ([§1.4](#14-the-library)). A `directory` is its folder's absolute path, a string |
 | `<K,V>` dictionaries, pairs | In | A reference: keys `string`, `bool`, `byte`, `char`, `uint`, `int`, an enum, flags or a delegate; values any type but an array. Insertion order (a replaced value keeps its key's place, a removed key added again goes at the end); a key is found by going along the keys. `d[k]`, `d[k] = v`, `Set`, `Get`, `Contains`, `Remove`, `Clear`, `Count`; a missing key faults 0x03. A pair is `foreach`'s variable over a dictionary, read only as `p.key` and `p.value` |
-| `variant`, `type`, `typeof`, boxing | **Delayed** | Back after stage 4 |
+| `variant`, `type`, `typeof`, boxing | In | A variant is a reference to a box holding a value with its static type (§5.4): a value type boxed, a reference held; unboxed by a cast `T(v)` or where a T is wanted, and only into exactly the type it holds (another faults 0x09; an enum, record, array, list or dictionary type checked as exactly as `int`). A local variant needs a value; a global's or a member's default is the boxed `byte` 0. `typeof(e)` gives e's declared type, a variant's the type it holds. A `type` is one word: `typeof`'s, or a type keyword as a value (`int`, `list`, `record`, ...); `==`, `!=`, `switch`, `byte(t)`, `uint(t)`, `type(b)` from a byte |
 
 ### 1.2 Statements and declarations
 
@@ -69,9 +69,9 @@ instruction; the source line once a side-car is there, open issue 2) and leaves 
 | 0x06 | call stack overflow | 0x0E | user error (`Diagnostics.SetError`) |
 | 0x07 | value stack overflow | 0x0F | calling a delegate that holds none |
 | 0x08 | a conversion's value out of range | 0x10 | an assertion failed |
+| 0x09 | a variant holds another type than the one wanted | | |
 | | | 0x11 | the BIOS refused an operation the language treats as always succeeding |
 
-0x09 (variant type) comes back with variants.
 
 Ctrl+C or the NMI button stops a program wherever it is: the VM sets a break handler
 ([API.md](API.md#break-handler)), as `cc`'s and `pas`'s programs do.
@@ -95,7 +95,8 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `String` | `Length`, indexing, `+`, `IsEmpty`, `StartsWith` (a `char`), `Substring` | `Length`, append, compare; the rest in Hopper |
 | `Text` (named by the program) | String's further members, called with the unit's name: `StartsWith` (a string), `EndsWith`, `IndexOf` (a char from a place, a char, a string: `bool` and a `ref uint`), `Contains`, `Trim`, `TrimLeft`, `TrimRight`, `ToUpper`, `ToLower`, `Replace` (chars or strings), `Compare` (ordinal) | None: Hopper code, 14 to 126 bytes each |
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
-| `Dictionary`, `Pair` | `Count`, `Set`, `Get`, `Contains`, `Remove`, `Clear`; a pair's `key` and `value` (`ToString` comes with variants) | The dictionary instructions ([§2.4](#24-instructions)) |
+| `Type`, `Variant` | `Type.ToString` (the type's name); `Variant.ToString` (a value type's text but a float's, a string itself; for anything else `Variant.ToString(..) not implemented for` and its type), `ToLong` | None: Hopper code |
+| `Dictionary`, `Pair` | `Count`, `Set`, `Get`, `Contains`, `Remove`, `Clear`; a pair's `key` and `value` | The dictionary instructions ([§2.4](#24-instructions)) |
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
 | `File`, `Directory`, `Path` | `File`: `Exists`, `Delete`, `GetSize`, `Rename`, `Open`, `Create`, `IsValid`, `Read`, `ReadLine`, `Append`, `Flush`. `Directory`: `Exists`, `Create`, `Delete`, `Open`, `IsValid`, `GetFileCount`, `GetDirectoryCount`, `GetFile`, `GetDirectory`. `Path`: `GetFileName`, `GetDirectoryName`, `Combine`, `GetExtension` (all Hopper code) | 17 services over `FOpen`/`FGetC`/`FPutC`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileSize`, `FileRename`, `FileStartSave`/`FileEndSave`, `FileEntry`, `DirName`. A second open file faults 0x11 |
@@ -212,6 +213,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `SCMP` (ordering, behind `EXT`), `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
 | Records (behind `EXT`) | `RNEW` `RGET` `RSETL` `RSETG` |
 | Lists (behind `EXT`) | `LNEW` `LGET` `LSET` `LAPP` `LINS` `LREM` `LCLR` (and `ACNT` for `Count`) |
+| Variants (behind `EXT`) | `BOX` `UNBOX` `TYPEV` |
 | Dictionaries (behind `EXT`) | `DNEW` `DGET` `DSET` `DHAS` `DREM` (and `RGET` 0 and `ACNT` for `Count`) |
 | Services, the machine | `SYS`, `HALT`; behind `EXT`: `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW` |
 
@@ -266,6 +268,11 @@ the program's image:
   record copied first if something else holds it, each list then copied as a list is. `Count` is
   its keys' list's; `Clear` puts a new empty dictionary in the variable. `foreach` reads each pair
   from the dictionary it holds, by index, as `p.key` and `p.value`.
+- A variant is a box, an object of type 6: the type number of what it holds, the id of its exact
+  type (a value type's is its number; an enum, flags, delegate, record, array, list or dictionary
+  type gets one of its own as the program is compiled), then the value (4 bytes for a `long` or a
+  float; an object's reference, which the box holds). `BOX` makes one, `UNBOX` checks the id and
+  gives the value, `TYPEV` the type number.
 
 ### 2.6 Memory map
 
@@ -273,7 +280,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 15,912 bytes (`hvmf` 19,925) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 16,279 bytes (`hvmf` 20,292) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -342,9 +349,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **15,912** (measured) |
-| `hvmf`: `hvm` and the float part | **19,925** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **20,718** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **16,279** (measured) |
+| `hvmf`: `hvm` and the float part | **20,292** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **21,085** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -440,7 +447,6 @@ estimate here.
 | 2. References (built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. Speed | Fused and specialised forms chosen from traces of the benchmarks | Each kept for a measured cycle reduction |
-| Later | `variant`, `type`, `typeof` | |
 
 ## 8. Open issues
 
@@ -451,3 +457,5 @@ estimate here.
    is not caught.
 4. **`UNCHECKED` division**: `int` division of -32768 by -1 still faults 0x0D (there is no wrapping
    `DIV`).
+5. **`type(b)`** from a byte is not checked against 0x19 as it runs (a constant is, as it compiles).
+6. **`ToString`** of a list, a dictionary or a float held in a variant is not in the library yet.

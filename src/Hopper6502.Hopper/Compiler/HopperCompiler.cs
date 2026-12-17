@@ -160,7 +160,7 @@ public sealed partial class HopperCompiler
 
     private static readonly HashSet<string> TypeUnits = new(StringComparer.Ordinal)
     {
-        "Bool", "Byte", "Char", "Int", "UInt", "Long", "Float", "String",
+        "Bool", "Byte", "Char", "Int", "UInt", "Long", "Float", "String", "Type", "Variant",
     };
 
     private readonly HopperOptions options;
@@ -410,6 +410,8 @@ public sealed partial class HopperCompiler
         "string" => HType.String,
         "file" => HType.File,
         "directory" => HType.Directory,
+        "type" => HType.TypeT,
+        "variant" => HType.Variant,
         _ => null,
     };
 
@@ -503,8 +505,8 @@ public sealed partial class HopperCompiler
         {
             var key = TypeOf(t.DictionaryKey, unit, allowSize: false);
             if (key.Kind is not (TypeKind.String or TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int
-                or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate))
-                throw Error(t.Place, $"a dictionary's keys are string, bool, byte, char, uint, int, an enum, flags or a delegate, not {key}");
+                or TypeKind.Type or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate))
+                throw Error(t.Place, $"a dictionary's keys are string, bool, byte, char, uint, int, type, an enum, flags or a delegate, not {key}");
             if (t.ListElement!.IsArray) throw Error(t.Place, "a dictionary's values are not arrays");
             var value = TypeOf(t.ListElement, unit, allowSize: false);
             if (value.Kind == TypeKind.Array) throw Error(t.Place, "a dictionary's values are not arrays");
@@ -521,8 +523,8 @@ public sealed partial class HopperCompiler
         var simple = Simple(t.Name) ?? FindType(t.Name, unit, t.Place)?.Type
             ?? throw Error(t.Place, $"the type '{t.Name}' is not supported yet");
         if (!t.IsArray) return simple;
-        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate))
-            throw Error(t.Place, $"an array's elements are bool, byte, char, uint or int, not {simple}");
+        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int or TypeKind.Type or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate))
+            throw Error(t.Place, $"an array's elements are bool, byte, char, uint, int or type, not {simple}");
         int size = 0;
         if (t.Size != null)
         {
@@ -538,7 +540,7 @@ public sealed partial class HopperCompiler
     }
 
     private static ElementType ElementOf(HType array) =>
-        array.Element!.Kind is TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate
+        array.Element!.Kind is TypeKind.UInt or TypeKind.Int or TypeKind.Type or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate
             ? ElementType.Word : ElementType.Byte;
 
     // ---- the output ----

@@ -588,6 +588,76 @@ public class HopperTests
             """));
     }
 
+    /// <summary>
+    /// Variants and types (Hopper_Language.md §3.8, §3.9, §5.4): a value boxed with its static type,
+    /// unboxed by a cast or where its type is wanted, typeof of a plain value and of a variant, type
+    /// values compared and switched on, a reference held in a variant; every object back on the heap.
+    /// </summary>
+    [Fact]
+    public void VariantsHoldAValueWithItsType()
+    {
+        Assert.Equal("byte 5 | int -3 | long 100000 | string hi | list 2 | true false | uint 0x13 | byte type | Point 7 | 9 7 | unknown type 0x1A in Type.ToString() | true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn(" | " + (Memory.Available == before).ToString());
+            """, """
+                record Point { int x; int y; }
+                variant held;
+
+                string Show(variant v)
+                {
+                    return typeof(v).ToString() + " " + v.ToString();
+                }
+
+                Work()
+                {
+                    variant v = 5;
+                    IO.Write(Show(v) + " | ");
+                    int minus = -3;
+                    IO.Write(Show(minus) + " | ");
+                    long big = 100000;
+                    variant b = big;
+                    IO.Write(Show(b) + " | ");
+                    IO.Write(Show("hi") + " | ");
+                    <int> numbers;
+                    numbers.Append(1);
+                    numbers.Append(2);
+                    variant l = numbers;
+                    <int> back = l;
+                    IO.Write(typeof(l).ToString() + " " + back.Count.ToString() + " | ");
+                    type t = typeof(minus);
+                    IO.Write((t == int).ToString() + " " + (t == uint).ToString() + " | ");
+                    IO.Write(typeof(40000).ToString() + " 0x" + byte(byte(dictionary) >> 4).ToHex() + (byte(dictionary) & 15).ToHex() + " | ");
+                    switch (typeof(held))
+                    {
+                        case byte: { IO.Write("byte"); }
+                    }
+                    IO.Write(" " + typeof(t).ToString() + " | ");
+                    Point p;
+                    p.x = 7;
+                    variant boxed = p;
+                    Point q = boxed;
+                    IO.Write(typeof(boxed).ToString() == "record" ? "Point " : "? ");
+                    IO.Write(q.x.ToString() + " | ");
+                    <variant> mixed;
+                    mixed.Append(9);
+                    mixed.Append(q.x);
+                    IO.Write(mixed[0].ToString() + " " + mixed[1].ToString() + " | ");
+                    byte n = 26;
+                    IO.Write(type(n).ToString());
+                }
+            """));
+    }
+
+    [Theory]
+    [InlineData("variant v = 5; uint u = v;")]
+    [InlineData("int i = 3; variant v = i; byte b = byte(v);")]
+    [InlineData("variant v = \"s\"; <int> l = v;")]
+    public void UnboxingAnotherTypeFaults(string body)
+    {
+        Assert.StartsWith("fault 0x09 at 0x", Run(body).TrimStart());
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
