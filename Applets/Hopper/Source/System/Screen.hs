@@ -7,12 +7,15 @@ unit Screen
     // colour's sequence goes out only when it changes. Glyphs (the Reggie terminal's own
     // character shapes) are not on a serial terminal: Glyphs answers false, and a program draws
     // with plain characters instead. Suspend and Resume (the Reggie terminal's batching) do
-    // nothing: the console shows each character as it comes.
+    // nothing: the console shows each character as it comes. The terminal's cursor is moved only
+    // when the next character does not go where it already is.
     uses "/Source/System/IO"
     uses "/Source/System/Colour"
 
-    byte cursorX;
+    byte cursorX;          // where Print writes next
     byte cursorY;
+    byte termX;            // where the terminal's cursor is (0xFF: not known)
+    byte termY;
     uint foreColour = 0x1000;
     uint backColour = 0x1000;
     uint shownFore  = 0x1000;     // the colours the terminal has now
@@ -109,30 +112,46 @@ unit Screen
         IO.Write('H');
         cursorX = 0;
         cursorY = 0;
+        termX = 0;
+        termY = 0;
     }
 
-    // ESC [ row ; col H, from 1
+    // Where Print writes next (the terminal's cursor goes there when something is written)
     SetCursor(uint col, uint row)
     {
         if (col >= 80) { col = 79; }
         if (row >= 24) { row = 23; }
+        cursorX = byte(col);
+        cursorY = byte(row);
+    }
+
+    // ESC [ row ; col H, from 1: the terminal's cursor to the cell, unless it is there
+    moveTo(byte col, byte row)
+    {
+        if ((col == termX) && (row == termY)) { return; }
         escape();
         IO.Write((row + 1).ToString());
         IO.Write(';');
         IO.Write((col + 1).ToString());
         IO.Write('H');
-        cursorX = byte(col);
-        cursorY = byte(row);
+        termX = col;
+        termY = row;
     }
 
-    // One character at a cell; the cursor stays where it was
+    // the terminal's cursor after a character (it stays on the last column)
+    stepTerminal()
+    {
+        if (termX < 79) { termX++; } else { termX = 0xFF; }
+    }
+
+    // One character at a cell; Print's place stays where it was
     DrawChar(uint col, uint row, char c, uint foreColour, uint backColour)
     {
-        byte x = cursorX;
-        byte y = cursorY;
-        SetCursor(col, row);
-        Print(c, foreColour, backColour);
-        SetCursor(x, y);
+        if ((col >= 80) || (row >= 24)) { return; }
+        moveTo(byte(col), byte(row));
+        colours(foreColour, backColour);
+        IO.Write(c);
+        stepTerminal();
     }
 
     advance()
@@ -147,17 +166,17 @@ unit Screen
 
     Print(char c, uint foreColour, uint backColour)
     {
+        moveTo(cursorX, cursorY);
         colours(foreColour, backColour);
         IO.Write(c);
+        stepTerminal();
         advance();
     }
 
     Print(string s, uint foreColour, uint backColour)
     {
-        colours(foreColour, backColour);
-        IO.Write(s);
         uint n = s.Length;
-        for (uint i = 0; i < n; i++) { advance(); }
+        for (uint i = 0; i < n; i++) { Print(s[i], foreColour, backColour); }
     }
 
     // length characters of s from start
@@ -182,28 +201,23 @@ unit Screen
     // screen again.
     DeleteRows(uint row, uint n, uint last)
     {
-        byte x = cursorX;
-        byte y = cursorY;
         region(row, last);
         escape();
         IO.Write(n.ToString());
         IO.Write('M');
         region(0, 23);
-        SetCursor(x, y);
     }
 
     InsertRows(uint row, uint n, uint last)
     {
-        byte x = cursorX;
-        byte y = cursorY;
         region(row, last);
         escape();
         IO.Write(n.ToString());
         IO.Write('L');
         region(0, 23);
-        SetCursor(x, y);
     }
 
+    // the scrolling region rows top to bottom, the terminal's cursor at its top
     region(uint top, uint bottom)
     {
         escape();
@@ -211,14 +225,18 @@ unit Screen
         IO.Write(';');
         IO.Write((bottom + 1).ToString());
         IO.Write('r');
-        SetCursor(0, top);
+        termX = 0xFF;
+        moveTo(0, byte(top));
     }
 
     PrintLn()
     {
+        moveTo(cursorX, cursorY);
         IO.WriteLn();
         cursorX = 0;
         if (cursorY < 23) { cursorY++; }
+        termX = cursorX;
+        termY = cursorY;
     }
 
     PrintLn(char c, uint foreColour, uint backColour)
