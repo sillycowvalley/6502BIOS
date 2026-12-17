@@ -907,7 +907,7 @@ public class HopperTests
                     Screen.ShowCursor = false;
                     Screen.DrawChar(2, 1, '#', Colour.Red, Colour.Black);
                     Screen.Print("ab", Colour.Red, Colour.Black);
-                    Screen.SetCursor(0, 3);
+                    Screen.SetCursor(0, 3);                    // nothing sent until something is written there
                     Keyboard.Releases = true;
                     uint up = uint(Keyboard.ReadKey());
                     uint released = uint(Keyboard.ReadKey());
@@ -932,8 +932,8 @@ public class HopperTests
         string text = m.WaitFor(m.Prompt, 400_000_000).Replace("\r", "");
         log.WriteLine(text.Replace("\u001b", "ESC"));
         Assert.Contains("\u001b[0m\u001b[2J\u001b[H\u001b[?25l", text);
-        Assert.Contains("\u001b[2;3H\u001b[91m\u001b[40m#\u001b[1;1H", text);                // DrawChar: the colours once, the cursor put back
-        Assert.Contains("\u001b[1;1Hab\u001b[4;1H", text);                                        // the same colours: none sent again
+        Assert.Contains("\u001b[2;3H\u001b[91m\u001b[40m#\u001b[1;1Hab|", text);            // DrawChar, then Print back at (0, 0): the colours sent once
+
         Assert.Contains("|57461 59509 113 true 0 385 24609 false\n", text);
         Assert.Equal(5, m.Sbc.PeekRam(0x0642));                                                    // Address.ExitStatus
     }
