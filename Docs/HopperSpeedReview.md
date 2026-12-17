@@ -196,7 +196,7 @@ Crunch and Mandelbrot are already closer to assembly (2.6× and 2.0×) and `MUL`
 ### 2.6 Startup and debug execution
 
 - Loading `hvm` dominates small programs. A tiny launcher that inspects the program header and loads only the needed core would avoid the float path where `hvm` runs, sees the flag and chains to `hvmf`, loading both binaries.
-- `hvmd` is **2.4× slower on the sieve and 1.7× slower on Fibo** because `Stub.Line` polls the BIOS/serial path at every `LINE`. Sampling the debugger-input check while running (while keeping breakpoint checks exact) could remove most of that overhead. The `LINE` instructions also prevent the optimiser fusing adjacent instructions in a debug build.
+- `hvmd` asks the BIOS whether the debugger has sent anything every 32nd `LINE`, not at every one (breakpoints and steps are still tested at every line): the sieve's debug run went from 2.48 to 1.90 times its plain run (306.6 M → 235.4 M cycles), Fibo's from 1.65 to 1.40 times. What is left is the `LINE` instruction itself (behind `EXT`), and the fusions a `LINE` between two instructions prevents in a debug build.
 
 ## Recommended priority
 

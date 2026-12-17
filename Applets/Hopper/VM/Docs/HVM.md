@@ -534,7 +534,7 @@ Numbers are hex, and each line ends with CR or LF.
 - **Silent commands:** `c`, `s`, `n`, `o`, `!` and `k` have no answer.
 - **Keys:** the program's keys come only through `k`. The IDE sends what is typed at the console that
   way, 12 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
-- **Memory:** `hvmd` keeps its state in zero page 0x88-0x99, and its breakpoints (0xDCE0), keys
+- **Memory:** `hvmd` keeps its state in zero page 0x88-0x9A, and its breakpoints (0xDCE0), keys
   (0xDDE0) and the line it reads (0xDEE0, 31 characters) above the call stack's 224 entries: its
   calls stop there (fault 0x06), so the `EXT` handlers have page 0xD9 to themselves.
 - **Call stack:** the debugger reads it with `m` from `CSLO` (0xDC00) and `CSHI` (0xDD00), the
@@ -544,14 +544,16 @@ Numbers are hex, and each line ends with CR or LF.
   same way, all with `m`, in 64-byte blocks the IDE keeps until the program goes on.
 
 What debugging costs: `hvm` and `hvmf` nothing (the stub is only in `hvmd`). A debug build is
-bigger by 4 bytes a line, and it runs slower on `hvmd`, which asks the BIOS at each line whether
-the debugger has sent anything (and a `LINE` between two instructions keeps the optimiser from
-fusing them). Measured with the debugger going on from the first stop:
+bigger by 4 bytes a line, and it runs slower on `hvmd`: each line is a `LINE` instruction that tests
+the breakpoints and the step (exactly, at every line), and every 32nd line also asks the BIOS whether
+the debugger has sent anything (a pause, a breakpoint set while the program runs, keys), so those take
+effect within 32 lines; and a `LINE` between two instructions keeps the optimiser from fusing them.
+Measured with the debugger going on from the first stop:
 
 | Benchmark | Plain build on `hvmf` | Debug build on `hvmd` |
 |---|---:|---:|
-| Sieve (193 bytes; debug 285) | 130,348,815 cycles | 308,945,479 cycles (2.4 times) |
-| Fibo (125 bytes; debug 157) | 2,020,137 cycles | 3,380,320 cycles (1.7 times) |
+| Sieve (193 bytes; debug 284) | 118,388,312 cycles | 230,876,115 cycles (1.95 times) |
+| Fibo (125 bytes; debug 157) | 2,080,174 cycles | 2,900,252 cycles (1.39 times) |
 
 Tests: `tests/Hopper6502.Bios.Tests/HvmdTests.cs` (the protocol on the emulated board), and
 `DebugBuildTests` and `HopperRemoteTests` (the build and the IDE's side).

@@ -19,7 +19,7 @@ unit Stub
     // ! and k have no answer. While hvmd debugs, every key comes from "k": the program's ReadChar
     // and IsAvailable take them from its buffer.
 
-    const byte stubSlots  = 0x88;          // 0x88..0x99
+    const byte stubSlots  = 0x88;          // 0x88..0x9A
     const byte mode       = stubSlots+0;   // 0 go, 1 into, 2 over, 3 out, 4 stop at the next line
     const byte stepL      = stubSlots+1;   // the line a step started from
     const byte stepH      = stubSlots+2;
@@ -38,6 +38,12 @@ unit Stub
     const byte resume     = stubSlots+15;  // a line that sets the program going was read
     const byte globalsL   = stubSlots+16;  // the globals' block (the loader's), for r
     const byte globalsH   = stubSlots+17;
+    const byte pollCount  = stubSlots+18;  // the lines until the next look at what the debugger sent
+
+    // A running program looks at what the debugger sent every pollEvery lines, not at every line:
+    // breakpoints and steps are tested at every line all the same, so they stay exact; a pause
+    // (!) or a breakpoint set while it runs takes effect within pollEvery lines
+    const byte pollEvery  = 32;
 
     // Above the call stack's 224 entries in its three pages (Runtime.callDepth: hvmd's calls stop
     // there), so the EXT handlers have page 0xD9 to themselves
@@ -60,13 +66,21 @@ unit Stub
         STZ bpCount
         STZ keyHead
         STZ keyTail
+        LDA #1
+        STA pollCount
     }
 
     // LINE: lineL/H = its operand. Reads what the debugger sent and stops when the program should.
     // Uses A, X, Y (Runtime keeps its own).
     Line()
     {
-        Poll();
+        DEC pollCount
+        if (Z)
+        {
+            LDA # pollEvery
+            STA pollCount
+            Poll();
+        }
         LDA mode
         if (NZ)
         {
