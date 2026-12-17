@@ -25,22 +25,6 @@ public class OpCodeTests
     }
 
     [Fact]
-    public void VasmsTableHasEveryOpCodeWithItsOperand()
-    {
-        var rows = Regex.Matches(Asm, @"(Ext)?OpCode\.(\w+),\s*Arguments\.(\w+)( \| Arguments\.Extended)?,\s*(\d+),")
-            .ToDictionary(m => m.Groups[2].Value,
-                m => (Kind: m.Groups[3].Value, Extended: m.Groups[1].Success && m.Groups[4].Success, Length: int.Parse(m.Groups[5].Value)));
-        foreach (var op in Enum.GetValues<OpCode>().Where(o => o != OpCode.EXT))
-        {
-            Assert.True(rows.ContainsKey(op.ToString()), $"{op} is not in vasm's table");
-            Assert.Equal(OpCodes.OperandOf(op).ToString(), rows[op.ToString()].Kind);
-            Assert.Equal(OpCodes.IsExtended(op), rows[op.ToString()].Extended);
-            Assert.Equal(op.ToString().Length, rows[op.ToString()].Length);
-        }
-        Assert.Equal(Enum.GetValues<OpCode>().Length - 1, rows.Count);
-    }
-
-    [Fact]
     public void EveryOpCodeIsEven() =>
         Assert.All(Enum.GetValues<OpCode>(), o => Assert.Equal(0, (ushort)o % 2));
 

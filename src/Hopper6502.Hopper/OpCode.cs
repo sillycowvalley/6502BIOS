@@ -19,6 +19,10 @@ public enum Operand
     AddressByte,
     /// <summary>A byte (a local's slot), a word (a constant), a signed byte (a jump).</summary>
     ByteWordRelative,
+    /// <summary>A byte (a value), an address (a global), a byte (a local's slot).</summary>
+    ByteAddressByte,
+    /// <summary>Two bytes (two locals' slots), a word (a constant), a signed byte (a jump).</summary>
+    ByteByteWordRelative,
 }
 
 /// <summary>
@@ -53,7 +57,7 @@ public enum OpCode : ushort
     PADDI = 0xD4, PADDUI = 0xD6, PSUBI = 0xD8, PSUBUI = 0xDA, PUSHC = 0xDC,
     JEQ = 0xDE, JNE = 0xE0, JLT = 0xE2, JLE = 0xE4, JGT = 0xE6, JGE = 0xE8,
     JLTU = 0xEA, JLEU = 0xEC, JGTU = 0xEE, JGEU = 0xF0, CNVB = 0xF2,
-    MULLL = 0xF4, DIVLL = 0xF6, DIVIB = 0xF8, INCJLELI = 0xFA,
+    MULLL = 0xF4, DIVLL = 0xF6, DIVIB = 0xF8, INCJLELI = 0xFA, ASETGLI = 0xFC,
     EXT = 0xFE,
 
     // behind EXT: the opcode EXT, then the low byte of these, then the operand
@@ -77,6 +81,9 @@ public enum OpCode : ushort
 
     // a debug build's (hvmd only): a statement starts, its operand the file's number times 2048 plus its line
     LINE = 0x17A,
+
+    // fused (Reggie-16's h2): long local += int local (PUSHLL PUSHL WIDEN ADDL STLL); ADDLL and JLELI on the first local
+    ADDLW = 0x17C, ADDLLJLELI = 0x17E,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -126,8 +133,10 @@ public static class OpCodes
         OpCode.JEQLI or OpCode.JNELI or OpCode.JLTLI or OpCode.JLELI or OpCode.JGTLI or OpCode.JGELI
             or OpCode.JLTULI or OpCode.JLEULI or OpCode.JGTULI or OpCode.JGEULI or OpCode.INCJLELI => Operand.ByteWordRelative,
         OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.PUSHL2 or OpCode.RSETL
-            or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL => Operand.ByteByte,
+            or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL or OpCode.ADDLW => Operand.ByteByte,
         OpCode.AGETGL or OpCode.ASETGL or OpCode.RSETG => Operand.AddressByte,
+        OpCode.ASETGLI => Operand.ByteAddressByte,
+        OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
@@ -148,6 +157,8 @@ public static class OpCodes
         Operand.ByteByte => new[] { Operand.Byte, Operand.Byte },
         Operand.AddressByte => new[] { Operand.Address, Operand.Byte },
         Operand.ByteWordRelative => new[] { Operand.Byte, Operand.Word, Operand.Relative },
+        Operand.ByteAddressByte => new[] { Operand.Byte, Operand.Address, Operand.Byte },
+        Operand.ByteByteWordRelative => new[] { Operand.Byte, Operand.Byte, Operand.Word, Operand.Relative },
         _ => new[] { operand },
     };
 

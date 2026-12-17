@@ -91,6 +91,47 @@ public class HopperTests
         Assert.StartsWith("1234 xy no break\n", text);
     }
 
+    /// <summary>
+    /// The fused forms the optimiser makes (ASETGLI, ADDLW, ADDLLJLELI) give what the instructions
+    /// they replace give: a byte constant into byte and word arrays, a negative int added to a long,
+    /// a while loop's step and test; and they fault as those do.
+    /// </summary>
+    [Fact]
+    public void FusedFormsComputeAsTheInstructionsTheyReplace()
+    {
+        Assert.Equal("7 200 0 | -4501500 2147483647 | 0 3 6 9 12 15\n", Run("""
+            uint i = 2;
+            bytes[i] = 7;
+            words[i] = 200;
+            IO.Write(bytes[i].ToString() + " " + words[i].ToString());
+            words[i] = 0;
+            IO.Write(" " + words[i].ToString() + " | ");
+            long s = 0;
+            int j;
+            for (j = -1; j >= -3000; j--) { s = s + j; }
+            long t = 2147483646;
+            j = 1;
+            t = t + j;
+            IO.Write(s.ToString() + " " + t.ToString() + " |");
+            int k = 0;
+            int step = 3;
+            while (k <= 15)
+            {
+                IO.Write(" " + k.ToString());
+                k = k + step;
+            }
+            IO.WriteLn("");
+            """, "    byte[10] bytes;\n    uint[10] words;\n"));
+    }
+
+    [Theory]
+    [InlineData("int k = 32760; int p = 10; while (k <= 32767) { k = k + p; }")]
+    [InlineData("long s = 2147483647; int j = 1; s = s + j;")]
+    public void FusedFormsFaultOnOverflow(string body)
+    {
+        Assert.StartsWith("fault 0x0D at 0x", Run(body).TrimStart());
+    }
+
     [Fact]
     public void HelloWorld()
     {

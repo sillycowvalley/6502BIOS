@@ -37,6 +37,50 @@ public class HopperCompilerTests
         return result;
     }
 
+    /// <summary>The optimiser's fused forms and loop rotation (Reggie-16's h2), where they apply and not where they do not.</summary>
+    [Fact]
+    public void TheOptimiserFusesWhatTheBenchmarksDo()
+    {
+        string hasm = Compiles("""
+            int k = 0;
+            int p = 3;
+            flag[k] = false;
+            while (k <= 100) { flag[k] = true; k = k + p; }
+            long s = 0;
+            s = s + k;
+            """, "    bool[101] flag;\n").Hasm;
+        Assert.Contains("ASETGLI 0 Probe.flag", hasm);
+        Assert.Contains("ASETGLI 1 Probe.flag", hasm);
+        Assert.Contains("ADDLLJLELI", hasm);
+        Assert.Contains("JGTLI", hasm);                                // the rotated loop's entry test
+        Assert.Contains("ADDLW", hasm);
+        Assert.DoesNotContain("WIDEN", hasm);
+        // a continue jumps to the test: that loop keeps its entry jump and its test's label
+        string kept = Compiles("""
+            int k = 0;
+            while (k <= 100) { k = k + 2; if (k == 50) { continue; } k = k + 1; }
+            """).Hasm;
+        Assert.DoesNotContain("ADDLLJLELI", kept);
+        Assert.Contains("JLELI", kept);
+    }
+
+    /// <summary>Code no path reaches goes, and a jump to a jump goes to that jump's target.</summary>
+    [Fact]
+    public void UnreachableCodeGoesAndJumpsToJumpsAreThreaded()
+    {
+        string hasm = Compiles("""
+            int k = 0;
+            loop
+            {
+                k++;
+                if (k == 10) { break; }
+            }
+            IO.WriteLn(Twice(uint(k)).ToString());
+            """, "    uint Twice(uint n) { return n + n; IO.WriteLn(\"never\"); }\n").Hasm;
+        string twice = hasm[hasm.IndexOf(".FUNC Probe.Twice")..];
+        Assert.DoesNotContain("CALL IO.WriteLn", twice.Split(".FUNC")[1]);      // after its return: gone
+    }
+
     private static void Refused(string body, string message, string declarations = "")
     {
         var result = Compile(Program(body, declarations));

@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
-public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal }
+public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal }
 
 /// <summary>
 /// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
@@ -24,6 +24,9 @@ public sealed class Emitter
         /// <summary>A CompareLocal's (and an IncrementCompareLocal's) local slot and constant.</summary>
         public string Local { get; set; } = "";
         public int Constant { get; init; }
+
+        /// <summary>An AddCompareLocal's other local, added to <see cref="Local"/> before the test.</summary>
+        public string Addend { get; set; } = "";
     }
 
     /// <summary>A place where every object slot is let go: filled in by <see cref="Finish"/>.</summary>
@@ -103,6 +106,21 @@ public sealed class Emitter
             items[^1] = divisor with { Op = OpCode.DIVIB };
             return;
         }
+        // a byte constant stored in a global array's element: one instruction (the sieve's flag[k] = false)
+        if (op == OpCode.ASETGL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHI0 or OpCode.PUSHI1 or OpCode.PUSHIB } value)
+        {
+            string v = value.Op == OpCode.PUSHI0 ? "0" : value.Op == OpCode.PUSHI1 ? "1" : value.Operand!;
+            items[^1] = new OpItem(OpCode.ASETGLI, v + " " + operand, value.Place);
+            return;
+        }
+        // long local += int local: PUSHLL s, PUSHL j, WIDEN, ADDL, STLL s as one instruction
+        if (op == OpCode.STLL && items.Count >= 4 && items[^4] is OpItem { Op: OpCode.PUSHLL } sum && sum.Operand == operand
+            && items[^3] is OpItem { Op: OpCode.PUSHL } addend && items[^2] is OpItem { Op: OpCode.WIDEN } && items[^1] is OpItem { Op: OpCode.ADDL })
+        {
+            items.RemoveRange(items.Count - 4, 4);
+            items.Add(new OpItem(OpCode.ADDLW, operand + " " + addend.Operand, sum.Place));
+            return;
+        }
         items.Add(new OpItem(op, operand, Place));
     }
 
@@ -144,6 +162,77 @@ public sealed class Emitter
         items.Add(new JumpItem(JumpKind.IncrementCompareLocal, OpCode.JLELI, j.Label, step.Place) { Local = j.Local, Constant = j.Constant });
     }
 
+    /// <summary>The compare-and-jump on a local that jumps when this one does not.</summary>
+    private static OpCode Inverse(OpCode jump) => jump switch
+    {
+        OpCode.JEQLI => OpCode.JNELI,
+        OpCode.JNELI => OpCode.JEQLI,
+        OpCode.JLTLI => OpCode.JGELI,
+        OpCode.JGELI => OpCode.JLTLI,
+        OpCode.JLELI => OpCode.JGTLI,
+        OpCode.JGTLI => OpCode.JLELI,
+        OpCode.JLTULI => OpCode.JGEULI,
+        OpCode.JGEULI => OpCode.JLTULI,
+        OpCode.JLEULI => OpCode.JGTULI,
+        _ => OpCode.JLEULI,
+    };
+
+    /// <summary>
+    /// Loop rotation (Reggie-16's h2): a while loop whose test is one compare-and-jump on a local,
+    /// with the jump at <paramref name="entry"/> into its <paramref name="test"/> (and nothing else
+    /// jumping there), gets the test turned round at the top, to <paramref name="end"/>, so the
+    /// loop's body runs straight into its test at the bottom. A body ending in ADDLL on the tested
+    /// local then makes one ADDLLJLELI with a JLELI test.
+    /// </summary>
+    public void RotateLoop(int entry, string test, string end)
+    {
+        if (items.Count < 2 || items[^1] is not JumpItem { Kind: JumpKind.CompareLocal } j
+            || items[^2] is not LabelItem { Name: var at } || at != test
+            || items[entry] is not JumpItem { Kind: JumpKind.Always } go || go.Label != test)
+            return;
+        for (int i = entry + 1; i < items.Count; i++)
+            if (items[i] is JumpItem other && other.Label == test) return;     // a continue: the test keeps its label
+        items[entry] = new JumpItem(JumpKind.CompareLocal, Inverse(j.Compare), end, go.Place) { Local = j.Local, Constant = j.Constant };
+        items.RemoveAt(items.Count - 2);
+        if (j.Compare == OpCode.JLELI && items.Count >= 2 && items[^2] is OpItem { Op: OpCode.ADDLL, Operand: { } add } step
+            && add.Split(' ')[0] == j.Local)
+        {
+            items.RemoveRange(items.Count - 2, 2);
+            items.Add(new JumpItem(JumpKind.AddCompareLocal, OpCode.JLELI, j.Label, step.Place) { Local = j.Local, Constant = j.Constant, Addend = add.Split(' ')[1] });
+        }
+    }
+
+    /// <summary>
+    /// After <see cref="Finish"/>, before <see cref="Relax"/>: code no path reaches (after a jump or a
+    /// return, up to the next label) goes, and a jump to a label whose code is an unconditional jump
+    /// goes straight to that jump's target (Reggie-16's h2).
+    /// </summary>
+    public void Optimise()
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            bool ends = items[i] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.HALT } or JumpItem { Kind: JumpKind.Always };
+            if (!ends) continue;
+            int k = i + 1;
+            while (k < items.Count && items[k] is not LabelItem) k++;
+            items.RemoveRange(i + 1, k - i - 1);
+        }
+        var first = new Dictionary<string, Item?>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not LabelItem l) continue;
+            int k = i + 1;
+            while (k < items.Count && items[k] is LabelItem) k++;
+            first[l.Name] = k < items.Count ? items[k] : null;
+        }
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not JumpItem j) continue;
+            for (int hops = 0; hops < 8 && first.GetValueOrDefault(j.Label) is JumpItem { Kind: JumpKind.Always } next && next != items[i]; hops++)
+                items[i] = j = j with { Label = next.Label };
+        }
+    }
+
     /// <summary>Whether the last thing emitted ends the code's flow (a return, a jump).</summary>
     public bool EndsFlow =>
         items.Count > 0 && (items[^1] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.HALT }
@@ -175,8 +264,11 @@ public sealed class Emitter
         {
             if (items[i] is OpItem { Operand: { } operand } o && operand.Contains('@'))
                 items[i] = o with { Operand = string.Join(" ", operand.Split(' ').Select(Slot)) };
-            else if (items[i] is JumpItem { Kind: JumpKind.CompareLocal or JumpKind.IncrementCompareLocal } j)
+            else if (items[i] is JumpItem { Kind: JumpKind.CompareLocal or JumpKind.IncrementCompareLocal or JumpKind.AddCompareLocal } j)
+            {
                 j.Local = Slot(j.Local);
+                if (j.Kind == JumpKind.AddCompareLocal) j.Addend = Slot(j.Addend);
+            }
         }
     }
 
@@ -221,6 +313,8 @@ public sealed class Emitter
         JumpItem { Kind: JumpKind.CompareLocal } => 2 + 3 + 1 + 3,
         JumpItem { Kind: JumpKind.IncrementCompareLocal, Long: false } => 5,
         JumpItem { Kind: JumpKind.IncrementCompareLocal } => 2 + 2 + 3 + 1 + 3,
+        JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } => 7,
+        JumpItem { Kind: JumpKind.AddCompareLocal } => 3 + 2 + 3 + 1 + 3,
         JumpItem { Long: false } => 2,
         JumpItem { Kind: JumpKind.Compare } => 4,
         JumpItem => 3,
@@ -278,6 +372,16 @@ public sealed class Emitter
                     break;
                 case JumpItem { Kind: JumpKind.IncrementCompareLocal, Long: false } j:
                     Instruction("INCJLELI", $"{j.Local} {j.Constant} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } j:
+                    Instruction("ADDLLJLELI", $"{j.Local} {j.Addend} {j.Constant} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.AddCompareLocal } j:
+                    Instruction("ADDLL", $"{j.Local} {j.Addend}", j.Place);
+                    Instruction("PUSHL", j.Local, j.Place);
+                    Instruction("PUSHI", j.Constant.ToString(), j.Place);
+                    Instruction("LE", null, j.Place);
+                    Instruction("JNZ", j.Label, j.Place);
                     break;
                 case JumpItem { Kind: JumpKind.IncrementCompareLocal } j:
                     Instruction("INCL", j.Local, j.Place);
