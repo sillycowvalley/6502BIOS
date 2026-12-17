@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 16,279 |
-| `hvmf` | 20,292 |
-| `hvmd` | 21,085 (`hvmf` and 793) |
+| `hvm` | 16,453 |
+| `hvmf` | 20,466 |
+| `hvmd` | 21,263 (`hvmf` and 797) |
 
 ## The machine
 
@@ -58,7 +58,7 @@ second trampoline in the loader's zero page (`0x85`-`0x87`, free once the progra
 | Pages (fixed, taken from the heap at start-up) | Holds |
 |---|---|
 | `0xDA00` / `0xDB00` | The value stack: 255 values, low bytes / high bytes |
-| `0xDC00` / `0xDD00` / `0xDE00` | The call stack: the return address's low byte, its page, the caller's `BP`; 255 calls |
+| `0xDC00` / `0xDD00` / `0xDE00` | The call stack: the return address's low byte, its page, the caller's `BP`; 255 calls (`hvmd` 224: its stub's buffers are above them) |
 | `0xDF00` | The handlers, at each opcode's offset |
 
 `hvm` takes these pages before anything else: a block from the heap's start up to `0xD900`, then one
@@ -222,7 +222,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x8A` | `JNZB` | r | Pops; jumps if not 0 |
 | `0xDE`-`0xF0` | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGTU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
 | `0xF2` | `CNVB` | | *t* must be 0-255 (the casts to `byte` and `char`), else 0x08 |
-| `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls) |
+| `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls, `hvmd`'s 224) |
 | `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
 | `0x90` | `RET` | b | Drops *b* values and returns |
 | `0x92` | `RET1` | b | Returns the top value, *b* values dropped under it |
@@ -411,7 +411,7 @@ offset into the source line. Ctrl+C or the NMI button ends it wherever it is.
 | 0x02 | Array index out of range |
 | 0x04 | Division by zero |
 | 0x05 | String index out of range |
-| 0x06 | More than 255 calls deep |
+| 0x06 | More than 255 calls deep (`hvmd`: 224) |
 | 0x07 | The value stack: fewer than 32 values free above a frame |
 | 0x08 | A cast out of range (`CHK15`, `CNVB`, `FTOL`) |
 | 0x09 | A variant unboxed into another type than the one it holds (`UNBOX`) |
@@ -525,8 +525,9 @@ Numbers are hex, and each line ends with CR or LF.
 - **Silent commands:** `c`, `s`, `n`, `o`, `!` and `k` have no answer.
 - **Keys:** the program's keys come only through `k`. The IDE sends what is typed at the console that
   way, 12 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
-- **Memory:** `hvmd` keeps its state in zero page 0x88-0x99, and its breakpoints, keys and the line it
-  reads in page 0xD9, past the `EXT` handlers.
+- **Memory:** `hvmd` keeps its state in zero page 0x88-0x99, and its breakpoints (0xDCE0), keys
+  (0xDDE0) and the line it reads (0xDEE0, 31 characters) above the call stack's 224 entries: its
+  calls stop there (fault 0x06), so the `EXT` handlers have page 0xD9 to themselves.
 - **Call stack:** the debugger reads it with `m` from `CSLO` (0xDC00) and `CSHI` (0xDD00), the
   return addresses, and `CSBP` (0xDE00), each caller's `BP`, `CSP` deep.
 - **Variables:** a frame's locals and parameters are its slots in the value stack (`VSLO` 0xDA00 and
