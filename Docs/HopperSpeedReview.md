@@ -31,11 +31,11 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 123,692,277 | 10,591,381 | 11.7× |
-| Fibo(16) | 1,964,823 | 121,801 | ≈16× |
-| Mandelbrot | 85,288,523 | 43,159,278 | 2.0× |
-| Interface Age / Crunch | 72,048,877 | 27,974,689 | 2.6× |
-| NRL | 2,948,743 | 1,438,197 | 2.1× |
+| BYTE sieve | 118,341,767 | 10,591,381 | 11.2× |
+| Fibo(16) | 1,975,802 | 121,801 | ≈16× |
+| Mandelbrot | 85,288,885 | 43,159,278 | 2.0× |
+| Interface Age / Crunch | 72,167,102 | 27,974,689 | 2.6× |
+| NRL | 2,959,764 | 1,438,197 | 2.1× |
 
 (Ratios computed from the cycles in `Benchmarks/README.md`; `Hopper.md`'s table rounds Fibo to 10× against a 0.19 M reference.)
 
@@ -135,18 +135,18 @@ Strength reduction of constant multiply/divide (powers of two and simple constan
 ### Where the time goes now
 
 - **Dispatch**: ~22 cycles per instruction (21 in `Hopper.md`'s accounting). The alternative 18-cycle `JMP (table,X)` design was measured 1.7% slower on the sieve because every stack access would need a zero-page pointer load; do not prioritise replacing dispatch itself. **Reduce instruction count instead.**
-- **Arrays**: `ASETGLI` is measured at **214 cycles**, and the sieve inner loop is 214 (**array store**) + 145 (`ADDLLJLELI`) = **359 cycles a flag**. `ASETGLI` has its own path (the constant held on the 6502 stack, never pushed and popped: 15 cycles off) but still does all of `ASETGL`'s work: operand fetches, the array pointer, copy-on-write holders, bounds check, element-size dispatch, address calculation, store, dispatch.
+- **Arrays**: `ASETGLIB` is measured at **183 cycles**, and the sieve inner loop is 183 (**array store**) + 145 (`ADDLLJLELI`) = **328 cycles a flag**. It is typed (no element-size test) and keeps its constant off the value stack, but still does the operand fetches, the array pointer, the copy-on-write holders, the bounds check, the address, the store and the dispatch.
 - **`EXT`**: every long, record, list, dictionary, variant and BIOS instruction pays the 22-cycle `EXT` dispatch; `ADDLLJLELI` (145 cycles) and `ADDLW` are primary since the trace audit (§2.2).
 - **Calls**: `CALL`/`ENTER`/`RET`/`RET1` do split-stack saves, headroom checks, frame setup, zeroing, return-value moves and restores.
 
 ### 2.1 Typed array opcodes and tighter array handlers
 
-This is now the clear first VM priority. `ASETGLI` removed the push handler from the sieve and the remaining 214 cycles are almost entirely array work. Two changes:
+Done for byte arrays (`bool`, `byte`, `char`), the sieve's:
 
-- **Typed array opcodes**: the compiler knows whether an element is a byte or a word, yet the VM branches on the object's element type on every access (`[O0]+3 == 2`) and takes the word-index shift path for byte arrays. Split into byte-array and word-array forms.
-- **Streamline the handler**: inline the immediate constant without the value stack; order the common global-array path first; combine the ownership and bounds fast paths.
+- **`ASETGLI` on its own path**: the constant held on the 6502 stack rather than pushed and popped (229 → 214 cycles).
+- **Typed forms** in freed primary slots: `AGETGLB` `ASETGLB` `ASETGLIB` `AGETLLB` `ASETLLB` do the generic forms' work without testing the element's size (the compiler knows it). `ASETGLIB` runs at 183 cycles, `AGETGLB` at 158.
 
-Even without range analysis, these help every array-heavy program. With the analysis from §1.5, the compiler emits unchecked/no-copy forms and the VM supplies the matching lean handlers.
+The sieve went from 123,692,277 to 118,341,767 cycles (−4.3%) with the typed forms. hvm grew 615 bytes (each handler inlines its bounds and ownership tests), about 20,000 cycles more to load: Fibo +0.6%, NRL +0.4%, Crunch +0.2%, which use no arrays. Word arrays keep the generic forms; typed word forms wait for a benchmark that needs them.
 
 ### 2.2 Primary-opcode space, after the trace audit
 
@@ -167,8 +167,8 @@ Measured (each against the same programs just before): the sieve 127,007,717 →
 (−2.6%), NRL 3,162,188 → 2,948,743 (−6.8%), FMandelbrot 505,478,897 → 490,738,218 (−2.9%); Fibo,
 Crunch and Mandelbrot run none of the moved or promoted forms and move by +0.4%, +0.02% and +0.1%,
 code layout (the handlers after the longer `EXT` table shifted, a few branches now crossing a page).
-Nine primary slots are free (`0x70`-`0x7E`, `0xC0`) for typed array forms and the next hot fused
-form; `EXT` has room for 34 more.
+The typed byte-array forms (§2.1) took five; four primary slots are free (`0x7A`-`0x7E`, `0xC0`) for
+the next hot fused form; `EXT` has room for 34 more.
 
 ### 2.3 Long arithmetic after `ADDLW`
 
@@ -200,7 +200,7 @@ Crunch and Mandelbrot are already closer to assembly (2.6× and 2.0×) and `MUL`
 
 ## Recommended priority
 
-1. **Typed array opcodes + tightened array handlers** — `ASETGLI` is 214 of the sieve's 381 cycles per flag; this helps every array-heavy program and is safe to do VM-side.
+1. **Typed array opcodes + tightened array handlers** — done for byte arrays (§2.1): `ASETGLIB` is 183 of the sieve's 328 cycles per flag.
 2. **Continue the measured superinstruction batch** — extend immediate stores to local/word arrays, add `MOVL`, array load + branch, `ADDLW` + `INCJLELI`, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving.
 3. **Free primary opcode slots** — done (§2.2): 15 cold primaries behind `EXT`, 6 hot `EXT` forms promoted, nine primary slots free.
 4. **Range/ownership analysis for unchecked, no-copy-on-write array variants** — highest ceiling for the sieve; medium/high effort and soundness risk.

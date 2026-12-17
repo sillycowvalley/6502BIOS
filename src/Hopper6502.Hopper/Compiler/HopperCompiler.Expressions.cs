@@ -1025,8 +1025,11 @@ public sealed partial class HopperCompiler
 
     private void EmitArrayLocalOp(Named array, Variable index, bool store)
     {
-        if (array is VariableNamed { Variable: var v }) e.Op(store ? OpCode.ASETLL : OpCode.AGETLL, v.Slot + " " + index.Slot);
-        else e.Op(store ? OpCode.ASETGL : OpCode.AGETGL, ((GlobalNamed)array).Global.Label + " " + index.Slot);
+        // a byte array's (bool, byte, char) element: the typed forms, which do not test the element's size
+        bool bytes = ElementOf(TypeOfNamed(array)) == ElementType.Byte;
+        if (array is VariableNamed { Variable: var v })
+            e.Op(store ? (bytes ? OpCode.ASETLLB : OpCode.ASETLL) : (bytes ? OpCode.AGETLLB : OpCode.AGETLL), v.Slot + " " + index.Slot);
+        else e.Op(store ? (bytes ? OpCode.ASETGLB : OpCode.ASETGL) : (bytes ? OpCode.AGETGLB : OpCode.AGETGL), ((GlobalNamed)array).Global.Label + " " + index.Slot);
     }
 
     private void EmitArrayOp(Named array, bool store)
