@@ -77,6 +77,7 @@ unit Runtime
     const byte jumpPage   = 0xDF;
 
     const byte headroom   = 32;          // values a method may push above its frame
+    const byte callDepth  = 0xE0;        // hvmd's calls stop at 224: its stub's buffers are above them
 
     // The instructions behind EXT: their handlers in the page under the value stack, past the
     // heap block's header (pagesStart), reached through a second trampoline in the loader's zero
@@ -183,6 +184,16 @@ unit Runtime
         LDA # 0x07
         Fault();
     }
+    // Y = the call stack's next depth: fault 0x06 past the last (255 calls; hvmd's 224, the stub's
+    // buffers above them in the call stack's pages)
+    callLimit() inline
+    {
+#ifdef DEBUGGER
+        CPY # callDepth
+#endif
+        if (Z) { CallOverflow(); }
+    }
+
     CallOverflow()
     {
         LDA # 0x06
@@ -1335,7 +1346,7 @@ CALL:
             LDA BP
             STA CSBP, Y
             INY
-            if (Z) { CallOverflow(); }
+            callLimit();
             STY CSP
             LDA T1
             STA CODEH
@@ -2825,7 +2836,7 @@ CALLI:
             LDA BP
             STA CSBP, Y
             INY
-            if (Z) { CallOverflow(); }
+            callLimit();
             STY CSP
             LDA T1
             STA CODEH

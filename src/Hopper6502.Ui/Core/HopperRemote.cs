@@ -179,7 +179,7 @@ public sealed class HopperRemote
 
     /// <summary>
     /// The lines to send for keys typed (or pasted) at the console while the program runs on hvmd,
-    /// 12 keys a line (hvmd reads 47 characters), or null to send them as they are (Ctrl+C goes as it is: the BIOS breaks the program).
+    /// 12 keys a line (hvmd reads 31 characters), or null to send them as they are (Ctrl+C goes as it is: the BIOS breaks the program).
     /// </summary>
     public List<string>? KeysLines(IReadOnlyList<byte> keys)
     {

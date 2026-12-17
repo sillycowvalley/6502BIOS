@@ -123,6 +123,34 @@ public class HvmdTests
         Assert.Contains("9\nAdone\n", s.Text);
     }
 
+    /// <summary>
+    /// hvmd's calls stop at 224 deep (fault 0x06): its breakpoints, keys and command line sit above
+    /// them in the call stack's pages, which a deep recursion must not reach; 223 calls run.
+    /// </summary>
+    [Theory]
+    [InlineData(223, "222")]
+    [InlineData(224, "fault 0x06")]
+    public void ItsCallsStopBelowTheStubsBuffers(int depth, string expected)
+    {
+        var s = Start($$"""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uint Deep(uint n) { if (n == 0) { return 0; } return Deep(n - 1) + 1; }
+                Hopper()
+                {
+                    IO.WriteLn(Deep({{depth - 1}}).ToString());
+                }
+            }
+            """);
+        s.Frame();                                     // stopped at the first line
+        Assert.Equal("ok", s.Ask("b 0001"));           // a breakpoint the program never reaches, in the table
+        s.Send("c");
+        s.Machine.WaitFor(expected, 200_000_000);
+        Assert.Contains(expected, s.Text);
+    }
+
     [Fact]
     public void ABreakpointStopsTheProgramAndStepsGoInOverAndOut()
     {
