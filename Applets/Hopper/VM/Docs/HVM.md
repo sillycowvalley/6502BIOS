@@ -552,8 +552,8 @@ Measured with the debugger going on from the first stop:
 
 | Benchmark | Plain build on `hvmf` | Debug build on `hvmd` |
 |---|---:|---:|
-| Sieve (193 bytes; debug 284) | 123,728,587 cycles | 235,357,394 cycles (1.9 times) |
-| Fibo (125 bytes; debug 157) | 2,060,160 cycles | 2,880,259 cycles (1.4 times) |
+| Sieve (193 bytes; debug 284) | 118,388,312 cycles | 230,876,115 cycles (1.95 times) |
+| Fibo (125 bytes; debug 157) | 2,080,174 cycles | 2,900,252 cycles (1.39 times) |
 
 Tests: `tests/Hopper6502.Bios.Tests/HvmdTests.cs` (the protocol on the emulated board), and
 `DebugBuildTests` and `HopperRemoteTests` (the build and the IDE's side).
