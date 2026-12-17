@@ -55,8 +55,10 @@ public enum OpCode : ushort
     AGETGLB = 0x70, ASETGLB = 0x72, ASETGLIB = 0x74, AGETLLB = 0x76, ASETLLB = 0x78,
     // fused: a local copied into a local (PUSHL STL); AGETGLB and JZB; ADDLW and INCJLELI
     MOVL = 0x7A, AGETGLBJZB = 0x7C, ADDLWINCJLELI = 0x7E,
+    // ASETGLIB and AGETGLBJZB without the bounds test: a for loop's index the compiler proved in range
+    AGETGLBJZBU = 0xC0,
     JMP = 0x80, JZ = 0x82, JNZ = 0x84, JMPB = 0x86, JZB = 0x88, JNZB = 0x8A,
-    CALL = 0x8C, ENTER = 0x8E, RET = 0x90, RET1 = 0x92, RET2 = 0x94,
+    CALL = 0x8C, ENTER = 0x8E, RET = 0x90, RET1 = 0x92, ASETGLIBU = 0x94,
     JEQLI = 0x96, JNELI = 0x98, JLTLI = 0x9A, JLELI = 0x9C, JGTLI = 0x9E, JGELI = 0xA0,
     JLTULI = 0xA2, JLEULI = 0xA4, JGTULI = 0xA6, JGEULI = 0xA8,
     ADDLL = 0xAA, ADDULL = 0xAC, AGETGL = 0xAE, ASETGL = 0xB0, AGETLL = 0xB2, ASETLL = 0xB4,
@@ -103,7 +105,7 @@ public enum OpCode : ushort
     // cold (the trace audit: none ran on the benchmarks or the samples), behind EXT so hot forms have primary slots:
     // the compares that give a bool, the stack's shuffles, -1, a new array
     EQ = 0x19E, NE = 0x1A0, LT = 0x1A2, LE = 0x1A4, GT = 0x1A6, GE = 0x1A8, LTU = 0x1AA, LEU = 0x1AC, GTU = 0x1AE, GEU = 0x1B0,
-    SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA,
+    SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA, RET2 = 0x1BC,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -156,8 +158,8 @@ public static class OpCodes
         OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.AGETLLB or OpCode.ASETLLB or OpCode.MOVL or OpCode.PUSHL2 or OpCode.RSETL
             or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL or OpCode.ADDLW => Operand.ByteByte,
         OpCode.AGETGL or OpCode.ASETGL or OpCode.AGETGLB or OpCode.ASETGLB or OpCode.RSETG => Operand.AddressByte,
-        OpCode.ASETGLI or OpCode.ASETGLIB => Operand.ByteAddressByte,
-        OpCode.AGETGLBJZB => Operand.AddressByteRelative,
+        OpCode.ASETGLI or OpCode.ASETGLIB or OpCode.ASETGLIBU => Operand.ByteAddressByte,
+        OpCode.AGETGLBJZB or OpCode.AGETGLBJZBU => Operand.AddressByteRelative,
         OpCode.ADDLWINCJLELI => Operand.ByteByteByteWordRelative,
         OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL

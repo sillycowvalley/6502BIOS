@@ -1029,6 +1029,8 @@ public sealed partial class HopperCompiler
         bool bytes = ElementOf(TypeOfNamed(array)) == ElementType.Byte;
         if (array is VariableNamed { Variable: var v })
             e.Op(store ? (bytes ? OpCode.ASETLLB : OpCode.ASETLL) : (bytes ? OpCode.AGETLLB : OpCode.AGETLL), v.Slot + " " + index.Slot);
+        else if (bytes && InRange(array, index))
+            e.OpInRange(store ? OpCode.ASETGLB : OpCode.AGETGLB, ((GlobalNamed)array).Global.Label + " " + index.Slot);
         else e.Op(store ? (bytes ? OpCode.ASETGLB : OpCode.ASETGL) : (bytes ? OpCode.AGETGLB : OpCode.AGETGL), ((GlobalNamed)array).Global.Label + " " + index.Slot);
     }
 

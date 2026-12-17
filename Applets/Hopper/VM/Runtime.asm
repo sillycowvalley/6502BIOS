@@ -126,7 +126,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.ANEW + 2)
+            CPY # (ExtOpCode.RET2 + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -383,6 +383,19 @@ unit Runtime
         ADC O0H
         STA O1H
         LDX SPX
+    }
+
+    // slotByte without the bounds test: the compiler proved the index in range (the U forms)
+    slotByteInRange() inline
+    {
+        LDY T2
+        CLC
+        LDA VSLO, Y
+        ADC O0L
+        STA O1L
+        LDA VSHI, Y
+        ADC O0H
+        STA O1H
     }
 
     // The element at O1 + 6 (Z set: a word) pushed
@@ -2611,6 +2624,48 @@ AGETGLBJZB:
             CMP #0               // (LDY set the flags)
             if (Z) { JMP JMPB }
             JMP skipB
+AGETGLBJZBU:
+            // AGETGLBJZB, the index proved in range: no bounds test
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            slotByteInRange();
+            LDY #6
+            LDA [O1], Y
+            LDY PCY
+            CMP #0               // (LDY set the flags)
+            if (Z) { JMP JMPB }
+            JMP skipB
+ASETGLIBU:
+            // ASETGLIB, the index proved in range: no bounds test (the array's holders still tested)
+            Fetch();
+            PHA
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayOwnGlobal();
+            slotByteInRange();
+            LDY #6
+            PLA
+            STA [O1], Y
+            LDY PCY
+            Next();
 MOVL:
             // PUSHL and STL: a local copied into a local
             twoLocals();

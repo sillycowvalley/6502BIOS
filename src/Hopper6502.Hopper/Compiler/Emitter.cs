@@ -15,7 +15,11 @@ public sealed class Emitter
 
     private sealed record LabelItem(string Name) : Item;
 
-    private sealed record OpItem(OpCode Op, string? Operand, SourcePlace? Place) : Item;
+    private sealed record OpItem(OpCode Op, string? Operand, SourcePlace? Place) : Item
+    {
+        /// <summary>A byte array's element at an index the compiler proved in range: the U forms may take it.</summary>
+        public bool InRange { get; init; }
+    }
 
     private sealed record JumpItem(JumpKind Kind, OpCode Compare, string Label, SourcePlace? Place) : Item
     {
@@ -63,6 +67,19 @@ public sealed class Emitter
     public string NewLabel() => "L" + (++labels);
 
     public void Label(string name) => items.Add(new LabelItem(name));
+
+    // set while OpInRange emits: the array instruction's index is proved in range
+    private bool inRange;
+
+    /// <summary>AGETGLB or ASETGLB at a local index the compiler proved in range: fused, they need no bounds test.</summary>
+    public void OpInRange(OpCode op, string operand)
+    {
+        inRange = true;
+        int count = items.Count;
+        Op(op, operand);
+        inRange = false;
+        if (items.Count > count && items[^1] is OpItem { Op: OpCode.AGETGLB } get) items[^1] = get with { InRange = true };
+    }
 
     public void Op(OpCode op, string? operand = null)
     {
@@ -116,7 +133,7 @@ public sealed class Emitter
         if (op is OpCode.ASETGL or OpCode.ASETGLB && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHI0 or OpCode.PUSHI1 or OpCode.PUSHIB } value)
         {
             string v = value.Op == OpCode.PUSHI0 ? "0" : value.Op == OpCode.PUSHI1 ? "1" : value.Operand!;
-            items[^1] = new OpItem(op == OpCode.ASETGLB ? OpCode.ASETGLIB : OpCode.ASETGLI, v + " " + operand, value.Place);
+            items[^1] = new OpItem(op == OpCode.ASETGLB ? (inRange ? OpCode.ASETGLIBU : OpCode.ASETGLIB) : OpCode.ASETGLI, v + " " + operand, value.Place);
             return;
         }
         // long local += int local: PUSHLL s, PUSHL j, WIDEN, ADDL, STLL s as one instruction
@@ -139,7 +156,7 @@ public sealed class Emitter
         // a byte array's element tested and jumped on, never pushed (the sieve's scan): AGETGLBJZB
         if (kind == JumpKind.IfZero && items.Count > 0 && items[^1] is OpItem { Op: OpCode.AGETGLB } element)
         {
-            items[^1] = new JumpItem(JumpKind.ArrayIfZero, OpCode.HALT, label, element.Place) { Addend = element.Operand! };
+            items[^1] = new JumpItem(JumpKind.ArrayIfZero, element.InRange ? OpCode.AGETGLBJZBU : OpCode.AGETGLBJZB, label, element.Place) { Addend = element.Operand! };
             return;
         }
         items.Add(new JumpItem(kind, compare, label, Place));
@@ -410,7 +427,7 @@ public sealed class Emitter
                     Island(j, islands);
                     break;
                 case JumpItem { Kind: JumpKind.ArrayIfZero, Long: false } j:
-                    Instruction("AGETGLBJZB", $"{j.Addend} {j.Label}", j.Place);
+                    Instruction(j.Compare.ToString(), $"{j.Addend} {j.Label}", j.Place);
                     break;
                 case JumpItem { Kind: JumpKind.ArrayIfZero } j:
                     Instruction("AGETGLB", j.Addend, j.Place);

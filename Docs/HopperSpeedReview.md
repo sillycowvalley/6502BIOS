@@ -31,11 +31,11 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 114,715,145 | 10,591,381 | 10.8× |
-| Fibo(16) | 1,977,054 | 121,801 | ≈16× |
-| Mandelbrot | 84,486,648 | 43,159,278 | 2.0× |
-| Interface Age / Crunch | 72,078,518 | 27,974,689 | 2.6× |
-| NRL | 2,770,018 | 1,438,197 | 1.9× |
+| BYTE sieve | 110,884,330 | 10,591,381 | 10.5× |
+| Fibo(16) | 1,984,179 | 121,801 | ≈16× |
+| Mandelbrot | 84,610,338 | 43,159,278 | 2.0× |
+| Interface Age / Crunch | 72,125,457 | 27,974,689 | 2.6× |
+| NRL | 2,777,069 | 1,438,197 | 1.9× |
 
 (Ratios computed from the cycles in `Benchmarks/README.md`; `Hopper.md`'s table rounds Fibo to 10× against a 0.19 M reference.)
 
@@ -89,17 +89,9 @@ The sieve's inner loop is two instructions (`ASETGLIB 0 Sieve.flag 2; ADDLLJLELI
 
 Each used to expand to four or five instructions (`PUSHL; PUSHI; compare; JNZ`, after `INCL` or `ADDLL`). Mandelbrot, whose test at the top jumps over a large body, went from 85,499,213 to 85,199,088 cycles (−0.35%) and 4 bytes smaller; FMandelbrot by 6,803 cycles; the others have no far fused jump.
 
-### 1.5 Range and ownership analysis for array operations
+### 1.5 Range analysis for array operations
 
-This remains the biggest structural lever for the sieve. The compiler can already see canonical forms such as:
-
-```text
-for (i = 0; i <= size; i++)  flag[i] ...
-k = 0;
-while (k <= size) { flag[k] = false; k = k + prime; }
-```
-
-With range analysis it can prove the index in bounds; with a simple ownership/escape check it can prove the array is not aliased in the loop. It could then emit unchecked, no-copy-on-write array variants, or generate a guarded fast loop behind a one-time entry check of length and reference count with a checked fallback. That preserves fault and copy-on-write semantics while removing per-element checks. Effort and soundness risk are the highest of any item here, but it is the only way past the documented floor of about 300–400 cycles per flag.
+Done for a for loop's index (the maintainer's choice of the narrow rule): `for (i = lo; i <= hi; i++)` (or `<`) with constant bounds, lo ≥ 0, `i` never assigned, stepped or passed by `ref` in the body; the array a global byte `T[N]` with N past hi, never assigned whole or passed by `ref` anywhere in the program, and declared without an initialiser. There the store and the test of an element (`ASETGLIB`, `AGETGLBJZB`) run as `ASETGLIBU` and `AGETGLBJZBU`, without the bounds test; copy-on-write is untouched (the holders are still tested). `RET2`, which the trace never ran, went behind `EXT` for the second slot. The sieve went from 114,715,145 to 110,884,330 cycles (−3.3%); its while loop (`flag[k] = false`, k stepped by `prime`) keeps its test, since proving k in range needs analysis across statements.
 
 ### 1.6 Calls and Fibo
 
@@ -161,8 +153,8 @@ Measured (each against the same programs just before): the sieve 127,007,717 →
 (−2.6%), NRL 3,162,188 → 2,948,743 (−6.8%), FMandelbrot 505,478,897 → 490,738,218 (−2.9%); Fibo,
 Crunch and Mandelbrot run none of the moved or promoted forms and move by +0.4%, +0.02% and +0.1%,
 code layout (the handlers after the longer `EXT` table shifted, a few branches now crossing a page).
-The typed byte-array forms (§2.1) took five; one primary slot is free (`0xC0`) after
-`MOVL`, `AGETGLBJZB` and `ADDLWINCJLELI` (§1.2, §1.3); `EXT` has room for 34 more.
+The typed byte-array forms (§2.1) took five; no primary slot is free after `MOVL`,
+`AGETGLBJZB`, `ADDLWINCJLELI` (§1.2, §1.3) and the unchecked array forms (§1.5); `EXT` has room for 34 more.
 
 ### 2.3 Long arithmetic after `ADDLW`
 
@@ -195,9 +187,9 @@ Crunch and Mandelbrot are already closer to assembly (2.6× and 2.0×) and `MUL`
 ## Recommended priority
 
 1. **Typed array opcodes + tightened array handlers** — done for byte arrays (§2.1): `ASETGLIB` is 183 of the sieve's 328 cycles per flag.
-2. **Continue the measured superinstruction batch** — `MOVL`, array load + branch and `ADDLW` + `INCJLELI` done (§1.2, §1.3); still open: immediate stores to local/word arrays, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving. One primary slot is free (`0xC0`).
+2. **Continue the measured superinstruction batch** — `MOVL`, array load + branch and `ADDLW` + `INCJLELI` done (§1.2, §1.3); still open: immediate stores to local/word arrays, in-place/constant and unsigned arithmetic gaps. Keep each form only where a benchmark measures a saving. No primary slot is free.
 3. **Free primary opcode slots** — done (§2.2): 15 cold primaries behind `EXT`, 6 hot `EXT` forms promoted, nine primary slots free.
-4. **Range/ownership analysis for unchecked, no-copy-on-write array variants** — highest ceiling for the sieve; medium/high effort and soundness risk.
+4. **Range analysis for unchecked array variants** — done for a for loop's index (§1.5); a while loop's index and no-copy-on-write variants are not.
 5. **Long arithmetic beyond `ADDLW`** — `long += long`, long compare-and-branch, handler-level `LongMath` improvements.
 6. **Call/return fast paths, tail calls, small-method inlining** — Fibo is flat since the first review.
 7. **Startup launcher split and `hvmd` line-polling optimisation** — fixed overhead and debugger usability.

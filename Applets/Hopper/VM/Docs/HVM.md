@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,339 |
-| `hvmf` | 21,352 |
-| `hvmd` | 22,161 (`hvmf` and 809) |
+| `hvm` | 17,531 |
+| `hvmf` | 21,544 |
+| `hvmd` | 22,353 (`hvmf` and 809) |
 
 ## The machine
 
@@ -235,7 +235,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
 | `0x90` | `RET` | b | Drops *b* values and returns |
 | `0x92` | `RET1` | b | Returns the top value, *b* values dropped under it |
-| `0x94` | `RET2` | b | Returns the top two values (a long) |
+| `0x94` | `ASETGLIBU` | b g l | `ASETGLIB` without the bounds test: the compiler proved the index in range (a for loop's index, Hopper.md §3) |
 | `0x96`-`0xA0` | `JEQLI` `JNELI` `JLTLI` `JLELI` `JGTLI` `JGELI` | l w r | Jumps if local *l* op *w* (signed) |
 | `0xA2`-`0xA8` | `JLTULI` `JLEULI` `JGTULI` `JGEULI` | l w r | Jumps if local *l* op *w* (unsigned) |
 | `0xAA` | `ADDLL` | l l | The first local += the second, checked `int` |
@@ -249,7 +249,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xBA` | `SCAT` | | *s* + *t*: a new string (both let go) |
 | `0xBC` | `SCATC` | | String *s* + character *t*: a new string |
 | `0xBE` | `SEQ` | | *s* == *t* (strings), a `bool` |
-| `0xC0` | | | Free |
+| `0xC0` | `AGETGLBJZBU` | g l r | `AGETGLBJZB` without the bounds test, the same way |
 | `0xC2` | `AGETL` | b | Element *t* of the array in local *b*; out of range faults 0x02 |
 | `0xC4` | `ASETL` | b | Element *s* of the array in local *b* = *t* |
 | `0xC6` | `AGETG` | a | Element *t* of the array in the global |
@@ -334,6 +334,7 @@ Behind `EXT`:
 | `0xB6` | `DROP2` | | Drops two values |
 | `0xB8` | `PUSHIM1` | | Pushes -1 (the compiler pushes it with `PUSHI`) |
 | `0xBA` | `ANEW` | b | A new array of *t* elements of type *b* (1 bytes, 2 words), zeroed |
+| `0xBC` | `RET2` | b | Returns the top two values (a `long` or float) |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
