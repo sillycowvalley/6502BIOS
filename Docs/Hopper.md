@@ -43,7 +43,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 
 | Feature | State |
 |---|---|
-| `program`, `unit`, `uses`, `const`, globals, methods, functions, overloads, `ref` parameters | In |
+| `program`, `unit`, `uses`, `const`, globals, methods, functions, overloads, `ref` parameters | In, of every type: a `ref` of an object reads the caller's variable (the stack one more holder) and stores into it (the old object let go); a list's or dictionary's changes go through the reference in place; a record member or an array element stored through a `ref` goes by way of a hidden local, copied out, changed and stored back |
 | `if`, `while`, `loop`, `for`, `switch` (on one-word values), `break`, `continue`, `return` | In |
 | `foreach` over a string, an array, a list and a dictionary | In (built): the collection as the loop starts, held while it runs; over a dictionary, a pair at a time in its keys' order |
 | Properties (`Unit.P` read, `=` written) | In: `T P { get { ... } set { ... } }`, the `set` optional and after the `get`, a method of its own taking `value`; `=`, `op=` and `++` on a property call its `set` (`op=` its `get` first). A value type's property (`s.Length`) has no `set` |
@@ -100,7 +100,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
 | `File`, `Directory`, `Path` | `File`: `Exists`, `Delete`, `GetSize`, `Rename`, `Open`, `Create`, `IsValid`, `Read`, `ReadLine`, `Append`, `Flush`. `Directory`: `Exists`, `Create`, `Delete`, `Open`, `IsValid`, `GetFileCount`, `GetDirectoryCount`, `GetFile`, `GetDirectory`. `Path`: `GetFileName`, `GetDirectoryName`, `Combine`, `GetExtension` (all Hopper code) | 17 services over `FOpen`/`FGetC`/`FPutC`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileSize`, `FileRename`, `FileStartSave`/`FileEndSave`, `FileEntry`, `DirName`. A second open file faults 0x11 |
-| `FileText` (named by the program) | `ReadAllText`, `ReadAllLines` (a list; "" and none for a missing file), `WriteAllText`, `WriteAllLines` (false if the file could not be made): Reggie's `TryReadAllText` and kin, which take a `ref string` (not supported yet) | None: Hopper code over `File` |
+| `FileText` (named by the program) | `ReadAllText`, `ReadAllLines` (a list; "" and none for a missing file), `WriteAllText`, `WriteAllLines` (false if the file could not be made), and Reggie's `TryReadAllText` and `TryReadAllLines` (false, and the `ref` as it was, for no such file) | None: Hopper code over `File` |
 | `Trig` (named by the program) | `Sin`, `Cos` (radians), `ATan2(y, x)` (-pi to pi): Reggie's `Float.Sin`, `Cos`, `ATan2`, within 2e-6 of .NET's single, about 3 ms a call | None: Hopper code on the float instructions |
 | `MCU` | `PinMode`, `DigitalRead`, `DigitalWrite` | `PinMode`, `PinRead`, `PinWrite` |
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
@@ -406,7 +406,6 @@ and copied on write, and 10-13 times assembly is the sieve's figure.
 | Its optimiser (after Reggie-16's `h2`) | As it emits: constants folded; the fused forms ([§2.4](#24-instructions)) made from instructions next to each other, which no jump lands between; a for loop's and a while loop's test turned to the top (loop rotation) so the step and test at the bottom fuse. Once a method is done: code no path reaches goes, and a jump to an unconditional jump goes to its target. Each fused form is in because a benchmark measured the cycles it saves (`Benchmarks/README.md`) |
 | Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against hvm's, `Hasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
-| Not yet (stage 1's compiler) | Indexing anything but an array variable, `ref` of an object; each is refused with an error that says so |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
 | Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs` (`Hello`, `Records` with lists, `Delegates` with `foreach`, `Files`; `HopperSampleTests` runs each on the board); the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
 

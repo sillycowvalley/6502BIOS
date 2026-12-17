@@ -202,7 +202,19 @@ public class HopperCompilerTests
         Assert.Contains("STRLL 2", vasm);
         Assert.Contains("PUSHRLL 0", vasm);
         Assert.Contains("RET 3", vasm);             // three arguments, a slot each
-        Refused("string s;\n Take(ref s);", "a ref parameter of this type is not supported yet", "    Take(ref string s) { }");
+        Refused("string s;\n Take(ref s + \"x\");", "a ref argument is a variable", "    Take(ref string s) { }");
+    }
+
+    /// <summary>A ref list's change goes through the reference in place (no copy out); a ref string is read and stored through it.</summary>
+    [Fact]
+    public void ARefOfAnObjectGoesThroughTheReference()
+    {
+        string hasm = Compiles("<uint> l;\n string s;\n Add(ref l, ref s);",
+            "    Add(ref <uint> l, ref string s) { l.Append(1); s = s + \"x\"; }").Hasm;
+        string add = hasm[hasm.IndexOf(".FUNC Probe.Add")..];
+        Assert.Matches(@"PUSHL 2\s+;[^\n]*\n\s+PUSHI1\s+LAPP", add);      // l's reference (past the hidden local and s), then LAPP
+        Assert.Contains("PUSHLR", add);                                // s read: the stack one more holder
+        Assert.Contains("DROPR", add);                                 // s stored: the old one let go
     }
 
     [Theory]

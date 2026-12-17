@@ -48,6 +48,28 @@ unit FileText
         return lines;
     }
 
+    // Reggie's: the file's bytes in content and true; false, content as it was, if there is no such file
+    bool TryReadAllText(string path, ref string content)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+        content = ReadAllText(path);
+        return true;
+    }
+
+    // Reggie's: the file's lines in lines and true; false, lines as they were, if there is no such file
+    bool TryReadAllLines(string path, ref <string> lines)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+        lines = ReadAllLines(path);
+        return true;
+    }
+
     // The file made anew with the text in it; false if it could not be made
     bool WriteAllText(string path, string text)
     {
