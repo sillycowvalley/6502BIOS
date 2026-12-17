@@ -55,6 +55,19 @@ public class HopperCompilerTests
         Assert.DoesNotContain("ADDW", library);                  // IO's and System's code: checked
     }
 
+    /// <summary>A fused jump out of reach keeps its fused form: an island JMP beside it, not PUSHL, PUSHI, compare, JNZ.</summary>
+    [Fact]
+    public void FarFusedJumpsKeepTheirFusion()
+    {
+        var body = new System.Text.StringBuilder("int total = 0;\n for (int i = 0; i <= 9; i++)\n {\n");
+        for (int n = 0; n < 40; n++) body.Append("     total = total + i * ").Append(n + 3).Append(";\n");
+        body.Append(" }\n IO.WriteLn(total.ToString());");
+        string hasm = Compiles(body.ToString()).Hasm;
+        Assert.Matches(@"INCJLELI \d+ 9 F\d+", hasm);
+        Assert.Matches(@"JMPB G\d+", hasm);
+        Assert.DoesNotContain("PUSHI 9", hasm);
+    }
+
     /// <summary>The optimiser's fused forms and loop rotation (Reggie-16's h2), where they apply and not where they do not.</summary>
     [Fact]
     public void TheOptimiserFusesWhatTheBenchmarksDo()

@@ -31,11 +31,11 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 130,234,293 | 10,591,381 | 12.3× |
-| Fibo(16) | 1,928,023 | 121,801 | ≈16× |
-| Mandelbrot | 85,469,679 | 43,159,278 | 2.0× |
-| Interface Age / Crunch | 72,003,299 | 27,974,689 | 2.6× |
-| NRL | 3,133,024 | 1,438,197 | 2.2× |
+| BYTE sieve | 130,496,543 | 10,591,381 | 12.3× |
+| Fibo(16) | 1,957,235 | 121,801 | ≈16× |
+| Mandelbrot | 85,199,088 | 43,159,278 | 2.0× |
+| Interface Age / Crunch | 72,034,950 | 27,974,689 | 2.6× |
+| NRL | 3,162,188 | 1,438,197 | 2.2× |
 
 (Ratios computed from the cycles in `Benchmarks/README.md`; `Hopper.md`'s table rounds Fibo to 10× against a 0.19 M reference.)
 
@@ -86,24 +86,14 @@ Two more patterns sit right beside it:
 - **Array load + branch**: Sieve's outer scan is `AGETGL Sieve.flag 0; JZB L13` — two instructions that push and immediately pop a value. A fused load-and-branch (or load-and-compare-branch) avoids the stack round trip and a dispatch; the same applies to `AGETLL`, `AGETG`, `AGETL`.
 - **`ADDLW` + `INCJLELI`**: NRL's inner loop is now exactly `ADDLW 2 1; INCJLELI 1 1000 L5`. NRL just became the clearest superinstruction win in the suite; combining the accumulating add and the loop counter/test into one extended instruction would cut its remaining per-iteration dispatch in half.
 
-### 1.4 Long-form fused jumps are still expanded
+### 1.4 Fused jumps out of reach keep their fusion
 
-`Emitter.Relax` turns a compare-local or fused jump that is out of reach (beyond ±127 bytes) back into a sequence:
+`Emitter.Relax` keeps a compare-local or fused jump whose target is beyond ±127 bytes fused, with a branch island:
 
-- `JGTLI`/`JLELI` → `PUSHL; PUSHI; compare; JNZ` (four instructions);
-- `INCJLELI` → `INCL; PUSHL; PUSHI; compare; JNZ` (five);
-- `ADDLLJLELI` → `ADDLL; PUSHL; PUSHI; compare; JNZ` (five).
+- `JGTLI`/`JLELI` (and the other compare-local forms) → the inverse compare-local jumping over a `JMP` (two instructions, one when the jump is not taken);
+- `INCJLELI` and `ADDLLJLELI` → the fused form jumping to a `JMP` beside it, a `JMPB` round that `JMP` when the loop ends (two instructions a pass).
 
-Mandelbrot still shows this at loop entry, where the test at the top jumps over a large body:
-
-```text
-PUSHL 2
-PUSHI 12
-GT
-JNZ L4
-```
-
-Adding long-address compare-and-jump forms (the operand grows from a word to an address) or branch islands would recover the fusion for large loop bodies anywhere.
+Each used to expand to four or five instructions (`PUSHL; PUSHI; compare; JNZ`, after `INCL` or `ADDLL`). Mandelbrot, whose test at the top jumps over a large body, went from 85,499,213 to 85,199,088 cycles (−0.35%) and 4 bytes smaller; FMandelbrot by 6,803 cycles; the others have no far fused jump.
 
 ### 1.5 Range and ownership analysis for array operations
 
