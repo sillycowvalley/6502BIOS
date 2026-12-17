@@ -66,7 +66,9 @@ public sealed partial class HopperCompiler
     private bool IsUnitName(string name) =>
         unitsByName.ContainsKey(name) && FindVariable(name) == null && !currentUnit.Globals.ContainsKey(name);
 
-    private ConstInfo? FindConst(string name, SourcePlace place) => Find(name, u => u.Consts, place).FirstOrDefault();
+    // (the unit's own constant array comes before another unit's constant of that name)
+    private ConstInfo? FindConst(string name, SourcePlace place) =>
+        currentUnit.ConstArrays.ContainsKey(name) ? null : Find(name, u => u.Consts, place).FirstOrDefault();
 
     private List<MethodInfo> FindMethods(string name, SourcePlace place) =>
         Find(name, u => u.Methods, place).FirstOrDefault() ?? new List<MethodInfo>();
@@ -80,6 +82,8 @@ public sealed partial class HopperCompiler
         if (currentUnit.Globals.TryGetValue(n.Name, out var g)) return new GlobalNamed(g);
         var property = FindMethods(n.Name, n.Place).FirstOrDefault(m => m.Decl.IsProperty && m.Params.Count == 0);
         if (property != null) return new PropertyNamed(property, null);
+        var constant = Find(n.Name, u => u.ConstArrays, n.Place).FirstOrDefault();
+        if (constant != null) return new GlobalNamed(constant);
         throw Error(n.Place, $"'{n.Name}' is not known here");
     }
 
@@ -92,6 +96,11 @@ public sealed partial class HopperCompiler
             {
                 if (unit != currentUnit) throw Error(m.Place, $"'{u.Name}.{m.Name}' is a global of another unit");
                 return new GlobalNamed(g);
+            }
+            if (unit.ConstArrays.TryGetValue(m.Name, out var constant))
+            {
+                if (!Visible(unit, m.Name, currentUnit)) throw Error(m.Place, $"'{u.Name}.{m.Name}' is private");
+                return new GlobalNamed(constant);
             }
             if (unit.Methods.TryGetValue(m.Name, out var list))
             {
@@ -361,6 +370,11 @@ public sealed partial class HopperCompiler
         try
         {
             var type = TypeOf(c.Decl.Type, c.Unit, allowSize: false);
+            if (c.Decl.Value is ListLiteral list)
+            {
+                if (type.Kind != TypeKind.String) throw Error(c.Decl.Value.Place, "a list of values is a constant string's or a constant array's");
+                return c.Value = new Folded(HType.String, 0, ListBytes(list), false);
+            }
             var f = Fold(c.Decl.Value) ?? throw Error(c.Decl.Value.Place, "a constant's value must be a constant expression");
             if (type.Kind == TypeKind.Float && f.Type.IsNumeric) f = new Folded(HType.Float, FloatBits(f.Value), null, false);
             bool fits = type.IsNumeric ? f.Type.IsNumeric && type.Holds(f.Value) : f.Type.SameAs(type);
@@ -374,6 +388,19 @@ public sealed partial class HopperCompiler
             scopes = savedScopes;
             c.Busy = false;
         }
+    }
+
+    /// <summary>A list of constant values, each a byte (0-255; a char is its code), as a string of those bytes.</summary>
+    private string ListBytes(ListLiteral list)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var item in list.Items)
+        {
+            var f = Fold(item) ?? throw Error(item.Place, "a constant's value must be a constant expression");
+            if (f.Text != null || f.Value is < 0 or > 255) throw Error(item.Place, "each value in the list is a byte (0 to 255)");
+            sb.Append((char)f.Value);
+        }
+        return sb.ToString();
     }
 
     private static Folded Literal(long value, SourcePlace place)

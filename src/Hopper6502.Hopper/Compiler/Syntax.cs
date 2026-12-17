@@ -87,6 +87,9 @@ public sealed record CharLiteral(SourcePlace Place, int Value) : Expr(Place);
 
 public sealed record StringLiteral(SourcePlace Place, string Value) : Expr(Place);
 
+/// <summary>A constant's list of values: <c>const byte[] X = { 1, 2 };</c>, or a string's bytes, <c>const string S = { 0x41, 0x42 };</c>.</summary>
+public sealed record ListLiteral(SourcePlace Place, List<Expr> Items) : Expr(Place);
+
 public sealed record BoolLiteral(SourcePlace Place, bool Value) : Expr(Place);
 
 /// <summary>A name: a local, a parameter, a global, a constant, a unit, a method.</summary>
