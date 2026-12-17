@@ -135,6 +135,8 @@ The sieve went from 123,692,277 to 118,341,767 cycles (−4.3%) with the typed f
 
 ### 2.2 Primary-opcode space, after the trace audit
 
+The audit is `OpcodeAuditTests` (in `tests/Hopper6502.Bios.Tests`). It is skipped unless HOPPER6502_OPCODE_AUDIT names the Markdown report to write. The report gives each opcode's static and dynamic counts, what each fused or specialised opcode saves on each benchmark (measured by running the benchmark with it put back as the instructions it stands for), the pairs and triples not fused yet, and the coldest primaries.
+
 A trace of every instruction the six benchmarks and the four samples run (4,185,443 of them) found 15
 primary opcodes none of them ran: the ten compares that give a `bool` (`EQ` ... `GEU`; a compare-and-jump
 is the common form, and one out of reach is now its inverse over a `JMP`), `SWAP` (never emitted),
