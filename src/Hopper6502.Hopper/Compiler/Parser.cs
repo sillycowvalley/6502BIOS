@@ -552,6 +552,14 @@ public sealed class Parser
             Expect(")");
             return new CastExpr(t.Place, t.Text, value);
         }
+        if (t.Is("typeof"))
+        {
+            Expect("(");
+            var value = Expression();
+            Expect(")");
+            return new TypeofExpr(t.Place, value);
+        }
+        if (t.Kind == TokenKind.Keyword && HType.Numbers.ContainsKey(t.Text)) return new TypeValueExpr(t.Place, t.Text);
         throw Error(t, $"an expression expected, not {t}");
     }
 }

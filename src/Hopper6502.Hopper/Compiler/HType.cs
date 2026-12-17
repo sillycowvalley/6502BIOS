@@ -1,7 +1,7 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory, Float, Dictionary, Pair }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory, Float, Dictionary, Pair, Type, Variant }
 
 /// <summary>
 /// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for a list its
@@ -21,6 +21,8 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public static readonly HType Float = new(TypeKind.Float);
     public static readonly HType File = new(TypeKind.File);
     public static readonly HType Directory = new(TypeKind.Directory);
+    public static readonly HType TypeT = new(TypeKind.Type);
+    public static readonly HType Variant = new(TypeKind.Variant);
 
     public static HType ArrayOf(HType element, int size) => new(TypeKind.Array, element, size);
 
@@ -48,7 +50,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public int Slots => Kind is TypeKind.Long or TypeKind.Float ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
     /// <summary>A heap object: the variable holds it and lets it go (a directory is its path, a string).</summary>
-    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List or TypeKind.Directory or TypeKind.Dictionary;
+    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List or TypeKind.Directory or TypeKind.Dictionary or TypeKind.Variant;
 
     /// <summary>An integer type (a float is not: see <see cref="IsNumber"/>).</summary>
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
@@ -57,7 +59,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public bool IsNumber => IsNumeric || Kind == TypeKind.Float;
 
     /// <summary>One word, compared without a sign.</summary>
-    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate or TypeKind.File;
+    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate or TypeKind.File or TypeKind.Type;
 
     /// <summary>The unit a dot call on this type goes to (§6.7).</summary>
     public string UnitName => Kind switch
@@ -73,6 +75,8 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.Array => "Array",
         TypeKind.List => "List",
         TypeKind.Dictionary => "Dictionary",
+        TypeKind.Type => "Type",
+        TypeKind.Variant => "Variant",
         TypeKind.File => "File",
         TypeKind.Directory => "Directory",
         TypeKind.Enum or TypeKind.Flags or TypeKind.Record or TypeKind.Delegate => Name![..Name!.IndexOf('.')],
@@ -120,6 +124,9 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public static bool Widens(HType from, HType to)
     {
         if (from.SameAs(to)) return true;
+        // any value boxes into a variant; a variant unboxes into any type, checked as it runs (§5.4)
+        if (to.Kind == TypeKind.Variant || from.Kind == TypeKind.Variant)
+            return from.Kind is not (TypeKind.Void or TypeKind.Pair) && to.Kind is not (TypeKind.Void or TypeKind.Pair);
         return (from.Kind, to.Kind) switch
         {
             (TypeKind.Byte, TypeKind.UInt or TypeKind.Int or TypeKind.Long) => true,
@@ -128,6 +135,25 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
             _ => false,
         };
     }
+
+    /// <summary>The type's number (Hopper_Language.md §3.9), which typeof gives and a variant holds.</summary>
+    public int Number => Kind switch
+    {
+        TypeKind.Char => 0x01, TypeKind.Int => 0x02, TypeKind.Byte => 0x03, TypeKind.UInt => 0x04, TypeKind.Bool => 0x06,
+        TypeKind.Enum => 0x07, TypeKind.Flags => 0x08, TypeKind.Delegate => 0x0B, TypeKind.Type => 0x0C, TypeKind.Float => 0x0D,
+        TypeKind.Long => 0x0E, TypeKind.String => 0x0F, TypeKind.Pair => 0x10, TypeKind.Array => 0x12, TypeKind.Dictionary => 0x13,
+        TypeKind.Variant => 0x14, TypeKind.File => 0x15, TypeKind.Directory => 0x16, TypeKind.Record => 0x17, TypeKind.List => 0x19,
+        _ => 0x00,
+    };
+
+    /// <summary>The type numbers' names (Type.ToString's), and the type keywords used as values.</summary>
+    public static readonly Dictionary<string, int> Numbers = new(StringComparer.Ordinal)
+    {
+        ["char"] = 0x01, ["int"] = 0x02, ["byte"] = 0x03, ["uint"] = 0x04, ["bool"] = 0x06, ["enum"] = 0x07, ["flags"] = 0x08,
+        ["delegate"] = 0x0B, ["type"] = 0x0C, ["float"] = 0x0D, ["long"] = 0x0E, ["string"] = 0x0F, ["pair"] = 0x10,
+        ["array"] = 0x12, ["dictionary"] = 0x13, ["variant"] = 0x14, ["file"] = 0x15, ["directory"] = 0x16, ["record"] = 0x17,
+        ["list"] = 0x19,
+    };
 
     /// <summary>The type two numeric operands meet in (§5.1); bytes meet in uint.</summary>
     public static HType? Meet(HType a, HType b)

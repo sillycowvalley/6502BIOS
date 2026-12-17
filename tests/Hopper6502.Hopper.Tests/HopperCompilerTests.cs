@@ -382,6 +382,40 @@ public class HopperCompilerTests
         Refused(body, message, "    Change(<string,int> d) { d[\"a\"] = 1; }\n");
     }
 
+    [Theory]
+    [InlineData("variant v;", "the variant 'v' needs a value")]
+    [InlineData("variant v = 1;\n variant w = 2;\n bool b = v == w;", "'==' is not defined")]
+    [InlineData("type t = type(26);", "does not cast to type")]
+    [InlineData("uint u = 3;\n type t = type(u);", "a uint does not cast to type")]
+    [InlineData("type t = int;\n int i = int(t);", "a type does not cast to int")]
+    [InlineData("type t = int;\n bool b = t < uint;", "'<' is not defined")]
+    public void VariantAndTypeMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message);
+    }
+
+    /// <summary>
+    /// A value boxed carries its type number and its exact type's id; unboxing names the id it wants;
+    /// typeof of a plain variable is a constant, of a variant TYPEV.
+    /// </summary>
+    [Fact]
+    public void VariantsCompileToTheirInstructions()
+    {
+        string hasm = Compiles("""
+            int i = -1;
+            variant v = i;
+            int j = v;
+            type a = typeof(i);
+            type b = typeof(v);
+            <uint> l;
+            variant w = l;
+            """).Hasm;
+        Assert.Contains("BOX 2 2", hasm);
+        Assert.Contains("UNBOX 2", hasm);
+        Assert.Contains("TYPEV", hasm);
+        Assert.Contains("BOX 25 256", hasm);           // a list: 0x19, the first id of its own
+    }
+
     /// <summary>A dictionary's instructions carry its kinds: the values' in the low four bits, the keys' in the high.</summary>
     [Fact]
     public void DictionariesCompileToTheirInstructions()
@@ -480,7 +514,7 @@ public class HopperCompilerTests
     [InlineData("float f = 1.5;\n int i = f;", "a float does not convert to int")]
     [InlineData("float f = 1.5;\n float g = f % 2;", "'%' is not defined on float and float")]
     [InlineData("float f = 1.5;\n float g = f & 1;", "'&' is not defined on float and float")]
-    [InlineData("float[3] fs;", "an array's elements are bool, byte, char, uint or int, not float")]
+    [InlineData("float[3] fs;", "an array's elements are bool, byte, char, uint, int or type, not float")]
     [InlineData("int i = 1;\n i += 1.5;", "'+=' is not defined on int and float")]
     [InlineData("float f = 1e39;", "a float literal past 3.4E+38")]
     [InlineData("string s = string(1.5);", "nothing casts to string")]

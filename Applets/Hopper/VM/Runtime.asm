@@ -125,7 +125,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.DREM + 2)
+            CPY # (ExtOpCode.TYPEV + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -2248,6 +2248,26 @@ DREM:
             Fetch();
             STY PCY
             Dicts.Remove();
+            LDY PCY
+            Next();
+BOX:
+            // a value boxed: its type number, then its exact type's id
+            Fetch();
+            STA T3
+            fetchAddress();
+            STY PCY
+            Objects.Box();
+            LDY PCY
+            Next();
+UNBOX:
+            fetchAddress();
+            STY PCY
+            Objects.Unbox();
+            LDY PCY
+            Next();
+TYPEV:
+            STY PCY
+            Objects.TypeOf();
             LDY PCY
             Next();
 ADDLW:

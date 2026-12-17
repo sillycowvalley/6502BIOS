@@ -98,6 +98,11 @@ public sealed partial class HopperCompiler
             case TypeKind.Dictionary:
                 e.Op(OpCode.DNEW, t.DictionaryKinds);
                 return true;
+            case TypeKind.Variant:
+                // a global's, a member's or an element's default: the boxed byte 0
+                e.Op(OpCode.PUSHI0);
+                EmitBox(HType.Byte);
+                return true;
             case TypeKind.Record:
             {
                 // a record with every member at its default: made by its constructor when a
@@ -333,6 +338,7 @@ public sealed partial class HopperCompiler
             case LocalStmt l:
             {
                 var type = TypeOf(l.Type, currentUnit, allowSize: true);
+                if (type.Kind == TypeKind.Variant && l.Init == null) throw Error(l.Place, $"the variant '{l.Name}' needs a value");
                 var v = NewLocal(l.Name, type, l.Place);
                 if (l.Init != null)
                 {

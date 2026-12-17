@@ -215,7 +215,10 @@ unit OpCodes
         DGET     = 0x90,
         DSET     = 0x92,
         DHAS     = 0x94,
-        DREM     = 0x96,         // (the last: Runtime copies the handlers up to it)
+        DREM     = 0x96,
+        BOX      = 0x98,         // variants: a value boxed (its type number, its exact type's id), unboxed, its type
+        UNBOX    = 0x9A,
+        TYPEV    = 0x9C,         // (the last: Runtime copies the handlers up to it)
     }
 
 }

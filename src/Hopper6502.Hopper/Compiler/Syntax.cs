@@ -101,6 +101,10 @@ public sealed record CallExpr(SourcePlace Place, Expr Callee, List<Argument> Arg
 
 /// <summary>A type keyword applied like a function: <c>byte(x)</c>.</summary>
 public sealed record CastExpr(SourcePlace Place, string Type, Expr Value) : Expr(Place);
+/// <summary>A type keyword used as a value (§3.9): <c>int</c>, <c>list</c>, <c>record</c>.</summary>
+public sealed record TypeValueExpr(SourcePlace Place, string Type) : Expr(Place);
+/// <summary><c>typeof(e)</c> (§6.10).</summary>
+public sealed record TypeofExpr(SourcePlace Place, Expr Value) : Expr(Place);
 
 public sealed record IndexExpr(SourcePlace Place, Expr Target, Expr Index) : Expr(Place);
 

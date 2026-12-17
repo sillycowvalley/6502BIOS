@@ -13,6 +13,8 @@ unit System
     uses "/Source/System/Long"
     uses "/Source/System/Float"
     uses "/Source/System/String"
+    uses "/Source/System/Type"
+    uses "/Source/System/Variant"
     uses "/Source/System/Diagnostics"
 
     uint argCount() system;
