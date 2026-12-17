@@ -163,6 +163,21 @@ public sealed class Emitter
     }
 
     /// <summary>The compare-and-jump on a local that jumps when this one does not.</summary>
+    /// <summary>A two-word compare-and-jump's inverse.</summary>
+    private static OpCode WordInverse(OpCode jump) => jump switch
+    {
+        OpCode.JEQ => OpCode.JNE,
+        OpCode.JNE => OpCode.JEQ,
+        OpCode.JLT => OpCode.JGE,
+        OpCode.JGE => OpCode.JLT,
+        OpCode.JLE => OpCode.JGT,
+        OpCode.JGT => OpCode.JLE,
+        OpCode.JLTU => OpCode.JGEU,
+        OpCode.JGEU => OpCode.JLTU,
+        OpCode.JLEU => OpCode.JGTU,
+        _ => OpCode.JLEU,
+    };
+
     private static OpCode Inverse(OpCode jump) => jump switch
     {
         OpCode.JEQLI => OpCode.JNELI,
@@ -280,32 +295,6 @@ public sealed class Emitter
         _ => j.Compare,
     };
 
-    /// <summary>The comparison that gives a compare-and-jump's bool, for its long form.</summary>
-    private static OpCode CompareOf(OpCode jump) => jump switch
-    {
-        OpCode.JEQ => OpCode.EQ,
-        OpCode.JNE => OpCode.NE,
-        OpCode.JLT => OpCode.LT,
-        OpCode.JLE => OpCode.LE,
-        OpCode.JGT => OpCode.GT,
-        OpCode.JGE => OpCode.GE,
-        OpCode.JLTU => OpCode.LTU,
-        OpCode.JLEU => OpCode.LEU,
-        OpCode.JGTU => OpCode.GTU,
-        OpCode.JGEU => OpCode.GEU,
-        OpCode.JEQLI => OpCode.EQ,
-        OpCode.JNELI => OpCode.NE,
-        OpCode.JLTLI => OpCode.LT,
-        OpCode.JLELI => OpCode.LE,
-        OpCode.JGTLI => OpCode.GT,
-        OpCode.JGELI => OpCode.GE,
-        OpCode.JLTULI => OpCode.LTU,
-        OpCode.JLEULI => OpCode.LEU,
-        OpCode.JGTULI => OpCode.GTU,
-        OpCode.JGEULI => OpCode.GEU,
-        _ => throw new ArgumentOutOfRangeException(nameof(jump)),
-    };
-
     private static int SizeOf(Item item) => item switch
     {
         OpItem o => OpCodes.SizeOf(o.Op),
@@ -316,7 +305,7 @@ public sealed class Emitter
         JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } => 7,
         JumpItem { Kind: JumpKind.AddCompareLocal } => 7 + 2 + 3,
         JumpItem { Long: false } => 2,
-        JumpItem { Kind: JumpKind.Compare } => 4,
+        JumpItem { Kind: JumpKind.Compare } => 2 + 3,                       // the inverse over a JMP
         JumpItem => 3,
         _ => 0,
     };
@@ -402,8 +391,9 @@ public sealed class Emitter
                         case JumpKind.IfZero: Instruction("JZ", j.Label, j.Place); break;
                         case JumpKind.IfNotZero: Instruction("JNZ", j.Label, j.Place); break;
                         default:
-                            Instruction(CompareOf(j.Compare).ToString(), null, j.Place);
-                            Instruction("JNZ", j.Label, j.Place);
+                            Instruction(WordInverse(j.Compare).ToString(), $"F{++islands}", j.Place);
+                            Instruction("JMP", j.Label, j.Place);
+                            Label($"F{islands}");
                             break;
                     }
                     break;

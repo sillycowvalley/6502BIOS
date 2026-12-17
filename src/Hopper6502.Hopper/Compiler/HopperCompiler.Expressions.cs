@@ -798,7 +798,6 @@ public sealed partial class HopperCompiler
         int w = (int)(value & 0xFFFF);
         if (w == 0) e.Op(OpCode.PUSHI0);
         else if (w == 1) e.Op(OpCode.PUSHI1);
-        else if (w == 0xFFFF) e.Op(OpCode.PUSHIM1);
         else if (w <= 255) e.Op(OpCode.PUSHIB, w);
         else e.Op(OpCode.PUSHI, w);
     }
