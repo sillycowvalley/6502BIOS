@@ -420,8 +420,9 @@ public partial class MainView : UserControl
     /// </summary>
     private void OnMachineSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        double room = e.NewSize.Width - Math.Max(RegistersGroup.Bounds.Width, 170) - 16 - CallStackGroup.MinWidth;
-        MemoryGroup.MaxWidth = Math.Max(MemoryGroup.MinWidth, room);
+        // Locals and Memory share what Registers and Call Stack leave, Memory at most half of it
+        double room = e.NewSize.Width - Math.Max(RegistersGroup.Bounds.Width, 170) - 24 - CallStackGroup.Width - LocalsGroup.MinWidth;
+        MemoryGroup.MaxWidth = Math.Max(MemoryGroup.MinWidth, Math.Min(room, (room + LocalsGroup.MinWidth) / 2));
     }
 
     /// <summary>Brings the Messages tab forward (a build, an error or a warning).</summary>
@@ -539,6 +540,12 @@ public partial class MainView : UserControl
 
     /// <summary>The line marked as where the program stopped, for tests.</summary>
     internal LineKey? CurrentLine => currentLine;
+
+    /// <summary>The Registers pane's text, for tests.</summary>
+    internal string RegistersTextForTest => RegistersText.Text ?? "";
+
+    /// <summary>The Memory pane's text, for tests.</summary>
+    internal string MemoryTextForTest => MemoryText.Text ?? "";
 
     /// <summary>The Real Board Console, for tests.</summary>
     internal RealBoardPanel RealBoardForTest => RealBoard;

@@ -1,6 +1,7 @@
 unit Stub
 {
     friend Runtime;
+    friend Loader;
 
     // hvmd's side of the debugger (Applets/Hopper/VM/Docs/HVM.md, "hvmd"): Reggie-16's machine-mode
     // line protocol over the serial port. A debug build has a LINE before each source line's code;
@@ -11,13 +12,14 @@ unit Stub
     // "r" the VM's registers, "m A N" N bytes from address A, "k HH.." keys for the program, "q"
     // the end. Numbers are hex. hvmd answers in APC frames (ESC _ text ESC \), which a terminal
     // does not show, so they and the program's own output share the line: "stop W" when the
-    // program stops at LINE W, "ok", "r P B C S F" (the program counter's image offset, the
-    // image's address, the call stack's depth, the value stack's pointer, the frame's base),
+    // program stops at LINE W, "ok", "r P B C S F G" (the program counter's image offset, the
+    // image's address, the call stack's depth, the value stack's pointer, the frame's base, the
+    // globals' address),
     // "m A HH..", "?" for a line it does not know, and "end" when the program ends. c, s, n, o,
     // ! and k have no answer. While hvmd debugs, every key comes from "k": the program's ReadChar
     // and IsAvailable take them from its buffer.
 
-    const byte stubSlots  = 0x88;          // 0x88..0x97
+    const byte stubSlots  = 0x88;          // 0x88..0x99
     const byte mode       = stubSlots+0;   // 0 go, 1 into, 2 over, 3 out, 4 stop at the next line
     const byte stepL      = stubSlots+1;   // the line a step started from
     const byte stepH      = stubSlots+2;
@@ -34,6 +36,8 @@ unit Stub
     const byte addrL      = stubSlots+13;  // m's address
     const byte addrH      = stubSlots+14;
     const byte resume     = stubSlots+15;  // a line that sets the program going was read
+    const byte globalsL   = stubSlots+16;  // the globals' block (the loader's), for r
+    const byte globalsH   = stubSlots+17;
 
     // Past the EXT handlers in Runtime's page 0xD9 (they end at 0xD97B)
     const uint bpTable    = 0xD980;        // 16 breakpoints: LINE operands, low byte first
@@ -399,7 +403,7 @@ unit Stub
         }
     }
 
-    // r: "r P B C S F"
+    // r: "r P B C S F G"
     registers()
     {
         frameStart();
@@ -424,6 +428,10 @@ unit Stub
         LDA Runtime.SPX
         hexSpace();
         LDA Runtime.BP
+        hexSpace();
+        LDA globalsH
+        Print.Hex();
+        LDA globalsL
         Print.Hex();
         frameEnd();
     }

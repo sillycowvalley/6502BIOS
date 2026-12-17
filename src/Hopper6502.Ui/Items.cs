@@ -29,6 +29,27 @@ public sealed class MessageItem
 public enum MessageLevel { Info, Warning, Error }
 
 /// <summary>A line in Call Stack.</summary>
+/// <summary>A row of the Locals pane: a variable or a watch, its value and its type.</summary>
+public sealed class LocalItem
+{
+    public LocalItem(HopperValue value, bool watch = false)
+    {
+        Value = value;
+        Name = value.Name;
+        Text = value.Value;
+        Type = value.Type;
+        IsWatch = watch;
+        Tip = $"{value.Name} = {value.Value}" + (value.Type.Length > 0 ? $" ({value.Type})" : "");
+    }
+
+    public HopperValue Value { get; }
+    public string Name { get; }
+    public string Text { get; }
+    public string Type { get; }
+    public bool IsWatch { get; }
+    public string Tip { get; }
+}
+
 public sealed class StackItem
 {
     public StackItem(StackFrame frame)

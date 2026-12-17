@@ -293,6 +293,12 @@ unit Loader
             LDA ZP.IDXH
             STA globalsH
         }
+#ifdef DEBUGGER
+        LDA globalsL                     // for the debugger's r
+        STA Stub.globalsL
+        LDA globalsH
+        STA Stub.globalsH
+#endif
 
         // each fixup: an image offset to an address (in the globals past the image)
         CLC

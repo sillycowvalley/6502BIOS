@@ -71,8 +71,12 @@ public class DebugBuildTests
         }
         Assert.Equal("Probe.Twice", symbols.MethodAt(symbols.Lines.First(l => l.Value == symbols.Word(symbols.Files[0], 10)).Key));
         Assert.Equal("Hopper", symbols.MethodAt(symbols.Lines.First(l => l.Value == symbols.Word(symbols.Files[0], 16)).Key));
-        Assert.Contains(symbols.Variables, v => v.Method == "Probe.Twice" && v.Name == "n");
-        Assert.Contains(symbols.Globals, g => g.Name.EndsWith("g"));
+        // n is Twice's parameter (live all through it), t its local from line 10 up to the brace on 12
+        Assert.Contains(symbols.Variables, v => v.Method == "Probe.Twice" && v.Name == "n" && v.From == 0 && v.Type == "uint");
+        Assert.Contains(symbols.Variables, v => v.Method == "Probe.Twice" && v.Name == "t" && v.From == 10 && v.To == 12);
+        Assert.Equal(new[] { "n" }, symbols.LiveAt("Probe.Twice", 9).Select(v => v.Name));
+        Assert.Equal(new[] { "n", "t" }, symbols.LiveAt("Probe.Twice", 11).Select(v => v.Name));
+        Assert.Contains(symbols.Globals, g => g.Name.EndsWith("g") && g.Type == "uint" && g.Offset == 0);
     }
 
     [Fact]

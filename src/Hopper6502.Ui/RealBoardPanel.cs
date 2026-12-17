@@ -42,6 +42,7 @@ public sealed class RealBoardPanel : UserControl
     private string? repositoryBios;         // the repository's v2 BIOS version ("" when not found)
     private ReceiveInstall? hopperInstall;  // a Hopper program from the IDE (F5, Ctrl+F5): its VM and itself
     private string? hopperCommand;          // then typed: hvm name, hvmd name
+    private HopperRemote? ending;           // a program told to end (q): its frames are still taken out until its end
 
     public RealBoardPanel()
     {
@@ -174,7 +175,11 @@ public sealed class RealBoardPanel : UserControl
     /// <summary>Shift+F5: a program under the debugger is ended (q); the IDE lets go of it.</summary>
     public void EndHopper()
     {
-        if (Remote is { Active: true }) Write(Encoding.ASCII.GetBytes("q\r"));
+        if (Remote is { Active: true })
+        {
+            Write(Encoding.ASCII.GetBytes("q\r"));
+            ending = Remote;                                   // the answers already asked for, and its end, still come
+        }
         Remote = null;
         hopperInstall = null;
         hopperCommand = null;
@@ -259,6 +264,7 @@ public sealed class RealBoardPanel : UserControl
         hopperInstall = null;
         hopperCommand = null;
         Remote = null;
+        ending = null;
         link?.Dispose();
         link = null;
         connect.Content = "Connect";
@@ -320,10 +326,11 @@ public sealed class RealBoardPanel : UserControl
                 }
                 continue;
             }
-            if (Remote != null)
+            if ((Remote ?? ending) is { } filter)
             {
-                var plain = Remote.Filter(new[] { b });            // hvmd's frames are the debugger's
+                var plain = filter.Filter(new[] { b });            // hvmd's frames are the debugger's
                 if (plain.Count > 0) tools.Received(plain.ToArray());
+                if (filter == ending && ending.Ended) ending = null;
                 continue;
             }
             if (transfer != null && transfer.Running)

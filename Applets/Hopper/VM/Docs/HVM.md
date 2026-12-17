@@ -32,7 +32,7 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 |---|---:|
 | `hvm` | 14,724 |
 | `hvmf` | 18,737 |
-| `hvmd` | 19,512 (`hvmf` and 775) |
+| `hvmd` | 19,530 (`hvmf` and 793) |
 
 ## The machine
 
@@ -483,7 +483,7 @@ rest of the calling line has no `LINE` of its own.
 | `!` | Stops at the next line |
 | `b W`, `d W` | Sets, clears a breakpoint on `LINE W` (16 at most); answers `ok` |
 | `D` | Clears every breakpoint; answers `ok` |
-| `r` | Answers `r P B C S F`: the program counter's offset in the image, the image's address, the call stack's depth (`CSP`), the value stack's pointer (X), the frame's base (`BP`) |
+| `r` | Answers `r P B C S F G`: the program counter's offset in the image, the image's address, the call stack's depth (`CSP`), the value stack's pointer (X), the frame's base (`BP`), the globals' address |
 | `m A N` | Answers `m A HH..`: N bytes (64 at most) from address A |
 | `k HH..` | Keys for the program: its `IO.Read` and `IO.IsAvailable` take them from a 32-key ring |
 | `q` | Ends the program |
@@ -496,10 +496,13 @@ Numbers are hex, and each line ends with CR or LF.
 - **Silent commands:** `c`, `s`, `n`, `o`, `!` and `k` have no answer.
 - **Keys:** the program's keys come only through `k`. The IDE sends what is typed at the console that
   way, 16 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
-- **Memory:** `hvmd` keeps its state in zero page 0x88-0x97, and its breakpoints, keys and the line it
+- **Memory:** `hvmd` keeps its state in zero page 0x88-0x99, and its breakpoints, keys and the line it
   reads in page 0xD9, past the `EXT` handlers.
 - **Call stack:** the debugger reads it with `m` from `CSLO` (0xDC00) and `CSHI` (0xDD00), the
-  return addresses, `CSP` deep.
+  return addresses, and `CSBP` (0xDE00), each caller's `BP`, `CSP` deep.
+- **Variables:** a frame's locals and parameters are its slots in the value stack (`VSLO` 0xDA00 and
+  `VSHI` 0xDB00 from its `BP`), and the globals are at `r`'s G. Objects are read from the heap the
+  same way, all with `m`, in 64-byte blocks the IDE keeps until the program goes on.
 
 What debugging costs: `hvm` and `hvmf` nothing (the stub is only in `hvmd`). A debug build is
 bigger by 4 bytes a line, and it runs slower on `hvmd`, which asks the BIOS at each line whether

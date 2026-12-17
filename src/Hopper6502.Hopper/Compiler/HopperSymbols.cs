@@ -9,8 +9,13 @@ namespace Hopper6502.Hopper.Compiler;
 /// <code>
 /// F n path                 a source file and its number (a LINE's operand: n * 2048 + the line)
 /// M offset name            a method: its image offset and vasm name (MAIN is the entry, Hopper())
-/// G index kind name        a global, in the image's order: its TypeKind and vasm name
-/// V method slot kind name  a parameter or local: its method's vasm name, its slot, its TypeKind (128 more for a ref)
+/// G index kind offset type name   a global, in the image's order: its TypeKind, its offset in the
+///                          globals' block, its Hopper type and vasm name
+/// V method slot kind from to type name   a parameter or local: its method's vasm name, its slot, its
+///                          TypeKind (128 more for a ref), the lines it is live on (from up to, not with,
+///                          to; a parameter's from is 0: always), its Hopper type and name
+/// R type                   a record type the program uses, then its members:
+/// N slot type name         a member: its first slot in the record, its Hopper type and name
 /// X offset word            a LINE: its image offset and operand
 /// </code>
 /// hvmd knows nothing of this: the debugger reads it to turn LINE operands and image offsets into
@@ -23,8 +28,18 @@ public sealed class HopperSymbols
 
     public List<string> Files { get; } = new();
     public List<(int Offset, string Name)> Methods { get; } = new();
-    public List<(int Kind, string Name)> Globals { get; } = new();
-    public List<(string Method, int Slot, int Kind, string Name)> Variables { get; } = new();
+    public List<HopperGlobal> Globals { get; } = new();
+    public List<HopperVariable> Variables { get; } = new();
+
+    /// <summary>Each record type's members: name, first slot, Hopper type.</summary>
+    public Dictionary<string, List<(string Name, int Slot, string Type)>> Records { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>A method's parameters, and the locals live on a line (Reggie-16's rule: from their declaration's line up to their block's closing brace's).</summary>
+    public IEnumerable<HopperVariable> LiveAt(string method, int line) =>
+        Variables.Where(v => v.Method == method && (v.From == 0 || (line >= v.From && line < v.To)));
+
+    /// <summary>A method's vasm name from its display name ("Hopper" is MAIN).</summary>
+    public static string VasmName(string method) => method == "Hopper" ? "MAIN" : method;
 
     /// <summary>Each LINE's operand, by its image offset.</summary>
     public SortedDictionary<int, int> Lines { get; } = new();
@@ -75,9 +90,17 @@ public sealed class HopperSymbols
         foreach (var (name, offset) in build.Methods.OrderBy(m => m.Value))
             sb.Append("M ").Append(offset).Append(' ').Append(name).Append('\n');
         for (int i = 0; i < build.Globals.Count; i++)
-            sb.Append("G ").Append(i).Append(' ').Append(build.Globals[i].Kind).Append(' ').Append(build.Globals[i].Name).Append('\n');
-        foreach (var (method, slot, kind, name) in build.Variables)
-            sb.Append("V ").Append(method).Append(' ').Append(slot).Append(' ').Append(kind).Append(' ').Append(name).Append('\n');
+        {
+            var g = build.Globals[i];
+            sb.Append($"G {i} {g.Kind} {g.Offset} {g.Type} {g.Name}\n");
+        }
+        foreach (var v in build.Variables)
+            sb.Append($"V {v.Method} {v.Slot} {v.Kind} {v.From} {(v.To == int.MaxValue ? 0 : v.To)} {v.Type} {v.Name}\n");
+        foreach (var (type, members) in build.Records)
+        {
+            sb.Append($"R {type}\n");
+            foreach (var (name, slot, memberType) in members) sb.Append($"N {slot} {memberType} {name}\n");
+        }
         byte[] image = build.Program?.Image ?? Array.Empty<byte>();
         foreach (int offset in build.Lines.Keys)
             if (offset + 3 < image.Length && image[offset] == (byte)OpCode.EXT && image[offset + 1] == ((ushort)OpCode.LINE & 0xFF))
@@ -89,11 +112,12 @@ public sealed class HopperSymbols
     public static HopperSymbols Parse(string text)
     {
         var symbols = new HopperSymbols();
+        List<(string, int, string)>? record = null;
         foreach (string raw in text.Split('\n'))
         {
             string line = raw.TrimEnd('\r');
             if (line.Length < 2 || line[1] != ' ') continue;
-            string[] parts = line[2..].Split(' ', 4);
+            string[] parts = line[2..].Split(' ');
             switch (line[0])
             {
                 case 'F' when parts.Length >= 2:
@@ -104,11 +128,18 @@ public sealed class HopperSymbols
                 case 'M' when parts.Length >= 2:
                     symbols.Methods.Add((Number(parts[0]), parts[1]));
                     break;
-                case 'G' when parts.Length >= 3:
-                    symbols.Globals.Add((Number(parts[1]), parts[2]));
+                case 'G' when parts.Length >= 5:
+                    symbols.Globals.Add(new HopperGlobal(parts[4], Number(parts[1]), Number(parts[2]), parts[3]));
                     break;
-                case 'V' when parts.Length >= 4:
-                    symbols.Variables.Add((parts[0], Number(parts[1]), Number(parts[2]), parts[3]));
+                case 'V' when parts.Length >= 7:
+                    int to = Number(parts[4]);
+                    symbols.Variables.Add(new HopperVariable(parts[0], Number(parts[1]), Number(parts[2]), Number(parts[3]), to == 0 ? int.MaxValue : to, parts[5], parts[6]));
+                    break;
+                case 'R' when parts.Length >= 1:
+                    symbols.Records[parts[0]] = record = new List<(string, int, string)>();
+                    break;
+                case 'N' when parts.Length >= 3 && record != null:
+                    record.Add((parts[2], Number(parts[0]), parts[1]));
                     break;
                 case 'X' when parts.Length >= 2:
                     symbols.Lines[Number(parts[0])] = Number(parts[1]);

@@ -209,6 +209,91 @@ public class HopperWindowTests
         window.Close();
     }
 
+    internal const string Variables = """
+        program Locals
+        {
+            uses "/Source/System/System"
+            uses "/Source/System/IO"
+
+            record Point { int x; int y; }
+
+            uint[4] totals;
+            string title = "Squares";
+
+            uint Square(uint n, string label)
+            {
+                uint result = n * n;
+                IO.WriteLn(label);
+                return result;
+            }
+
+            Hopper()
+            {
+                uint a = 3;
+                string name = "Hopper";
+                long big = 100000;
+                int minus = -7;
+                Point p;
+                p.x = 2;
+                p.y = -1;
+                <string> words;
+                words.Append("one");
+                words.Append("two");
+                totals[1] = 9;
+                bool done = false;
+                char c = 'H';
+                uint b = Square(a, name);
+                IO.WriteLn(b.ToString());
+            }
+        }
+        """;
+
+    /// <summary>
+    /// The Locals pane at a breakpoint in Square: its parameters and live locals by name, value and
+    /// Hopper type, then the globals; Hopper()'s frame, chosen in Call Stack, shows its own (a string,
+    /// a long, a negative int, a record, a list, a char, a bool); a watch shows an array's elements.
+    /// The Registers pane shows the Hopper VM's.
+    /// </summary>
+    [AvaloniaFact]
+    public void LocalsShowTheFramesVariablesAsHopperWritesThem()
+    {
+        string path = ProgramOnDisk("Locals", Variables);
+        var window = Open(path);
+        window.ToggleBreakpointForTest(path, 15);                // IO.WriteLn(label); in Square
+        Assert.True(window.Start(debugging: true), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused && window.LocalsTexts.Count > 0);
+        Assert.Equal(15, window.CurrentLine?.Line);
+        var locals = window.LocalsTexts;
+        Assert.Equal("n = 3 : uint", locals[0]);
+        Assert.Equal("label = \"Hopper\" : string", locals[1]);
+        Assert.Equal("result = 9 : uint", locals[2]);
+        Assert.Contains("Locals.title = \"Squares\" : string", locals);
+        Assert.Contains("Locals.totals = [0, 9, 0, 0] : uint[4]", locals);
+        Assert.Contains("PC", window.RegistersTextForTest);
+        Assert.Contains("BP", window.RegistersTextForTest);
+        Screenshot(window, "hopper-locals");
+
+        window.SelectFrame(1);                                   // Hopper(), at the call
+        Pump(window, () => window.LocalsTexts.Any(l => l.StartsWith("name = ")));
+        locals = window.LocalsTexts;
+        Assert.Contains("a = 3 : uint", locals);
+        Assert.Contains("name = \"Hopper\" : string", locals);
+        Assert.Contains("big = 100000 : long", locals);
+        Assert.Contains("minus = -7 : int", locals);
+        Assert.Contains("p = {x = 2, y = -1} : Locals.Point", locals);
+        Assert.Contains("words = <\"one\", \"two\"> : <string>", locals);
+        Assert.Contains("done = false : bool", locals);
+        Assert.Contains("c = 'H' : char", locals);
+        Assert.Contains("b = 0 : uint", locals);                      // live from its declaration's line (Reggie's rule): not stored yet
+
+        window.AddWatch("totals[1]");
+        Pump(window, () => window.LocalsTexts.Any(l => l.StartsWith("totals[1] = ")));
+        Assert.Equal("totals[1] = [9, 0, 0] : uint[4]", window.LocalsTexts[0]);
+        Screenshot(window, "hopper-locals-caller");
+        window.StopSession();
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void F10FromDesignStopsAtTheProgramsFirstLine()
     {

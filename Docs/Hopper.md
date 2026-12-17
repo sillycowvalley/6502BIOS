@@ -333,7 +333,7 @@ searched one at each first call).
 |---|---:|
 | `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **14,724** (measured) |
 | `hvmf`: `hvm` and the float part | **18,737** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **19,512** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **19,530** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -408,7 +408,7 @@ program and its VM there and run or debug it on the board ([IDE.md](IDE.md#the-r
 | Part | State |
 |---|---|
 | `edit` | As it is: it edits any text |
-| The IDE's debugger | Over Hopper source, after Reggie-16's: F5 runs a debug build (a `LINE` before each line's code) on `hvmd`, which stops at breakpoints and steps and answers the IDE over the serial line in Reggie-16's machine-mode lines; the `.hsym` gives the source lines, methods and names ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md#hvmd-the-debuggers-vm)). The same for the emulated board and a real one |
+| The IDE's debugger | Over Hopper source, after Reggie-16's: F5 runs a debug build (a `LINE` before each line's code) on `hvmd`, which stops at breakpoints and steps and answers the IDE over the serial line in Reggie-16's machine-mode lines; the `.hsym` gives the source lines, methods, variables (with their types and block scope), globals and record members, and Locals shows them as Reggie-16's debugger writes them ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md#hvmd-the-debuggers-vm)). The same for the emulated board and a real one |
 
 ## 6. Where the parts come from
 

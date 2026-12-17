@@ -21,6 +21,16 @@ public sealed class HopperOptions
     public bool Debug { get; init; }
 }
 
+/// <summary>
+/// A named parameter or local of a compiled method, for the debugger: its method's vasm name, its slot,
+/// its kind (its <see cref="TypeKind"/>, 128 more for a ref parameter), the lines it is live on (From up
+/// to, not with, To; a parameter's From is 0), its Hopper type and its name.
+/// </summary>
+public sealed record HopperVariable(string Method, int Slot, int Kind, int From, int To, string Type, string Name);
+
+/// <summary>A global, for the debugger: its vasm name, kind, offset in the globals' block and Hopper type.</summary>
+public sealed record HopperGlobal(string Name, int Kind, int Offset, string Type);
+
 /// <summary>A compiler message: where (when known) and what.</summary>
 public sealed record HopperMessage(SourcePlace? Place, string Text)
 {
@@ -44,15 +54,14 @@ public sealed class HopperResult
     /// <summary>Each compiled method's offset in the image, by its vasm name (the entry is "MAIN").</summary>
     public Dictionary<string, int> Methods { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The globals in the image's order: each one's vasm name and kind (its <see cref="TypeKind"/>).</summary>
-    public List<(string Name, int Kind)> Globals { get; } = new();
+    /// <summary>The globals in the image's order: each one's vasm name, kind, offset in the globals and Hopper type.</summary>
+    public List<HopperGlobal> Globals { get; } = new();
 
-    /// <summary>
-    /// Each compiled method's named parameters and locals (hc -g's line map holds the same): its vasm
-    /// name, the variable's slot, its kind (its <see cref="TypeKind"/>, 128 more for a ref parameter)
-    /// and its name.
-    /// </summary>
-    public List<(string Method, int Slot, int Kind, string Name)> Variables { get; } = new();
+    /// <summary>Each record type the program uses: its members, each one's first slot and Hopper type.</summary>
+    public Dictionary<string, List<(string Name, int Slot, string Type)>> Records { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Each compiled method's named parameters and locals (<see cref="HopperVariable"/>).</summary>
+    public List<HopperVariable> Variables { get; } = new();
 
     /// <summary>A debug build's source files, by their number in a LINE's operand (the number times 2048 plus the line).</summary>
     public List<string> Files { get; } = new();
@@ -161,7 +170,7 @@ public sealed partial class HopperCompiler
     private readonly Dictionary<string, UnitInfo> unitsByName = new(StringComparer.Ordinal);
     private readonly HashSet<string> filesRead = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<GlobalInfo> globals = new();
-    private readonly List<(string Method, int Slot, int Kind, string Name)> variables = new();
+    private readonly List<HopperVariable> variables = new();
     private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
     private readonly Queue<MethodInfo> toCompile = new();
     private readonly List<Emitter> functions = new();
@@ -219,7 +228,16 @@ public sealed partial class HopperCompiler
         foreach (var (offset, line) in assembled.Lines)
             if (compiler.places[line - 1] is { } place) result.Lines[offset] = place;
         foreach (var (name, offset) in assembled.Functions) result.Methods[name] = offset;
-        foreach (var g in compiler.globals) result.Globals.Add((g.Label, (int)g.Type.Kind));
+        int globalOffset = 0;
+        foreach (var g in compiler.globals)
+        {
+            result.Globals.Add(new HopperGlobal(g.Label, (int)g.Type.Kind, globalOffset, g.Type.ToString()));
+            globalOffset += g.Type.Slots * 2;
+        }
+        foreach (var unit in compiler.unitsByName.Values)
+            foreach (var r in unit.Types.Values.OfType<RecordInfo>())
+                if (r.Members != null)
+                    result.Records[r.Type.ToString()] = r.Members.Values.OrderBy(m => m.Slot).Select(m => (m.Name, m.Slot, m.Type.ToString())).ToList();
         result.Variables.AddRange(compiler.variables);
         if (compiler.options.Debug)
         {
