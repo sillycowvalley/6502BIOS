@@ -87,6 +87,9 @@ public enum OpCode : ushort
 
     // UNCHECKED (#define UNCHECKED: the program's own units, not the library's): + - * and unary minus that wrap
     ADDW = 0x180, SUBW = 0x182, MULW = 0x184, NEGW = 0x186, WADDL = 0x188, WSUBL = 0x18A, WNEGL = 0x18C,
+
+    // dictionaries: the operand is the values' kind (1 a word, 2 a long, 3 an object) | the keys' kind (1 a word, 3 a string) << 4
+    DNEW = 0x18E, DGET = 0x190, DSET = 0x192, DHAS = 0x194, DREM = 0x196,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -117,7 +120,7 @@ public enum ElementType : byte
 /// <summary>The faults the VM stops a program with (Reggie-16 Hopper's codes).</summary>
 public enum Fault : byte
 {
-    ListIndex = 0x01, ArrayIndex = 0x02, DivisionByZero = 0x04, StringIndex = 0x05,
+    ListIndex = 0x01, KeyNotFound = 0x03, ArrayIndex = 0x02, DivisionByZero = 0x04, StringIndex = 0x05,
     CallStackOverflow = 0x06, ValueStackOverflow = 0x07, Conversion = 0x08,
     NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E, NoDelegate = 0x0F, Refused = 0x11,
 }
@@ -146,7 +149,8 @@ public static class OpCodes
             or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
             or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
             or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL or OpCode.PUSHRLL or OpCode.STRLL
-            or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR => Operand.Byte,
+            or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR
+            or OpCode.DNEW or OpCode.DGET or OpCode.DSET or OpCode.DHAS or OpCode.DREM => Operand.Byte,
         _ => Operand.None,
     };
 

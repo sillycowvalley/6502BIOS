@@ -499,6 +499,17 @@ public sealed partial class HopperCompiler
 
     private HType TypeOf(TypeSyntax t, UnitInfo unit, bool allowSize)
     {
+        if (t.DictionaryKey != null)
+        {
+            var key = TypeOf(t.DictionaryKey, unit, allowSize: false);
+            if (key.Kind is not (TypeKind.String or TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int
+                or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate))
+                throw Error(t.Place, $"a dictionary's keys are string, bool, byte, char, uint, int, an enum, flags or a delegate, not {key}");
+            if (t.ListElement!.IsArray) throw Error(t.Place, "a dictionary's values are not arrays");
+            var value = TypeOf(t.ListElement, unit, allowSize: false);
+            if (value.Kind == TypeKind.Array) throw Error(t.Place, "a dictionary's values are not arrays");
+            return t.IsArray ? throw Error(t.Place, "an array's elements are not dictionaries") : HType.DictionaryOf(key, value);
+        }
         if (t.ListElement != null)
         {
             if (t.ListElement.IsArray) throw Error(t.Place, "a list's elements are not arrays");

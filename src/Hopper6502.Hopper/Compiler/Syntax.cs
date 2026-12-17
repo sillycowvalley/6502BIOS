@@ -6,7 +6,7 @@ namespace Hopper6502.Hopper.Compiler;
 /// A type as written: a keyword or a name, an array suffix with an optional size; a list <c>&lt;T&gt;</c> is
 /// the name "list" with its element's type.
 /// </summary>
-public sealed record TypeSyntax(string Name, SourcePlace Place, bool IsArray = false, Expr? Size = null, TypeSyntax? ListElement = null);
+public sealed record TypeSyntax(string Name, SourcePlace Place, bool IsArray = false, Expr? Size = null, TypeSyntax? ListElement = null, TypeSyntax? DictionaryKey = null);
 
 public abstract record Decl(SourcePlace Place, string Name);
 

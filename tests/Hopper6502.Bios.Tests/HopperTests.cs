@@ -509,6 +509,113 @@ public class HopperTests
             """));
     }
 
+    /// <summary>
+    /// Dictionaries (Hopper_Language.md §3.7): keys in the order they came, a replaced value keeping
+    /// its key's place, a removed key added again at the end; values, copied on change; foreach's
+    /// pairs over the dictionary as the loop began; every object back on the heap.
+    /// </summary>
+    [Fact]
+    public void DictionariesAreValues()
+    {
+        Assert.Equal("3 1 true false | b=20 a=11 c=3 | 2 c=3 b=20 | 0 | 17 8 | 100000 x | y=25 z=26 | 1 3 | 1 | true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                record Bag { <byte,string> names; }
+                <uint,uint> counts;
+
+                Show(<string,int> d)
+                {
+                    foreach (var p in d)
+                    {
+                        IO.Write(" " + p.key + "=" + p.value.ToString());
+                    }
+                }
+
+                Work()
+                {
+                    <string,int> d;
+                    d["b"] = 2;
+                    d["a"] = 1;
+                    d["c"] = 3;
+                    IO.Write(d.Count.ToString() + " " + d["a"].ToString() + " " + d.Contains("c").ToString() + " " + d.Contains("z").ToString() + " |");
+                    d["b"] = 20;
+                    d["a"] += 10;
+                    Show(d);
+                    IO.Write(" | ");
+                    <string,int> e = d;
+                    e.Remove("a");
+                    e.Remove("b");
+                    e.Set("b", 20);
+                    IO.Write(e.Count.ToString());
+                    Show(e);
+                    IO.Write(" | ");
+                    e.Clear();
+                    IO.Write(e.Count.ToString() + " | ");
+                    <string,<int> > lists;
+                    <int> seven;
+                    seven.Append(7);
+                    lists["s"] = seven;
+                    lists["s"].Append(8);
+                    IO.Write(seven.Count.ToString() + lists["s"][0].ToString() + " " + lists.Get("s")[1].ToString() + " | ");
+                    <byte,long> big;
+                    big[1] = 100000;
+                    Bag bag;
+                    bag.names[3] = "x";
+                    IO.Write(big[1].ToString() + " " + bag.names[3] + " |");
+                    <char,byte> letters;
+                    letters['y'] = 25;
+                    letters['z'] = 26;
+                    foreach (var q in letters)
+                    {
+                        letters.Remove(q.key);
+                        letters[q.key] = q.value;
+                    }
+                    foreach (var q in letters)
+                    {
+                        IO.Write(" " + q.key + "=" + q.value.ToString());
+                    }
+                    IO.Write(" | ");
+                    counts[5] = 2;
+                    counts[5] += 1;
+                    IO.Write(counts.Count.ToString() + " " + counts[5].ToString() + " | ");
+                    counts.Remove(5);
+                    counts[6] = 1;
+                    IO.Write(counts.Count.ToString() + " | ");
+                    counts.Clear();
+                }
+            """));
+    }
+
+    /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
+    [Fact]
+    public void RemovingThenAppendingAStringLetsItGoOnce()
+    {
+        Assert.Equal("b true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn(" " + (Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    <string> l;
+                    l.Append("a");
+                    l.Remove(0);
+                    l.Append("b");
+                    IO.Write(l[0]);
+                }
+            """));
+    }
+
+    [Theory]
+    [InlineData("<string,int> d; d[\"a\"] = 1; int v = d[\"b\"];")]
+    [InlineData("<uint,int> d; d[1] = 1; d.Remove(2);")]
+    public void DictionariesFaultOnAMissingKey(string body)
+    {
+        Assert.StartsWith("fault 0x03 at 0x", Run(body).TrimStart());
+    }
+
     [Fact]
     public void ListsAreValues()
     {
