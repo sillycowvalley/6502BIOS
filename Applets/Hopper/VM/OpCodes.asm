@@ -203,7 +203,14 @@ unit OpCodes
         LINE     = 0x7A,         // a debug build's statement (hvmd only): the file's number * 2048 + the line
 #endif
         ADDLW    = 0x7C,         // fused: long local += int local
-        ADDLLJLELI = 0x7E,       // fused: ADDLL and JLELI on the first local (the last: Runtime copies the handlers up to it)
+        ADDLLJLELI = 0x7E,       // fused: ADDLL and JLELI on the first local
+        ADDW     = 0x80,         // UNCHECKED (the program's own units): + - * and unary minus that wrap
+        SUBW     = 0x82,
+        MULW     = 0x84,
+        NEGW     = 0x86,
+        WADDL    = 0x88,         // and for long
+        WSUBL    = 0x8A,
+        WNEGL    = 0x8C,         // (the last: Runtime copies the handlers up to it)
     }
 
 }

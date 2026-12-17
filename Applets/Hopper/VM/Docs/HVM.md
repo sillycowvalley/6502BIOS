@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 14,724 |
-| `hvmf` | 18,737 |
-| `hvmd` | 19,530 (`hvmf` and 793) |
+| `hvm` | 15,038 |
+| `hvmf` | 19,051 |
+| `hvmd` | 19,844 (`hvmf` and 793) |
 
 ## The machine
 
@@ -294,6 +294,13 @@ Behind `EXT`:
 | `0x78` | `STRLL` | b | Pops a `long` or float into what the reference in local *b* names |
 | `0x7C` | `ADDLW` | a b | The `long` local *a* += the `int` local *b* (`PUSHLL` *a*, `PUSHL` *b*, `WIDEN`, `ADDL`, `STLL` *a*), checked |
 | `0x7E` | `ADDLLJLELI` | a b w r | `ADDLL` *a b*, then `JLELI` *a w r*: a while loop's step and test (the compiler turns its test to the top) |
+| `0x80` | `ADDW` | | *s* + *t*, wrapping (`int` or `uint`): `UNCHECKED` |
+| `0x82` | `SUBW` | | *s* - *t*, wrapping |
+| `0x84` | `MULW` | | *s* × *t*, the low 16 bits |
+| `0x86` | `NEGW` | | -*t*, wrapping |
+| `0x88` | `WADDL` | | *s* + *t*, `long`, wrapping |
+| `0x8A` | `WSUBL` | | *s* - *t*, `long`, wrapping |
+| `0x8C` | `WNEGL` | | -*t*, `long`, wrapping |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
@@ -485,7 +492,7 @@ rest of the calling line has no `LINE` of its own.
 | `D` | Clears every breakpoint; answers `ok` |
 | `r` | Answers `r P B C S F G`: the program counter's offset in the image, the image's address, the call stack's depth (`CSP`), the value stack's pointer (X), the frame's base (`BP`), the globals' address |
 | `m A N` | Answers `m A HH..`: N bytes (64 at most) from address A |
-| `k HH..` | Keys for the program: its `IO.Read` and `IO.IsAvailable` take them from a 32-key ring |
+| `k HH..` | Keys for the program: its `IO.Read` and `IO.IsAvailable` take them from a 16-key ring |
 | `q` | Ends the program |
 
 Numbers are hex, and each line ends with CR or LF.
@@ -495,7 +502,7 @@ Numbers are hex, and each line ends with CR or LF.
   (`src/Hopper6502.Ui/Core/HopperRemote.cs`) takes the frames out before the console sees the rest.
 - **Silent commands:** `c`, `s`, `n`, `o`, `!` and `k` have no answer.
 - **Keys:** the program's keys come only through `k`. The IDE sends what is typed at the console that
-  way, 16 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
+  way, 12 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
 - **Memory:** `hvmd` keeps its state in zero page 0x88-0x99, and its breakpoints, keys and the line it
   reads in page 0xD9, past the `EXT` handlers.
 - **Call stack:** the debugger reads it with `m` from `CSLO` (0xDC00) and `CSHI` (0xDD00), the

@@ -317,7 +317,7 @@ public sealed partial class HopperCompiler
                 break;
             case IncDecStmt i:
             {
-                if (i.Target is NameExpr n && ResolveName(n) is VariableNamed { Variable: { IsRef: false } v }
+                if (!Wrapping && i.Target is NameExpr n && ResolveName(n) is VariableNamed { Variable: { IsRef: false } v }
                     && v.Type.Kind is TypeKind.Int or TypeKind.UInt)
                 {
                     e.Op(v.Type.Kind == TypeKind.Int ? (i.Increment ? OpCode.INCL : OpCode.DECL) : (i.Increment ? OpCode.INCLU : OpCode.DECLU), v.Slot);
@@ -517,7 +517,7 @@ public sealed partial class HopperCompiler
             EmitArrayLocalOp(named, indexLocal, store: true);
             return;
         }
-        if (named is VariableNamed { Variable: { IsRef: false } a } && a.Type.Kind is TypeKind.Int or TypeKind.UInt && index == null)
+        if (named is VariableNamed { Variable: { IsRef: false } a } && a.Type.Kind is TypeKind.Int or TypeKind.UInt && index == null && !Wrapping)
         {
             // a = a + b and a += b, b a local of a's type: one instruction
             Expr? other = op switch
@@ -578,11 +578,19 @@ public sealed partial class HopperCompiler
                 : HType.Meet(type, vt) ?? throw Error(place, $"'{op}' is not defined on {type} and {vt}");
             Widen(type, work);
             EmitAs(value, work, "the value");
-            e.Op(ArithmeticOp(binary, work, place));
+            e.Op(Arithmetic(binary, work, place));
             // back into the target's type, checked (§7.2)
             if (work.Kind == TypeKind.Long && type.Kind != TypeKind.Long)
                 e.Op(type.Kind == TypeKind.Int ? OpCode.NARROWI : OpCode.NARROWU);
-            if (type.Kind == TypeKind.Byte && work.Kind != TypeKind.Byte) e.Op(OpCode.CHKB);
+            if (type.Kind == TypeKind.Byte && work.Kind != TypeKind.Byte)
+            {
+                if (Wrapping)
+                {
+                    e.Op(OpCode.PUSHIB, 255);      // UNCHECKED: a byte target wraps modulo 256
+                    e.Op(OpCode.AND);
+                }
+                else e.Op(OpCode.CHKB);
+            }
         }
     }
 

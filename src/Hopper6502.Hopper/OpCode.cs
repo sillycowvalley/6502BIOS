@@ -84,6 +84,9 @@ public enum OpCode : ushort
 
     // fused (Reggie-16's h2): long local += int local (PUSHLL PUSHL WIDEN ADDL STLL); ADDLL and JLELI on the first local
     ADDLW = 0x17C, ADDLLJLELI = 0x17E,
+
+    // UNCHECKED (#define UNCHECKED: the program's own units, not the library's): + - * and unary minus that wrap
+    ADDW = 0x180, SUBW = 0x182, MULW = 0x184, NEGW = 0x186, WADDL = 0x188, WSUBL = 0x18A, WNEGL = 0x18C,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
