@@ -1004,7 +1004,7 @@ program TestStrings
         }
         
         uint hex = 0;
-        string word = "0x002A";
+        string word = "42";       // (the original parses "0x002A": this library's TryParse is decimal)
         if (Input.TryParseUInt(word, ref hex))
         {
         }

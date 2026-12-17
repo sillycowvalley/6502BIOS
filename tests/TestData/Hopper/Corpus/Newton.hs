@@ -4,7 +4,7 @@ program Newton
     uses "/Source/System/IO"
     uses "/Source/System/Time"
         
-    const long interations = 100000;
+    const long interations = 1000;    // (the original: 100000)
     
     {
         

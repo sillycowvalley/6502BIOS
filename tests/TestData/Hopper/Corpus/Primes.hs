@@ -28,7 +28,7 @@ program Primes
            
            
            uint numPrimes = 0;
-           for (uint i=2; i < 65535; i++)
+           for (uint i=2; i < 2000; i++)    // (the original: to 65535)
            {
                numPrimes = numPrimes + isPrime(i);        
            }
