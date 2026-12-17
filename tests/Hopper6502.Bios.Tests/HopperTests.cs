@@ -841,6 +841,33 @@ public class HopperTests
             """, "    uses \"/Source/System/Time\"\n    uint Add(uint a, uint b) { return a + b; }\n"));
     }
 
+    /// <summary>
+    /// A constant array (const byte[] X = { ... }) is a byte array the entry fills before Hopper():
+    /// read by index, counted, passed as a byte[]; a constant string can be
+    /// written as its bytes.
+    /// </summary>
+    [Fact]
+    public void ConstantArraysAndStringsOfBytes()
+    {
+        Assert.Equal("4 17 6 AB! 65 4\n", Run("""
+            uint sum = 0;
+            for (uint i = 0; i < CELLS.Count; i++) { sum = sum + CELLS[i]; }
+            IO.WriteLn(CELLS.Count.ToString() + " " + sum.ToString() + " " + Sum(EDGES).ToString() + " " + WORD + " " + byte(LETTERS[0]).ToString() + " " + LETTERS.Count.ToString());
+            """, """
+                const byte[] CELLS = { 1, 2, 0x04, 10, };
+                const byte[] EDGES = { 3, 3 };
+                const char[] LETTERS = { 'A', 'B', 'C', 'D' };
+                const string WORD = { 0x41, 0x42, '!' };
+                uint Sum(byte[] values)
+                {
+                    uint total = 0;
+                    foreach (var v in values) { total = total + v; }
+                    return total;
+                }
+
+            """));
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()
