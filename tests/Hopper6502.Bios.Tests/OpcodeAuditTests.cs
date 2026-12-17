@@ -324,6 +324,7 @@ public class OpcodeAuditTests
         }
 
         var benches = Benchmarks.Select(b => b.Name).ToArray();
+        var five = benches.Where(b => b != "hfmandel").ToArray();
         string Short(string name) => name[1..];
         var sb = new StringBuilder();
         sb.AppendLine("# Hopper VM opcode audit");
@@ -334,19 +335,24 @@ public class OpcodeAuditTests
         sb.AppendLine();
         sb.AppendLine("Benchmark cycles: " + string.Join(", ", benches.Select(b => $"{Short(b)} {baseCycles[b]:N0}")) + ".");
         sb.AppendLine();
+        sb.AppendLine("Instructions dispatched: " + string.Join(", ", traces.Select(t => $"{(t.Key.StartsWith('h') ? Short(t.Key) : t.Key)} {t.Value.Ops.Values.Sum():N0}")) + ".");
+        sb.AppendLine();
+        sb.AppendLine($"Rankings are over the five integer benchmarks ({string.Join(", ", five.Select(Short))}); fmandel (hvmf) is shown beside them.");
+        sb.AppendLine();
 
         // 1. the fused and specialised opcodes
         sb.AppendLine("## 1. Fused and specialised opcodes");
         sb.AppendLine();
         sb.AppendLine("Saved: the benchmark's cycles with the opcode put back as its instructions, less its cycles now (exact, a whole run each). Per run: saved / the dynamic count. n/a: an array store (no rewrite of the one instruction gives its unfused form) or a rewrite that does not assemble.");
         sb.AppendLine();
-        sb.AppendLine("| Opcode | Kind | Stands for | Static: ordinary | Static: benchmarks | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Per run | " + string.Join(" | ", benches.Select(b => "Saved " + Short(b))) + " | Saved, total | Pays on |");
+        sb.AppendLine("| Opcode | Kind | Stands for | Static: ordinary | Static: benchmarks | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Per run | " + string.Join(" | ", benches.Select(b => "Saved " + Short(b))) + " | Saved, the five | Pays on |");
         sb.AppendLine("|---|---|---|---:|---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|---|");
         var rows = Expansions.Select(kv =>
         {
-            long total = benches.Sum(b => saved.GetValueOrDefault((kv.Key, b)) ?? 0);
-            return (Op: kv.Key, kv.Value.Kind, kv.Value.Text, Total: total);
-        }).OrderByDescending(r => r.Total).ThenByDescending(r => benches.Sum(b => traces[b].Ops.GetValueOrDefault(r.Op)));
+            long total = five.Sum(b => saved.GetValueOrDefault((kv.Key, b)) ?? 0);
+            long all = benches.Sum(b => saved.GetValueOrDefault((kv.Key, b)) ?? 0);
+            return (Op: kv.Key, kv.Value.Kind, kv.Value.Text, Total: total, All: all);
+        }).OrderByDescending(r => r.Total).ThenByDescending(r => r.All).ThenByDescending(r => benches.Sum(b => traces[b].Ops.GetValueOrDefault(r.Op)));
         foreach (var r in rows)
         {
             long runs = 0, cyc = 0;
@@ -368,7 +374,7 @@ public class OpcodeAuditTests
         sb.AppendLine();
         sb.AppendLine($"Estimated saving: {perBoundary:F0} cycles for each instruction a fusion removes (the median, per instruction removed, of section 1's measured fusions), times the dynamic count. Flow instructions (a jump, a call, a return) end a sequence only at their end.");
         sb.AppendLine();
-        sb.AppendLine("| Sequence | Static: ordinary | Static: benchmarks | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Estimated saving | Pays on |");
+        sb.AppendLine("| Sequence | Static: ordinary | Static: benchmarks | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Estimated saving, the five | Pays on |");
         sb.AppendLine("|---|---:|---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|---|");
         var sequences = new Dictionary<string, long>();
         foreach (var b in benches)
@@ -381,14 +387,21 @@ public class OpcodeAuditTests
             .Select(k =>
             {
                 int removed = k.Split(' ').Length - 1;
-                long runs = benches.Sum(b => Dynamic(traces[b], k));
+                long runs = five.Sum(b => Dynamic(traces[b], k));
                 return (Seq: k, Runs: runs, Est: (long)(runs * removed * perBoundary));
             })
-            .OrderByDescending(c => c.Est).Take(30);
+            .Where(c => c.Runs > 0)
+            .OrderByDescending(c => c.Est).Take(40).ToList();
+        foreach (var watched in new[] { "PSUBUI CALL", "PSUBI CALL", "PUSHL CALL" })
+            if (!candidates.Any(c => c.Seq == watched))
+            {
+                long runs = five.Sum(b => Dynamic(traces[b], watched));
+                candidates.Add((watched, runs, (long)(runs * perBoundary)));
+            }
         foreach (var c in candidates)
         {
-            var pays = benches.Where(b => Dynamic(traces[b], c.Seq) * 100 >= c.Runs * 5).Select(Short).ToList();   // 5% of its runs or more
-            string where = pays.Count == 1 ? "**" + pays[0] + " only**" : string.Join(", ", pays);
+            var pays = five.Where(b => Dynamic(traces[b], c.Seq) * 100 >= c.Runs * 5).Select(Short).ToList();   // 5% of its runs or more
+            string where = pays.Count == 0 ? "none" : pays.Count == 1 ? "**" + pays[0] + " only**" : string.Join(", ", pays);
             sb.AppendLine($"| `{c.Seq}` | {StaticOf(ordinaryStatic, c.Seq)} | {StaticOf(benchStatic, c.Seq)} | "
                 + string.Join(" | ", benches.Select(b => Dynamic(traces[b], c.Seq).ToString("N0"))) + $" | {c.Est:N0} | {where} |");
         }
@@ -397,7 +410,7 @@ public class OpcodeAuditTests
         // 3. the primary opcodes that run least
         sb.AppendLine("## 3. Primary opcodes by dynamic count (the coldest first)");
         sb.AppendLine();
-        sb.AppendLine("Runs over the benchmarks and the ordinary programs. A primary opcode costs 22 cycles less a run than one behind EXT.");
+        sb.AppendLine("Runs over the six benchmarks (fmandel included) and the ordinary programs. A primary opcode costs 22 cycles less a run than one behind EXT.");
         sb.AppendLine();
         sb.AppendLine("| Opcode | Byte | Runs: benchmarks | Runs: ordinary | Static: benchmarks | Static: ordinary | Cost behind EXT (benchmarks) |");
         sb.AppendLine("|---|---|---:|---:|---:|---:|---:|");
@@ -405,11 +418,11 @@ public class OpcodeAuditTests
             .Select(o =>
             {
                 string n = o.ToString();
-                long rb = benches.Sum(b => traces[b].Ops.GetValueOrDefault(n));
+                long rb = benches.Sum(b => traces[b].Ops.GetValueOrDefault(n));     // fmandel included: a float opcode's slot is for it
                 long ro = Ordinary.Sum(p => traces[p.Name].Ops.GetValueOrDefault(n));
                 return (Name: n, Code: (int)o, Bench: rb, Ord: ro);
             })
-            .OrderBy(p => p.Bench + p.Ord).ThenBy(p => p.Code).Take(40);
+            .OrderBy(p => p.Bench + p.Ord).ThenBy(p => p.Code).Take(70);
         foreach (var p in primaries)
             sb.AppendLine($"| `{p.Name}` | 0x{p.Code:X2} | {p.Bench:N0} | {p.Ord:N0} | {benchStatic.Ops.GetValueOrDefault(p.Name)} | {ordinaryStatic.Ops.GetValueOrDefault(p.Name)} | {p.Bench * 22:N0} |");
         sb.AppendLine();
