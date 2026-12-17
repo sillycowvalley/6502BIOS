@@ -705,6 +705,42 @@ public class HopperTests
             """));
     }
 
+    /// <summary>
+    /// The typed byte-array forms (AGETGLB ASETGLB ASETGLIB AGETLLB ASETLLB): elements by a local
+    /// index in local and global bool, byte and char arrays, an array copied before a change while
+    /// another holds it, and fault 0x02 outside the array.
+    /// </summary>
+    [Fact]
+    public void ByteArraysByALocalIndex()
+    {
+        Assert.Equal("7 9 true z | 7 8 | 3 true\n", Run("""
+            byte[4] local;
+            uint i = 2;
+            local[i] = 7;
+            gb[i] = 9;
+            marks[i] = true;
+            chars[i] = 'z';
+            IO.Write(local[i].ToString() + " " + gb[i].ToString() + " " + marks[i].ToString() + " " + chars[i] + " | ");
+            byte[4] copy = local;
+            copy[i] = 8;
+            IO.Write(local[i].ToString() + " " + copy[i].ToString() + " | ");
+            i = 3;
+            gb[i] = 3;
+            marks[i] = true;
+            IO.WriteLn(gb[i].ToString() + " " + marks[i].ToString());
+            """, "    byte[4] gb;\n    bool[4] marks;\n    char[4] chars;\n"));
+    }
+
+    [Theory]
+    [InlineData("byte[4] a;\n uint i = 4;\n a[i] = 1;")]
+    [InlineData("byte[4] a;\n uint i = 4;\n byte b = a[i];")]
+    [InlineData("uint i = 4;\n gb[i] = 0;")]
+    [InlineData("uint i = 4;\n byte b = gb[i];")]
+    public void ByteArraysFaultOutsideByALocalIndex(string body)
+    {
+        Assert.StartsWith("fault 0x02 at 0x", Run(body, "    byte[4] gb;\n").TrimStart());
+    }
+
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>
     [Fact]
     public void RemovingThenAppendingAStringLetsItGoOnce()

@@ -80,8 +80,8 @@ public class HopperCompilerTests
             long s = 0;
             s = s + k;
             """, "    bool[101] flag;\n").Hasm;
-        Assert.Contains("ASETGLI 0 Probe.flag", hasm);
-        Assert.Contains("ASETGLI 1 Probe.flag", hasm);
+        Assert.Contains("ASETGLIB 0 Probe.flag", hasm);    // a bool array: the typed form
+        Assert.Contains("ASETGLIB 1 Probe.flag", hasm);
         Assert.Contains("ADDLLJLELI", hasm);
         Assert.Contains("JGTLI", hasm);                                // the rotated loop's entry test
         Assert.Contains("ADDLW", hasm);
@@ -171,6 +171,7 @@ public class HopperCompilerTests
     [InlineData("uint a = 5;\n uint b = a - 2;", "PSUBUI 0 2")]
     [InlineData("int a = 5;\n int b = (a * 2) - 2;", "SUBI 2")]
     [InlineData("int[4] a;\n int i = 1;\n a[i] = 7;\n int b = a[i];", "PUSHIB 7\n    ASETLL 0 1")]
+    [InlineData("byte[4] a;\n uint i = 1;\n a[i] = 7;\n byte b = a[i];", "PUSHIB 7\n    ASETLLB 0 1\n    AGETLLB 0 1")]
     [InlineData("int i = 1;\n while (i <= 10) { i++; }", "JLELI 0 10 L1")]
     [InlineData("long l = 1;\n l = l + l;", "PUSHLL 0\n    PUSHLL 0\n    ADDL")]
     [InlineData("string a = \"x\";\n bool b = a < \"y\";", "SCMP\n    PUSHI0\n    LT")]

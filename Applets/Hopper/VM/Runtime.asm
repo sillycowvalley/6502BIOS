@@ -334,6 +334,32 @@ unit Runtime
         }
     }
 
+    // The byte array O0, the index in the local at slot T2: O1 = O0 + the index, so the element is
+    // at O1 + 6 (the typed forms: no test of the element's size). Faults 0x02 outside the array.
+    slotByte() inline
+    {
+        STX SPX
+        LDX T2
+        LDY #5
+        LDA VSHI, X
+        CMP [O0], Y
+        if (Z)
+        {
+            DEY
+            LDA VSLO, X
+            CMP [O0], Y
+        }
+        if (C) { ArrayIndex(); }
+        CLC
+        LDA VSLO, X
+        ADC O0L
+        STA O1L
+        LDA VSHI, X
+        ADC O0H
+        STA O1H
+        LDX SPX
+    }
+
     // The element at O1 + 6 (Z set: a word) pushed
     pushElement() inline
     {
@@ -2530,6 +2556,104 @@ ASETLL:
             arrayOwnKeep();
             slotElement();
             popElement();
+            LDY PCY
+            Next();
+// ---- the typed forms: a byte array's element (bool, byte, char), no test of the element's size
+AGETGLB:
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            slotByte();
+            LDY #6
+            DEX
+            LDA [O1], Y
+            STA VSLO, X
+            STZ VSHI, X
+            LDY PCY
+            Next();
+ASETGLB:
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayOwnGlobal();
+            slotByte();
+            LDY #6
+            LDA VSLO, X
+            STA [O1], Y
+            INX
+            LDY PCY
+            Next();
+ASETGLIB:
+            Fetch();
+            PHA
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayOwnGlobal();
+            slotByte();
+            LDY #6
+            PLA
+            STA [O1], Y
+            LDY PCY
+            Next();
+AGETLLB:
+            twoLocals();
+            LDA T2
+            STY T2
+            TAY
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            slotByte();
+            LDY #6
+            DEX
+            LDA [O1], Y
+            STA VSLO, X
+            STZ VSHI, X
+            LDY PCY
+            Next();
+ASETLLB:
+            twoLocals();
+            LDA T2
+            STY T2
+            TAY
+            STY G0L
+            STZ G0H
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            arrayOwnKeep();
+            slotByte();
+            LDY #6
+            LDA VSLO, X
+            STA [O1], Y
+            INX
             LDY PCY
             Next();
 EXT:

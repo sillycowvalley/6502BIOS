@@ -62,6 +62,11 @@ unit OpCodes
         CHK15    = 0x6A,
         FSUBL    = 0x6C,         // and FSUB
         FGT      = 0x6E,         // a float compare (hvmf)
+        AGETGLB  = 0x70,         // typed: a byte array's (bool, byte, char) element, no test of the element's size
+        ASETGLB  = 0x72,
+        ASETGLIB = 0x74,
+        AGETLLB  = 0x76,
+        ASETLLB  = 0x78,
         JMP      = 0x80,
         JZ       = 0x82,
         JNZ      = 0x84,
