@@ -40,7 +40,11 @@ public sealed record FileSyntax(string Path, bool IsProgram, string Name, List<(
 
 public abstract record Stmt(SourcePlace Place);
 
-public sealed record BlockStmt(SourcePlace Place, List<Stmt> Statements) : Stmt(Place);
+public sealed record BlockStmt(SourcePlace Place, List<Stmt> Statements) : Stmt(Place)
+{
+    /// <summary>The line of its closing brace.</summary>
+    public int EndLine { get; init; }
+}
 
 public sealed record LocalStmt(SourcePlace Place, string Name, TypeSyntax Type, Expr? Init) : Stmt(Place);
 

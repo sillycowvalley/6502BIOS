@@ -247,15 +247,15 @@
 
           <TabItem Name="MachineTab" Header="Machine">
             <Border Classes="tabpage">
-            <Grid Name="MachineGrid" ColumnDefinitions="Auto,8,*,8,Auto" SizeChanged="OnMachineSizeChanged">
+            <Grid Name="MachineGrid" ColumnDefinitions="Auto,8,Auto,8,*,8,Auto" SizeChanged="OnMachineSizeChanged">
               <HeaderedContentControl Name="RegistersGroup" Classes="group" Header="Registers" Margin="0">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                   <TextBlock Name="RegistersText" Classes="code" MinWidth="150" />
                 </ScrollViewer>
               </HeaderedContentControl>
 
-              <HeaderedContentControl Name="CallStackGroup" Grid.Column="2" Classes="group" Header="Call Stack" Margin="0" MinWidth="120">
-                <ListBox Name="CallStackList" Classes="code compact" DoubleTapped="OnCallStackDoubleTapped">
+              <HeaderedContentControl Name="CallStackGroup" Grid.Column="2" Classes="group" Header="Call Stack" Margin="0" MinWidth="120" Width="190">
+                <ListBox Name="CallStackList" Classes="code compact" DoubleTapped="OnCallStackDoubleTapped" SelectionChanged="OnCallStackSelectionChanged">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="local:StackItem">
                       <TextBlock Text="{Binding Text}" ToolTip.Tip="{Binding Tip}" />
@@ -264,7 +264,25 @@
                 </ListBox>
               </HeaderedContentControl>
 
-              <HeaderedContentControl Name="MemoryGroup" Grid.Column="4" Classes="group" Header="Memory" Margin="0" MinWidth="160">
+              <HeaderedContentControl Name="LocalsGroup" Grid.Column="4" Classes="group" Header="Locals" Margin="0" MinWidth="160">
+                <DockPanel>
+                  <TextBox Name="WatchBox" DockPanel.Dock="Top" Margin="0,0,0,4" Watermark="Watch: NAME or NAME[i], then Enter"
+                           KeyDown="OnWatchKeyDown" ToolTip.Tip="A Hopper program's variable or an array's elements from i, shown at each stop; Delete in the list takes a watch away" />
+                  <ListBox Name="LocalsList" Classes="code compact" KeyDown="OnLocalsKeyDown" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="local:LocalItem">
+                        <Grid ColumnDefinitions="90,*,Auto" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock Text="{Binding Name}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" Margin="6,0" />
+                          <TextBlock Grid.Column="2" Text="{Binding Type}" Foreground="Gray" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </DockPanel>
+              </HeaderedContentControl>
+
+              <HeaderedContentControl Name="MemoryGroup" Grid.Column="6" Classes="group" Header="Memory" Margin="0" MinWidth="160">
                 <TabControl Name="MemoryTabs" Classes="panes" Padding="0,4,0,0">
                   <TabItem Header="Memory">
                     <DockPanel>

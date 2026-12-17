@@ -255,8 +255,8 @@ public sealed class Parser
             if (Peek().Kind == TokenKind.End) throw Error(Peek(), "'}' expected");
             list.Add(Statement());
         }
-        Take();
-        return new BlockStmt(open.Place, list);
+        var close = Take();
+        return new BlockStmt(open.Place, list) { EndLine = close.Place.Line };
     }
 
     /// <summary>A local's declaration starts here: a type, then a name.</summary>

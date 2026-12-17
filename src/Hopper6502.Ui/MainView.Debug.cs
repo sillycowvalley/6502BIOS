@@ -26,6 +26,8 @@ public partial class MainView
     private Hopper6502.Hopper.Compiler.HopperResult? lastHopper;
     private HopperRemote? hopperRemote;
     private int seenHopperStops;
+    private int hopperFrame;                         // the call stack's frame the Locals pane shows
+    private readonly List<string> watches = new();   // the Locals pane's watches: NAME or NAME[i]
     private LineKey? pendingHopperRunTo;
     private string? lastProgram;
     private int seenStops;
@@ -908,10 +910,89 @@ public partial class MainView
         };
         SetStatus($"{why}: {where}{method}. F5 continues, F10/F11 step, Shift+F5 stops.");
         SetCurrentLine(line, bringIntoView: true);
+        hopperFrame = 0;
         UpdatePanes();
         ShowMachineTab();
         SpeedText.Text = "Paused";
         UpdateView();
+    }
+
+    /// <summary>
+    /// The Locals pane: the watches, then the selected frame's parameters and live locals, then the
+    /// globals, read from the board through hvmd (the same for the emulated board and a real one).
+    /// </summary>
+    private void RefreshLocals()
+    {
+        if (!HopperStopped || hopperRemote!.Machine is not { } machine || hopperRemote.Frames.Count == 0)
+        {
+            LocalsList.ItemsSource = null;
+            return;
+        }
+        var remote = hopperRemote;
+        var frame = remote.Frames[Math.Clamp(hopperFrame, 0, remote.Frames.Count - 1)];
+        var shown = watches.ToList();
+        remote.Inspect(peek =>
+        {
+            var rows = shown.Select(w => new LocalItem(HopperInspector.Evaluate(w, remote.Symbols, frame, machine, peek), watch: true)).ToList();
+            rows.AddRange(HopperInspector.Locals(remote.Symbols, frame, machine, peek).Select(v => new LocalItem(v)));
+            rows.AddRange(HopperInspector.Globals(remote.Symbols, machine, peek).Select(v => new LocalItem(v)));
+            return rows;
+        }, rows =>
+        {
+            if (hopperRemote == remote && HopperStopped) LocalsList.ItemsSource = rows;
+        });
+    }
+
+    /// <summary>The rows the Locals pane shows, for tests.</summary>
+    internal List<string> LocalsTexts => (LocalsList.ItemsSource as IEnumerable<LocalItem>)?.Select(i => $"{i.Name} = {i.Text} : {i.Type}").ToList() ?? new List<string>();
+
+    /// <summary>Adds a watch (NAME or NAME[i]), for tests and the Watch box.</summary>
+    internal void AddWatch(string expression)
+    {
+        if (string.IsNullOrWhiteSpace(expression) || watches.Contains(expression.Trim())) return;
+        watches.Add(expression.Trim());
+        RefreshLocals();
+    }
+
+    private void OnWatchKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter) return;
+        AddWatch(WatchBox.Text ?? "");
+        WatchBox.Text = "";
+        e.Handled = true;
+    }
+
+    private void OnLocalsKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Delete || LocalsList.SelectedItem is not LocalItem { IsWatch: true } item) return;
+        watches.Remove(item.Name);
+        RefreshLocals();
+        e.Handled = true;
+    }
+
+    /// <summary>A frame clicked in the Call Stack: the Locals pane shows its variables.</summary>
+    private void OnCallStackSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!HopperStopped || CallStackList.SelectedIndex < 0 || CallStackList.SelectedIndex == hopperFrame) return;
+        SelectFrame(CallStackList.SelectedIndex);
+    }
+
+    /// <summary>Shows a frame of the Hopper call stack in the Locals pane (0 the innermost), for tests and the Call Stack.</summary>
+    internal void SelectFrame(int index)
+    {
+        if (!HopperStopped) return;
+        hopperFrame = index;
+        if (CallStackList.SelectedIndex != index) CallStackList.SelectedIndex = index;
+        ShowHopperRegisters();
+        RefreshLocals();
+    }
+
+    private void ShowHopperRegisters()
+    {
+        if (hopperRemote?.Machine is not { } machine) return;
+        var frames = hopperRemote.Frames;
+        RegistersGroup.Header = "Registers (Hopper VM)";
+        RegistersText.Text = HopperInspector.Registers(machine, frames.Count > 0 ? frames[Math.Clamp(hopperFrame, 0, frames.Count - 1)] : null);
     }
 
     /// <summary>Marks (or clears) the line the program has stopped at, opening its file if need be.</summary>
@@ -1293,7 +1374,7 @@ public partial class MainView
         if (show == RealBoard.IsVisible) return;
         RealBoard.IsVisible = show;
         EmulatorConsole.IsVisible = !show;
-        foreach (var pane in hopperMode ? new Control[] { RegistersGroup, MemoryGroup } : new Control[] { RegistersGroup, CallStackGroup, MemoryGroup })
+        foreach (var pane in hopperMode ? Array.Empty<Control>() : new Control[] { RegistersGroup, CallStackGroup, LocalsGroup, MemoryGroup })
         {
             pane.IsEnabled = !show;                                   // they show the emulator, not the real board
             pane.Opacity = show ? 0.35 : 1.0;
@@ -1676,19 +1757,39 @@ public partial class MainView
 
     private void UpdatePanes()
     {
+        RegistersGroup.Header = "Registers";
+        if (HopperStopped)
+        {
+            // stopped under hvmd: the Hopper VM's registers, call stack, locals and memory, through hvmd
+            CallStackList.ItemsSource = hopperRemote!.CallStack.Select(f => new StackItem(f)).ToList();
+            CallStackList.SelectedIndex = Math.Clamp(hopperFrame, 0, hopperRemote.Frames.Count - 1);
+            ShowHopperRegisters();
+            RefreshLocals();
+            if (session == null)
+            {
+                var remote = hopperRemote;
+                ushort start = memoryAddress;
+                remote.Inspect(peek => Enumerable.Range(0, 256).Select(i => peek(start + i) ?? 0).Select(b => (byte)b).ToArray(),
+                    bytes => { if (hopperRemote == remote) MemoryText.Text = HexDump(start, bytes); });
+                ZeroPageText.Text = "The board's zero page: Memory at 0x0000.";
+                return;
+            }
+            MemoryText.Text = HexDump(memoryAddress, 256);
+            ZeroPageText.Text = ZeroPageDescription();
+            return;
+        }
+        LocalsList.ItemsSource = null;
         if (session == null)
         {
             RegistersText.Text = "(not running)";
-            CallStackList.ItemsSource = HopperStopped ? hopperRemote!.CallStack.Select(f => new StackItem(f)).ToList() : null;   // the real board's
+            CallStackList.ItemsSource = null;
             if (lastBuild == null) MemoryText.Text = ZeroPageText.Text = "";
             SpeedText.Text = "";
             return;
         }
         var cpu = session.Snapshot();
         RegistersText.Text = RegistersDescription(cpu, session.ClockHz);
-        if (HopperStopped)
-            CallStackList.ItemsSource = hopperRemote!.CallStack.Select(f => new StackItem(f)).ToList();
-        else if (debugMap != null)
+        if (debugMap != null)
             CallStackList.ItemsSource = session.CallStack(debugMap).Select(f => new StackItem(f)).ToList();
         MemoryText.Text = HexDump(memoryAddress, 256);
         ZeroPageText.Text = ZeroPageDescription();
@@ -1720,10 +1821,11 @@ public partial class MainView
         return sb.ToString();
     }
 
-    private string HexDump(ushort start, int count)
+    private string HexDump(ushort start, int count) => session == null ? "" : HexDump(start, session.ReadMemory(start, count));
+
+    private static string HexDump(ushort start, byte[] bytes)
     {
-        if (session == null) return "";
-        var bytes = session.ReadMemory(start, count);
+        int count = bytes.Length;
         var sb = new StringBuilder();
         for (int row = 0; row < count; row += 16)
         {

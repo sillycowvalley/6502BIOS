@@ -163,6 +163,10 @@ public class HopperBoardTests
             Assert.Equal(15, window.CurrentLine?.Line);
             Assert.Contains("Breakpoint: Debug.hs line 15 in Hopper.", window.StatusLine);
             Assert.Equal("Hopper  line 15", window.CallStackTexts.First());
+            Pump(window, () => window.LocalsTexts.Count > 0 && window.MemoryTextForTest.Length > 0);
+            Assert.Contains("a = 3 : uint", window.LocalsTexts);               // read from the board through hvmd
+            Assert.Contains("PC", window.RegistersTextForTest);                 // the Hopper VM's registers
+            Assert.StartsWith("0B00  ", window.MemoryTextForTest);              // the board's memory, through hvmd
 
             window.StepForTest(StepKind.Into);                                  // into Square, on the board
             Pump(window, () => window.Mode == MainView.DebugMode.Paused);

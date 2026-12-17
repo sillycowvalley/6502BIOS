@@ -8,6 +8,16 @@ namespace Hopper6502;
 public enum HopperStop { Breakpoint, Step, RunTo, Break, Entry }
 
 /// <summary>
+/// The Hopper VM's registers where the program stopped (hvmd's r): the program counter's offset in
+/// the image, the image's address, the call stack's depth, the value stack's pointer, the frame's
+/// base and the globals' address.
+/// </summary>
+public sealed record HopperMachine(int Pc, int Image, int Depth, int Sp, int Bp, int Globals);
+
+/// <summary>A frame of the Hopper call stack: as the Call Stack pane shows it, its method's vasm name, its BP and its line.</summary>
+public sealed record HopperFrame(StackFrame Frame, string Method, int Bp, int Line);
+
+/// <summary>
 /// The IDE's side of the debugger for a Hopper program running on hvmd (a debug build): Reggie-16's
 /// machine-mode lines sent over the serial line, the answers taken out of what the board sends
 /// (hvmd wraps them in APC frames, ESC _ text ESC \, so the rest is the program's own output).
@@ -16,8 +26,9 @@ public enum HopperStop { Breakpoint, Step, RunTo, Break, Entry }
 /// </summary>
 public sealed class HopperRemote
 {
-    private const ushort CallStackLow = 0xDC00, CallStackHigh = 0xDD00;
-    private const int MaxRead = 64;
+    /// <summary>hvm's call stack: the return addresses' low bytes and pages, and the callers' BPs.</summary>
+    public const ushort CallStackLow = 0xDC00, CallStackHigh = 0xDD00, CallStackBp = 0xDE00;
+    private const int Block = 64;      // m reads this much at most: the cache holds blocks this size
 
     private readonly HopperSymbols symbols;
     private readonly Action<string> send;
@@ -59,7 +70,70 @@ public sealed class HopperRemote
     public LineKey? CurrentLine { get; private set; }
 
     /// <summary>The Hopper call stack where the program stopped: its own line, then each caller's.</summary>
-    public List<StackFrame> CallStack { get; private set; } = new();
+    public List<StackFrame> CallStack => Frames.Select(f => f.Frame).ToList();
+
+    /// <summary>The frames where the program stopped, innermost first, each with its BP.</summary>
+    public List<HopperFrame> Frames { get; private set; } = new();
+
+    /// <summary>The VM's registers where the program stopped (null while it runs).</summary>
+    public HopperMachine? Machine { get; private set; }
+
+    /// <summary>The debug build's symbols.</summary>
+    public HopperSymbols Symbols => symbols;
+
+    private readonly Dictionary<int, byte[]> memory = new();    // the board's memory read since the stop, by block
+    private readonly List<(Func<Func<int, byte?>, object> Compute, Action<object> Done, int Rounds)> inspections = new();
+    private readonly HashSet<int> reading = new();
+
+    /// <summary>
+    /// Works something out from the board's memory as it is while the program is stopped:
+    /// <paramref name="compute"/> reads bytes through the function it is given (null for one not
+    /// read yet); the blocks it lacked are read with m, and it runs again, until it lacks none (or
+    /// after eight rounds); then <paramref name="done"/> takes its answer. The memory read is kept
+    /// until the program goes on. Nothing happens unless the program is stopped.
+    /// </summary>
+    public void Inspect<T>(Func<Func<int, byte?>, T> compute, Action<T> done)
+    {
+        if (!Stopped && Machine == null) return;
+        Run(c => compute(c)!, o => done((T)o), 0);
+    }
+
+    private void Run(Func<Func<int, byte?>, object> compute, Action<object> done, int round)
+    {
+        var missing = new HashSet<int>();
+        byte? Peek(int address)
+        {
+            address &= 0xFFFF;
+            if (memory.TryGetValue(address / Block, out var block)) return block[address % Block];
+            missing.Add(address / Block);
+            return null;
+        }
+        object answer = compute(Peek);
+        if (missing.Count == 0 || round >= 8 || !Active)
+        {
+            done(answer);
+            return;
+        }
+        var stopCount = StopCount;
+        int left = missing.Count;
+        foreach (int b in missing)
+        {
+            if (!reading.Add(b))
+            {
+                left--;
+                continue;
+            }
+            Ask($"m {b * Block:X4} {Block:X2}", a =>
+            {
+                reading.Remove(b);
+                var bytes = Bytes(a);
+                if (bytes.Length == Block) memory[b] = bytes;
+                else memory[b] = new byte[Block];       // unreadable: zeros rather than asking again
+                if (--left == 0 && StopCount == stopCount) Run(compute, done, round + 1);
+            });
+        }
+        if (left == 0) Run(compute, done, round + 1);
+    }
 
     /// <summary>The method the program is stopped in ("Hopper" for the entry), or null.</summary>
     public string? CurrentMethod => CallStack.Count > 0 ? CallStack[0].Method : null;
@@ -158,6 +232,8 @@ public sealed class HopperRemote
     {
         if (!Stopped) return;
         Stopped = false;
+        Machine = null;
+        memory.Clear();
         running = why;
         send(line);
     }
@@ -213,39 +289,38 @@ public sealed class HopperRemote
         Ask("r", answer => OnRegisters(answer, word, why));
     }
 
-    // "r P B C S F": the program counter's offset, the image's address, the call stack's depth
+    // "r P B C S F G": the registers; then the call stack, read from the board
     private void OnRegisters(string answer, int word, HopperStop why)
     {
         string[] parts = answer.Split(' ');
-        if (parts.Length < 4 || parts[0] != "r") return;
-        int pc = Hex(parts[1]), image = Hex(parts[2]), depth = Hex(parts[3]);
-        int count = Math.Min(depth, MaxRead), first = depth - count;
-        if (count == 0)
+        if (parts.Length < 6 || parts[0] != "r") return;
+        memory.Clear();
+        Machine = new HopperMachine(Hex(parts[1]), Hex(parts[2]), Hex(parts[3]), Hex(parts[4]), Hex(parts[5]), parts.Length > 6 ? Hex(parts[6]) : 0);
+        var machine = Machine;
+        Run(peek => ReadFrames(machine, word, peek), frames =>
         {
-            Show(word, why, pc, image, Array.Empty<byte>(), Array.Empty<byte>());
-            return;
-        }
-        byte[]? low = null;
-        Ask($"m {CallStackLow + first:X4} {count:X2}", a => low = Bytes(a));
-        Ask($"m {CallStackHigh + first:X4} {count:X2}", a => Show(word, why, pc, image, low ?? Array.Empty<byte>(), Bytes(a)));
+            Frames = (List<HopperFrame>)frames;
+            CurrentLine = Line(word);
+            Reason = why;
+            Stopped = true;
+            StopCount++;
+        }, 0);
     }
 
-    private void Show(int word, HopperStop why, int pc, int image, byte[] low, byte[] high)
+    // the frames, innermost first: each caller's return address and BP from hvm's call stack
+    private List<HopperFrame> ReadFrames(HopperMachine m, int word, Func<int, byte?> peek)
     {
-        var frames = new List<StackFrame>();
         var here = Line(word);
-        frames.Add(new StackFrame((ushort)pc, symbols.MethodAt(pc) ?? "?", here));
-        for (int i = Math.Min(low.Length, high.Length) - 1; i >= 0; i--)
+        string method = symbols.MethodAt(m.Pc) ?? "?";
+        var frames = new List<HopperFrame> { new(new StackFrame((ushort)m.Pc, method, here), HopperSymbols.VasmName(method), m.Bp, here?.Line ?? 0) };
+        for (int i = m.Depth - 1; i >= 0; i--)
         {
-            int offset = (low[i] | high[i] << 8) - image;
+            int offset = ((peek(CallStackLow + i) ?? 0) | (peek(CallStackHigh + i) ?? 0) << 8) - m.Image;
             var line = symbols.WordBefore(offset) is int w ? Line(w) : null;
-            frames.Add(new StackFrame((ushort)Math.Max(0, offset), symbols.MethodAt(offset - 1) ?? "?", line));
+            string caller = symbols.MethodAt(offset - 1) ?? "?";
+            frames.Add(new HopperFrame(new StackFrame((ushort)Math.Max(0, offset), caller, line), HopperSymbols.VasmName(caller), peek(CallStackBp + i) ?? 0, line?.Line ?? 0));
         }
-        CallStack = frames;
-        CurrentLine = here;
-        Reason = why;
-        Stopped = true;
-        StopCount++;
+        return frames;
     }
 
     private LineKey? Line(int word) => symbols.Place(word) is { } p ? new LineKey(Path.GetFullPath(p.File), p.Line) : null;

@@ -63,7 +63,7 @@ public sealed partial class HopperCompiler
         foreach (var v in named)
         {
             int slot = v.Slot.StartsWith('@') ? nextSlot + int.Parse(v.Slot[1..]) : int.Parse(v.Slot);
-            variables.Add((e.Name, slot, (int)v.Type.Kind + (v.IsRef ? 128 : 0), v.Name));
+            variables.Add(new HopperVariable(e.Name, slot, (int)v.Type.Kind + (v.IsRef ? 128 : 0), v.IsParam ? 0 : v.From, v.To, v.Type.ToString(), v.Name));
         }
     }
 
@@ -266,7 +266,7 @@ public sealed partial class HopperCompiler
         nextSlot += type.Slots;
         if (nextSlot > 255) throw Error(place, "more than 255 slots of locals");
         if (type.IsObject) objectSlots.Add(slot);
-        var v = new Variable(name, type, slot, false, false);
+        var v = new Variable(name, type, slot, false, false) { From = place.Line, To = scopeEnds.Count > 0 ? scopeEnds[^1] : int.MaxValue };
         if (!name.StartsWith(' ')) named.Add(v);
         return v;
     }
@@ -274,9 +274,15 @@ public sealed partial class HopperCompiler
     private void Block(BlockStmt block)
     {
         scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
+        scopeEnds.Add(block.EndLine);
         foreach (var s in block.Statements) Statement(s);
+        scopeEnds.RemoveAt(scopeEnds.Count - 1);
         scopes.RemoveAt(scopes.Count - 1);
     }
+
+    // the debugger's: the line each open block's locals stop being live on (a block's closing brace's;
+    // a for's and a foreach's, the line after their body's)
+    private readonly List<int> scopeEnds = new();
 
     private void Statement(Stmt s)
     {
@@ -389,6 +395,7 @@ public sealed partial class HopperCompiler
             case ForStmt f:
             {
                 scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
+                scopeEnds.Add(f.Body.EndLine + 1);
                 if (f.Init != null) Statement(f.Init);
                 string body = e.NewLabel(), step = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
                 int entry = e.Count;
@@ -402,6 +409,7 @@ public sealed partial class HopperCompiler
                 JumpIf(f.Condition, true, body);
                 e.FuseLoopStep(entry, test, end);
                 e.Label(end);
+                scopeEnds.RemoveAt(scopeEnds.Count - 1);
                 scopes.RemoveAt(scopes.Count - 1);
                 break;
             }
@@ -592,6 +600,7 @@ public sealed partial class HopperCompiler
             _ => throw Error(f.Collection.Place, $"foreach does not take a {t}"),
         };
         scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
+        scopeEnds.Add(f.Body.EndLine + 1);
         var collection = NewLocal(" each" + nextSlot, t, f.Place);
         scopes[^1][collection.Name] = collection;
         EmitAs(f.Collection, t, "the collection");
@@ -621,6 +630,7 @@ public sealed partial class HopperCompiler
         JumpIf(new BinaryExpr(f.Place, "<", new NameExpr(f.Place, index.Name), new NameExpr(f.Place, count.Name)), true, body);
         e.Label(end);
         e.Op(OpCode.RELL, collection.Slot);
+        scopeEnds.RemoveAt(scopeEnds.Count - 1);
         scopes.RemoveAt(scopes.Count - 1);
     }
 

@@ -52,6 +52,8 @@ programs, and keeps its own list of open files; with none open, Hopper mode open
 
 ![Hopper mode in the browser, stopped at a breakpoint in a Hopper method](Images/hopper-debug.png)
 
+![Locals at a breakpoint: the parameters, a local, a string, the globals](Images/hopper-locals.png)
+
 ## The window
 
 The Console takes the right of the window, its full height. On the left, Source sits over two tabs:
@@ -463,15 +465,30 @@ A **Hopper program** is debugged in its own source, with the same keys. F5 build
   whole, and Step Out stops at the caller's next line. F10 or F11 when nothing is running stops at
   the program's first line. Break All stops it at its next line.
 - **Where it is:** the status bar names the line and the method (`Breakpoint: Debug.hs line 15 in
-  Hopper.`), and **Call Stack** lists the Hopper methods the program is in, newest first.
-  Registers, Memory and Disassembly still show the 6502, which runs `hvmd` waiting for the debugger.
+  Hopper.`), and **Call Stack** lists the Hopper methods the program is in, newest first. Click
+  a frame to see its variables in Locals.
+- **Locals** (the Machine tab):
+  - the selected frame's parameters, and its locals live on its line, from a local's declaration's
+    line up to its block's closing brace's;
+  - then the globals;
+  - each with its value as Hopper writes it and its Hopper type, after Reggie-16's debugger.
+    A string is in quotes (its first 60 characters), an array `[a, b, ...]` and a list `<a, b, ...>`
+    (their first eight), a record `{x = 2, y = -1}`, no object `none`.
+- **Watches:** type `NAME` or `NAME[i]` in the Watch box and press Enter. It is shown at each stop:
+  a variable (a local first, else a global), or an array's or a list's elements from `i`. Delete
+  in the list takes a watch away.
+- **Registers:** shows the Hopper VM's: PC (its offset in the program's image), BP, SP, the call
+  stack's depth, the image's and the globals' addresses.
+- **Memory:** shows the board's memory while the program is stopped, read through `hvmd`, on a
+  real board too.
 - **Keys:** what you type at the console while the program runs goes to it through the debugger.
 - **Without debugging:** Ctrl+F5 runs the plain build on `hvm`, with breakpoints ignored.
 
 The debugger talks to `hvmd` over the board's serial port, as it would to a real board: Reggie-16's
 machine-mode lines, the answers in frames the console does not show
 ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md#hvmd-the-debuggers-vm)). The compiler's `.hsym` turns
-what `hvmd` reports into source lines and methods. Under F5 the program runs slower than under
+what `hvmd` reports into source lines, methods and variables; their values are read from the
+board's memory with `hvmd`'s `m`. Under F5 the program runs slower than under
 Ctrl+F5: `hvmd` looks at what the debugger sent at every line.
 
 ## The console

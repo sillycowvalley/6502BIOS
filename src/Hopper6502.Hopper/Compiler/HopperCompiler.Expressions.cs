@@ -3,7 +3,12 @@ namespace Hopper6502.Hopper.Compiler;
 // Expressions: their types (Infer), their constant values (Fold) and their code (Emit).
 public sealed partial class HopperCompiler
 {
-    private sealed record Variable(string Name, HType Type, string Slot, bool IsRef, bool IsParam);
+    private sealed record Variable(string Name, HType Type, string Slot, bool IsRef, bool IsParam)
+    {
+        /// <summary>The debugger's: the lines it is live on, From up to (not with) To.</summary>
+        public int From { get; init; }
+        public int To { get; init; } = int.MaxValue;
+    }
 
     /// <summary>What a name or a member names.</summary>
     private abstract record Named;
