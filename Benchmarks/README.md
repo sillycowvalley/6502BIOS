@@ -165,7 +165,7 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 |---|---:|---:|---:|
 | Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
 | GIBL in VM assembly (`giblv`) | 18,375,379,673 | 1,246.16 | 14.4 x |
-| GIBL in Hopper (hvm) | 27,616,944,863 | 1,872.89 | 21.6 x |
+| GIBL in Hopper (hvm) | 23,027,234,748 | 1,561.63 | 18.1 x |
 
 GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
 routines in Hopper, run by `hvm gibl`; the other programs take it 2,807,946,850 (`sieve.bas`),
