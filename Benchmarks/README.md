@@ -204,12 +204,13 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.98 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 73,488,072 | 85,504,472 |
-| Against assembly | 1 x | 0.84 x | 1.7 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 85,504,472 |
+| Against assembly | 1 x | 0.84 x | 1.6 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
-and division with the VM's signed `MULI` and `DIVI` (truncated toward zero); Hopper's with its
+and division with the VM's signed `MULI` and `DIVI` (truncated toward zero), or `MULIB` and `DIVIB` where
+the listing multiplies or divides by a constant under 256 (229, 50, 100); Hopper's with its
 checked `MUL` and `DIV` (`MULLL` and `DIVLL` on two locals, `DIVIB` by a byte). These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
 below 256 (50 and 100 here) divides a byte at a time. The VM's are cc's `CMath` routines

@@ -236,6 +236,8 @@ NOTW         0xB6                   // Pop word, push bitwise NOT
 MULI         0xB8                   // Pop 2 words, push product (signed: the low 16 bits, as MULW)
 DIVI         0xBA                   // Pop 2 words, push quotient (signed, truncated toward zero)
 MODI         0xBC                   // Pop 2 words, push remainder (signed, the sign of the dividend)
+MULIB        0xD6  + byte           // Pop a word, push it * byte (signed: PUSHW byte, MULI in one)
+DIVIB        0xD8  + byte           // Pop a word, push it / byte (signed: PUSHW byte, DIVI in one)
 ```
 NEXT op TOP, where TOP is the word pushed last. The VM does these itself, with no BIOS call:
 they are the C runtime's (`Applets/C/Runtime/CMath.asm`). Two operands under 256 multiply 8 x 8,
@@ -243,6 +245,8 @@ unrolled; otherwise multiplying stops when the smaller operand's bits run out. A
 divides a byte at a time (8 passes when the dividend's high byte is under it, unrolled for a divisor
 under 128); a divisor of 256 or more takes 8 passes. Dividing by 0 gives the quotient 0xFFFF and the
 remainder the dividend.
+`MULIB` and `DIVIB` take the constant as their operand (0-255, treated as positive): one instruction
+instead of two, and no constant to pop (about 35 cycles less a time: `Mandel.vma`).
 
 ### Extended Stack Operations (0xC0-0xC8)
 ```

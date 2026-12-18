@@ -192,6 +192,24 @@ public class AppletTests
         Assert.Contains(expected + "\n", RunVm(source));
     }
 
+    [Theory]
+    [InlineData("0xD42B DIVIB 100", "FF90")]         // -11221 / 100 = -112
+    [InlineData("1000 DIVIB 7", "008E")]
+    [InlineData("0xFF38 DIVIB 200", "FFFF")]         // -200 / 200 = -1
+    [InlineData("0xFFCF MULIB 229", "D42B")]         // -49 * 229 = -11221
+    [InlineData("300 MULIB 7", "0834")]
+    [InlineData("0x1234 MULIB 0", "0000")]
+    public void VmMultiplyAndDivideByAByte(string operation, string expected)
+    {
+        // NEXT op byte: prints the result MSB then LSB
+        string[] parts = operation.Split(' ');
+        string source =
+            ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n" +
+            $"    PUSHW {parts[0]}\n    {parts[1]} {parts[2]}\n" +
+            "    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains(expected + "\n", RunVm(source));
+    }
+
     /// <summary>SYSCALL with the Long IDs the BIOS no longer has: vm runs them (System/Long).</summary>
     [Theory]
     [InlineData(123456, -7, "LongMul")]

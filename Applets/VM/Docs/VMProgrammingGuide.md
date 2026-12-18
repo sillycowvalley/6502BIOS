@@ -679,9 +679,11 @@ NOTW     0xB6       ; Pop word, push bitwise NOT
 MULI     0xB8       ; Pop 2 words, push product (signed; the low 16 bits, as MULW)
 DIVI     0xBA       ; Pop 2 words, push quotient (signed, truncated toward zero, as C)
 MODI     0xBC       ; Pop 2 words, push remainder (signed, the sign of the dividend, as C)
+MULIB    0xD6 byte  ; Pop a word, push it * byte (signed; byte 0-255): PUSHW byte, MULI in one
+DIVIB    0xD8 byte  ; Pop a word, push it / byte (signed, truncated toward zero): PUSHW byte, DIVI in one
 ```
 
-**Note:** These are 16-bit operations. For signed multiply/divide, use Long math SYSCALLs.
+**Note:** These are 16-bit operations: MULI, DIVI, MODI, MULIB and DIVIB are signed; for 32 bits, use the Long math SYSCALLs.
 
 **Example - Multiply:**
 ```asm
