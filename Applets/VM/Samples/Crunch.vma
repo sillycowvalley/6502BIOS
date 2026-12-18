@@ -51,17 +51,14 @@ kLoop:
     DIVW
     DUPW                ; if (l == 0) break: printed
     PUSHW0
-    EQW
-    BNZF lZero
+    BEQWF lZero
     DUPW                ; if (l != 1)
     PUSHW1
-    EQW
-    BNZF lOne
+    BEQWF lOne
     PUSHLW -2           ; if (l * k == n): composite
     MULW
     PUSHLW 0
-    EQW
-    BNZF nextN
+    BEQWF nextN
     BRAF nextK
 lOne:
     DROPW
