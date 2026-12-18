@@ -583,6 +583,67 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>Keys for EDIT: after the first <paramref name="at"/> characters of the first line, <paramref name="text"/>; then save and leave.</summary>
+    private static string InsertOnFirstLine(int at, string text) => string.Concat(Enumerable.Repeat("\x1B[C", at)) + text + "\x0B" + "D";
+
+    /// <summary>
+    /// A name changed in EDIT renames the function: the new name has the edited body, the old
+    /// name is gone, and a call to the new name works.
+    /// </summary>
+    [Fact]
+    public void ANameChangedInEditRenamesTheFunction()
+    {
+        var m = UsrBoard();
+        Start(m, "demo");
+        Assert.Matches(@"^sq: \d+ bytes\n$", Define(m, "def sq(n : word) : word", "  return n * n", "end"));
+        // a rename that does not compile: the old one stays as it was
+        EditKeys(m, "edit sq", InsertOnFirstLine(6, "2 x"));
+        Assert.EndsWith("folio: demo, 1 function\nsq2, line 1: did not expect x\n> ", m.WaitFor("> ", 2_000_000_000).Replace("\r", ""));
+        Assert.Equal("def sq(n : word) : word\n", Line(m, "list"));
+        EditKeys(m, "edit sq", InsertOnFirstLine(6, "2"));
+        Assert.Matches(@"folio: demo, 1 function\nsq2: \d+ bytes\n> $", m.WaitFor("> ", 2_000_000_000).Replace("\r", ""));
+        Assert.Equal("def sq2(n : word) : word\n", Line(m, "list"));
+        Assert.Equal("no such name: sq\n", Line(m, "list sq"));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.EndsWith("folio.tmp"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print sq2(7), \"\\n\"", "end"));
+        Assert.Equal("49\nfolio: demo, 2 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>A function still called (or started) elsewhere is not renamed: both stay as they were.</summary>
+    [Fact]
+    public void ARenameOfAFunctionStillCalledIsRefused()
+    {
+        var m = UsrBoard();
+        Start(m, "demo");
+        Assert.Matches(@"^sq: \d+ bytes\n$", Define(m, "def sq(n : word) : word", "  return n * n", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print \"sq \", sq(3), char 'q'", "end"));
+        EditKeys(m, "edit sq", InsertOnFirstLine(6, "2"));
+        Assert.EndsWith("folio: demo, 2 functions\nstill called: sq\n> ", m.WaitFor("> ", 2_000_000_000).Replace("\r", ""));
+        Assert.Equal("def sq(n : word) : word\ndef main\n", Line(m, "list"));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.EndsWith("folio.tmp"));
+        Assert.Equal("sq 9qfolio: demo, 2 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>A rename onto a name already taken changes nothing.</summary>
+    [Fact]
+    public void ARenameOntoATakenNameIsRefused()
+    {
+        var m = UsrBoard();
+        Start(m, "demo");
+        Assert.Matches(@"^sq: \d+ bytes\n$", Define(m, "def sq(n : word) : word", "  return n * n", "end"));
+        Assert.Matches(@"^sq2: \d+ bytes\n$", Define(m, "def sq2(n : word) : word", "  return n + n", "end"));
+        EditKeys(m, "edit sq", InsertOnFirstLine(6, "2"));
+        Assert.EndsWith("folio: demo, 2 functions\nname taken: sq2\n> ", m.WaitFor("> ", 2_000_000_000).Replace("\r", ""));
+        Assert.Equal("def sq(n : word) : word\n  return n * n\nend\n", Line(m, "list sq"));
+        Assert.Equal("def sq2(n : word) : word\n  return n + n\nend\n", Line(m, "list sq2"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
     /// <summary>Types "edit name" at folio's prompt, waits for EDIT to show the file, then types the keys a few at a time.</summary>
     private void EditKeys(BiosMachine m, string line, string keys)
     {
