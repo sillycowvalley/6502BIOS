@@ -81,10 +81,30 @@ unit Desig
         if (Z) { whole(); return; }
         CMP #Symbols.stRecord
         if (Z) { whole(); return; }
+        CMP #Symbols.stFrame
+        if (Z) { outer(); if (C) { return; } }
+        CMP #Symbols.stRef
+        if (Z)
+        {
+            LDY #Symbols.eType
+            LDA [Symbols.SymPtr], Y
+            CMP #Gen.tStr
+            if (NZ) { outer(); if (C) { return; } }
+        }
         LDA dz+dSize
         CMP #Scanner.tCaret
         if (Z) { SEC return; }
         CLC
+    }
+
+    // C set if SymPtr's routine variable is an outer routine's
+    outer()
+    {
+        LDY #Symbols.eLevel
+        LDA [Symbols.SymPtr], Y
+        CMP Parse.Level
+        if (Z) { CLC return; }
+        SEC
     }
 
     // a first pas's array or record: C set if it is whole (no [ or . after it)
@@ -124,32 +144,10 @@ unit Desig
             }
             case Symbols.stAbs:      { LDA #mAbs }
             case Symbols.stGen:      { LDA #mAbs }
-            case Symbols.stFrame:
-            {
-                Expr.CheckLevel();
-                STZ dz+dOffH
-                LDA #mFrame
-            }
-            case Symbols.stGenFrame:
-            {
-                Expr.CheckLevel();
-                STZ dz+dOffH
-                LDA #mFrame
-            }
-            case Symbols.stRef:
-            {
-                Expr.RefToIdy();
-                STZ dz+dOffL
-                STZ dz+dOffH
-                LDA #mIdy
-            }
-            case Symbols.stGenRef:
-            {
-                Expr.RefToIdy();
-                STZ dz+dOffL
-                STZ dz+dOffH
-                LDA #mIdy
-            }
+            case Symbols.stFrame:    { frameVar(); }
+            case Symbols.stGenFrame: { frameVar(); }
+            case Symbols.stRef:      { refVar(); }
+            case Symbols.stGenRef:   { refVar(); }
             case Symbols.stArray:  { firstPas(); }
             case Symbols.stRecord: { firstPas(); }
             default: { Pas.ErrorType(); }
@@ -166,6 +164,66 @@ unit Desig
         }
         Scanner.Next();
         selectors();
+    }
+
+    const string tDisplayY   = "LDY #%n|";
+    const string tDisplayRef = "LDA [%n], Y|TAX|INY|LDA [%n], Y|STA ZP.IDYH|STX ZP.IDYL|";
+
+    // a routine's variable (SymPtr): its frame offset; an outer routine's through the display:
+    // IDY = its frame, then the offset. Out: A = the mode
+    frameVar()
+    {
+        STZ dz+dOffH
+        outer();
+        if (NC) { LDA #mFrame return; }
+        displayIdy();
+        LDA #mIdy
+    }
+
+    // a var parameter (SymPtr): IDY = the address it holds (an outer routine's: through the display)
+    refVar()
+    {
+        STZ dz+dOffH
+        outer();
+        if (NC)
+        {
+            Expr.RefToIdy();
+            STZ dz+dOffL
+            LDA #mIdy
+            return;
+        }
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        STA Gen.FmtNumL
+        LDA #(tDisplayY % 256)
+        LDY #(tDisplayY / 256)
+        Gen.Fmt();
+        LDY #Symbols.eLevel
+        LDA [Symbols.SymPtr], Y
+        Parse.Display();
+        STA Gen.FmtNumL
+        LDA #(tDisplayRef % 256)
+        LDY #(tDisplayRef / 256)
+        Gen.Fmt();
+        STZ dz+dOffL
+        LDA #mIdy
+    }
+
+    // IDY = the frame of SymPtr's routine variable's level (from the display)
+    displayIdy()
+    {
+        LDY #Symbols.eLevel
+        LDA [Symbols.SymPtr], Y
+        Parse.Display();
+        STA Gen.FmtNumL
+        STZ Gen.FmtNumH
+        LDA #(tIdyAbs % 256)
+        LDY #(tIdyAbs / 256)
+        Gen.Fmt();
+        INC Gen.FmtNumL
+        LDA #(tIdyAbs2 % 256)
+        LDY #(tIdyAbs2 / 256)
+        Gen.Fmt();
     }
 
     // ---- with --------------------------------------------------------
@@ -815,7 +873,7 @@ unit Desig
                 CMP #1
                 if (Z)
                 {
-                    LDA dz+dOffL
+                    LDX dz+dOffL
                     if (Z)
                     {
                         LDA #Gen.kInd
