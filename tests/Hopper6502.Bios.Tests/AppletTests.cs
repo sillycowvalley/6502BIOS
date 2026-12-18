@@ -169,6 +169,18 @@ public class AppletTests
     [InlineData("0xFF38 50 DIVI", "FFFC")]           // -200 / 50 = -4
     [InlineData("0x1234 0 DIVW", "FFFF")]            // by 0
     [InlineData("0x1234 0x0100 DIVW", "0012")]       // the 16-bit path
+    [InlineData("0x0034 0 DIVW", "FFFF")]            // by 0, a small dividend
+    [InlineData("1000 200 DIVW", "0005")]            // a divisor of 128-255
+    [InlineData("1001 200 MODW", "0001")]
+    [InlineData("0xFFFF 0x00FF DIVW", "0101")]       // the high byte not under the divisor
+    [InlineData("50000 300 DIVW", "00A6")]           // a divisor of 256 or more
+    [InlineData("50000 300 MODW", "00C8")]
+    [InlineData("200 300 MODW", "00C8")]             // a dividend under 256, a divisor over
+    [InlineData("0xFFFF 0xFFFE MODW", "0001")]
+    [InlineData("200 200 MULW", "9C40")]             // 8 x 8 bits
+    [InlineData("0x0123 0x0045 MULW", "4E6F")]       // 16 x 8
+    [InlineData("0xFF9C 0xFF9C MULI", "2710")]       // -100 * -100 = 10000
+    [InlineData("0xFC18 0x0100 DIVI", "FFFD")]       // -1000 / 256 = -3
     public void VmMultiplyDivideAndModulo(string operation, string expected)
     {
         // NEXT TOP op: each prints the result MSB then LSB

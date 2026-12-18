@@ -208,9 +208,22 @@ unit Runtime
     
     // NEXT / TOP: the quotient in NEXT, the remainder in ACC (ZP words). operandH bit 1 set:
     // signed (truncated toward zero, the remainder has the sign of NEXT), else unsigned.
-    // Uses A, X and operandL; keeps Y (the VM's PC). By 0: the quotient is 0xFFFF.
+    // Uses A, X and Y (the caller keeps the VM's PC). By 0: the quotient is 0xFFFF.
     divideOperands()
     {
+        LDA ZP.TOP0
+        ORA ZP.TOP1
+        if (Z)
+        {
+            LDA ZP.NEXT0      // by 0: the remainder is the dividend, the quotient 0xFFFF
+            STA ZP.ACCL
+            LDA ZP.NEXT1
+            STA ZP.ACCH
+            LDA #0xFF
+            STA ZP.NEXT0
+            STA ZP.NEXT1
+            return;
+        }
         LDA operandH
         AND #0b00000010
         if (NZ)
@@ -244,94 +257,9 @@ unit Runtime
                 STA ZP.TOP1
             }
         }
-        
-        LDA ZP.TOP1
-        if (Z)
-        {
-            // a divisor below 256: the remainder fits in A (and C), a byte of NEXT at a
-            // time, from the top; a zero high byte is skipped (its quotient byte is 0)
-            LDX #1
-            LDA ZP.NEXT1
-            if (Z) { DEX }
-            LDA #0            // the remainder
-            loop
-            {
-                PHA
-                LDA #8
-                STA ZP.ACCH   // the bit count
-                PLA
-                loop
-                {
-                    ASL ZP.NEXT0, X
-                    ROL A
-                    if (C)
-                    {
-                        SBC ZP.TOP0   // a 9-bit remainder is always at least TOP (C is set)
-                        INC ZP.NEXT0, X
-                    }
-                    else
-                    {
-                        CMP ZP.TOP0
-                        if (C)
-                        {
-                            SBC ZP.TOP0
-                            INC ZP.NEXT0, X
-                        }
-                    }
-                    DEC ZP.ACCH
-                    if (Z) { break; }
-                }
-                DEX
-                if (MI) { break; }
-            }
-            STA ZP.ACCL
-            STZ ZP.ACCH
-        }
-        else
-        {
-            // unsigned: shift NEXT into the remainder, subtract TOP where it fits, 16 steps
-            STZ ZP.ACCL
-            STZ ZP.ACCH
-            LDX #16
-            loop
-            {
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-                ROL ZP.ACCL
-                ROL ZP.ACCH
-                if (C)
-                {
-                    // a 17-bit remainder is always at least TOP
-                    SEC
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0
-                    STA ZP.ACCL
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    STA ZP.ACCH
-                    INC ZP.NEXT0
-                }
-                else
-                {
-                    SEC
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0
-                    STA operandL
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    if (C)            // it fits
-                    {
-                        STA ZP.ACCH
-                        LDA operandL
-                        STA ZP.ACCL
-                        INC ZP.NEXT0
-                    }
-                }
-                DEX
-                if (Z) { break; }
-            }
-        }
-        
+
+        divide16U();
+
         LDA operandH
         AND #0b01000000
         if (NZ)
@@ -356,7 +284,247 @@ unit Runtime
             STA ZP.ACCH
         }
     }
-    
+
+    // NEXT = NEXT / TOP, ACC = the remainder, unsigned, TOP not 0 (cc's Div16U, CMath.asm):
+    // shift and subtract, a pass for each quotient bit that can be set, the quotient shifted into
+    // NEXT as the dividend shifts out. Uses A, X, Y.
+    divide16U()
+    {
+        LDA ZP.TOP1
+        if (Z)
+        {
+            // a divisor under 256: the high byte's passes if it is not under the divisor (else
+            // it starts the remainder), then the low byte's, the remainder in A
+            LDA ZP.NEXT1
+            if (NZ)
+            {
+                CMP ZP.TOP0
+                if (C)
+                {
+                    LDA #0
+                    LDX #1
+                    dividePasses();
+                }
+                else
+                {
+                    STZ ZP.NEXT1
+                }
+            }
+            BIT ZP.TOP0
+            if (MI)
+            {
+                LDX #0
+                dividePasses();
+                STA ZP.ACCL
+                STZ ZP.ACCH
+                return;
+            }
+            // a divisor under 128: the low byte's passes unrolled (see dividePasses)
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            return;
+        }
+        // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
+        // as the dividend's high byte. While the remainder is under 128, a pass cannot reach the
+        // divisor (the shift keeps it under 256): only the shift.
+        LDA ZP.NEXT1
+        STZ ZP.NEXT1
+        STZ ZP.ACCH
+        if (Z)
+        {
+            // a dividend under 256: the quotient is 0
+            LDA ZP.NEXT0
+            STA ZP.ACCL
+            STZ ZP.NEXT0
+            return;
+        }
+        LDX #8
+        loop
+        {
+            CMP #0x80
+            if (C) { break; }
+            ASL ZP.NEXT0
+            ROL A
+            DEX
+            if (Z) { break; }
+        }
+        STA ZP.ACCL
+        CPX #0
+        if (NZ)
+        {
+            loop
+            {
+                ASL ZP.NEXT0
+                ROL ZP.ACCL
+                ROL ZP.ACCH
+                LDA ZP.ACCH
+                CMP ZP.TOP1
+                if (C)
+                {
+                    // the high bytes do not rule it out
+                    LDA ZP.ACCL
+                    SBC ZP.TOP0             // (C set)
+                    TAY
+                    LDA ZP.ACCH
+                    SBC ZP.TOP1
+                    if (C)
+                    {
+                        STA ZP.ACCH
+                        STY ZP.ACCL
+                        INC ZP.NEXT0
+                    }
+                }
+                DEX
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // NEXT's byte X = itself / TOP0 (a divisor under 256), with the remainder A (under TOP0)
+    // coming in and going out: 8 passes, each quotient bit shifted in as a dividend bit shifts
+    // out (the first shifts in C, which the last shifts out), the remainder 9 bits at most.
+    // Uses Y.
+    dividePasses()
+    {
+        LDY #8
+        loop
+        {
+            ROL ZP.NEXT0, X
+            ROL A
+            if (C)
+            {
+                SBC ZP.TOP0             // (C set: no borrow in) 9 bits: past the divisor
+                SEC                     // a quotient bit
+            }
+            else
+            {
+                CMP ZP.TOP0
+                if (C) { SBC ZP.TOP0 }  // C stays set: a quotient bit
+            }
+            DEY
+            if (Z) { break; }
+        }
+        ROL ZP.NEXT0, X
+    }
+
+    // TOP = NEXT * TOP, the low 16 bits (cc's Mul16U, CMath.asm). Two bytes: 8 x 8 bits,
+    // unrolled; else the smaller one as the multiplier, so its loop runs once for each of that
+    // one's bits. Uses A, X, Y and ACC.
+    multiply16U()
+    {
+        LDA ZP.TOP1
+        ORA ZP.NEXT1
+        if (Z)
+        {
+            // 8 x 8 bits: the product's low byte shifted into TOP0 as its bits shift out
+            LSR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }     // (A = 0)
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            STA ZP.TOP1
+            return;
+        }
+        LDA ZP.TOP1
+        CMP ZP.NEXT1
+        if (Z)
+        {
+            LDA ZP.TOP0
+            CMP ZP.NEXT0
+        }
+        if (C)
+        {
+            // TOP >= NEXT: swap them
+            LDX ZP.TOP0
+            LDY ZP.TOP1
+            LDA ZP.NEXT0
+            STA ZP.TOP0
+            LDA ZP.NEXT1
+            STA ZP.TOP1
+            STX ZP.NEXT0
+            STY ZP.NEXT1
+        }
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }       // no more bits
+            LSR ZP.TOP1
+            ROR ZP.TOP0
+            if (C)
+            {
+                CLC
+                LDA ZP.ACCL
+                ADC ZP.NEXT0
+                STA ZP.ACCL
+                LDA ZP.ACCH
+                ADC ZP.NEXT1
+                STA ZP.ACCH
+            }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+        }
+        LDA ZP.ACCL
+        STA ZP.TOP0
+        LDA ZP.ACCH
+        STA ZP.TOP1
+    }
+
     // The BIOS has no integer maths calls but LongPrint: SYSCALL with one of the other Long IDs
     // (0x34..0x4A) runs System/Long's native code here, so VM programs call them as before.
     const uint[] longCalls = {
@@ -819,61 +987,23 @@ MULW:
             STA ZP.NEXT0
             STZ operandH
 multiply:
-            // the smaller one multiplies: TOP = min, NEXT = max
-            LDA ZP.NEXT1
-            CMP ZP.TOP1
-            if (Z)
-            {
-                LDA ZP.NEXT0
-                CMP ZP.TOP0
-            }
-            if (NC)           // NEXT < TOP: swap them
-            {
-                LDX ZP.TOP0
-                LDA ZP.NEXT0
-                STA ZP.TOP0
-                STX ZP.NEXT0
-                LDX ZP.TOP1
-                LDA ZP.NEXT1
-                STA ZP.TOP1
-                STX ZP.NEXT1
-            }
-            STZ ZP.ACCL       // the product
-            STZ ZP.ACCH
-            loop
-            {
-                LDA ZP.TOP0   // no multiplier bits left: done
-                ORA ZP.TOP1
-                if (Z) { break; }
-                LSR ZP.TOP1   // the next bit of the multiplier
-                ROR ZP.TOP0
-                if (C)
-                {
-                    CLC
-                    LDA ZP.ACCL
-                    ADC ZP.NEXT0
-                    STA ZP.ACCL
-                    LDA ZP.ACCH
-                    ADC ZP.NEXT1
-                    STA ZP.ACCH
-                }
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-            }
+            PHY
+            multiply16U();    // TOP = NEXT * TOP
+            PLY
             LDA operandH
             if (MI)
             {
                 SEC           // product = -product
                 LDA #0
-                SBC ZP.ACCL
-                STA ZP.ACCL
+                SBC ZP.TOP0
+                STA ZP.TOP0
                 LDA #0
-                SBC ZP.ACCH
-                STA ZP.ACCH
+                SBC ZP.TOP1
+                STA ZP.TOP1
             }
-            LDA ZP.ACCL
+            LDA ZP.TOP0
             PHA
-            LDA ZP.ACCH
+            LDA ZP.TOP1
             PHA
             
             LDA [codePage], Y
@@ -910,7 +1040,9 @@ divide:
             STA ZP.NEXT1
             PLA
             STA ZP.NEXT0
+            PHY
             divideOperands();
+            PLY
             
             LDA operandH
             AND #0b00000001

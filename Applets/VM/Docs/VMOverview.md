@@ -238,8 +238,11 @@ DIVI         0xBA                   // Pop 2 words, push quotient (signed, trunc
 MODI         0xBC                   // Pop 2 words, push remainder (signed, the sign of the dividend)
 ```
 NEXT op TOP, where TOP is the word pushed last. The VM does these itself, with no BIOS call:
-multiplying stops when the smaller operand's bits run out, and a divisor below 256 divides a byte at
-a time, so small numbers are quick. Dividing by 0 gives the quotient 0xFFFF.
+they are the C runtime's (`Applets/C/Runtime/CMath.asm`). Two operands under 256 multiply 8 x 8,
+unrolled; otherwise multiplying stops when the smaller operand's bits run out. A divisor below 256
+divides a byte at a time (8 passes when the dividend's high byte is under it, unrolled for a divisor
+under 128); a divisor of 256 or more takes 8 passes. Dividing by 0 gives the quotient 0xFFFF and the
+remainder the dividend.
 
 ### Extended Stack Operations (0xC0-0xC8)
 ```
