@@ -204,6 +204,64 @@ unit AsmOut
         PLY
     }
 
+    // A run of a template's characters at A (low), Y (high), up to a '|', '%', line end or 0,
+    // into the window at once (as Char would, one by one); a single character through Char where
+    // the window is not taking them as they come. Out: A = the characters written
+    const byte runSrc  = ZP.M14;            // (M14-M15, M12-M13, M11: no BIOS call while they are used)
+    const byte runDst  = ZP.M12;
+    const byte runRoom = ZP.M11;
+    Run()
+    {
+        STA runSrc
+        STY runSrc+1
+        LDY #0
+        LDA winVars+wDirect
+        ORA lineStart
+        if (Z)
+        {
+            SEC
+            LDA winVars+wEnd
+            SBC winVars+wPos
+            if (NZ)
+            {
+                STA runRoom
+                CLC
+                LDA winPtrL
+                ADC winVars+wPos
+                STA runDst
+                LDA winPtrH
+                ADC #0
+                STA runDst+1
+                loop
+                {
+                    LDA [runSrc], Y
+                    if (Z) { break; }
+                    CMP #'%'
+                    if (Z) { break; }
+                    CMP #'|'
+                    if (Z) { break; }
+                    CMP #0x0A
+                    if (Z) { break; }
+                    STA [runDst], Y
+                    INY
+                    CPY runRoom
+                    if (Z) { break; }
+                }
+                TYA
+                CLC
+                ADC winVars+wPos
+                STA winVars+wPos
+            }
+        }
+        TYA
+        if (Z)
+        {
+            LDA [runSrc]                    // one through Char
+            Char();
+            LDA #1
+        }
+    }
+
     // The first character of a line (A, kept): its slot's flags and depth, and where its
     // characters go (wPos, up to wEnd; its sLen is set when it ends, setLen). Munts: Y
     startLine()
@@ -415,20 +473,52 @@ unit AsmOut
             if (Z) { flushX(); }
         }
         LDX winVars+wE
-        loop
+        if (NZ)
         {
-            DEX
-            if (MI) { break; }
-            STY outCount
-            LDY winVars+wI
-            LDA [winPtr], Y
-            INC winVars+wI
-            LDY outCount
-            STA [outBuffer], Y
-            INY
-            if (Z) { flushX(); }
+            textFrom();                     // the text: Y counts in the buffer and the window both
+            loop
+            {
+                LDA [textPtr], Y
+                STA [outBuffer], Y
+                INY
+                if (Z)
+                {
+                    LDA textPtr             // kept across the flush (the BIOS's scratch), a page on
+                    PHA
+                    LDA textPtr+1
+                    PHA
+                    flushX();
+                    PLA
+                    INC A
+                    STA textPtr+1
+                    PLA
+                    STA textPtr
+                }
+                DEX
+                if (Z) { break; }
+            }
         }
         STY outCount
+    }
+
+    const byte textPtr = ZP.M14;            // emitText: the window's text less Y (M14-M15)
+
+    // textPtr = winPtr + wI - Y (so that [textPtr], Y is the window's character wI)
+    textFrom()
+    {
+        STY textPtr
+        SEC
+        LDA winPtrL
+        SBC textPtr
+        STA textPtr
+        LDA winPtrH
+        SBC #0
+        STA textPtr+1
+        CLC
+        LDA textPtr
+        ADC winVars+wI
+        STA textPtr
+        if (C) { INC textPtr+1 }
     }
 
     // The buffer is full (Y went round to 0): to the file. Preserves: X. Out: Y = 0

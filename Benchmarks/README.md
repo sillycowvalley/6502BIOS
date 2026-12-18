@@ -164,6 +164,7 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 | GIBL | Cycles | Seconds at 14.7456 MHz | Against the native port |
 |---|---:|---:|---:|
 | Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
+| GIBL in C (`giblc`) | 11,075,338,796 | 751.09 | 8.7 x |
 | GIBL in VM assembly (`giblv`) | 18,375,379,673 | 1,246.16 | 14.4 x |
 | GIBL in Hopper (hvm) | 23,027,234,748 | 1,561.63 | 18.1 x |
 
@@ -179,6 +180,13 @@ the other programs take it 2,211,899,497 (`sieve.bas`), 996,119,769 (`nrl.bas`) 
 cycles (`prime.bas`), 15 times the native port. Its tests are `GiblVasmTests` in `GiblTests.cs`;
 `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), seven minutes of emulation. Its run overruns
 the program's 16-bit timer, so the time it prints is wrong.
+
+GIBL in C (`Applets/GIBL/giblc.c`, [GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblc-gibl-in-c)) is his
+IL table run by an IL interpreter in C, his routines as C functions, built on the board by `cc`;
+the other programs take it 1,330,525,280 (`sieve.bas`), 598,590,636 (`nrl.bas`) and 102,172,261
+cycles (`prime.bas`), 8 to 9 times the native port. Its tests are `GiblCTests` in `GiblTests.cs`;
+`Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), six minutes of emulation; its run overruns
+the program's 16-bit timer too.
 
 ## The same work in several languages
 
@@ -200,7 +208,7 @@ The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), 
 `folio` on the board and run by `vm` ([Folio.md](../Applets/Folio/Docs/Folio.md#speed)); `FolioTests` types
 them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
 program there takes about 0.26 M cycles less than on the full card the other columns use; on the
-same card the hand-written VM versions take within 0.5% of Folio's for Sieve, Fibo and Crunch, and
+same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 1.7% less for Crunch, and
 Mandelbrot's is 3.6% faster.
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
@@ -273,12 +281,13 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.77 | 4.75 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 70,373,077 | 70,012,805 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 2.4 x | 2.4 x | 2.5 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.54 | 4.60 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 66,977,412 | 67,866,072 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.3 x | 2.3 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
-`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with
+`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW` (and its tests with
+`BEQWF`, compare and branch in one), Hopper with
 its checked `DIVU` and `MULU`. The
 assembly's `udivide` shifts and subtracts only for the quotient's bits that can be set: a divisor
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N

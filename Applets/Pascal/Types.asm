@@ -13,7 +13,7 @@ unit Types
     //     before T)
     //   7 an array's or a set's element type
 
-    friend Expr, Parse, Gen, Pas, Symbols, Loops, Desig;
+    friend Expr, Parse, Gen, Pas, Start, Symbols, Loops, Desig;
 
     const byte TypPtr   = 0xDD;           // the entry At found (2 bytes)
     const byte TypPtrL  = 0xDD;

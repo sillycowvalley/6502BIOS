@@ -305,6 +305,7 @@ sieve Created
           <tr><td class="k"><code>BZF <span class="o">L</span></code> · <code>BZR <span class="o">L</span></code></td><td>pop a byte; branch if 0</td></tr>
           <tr><td class="k"><code>BNZF <span class="o">L</span></code> · <code>BNZR <span class="o">L</span></code></td><td>pop a byte; branch if not 0</td></tr>
           <tr><td class="k"><code>BGTWF <span class="o">L</span></code></td><td>pop two words; branch if NEXT &gt; TOP</td></tr>
+          <tr><td class="k"><code>BEQWF <span class="o">L</span></code> · <code>BNEWF <span class="o">L</span></code></td><td>pop two words; branch if NEXT = TOP · if NEXT &ne; TOP</td></tr>
           <tr><td class="k"><code>BLEWR <span class="o">L</span></code></td><td>pop two words; branch back if NEXT &le; TOP</td></tr>
           <tr><td class="k"><code>BGTLF</code> · <code>BLELR <span class="o">c, c, L</span></code></td><td>if local a &gt; local b · back if a &le; b (words)</td></tr>
         </table>

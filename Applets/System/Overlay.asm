@@ -1,17 +1,15 @@
 unit Overlay
 {
-    // Overlays (Docs/Asm.md, "Overlays"): a program bigger than memory keeps part of its code in
-    // files beside it, name.001, name.002 ..., each assembled "at" the program's NameSym.Overlays
-    // (asm writes NameSym, name.sym, for a program that "exports"). Each one starts with a jump
-    // table (its Hopper() noopt: JMP to each entry), so entry k is at the area + 3 k. They share
-    // one area: the heap's first block, which Start takes. A call into an overlay goes through a
-    // stub in the program:
+    // Overlays (Docs/Assembler.md, "Overlays"): a program bigger than memory keeps part of its
+    // code in name.001, name.002 ... beside it, each assembled "at" NameSym.Overlays (name.sym, for
+    // a program that "exports"), each starting with a jump table (its Hopper() noopt: JMP to each
+    // entry; entry k at the area + 3 k). They share one area, the heap's first block (Start). A call
+    // goes through a stub in the program:
     //     Name() noopt { JSR Overlay.Call  BIT (0x8000 + KK * 256 + NN) }
-    // for overlay NN (1-255), entry KK (0-127): the 0x8000 keeps the BIT absolute (3 bytes)
-    // Call loads overlay NN if another is there (FileLoad: about 17 cycles a byte), calls its
-    // entry, and on the way back loads the caller's overlay again if the callee's code replaced
-    // it, so any call works, recursion too. A, X, Y and the flags go through both ways; IDX,
-    // IDY, ACC and STR are kept across a load. The BIT is never run: it holds NN and KK.
+    // for overlay NN (1-255), entry KK (0-127); the BIT is never run. Call loads overlay NN if
+    // another is there (FileLoad: about 17 cycles a byte), calls its entry, and on the way back loads
+    // the caller's overlay again if it was replaced: any call works, recursion too. A, X, Y and the
+    // flags go through both ways; IDX, IDY, ACC and STR are kept across a load.
     //
     // Uses no unit and no zero page of its own.
 
@@ -386,6 +384,12 @@ unit Overlay
         STA zACC
         LDA st+sSave+1
         STA zACC+1
+    }
+
+    // the overlay in the area is wanted no more: none to load back
+    Done()
+    {
+        STZ st+sCur
     }
 
     // the BIOS call X

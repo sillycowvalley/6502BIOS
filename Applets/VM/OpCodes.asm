@@ -178,13 +178,15 @@ unit OpCodes
         LEI      = 0xE8,  // Pop 2 words, push 1 if NEXT <= TOP (signed), else 0
         CHARW    = 0xEA,  // The char on top becomes an int (sign-extended)
         PUSHF    = 0xEC,  // Push the running function's address + byte (its own data)
+        BEQWF    = 0xEE,  // Branch forward if NEXT == TOP (words, both popped): EQW and BNZF in one
+        BNEWF    = 0xF0,  // Branch forward if NEXT != TOP (words, both popped): EQW and BZF in one
 #ifdef DEMAND
         // vmd's own (never in a program, and vasm has no names for them): CALL, RET, START and PUSHF
         // when the program is too big for memory and its functions are read when called
-        CALLD    = 0xEE,
-        RETD     = 0xF0,
-        STARTD   = 0xF2,
-        PUSHFD   = 0xF4,
+        CALLD    = 0xF2,
+        RETD     = 0xF4,
+        STARTD   = 0xF6,
+        PUSHFD   = 0xF8,
 #endif
     }
     
@@ -346,6 +348,8 @@ unit OpCodes
         OpCode.LEI,      Arguments.None,         3, 'L','E','I',                     // LEI
         OpCode.CHARW,    Arguments.None,         5, 'C','H','A','R','W',         // CHARW
         OpCode.PUSHF,    Arguments.Byte,         5, 'P','U','S','H','F',         // PUSHF + byte
+        OpCode.BEQWF,    Arguments.Byte,         5, 'B','E','Q','W','F',         // BEQWF + byte
+        OpCode.BNEWF,    Arguments.Byte,         5, 'B','N','E','W','F',         // BNEWF + byte
         
         // End marker
         0xFF

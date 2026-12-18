@@ -263,7 +263,11 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 - Time: `millis()`, `seconds()`, `delay(ms)`
 - Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15
 - Memory: `malloc(size)`, `free(p)`
-- Files: `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite`
+- Files: `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite`; `dirEntry(folder, n)`: the name of
+  the folder's entry n (0 the first; `""` the current folder), with `/` after a folder's name, or 0
+  past the last. The name is in a buffer the next call uses again. Asking for n + 1 straight after
+  n carries on from there, so a listing is one BIOS call a name:
+  `n = 0; s = dirEntry("", n); while (s != 0) { printf("%s\n", s); n++; s = dirEntry("", n); }`
 - OLED (a 128 x 64 SSD1306 at I2C address 0x3C on the I2C header): `oledBegin()` (1 if it
   answered, 0 if not; call it once, first), `oledClear()`, `oledPixel(x, y, on)`,
   `oledRect(x, y, w, h, on)` (filled), `oledChar(x, y, c)`, `oledText(x, y, s)` (5 x 7 characters,

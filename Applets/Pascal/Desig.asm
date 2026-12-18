@@ -11,7 +11,7 @@ unit Desig
     // and dType is its type (a number in Types' table). Code is written only for what is not
     // known when compiling: a pointer's value, an index that is not a constant.
 
-    friend Expr, Parse, Gen, Pas, Symbols, Loops, Types;
+    friend Expr, Parse, Gen, Pas, Start, Symbols, Loops, Types;
 
     const byte mAbs   = 0;
     const byte mFrame = 1;

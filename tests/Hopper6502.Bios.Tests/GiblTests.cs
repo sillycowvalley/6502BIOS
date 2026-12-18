@@ -22,6 +22,8 @@ public abstract class GiblSessions
     /// <summary>The board with this GIBL in /bin and the samples in the root folder.</summary>
     protected abstract BiosMachine NewMachine();
 
+
+
     /// <summary>A board, not booted, with the commands and the samples (Applets/GIBL/Samples) in the root folder.</summary>
     internal static BiosMachine SampleCard()
     {
@@ -215,13 +217,7 @@ public abstract class GiblSessions
             "\n" +
             "SNTX ERROR\n" +
             ">DIR\n" +
-            "bin/\n" +
-            "Mandelbrot.bas\n" +
-            "byte.bas\n" +
-            "nrl.bas\n" +
-            "prime.bas\n" +
-            "sieve.bas\n" +
-            "prog.bas\n" +
+            "bin/\nMandelbrot.bas\nbyte.bas\nnrl.bas\nprime.bas\nsieve.bas\nprog.bas\n" +
             "\n" +
             ">/ $ ", text);
         Assert.Equal("10 PRINT \"HI\"\n300PRINT 300\n", Encoding.ASCII.GetString(m.Disk.Read("prog.bas")));
@@ -406,6 +402,63 @@ public class GiblVasmTests : GiblSessions
 }
 
 /// <summary>
+/// giblc: giblc.c, the IL in C, built on the board by cc, cc2 and asm (once per test run) and run from
+/// /bin.
+/// </summary>
+public class GiblCTests : GiblSessions
+{
+    public GiblCTests(ITestOutputHelper log) : base(log) { }
+
+    protected override string Command => "giblc";
+
+
+    protected override BiosMachine NewMachine() => CMachine();
+
+    /// <summary>What cc, cc2 and asm printed, and the program they made.</summary>
+    internal static readonly Lazy<(string Text, byte[] Program)> Build = new(() =>
+    {
+        var m = CcTests.Card(TestPaths.Repo("Applets/GIBL/giblc.c"));
+        m.Mark();
+        m.Type("cc giblc\r");
+        m.WaitFor("\n", 50_000_000);
+        string text = m.WaitFor("/c $ ", 20_000_000_000);
+        while (!text.Contains("giblc: ") && !text.Contains("rror") && !text.Contains("out of memory"))
+            text += m.WaitFor("$ ", 20_000_000_000);        // cc2, then asm, chained
+        text = text.Replace("\r", "");
+        if (!text.Contains("giblc: ")) throw new InvalidOperationException("cc giblc:\n" + text);
+        return (text, m.Disk.Read("c/giblc"));
+    });
+
+    /// <summary>The board with /bin/giblc and the samples.</summary>
+    internal static BiosMachine CMachine()
+    {
+        var m = SampleCard();
+        m.Disk.Write("bin/giblc", Build.Value.Program, true);
+        m.Boot();
+        return m;
+    }
+
+    [Fact]
+    public void CcAndAsmBuildIt()
+    {
+        log.WriteLine(Build.Value.Text);
+        Assert.Contains("Wrote giblc.asm", Build.Value.Text);
+    }
+
+    [Fact]
+    public void CallRunsMachineCode()
+    {
+        // an RTS (0x60) poked at TOP, then CALLed: back to the prompt, and the next line runs
+        var m = NewMachine();
+        m.Mark();
+        m.Type("giblc\r?(TOP)=96\rCALL TOP\rPRINT 7\r\x04");      // 0x60: RTS at TOP
+        string text = m.WaitFor("$ ", 200_000_000);
+        log.WriteLine(text);
+        Assert.Equal("giblc\nGIBL: [v04]\n\n>?(TOP)=96\n\n>CALL TOP\n\n>PRINT 7\n7\n\n>/ $ ", text);
+    }
+}
+
+/// <summary>
 /// giblp: giblp.pas (with giblp1.inc to giblp5.inc), the IL in Pascal, built on the board by pas and
 /// asm (once per test run) and run from /bin. CALL is STMT ERROR here: Pascal cannot run machine code.
 /// </summary>
@@ -504,6 +557,18 @@ public class GiblVasmMandelbrotTests
 
     [GiblLongFact]
     public void Mandelbrot() => GiblMandelbrot.Check(log, GiblVasmTests.VasmMachine(), "giblv", Recorded);
+}
+
+/// <summary>Mandelbrot.bas on giblc (C): 11.1 billion cycles (six minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
+public class GiblCMandelbrotTests
+{
+    public const long Recorded = 11_075_338_796;
+    private readonly ITestOutputHelper log;
+
+    public GiblCMandelbrotTests(ITestOutputHelper log) { this.log = log; }
+
+    [GiblLongFact]
+    public void Mandelbrot() => GiblMandelbrot.Check(log, GiblCTests.CMachine(), "giblc", Recorded);
 }
 
 /// <summary>

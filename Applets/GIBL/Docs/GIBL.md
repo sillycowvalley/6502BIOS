@@ -10,6 +10,7 @@ and modify for your own use; do not sell it).
 |---|---|
 | `gibl.asm` | The port: his files as sections, in his Makefile's order, with his comments |
 | `giblv.vma` | GIBL in VM assembly: his IL and routines for `vm` ([below](#giblv-gibl-in-vm-assembly)) |
+| `giblc.c` | GIBL in C: his IL and routines for `cc` ([below](#giblc-gibl-in-c)) |
 | `MANUAL.TXT`, `LICENSE` | His, unchanged |
 | `examples/*.tb` | His examples, unchanged |
 | `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
@@ -113,6 +114,26 @@ It is 125 functions, each at most a page: the helpers first, then `Dispatch`, th
 handlers, whose IDs the IL holds. A handler is reached by writing its ID into the
 operand of `CALL Dispatch`'s instruction. It takes 14 times the cycles of `gibl`.
 
+## giblc: GIBL in C
+
+`giblc.c` is the same GIBL in C for the board's `cc`: his IL table as it is, run by an IL
+interpreter in C, and each of his machine code routines as a C function; an IL word names a
+handler by its number, and `handlers` holds their addresses (called through a function
+pointer). It prints what `gibl` prints, errors included, and the tests run the same sessions on
+both.
+
+| Typed at `/ $ ` | What happens |
+|---|---|
+| `cc giblc` (with `giblc.c` in the folder) | Builds `giblc` (cc, cc2, then asm: about 28 seconds) |
+| `giblc`, `giblc name` | As `gibl`, `gibl name` |
+
+| Differs from `gibl` | Why |
+|---|---|
+| `?` and `!` reach memory as in `gibl`, but the program is in the heap, and `!160` (the timer) writes no memory | Bytes 160-161 of zero page are C's own |
+
+Install /usr leaves `giblc.c` out: at 48K it is over the 32K a file sent there may be. The board
+builds it in batches (cc and cc2) and asm's big mode.
+
 ## Benchmarks
 
 The programs in `Samples/` run unchanged, but `byte.bas`: the Hopper repository's copy uses
@@ -121,4 +142,5 @@ Tigger BASIC's `@(F,I)` arrays, which GIBL release 4 does not have, so here it r
 Tigger BASIC's clock; on this one the figure is ten times the seconds. The cycles are in
 [Benchmarks/README.md](../../../Benchmarks/README.md#gibl). The tests are
 `tests/Hopper6502.Bios.Tests/GiblTests.cs`: `GiblTests` for `gibl`, `GiblVasmTests` for `giblv`
-(built by `vasm` on the board). `giblv`'s `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`).
+(built by `vasm` on the board) and `GiblCTests` for `giblc` (built by `cc` on the board).
+`Mandelbrot.bas` on `giblv` and `giblc` is opt-in (`HOPPER6502_GIBL_LONG`).

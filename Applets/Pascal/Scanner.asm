@@ -8,7 +8,7 @@ unit Scanner
     // buffer as big as the largest the source names, and each is loaded into it when reached.
     // Case does not matter in a name: names and keywords are kept in upper case.
 
-    friend Symbols, Gen, Expr, Parse, Pas, Loops, Desig, Types, Fail;
+    friend Symbols, Gen, Expr, Parse, Pas, Start, Loops, Desig, Types, Fail;
 
     const byte scanSlots = 0x90;
     const byte sPos      = scanSlots+0;   // the next character

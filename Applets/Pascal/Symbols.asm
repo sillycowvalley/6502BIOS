@@ -9,7 +9,7 @@ unit Symbols
     // table takes the heap left once the source and pas's other tables are in: entries grow up
     // from its start, names down from its end.
 
-    friend Expr, Parse, Gen, Pas, Loops, Types, Desig;
+    friend Expr, Parse, Gen, Pas, Start, Loops, Types, Desig;
 
     const byte symSlots   = 0xA0;
     const byte SymBase    = symSlots+0;   // the table

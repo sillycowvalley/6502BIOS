@@ -85,6 +85,26 @@ public class AppletTests
         m.Disk.Check();
     }
 
+    [Fact]
+    public void VmBranchOnEqualOrUnequalWords()
+    {
+        // BEQWF and BNEWF on equal words, words whose high bytes differ, and words whose low
+        // bytes differ: a letter when the branch is not taken; the D pushed first shows both
+        // words are popped either way
+        static string Case(string op, string a, string b, string letter, string label) =>
+            $"    PUSHW {a}\n    PUSHW {b}\n    {op} {label}\n    PUSHB {letter}\n    POPA\n    SYSCALL Print.Char\n{label}:\n";
+        string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.MAIN\n    PUSHB 68\n" +
+            Case("BEQWF", "0x1234", "0x1234", "120", "e1") +
+            Case("BEQWF", "0x1234", "0x1334", "65", "e2") +
+            Case("BEQWF", "0x1234", "0x1235", "66", "e3") +
+            Case("BNEWF", "0x1234", "0x1234", "67", "n1") +
+            Case("BNEWF", "0x1234", "0x1334", "120", "n2") +
+            Case("BNEWF", "0x1234", "0x1235", "120", "n3") +
+            "    POPA\n    SYSCALL Print.Char\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains("ABCD\n", RunVm(source, "eqw"));
+    }
+
     /// <summary>Assembles a VM program with vasm on the board and returns what it prints.</summary>
     private string RunVm(string source, string name = "prog")
     {

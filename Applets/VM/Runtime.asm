@@ -2147,6 +2147,7 @@ BZF:
                 ADC [codePage], Y // Add branch offset
                 TAY               // New PC back to Y
             }
+bzNext:
             INY                   // Skip offset byte (whether branching or not)
             
             LDA [codePage], Y
@@ -3138,6 +3139,44 @@ nextTask:
             INY
             TAX
             JMP [opCodeJumps, X]
+
+BEQWF:
+            // Branch forward if NEXT == TOP (words; both popped): EQW and BNZF in one. The
+            // words are read (A = 0 when they are the same) before the stack moves past them,
+            // so an interrupt cannot overwrite them first.
+            TSX
+            LDA 0x0101, X     // TOP MSB
+            EOR 0x0103, X     // NEXT MSB
+            STA operand
+            LDA 0x0102, X     // TOP LSB
+            EOR 0x0104, X     // NEXT LSB
+            ORA operand
+            INX
+            INX
+            INX
+            INX
+            TXS
+            TAX               // Z: the same
+            if (Z) { JMP BRAF }
+            JMP bzNext
+
+BNEWF:
+            // Branch forward if NEXT != TOP (words; both popped): EQW and BZF in one (as BEQWF)
+            TSX
+            LDA 0x0101, X     // TOP MSB
+            EOR 0x0103, X     // NEXT MSB
+            STA operand
+            LDA 0x0102, X     // TOP LSB
+            EOR 0x0104, X     // NEXT LSB
+            ORA operand
+            INX
+            INX
+            INX
+            INX
+            TXS
+            TAX               // Z: the same
+            if (NZ) { JMP BRAF }
+            JMP bzNext
 
 #ifdef DEMAND
             // The program too big for memory (Demand): its functions are read when called

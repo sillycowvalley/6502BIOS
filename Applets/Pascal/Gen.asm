@@ -11,7 +11,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Symbols, Loops, Types, Desig, Scanner;
+    friend Expr, Parse, Pas, Start, Symbols, Loops, Types, Desig, Scanner;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;
@@ -161,12 +161,26 @@ unit Gen
         {
             LDA [fmtPtr]
             if (Z) { break; }
+            CMP #'|'
+            if (NZ)
+            {
+                CMP #'%'
+                if (NZ)
+                {
+                    LDA fmtPtrL             // the characters up to the next '|' or '%' at once
+                    LDY fmtPtrH
+                    AsmOut.Run();
+                    CLC
+                    ADC fmtPtrL
+                    STA fmtPtrL
+                    if (C) { INC fmtPtrH }
+                    continue;
+                }
+            }
             INC fmtPtrL
             if (Z) { INC fmtPtrH }
             CMP #'|'
             if (Z) { AsmOut.NewLine(); continue; }
-            CMP #'%'
-            if (NZ) { AsmOut.Char(); continue; }
             LDA [fmtPtr]
             INC fmtPtrL
             if (Z) { INC fmtPtrH }

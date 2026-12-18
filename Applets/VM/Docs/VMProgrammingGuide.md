@@ -783,6 +783,8 @@ POPGW    0x76 offset; Pop word to globals+offset
 ```asm
 BLEWR    0x78 byte  ; Pop 2 words, branch backward if NEXT <= TOP (unsigned)
 BGTWF    0x7A byte  ; Pop 2 words, branch forward if NEXT > TOP (unsigned)
+BEQWF    0xEE byte  ; Pop 2 words, branch forward if NEXT == TOP
+BNEWF    0xF0 byte  ; Pop 2 words, branch forward if NEXT != TOP
 BRAF     0x7C byte  ; Branch forward by byte (0-255)
 BRAR     0x7E byte  ; Branch backward by byte (0-255)
 BZF      0x80 byte  ; Branch forward if Z flag set

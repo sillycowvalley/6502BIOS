@@ -33,313 +33,49 @@ program Pas exports
 
     friend Scanner, Symbols, Gen, Expr, Parse, Loops, Types, Desig, Fail;
 
-    const byte run     = 0x5B;            // 1 with -r: compile, assemble and run
-
-    const byte[] srcName   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] chainLine = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0 };
-
-    const string extPas      = ".pas";
-    const string extAsm      = ".asm";
-    const string chainAsm    = "@asm ";       // '@': a quiet line (Docs/Shell.md)
-    const string chainAsmRun = "@asm -r ";
-    const string msgUsage    = "usage: pas [-r] name\n";
-    const string msgCompiling = "Compiling ";
-    const string msgWrote    = "Wrote ";
-    const string msgNotFound = "file not found: ";
-    const string msgMemory   = "out of memory\n";
-    const string msgNoWrite  = "cannot write ";
-
     Hopper()
     {
-        LDA #2                              // pas.001 and pas.002
+        LDA #3                              // pas.001, pas.002 and pas.003
         Overlay.Start();
         if (NC) { Fail.failed(); return; }
         TSX
         STX Fail.savedSP
         STZ Fail.outOpen
-        compile();
+        Begin();                            // pas.003
+        if (NC) { Fail.failed(); return; }
+        Overlay.Done();                     // (pas.003 not loaded back after ParseProgram)
+        ParseProgram();                     // pas.001
+        Finish();                           // pas.001 still
         if (NC) { Fail.failed(); }
     }
 
 
-    // Compiles and chains asm. C clear if it failed (and said why).
-    compile()
-    {
-        arguments();
-        if (NC) { return; }
-        LDA #(msgCompiling % 256)
-        LDY #(msgCompiling / 256)
-        text();
-        LDA #(srcName % 256)
-        LDY #(srcName / 256)
-        text();
-        Print.NewLine();
-        load();
-        if (NC) { return; }
-        Types.Init();
-        if (NC) { outOfMemory(); CLC return; }
-        Gen.Init();
-        if (NC) { outOfMemory(); CLC return; }
-        Symbols.Init();
-        if (NC) { outOfMemory(); CLC return; }
-        LDA #(Fail.outName % 256)
-        STA ZP.STRL
-        LDA #(Fail.outName / 256)
-        STA ZP.STRH
-        AsmOut.Open();
-        if (NC)
-        {
-            ErrorFile.Start();
-            LDA #(msgNoWrite % 256)
-            LDY #(msgNoWrite / 256)
-            text();
-            LDA #(Fail.outName % 256)
-            LDY #(Fail.outName / 256)
-            text();
-            Print.NewLine();
-            CLC
-            return;
-        }
-        INC Fail.outOpen
-        Scanner.Next();
-        ParseProgram();
-        STZ Fail.outOpen
-        AsmOut.Close();
-        if (NC)
-        {
-            ErrorFile.Start();
-            LDA #(msgNoWrite % 256)
-            LDY #(msgNoWrite / 256)
-            text();
-            LDA #(Fail.outName % 256)
-            LDY #(Fail.outName / 256)
-            text();
-            Print.NewLine();
-            CLC
-            return;
-        }
-        LDA #(msgWrote % 256)
-        LDY #(msgWrote / 256)
-        text();
-        LDA #(Fail.outName % 256)
-        LDY #(Fail.outName / 256)
-        text();
-        Print.NewLine();
-        LDA #(chainLine % 256)
-        STA ZP.STRL
-        LDA #(chainLine / 256)
-        STA ZP.STRH
-        Args.Chain();
-    }
 
-    // Prints the string at A (low), Y (high)
-    text()
-    {
-        STA ZP.STRL
-        STY ZP.STRH
-        Print.String();
-    }
 
-    outOfMemory()
-    {
-        ErrorFile.Start();
-        LDA #(msgMemory % 256)
-        LDY #(msgMemory / 256)
-        text();
-    }
 
-    // "-r" first: run = 1. Then the source: srcName (".pas" added when its last part has no
-    // '.'), Fail.outName (it with ".asm" for its extension) and chainLine ("asm [-r] Fail.outName").
-    // C clear if there is no source (the usage shown).
-    arguments()
-    {
-        STZ run
-        LDA #1
-        Args.GetArg();
-        if (C)
-        {
-            LDA [ZP.STR]
-            CMP #'-'
-            if (Z)
-            {
-                LDY #1
-                LDA [ZP.STR], Y
-                CMP #'r'
-                if (Z) { INC run }
-            }
-        }
-        Args.Count();
-        SEC
-        SBC run
-        CMP #2
-        if (NC)
-        {
-            ErrorFile.Start();
-            LDA #(msgUsage % 256)
-            LDY #(msgUsage / 256)
-            text();
-            CLC
-            return;
-        }
-        LDA run
-        INC A
-        Args.GetArg();
-        LDX #0xFF                           // the '.' of the last part
-        LDY #0
-        loop
-        {
-            LDA [ZP.STR], Y
-            STA srcName, Y
-            if (Z) { break; }
-            CMP #'.'
-            if (Z) { TYA TAX }
-            CMP #'/'
-            if (Z) { LDX #0xFF }
-            INY
-            CPY #56
-            if (Z) { LDA #0 STA srcName, Y break; }
-        }
-        CPX #0xFF
-        if (Z)
-        {
-            // no extension: ".pas" (the '.' is where the base ended)
-            STY ZP.TEMP
-            LDX #0
-            loop
-            {
-                LDA extPas, X
-                STA srcName, Y
-                if (Z) { break; }
-                INX
-                INY
-            }
-            LDX ZP.TEMP
-        }
-        // Fail.outName = the base and ".asm"
-        STX ZP.TEMP
-        LDY #0
-        loop
-        {
-            CPY ZP.TEMP
-            if (Z) { break; }
-            LDA srcName, Y
-            STA Fail.outName, Y
-            INY
-        }
-        LDX #0
-        loop
-        {
-            LDA extAsm, X
-            STA Fail.outName, Y
-            if (Z) { break; }
-            INX
-            INY
-        }
-        // chainLine = "asm " or "asm -r ", and Fail.outName
-        LDX #0
-        LDY #0
-        loop
-        {
-            LDA run
-            if (Z) { LDA chainAsm, X }
-            else   { LDA chainAsmRun, X }
-            if (Z) { break; }
-            STA chainLine, Y
-            INX
-            INY
-        }
-        LDX #0
-        loop
-        {
-            LDA Fail.outName, X
-            STA chainLine, Y
-            if (Z) { break; }
-            INX
-            INY
-        }
-        SEC
-    }
 
-    // The source into the heap, a 0 after it: Scanner.sPos at its start. C clear if it could not be.
-    load()
-    {
-        LDA #(srcName % 256)
-        STA ZP.STRL
-        LDA #(srcName / 256)
-        STA ZP.STRH
-        LDA # File.FileType.Any
-        File.Size();
-        if (NC)
-        {
-            ErrorFile.Start();
-            LDA #(msgNotFound % 256)
-            LDY #(msgNotFound / 256)
-            text();
-            LDA #(srcName % 256)
-            LDY #(srcName / 256)
-            text();
-            Print.NewLine();
-            CLC
-            return;
-        }
-        LDA ZP.TOP0
-        CLC
-        ADC #1
-        STA ZP.ACCL
-        LDA ZP.TOP1
-        ADC #0
-        STA ZP.ACCH
-        Memory.AllocateRaw();
-        if (NC) { outOfMemory(); CLC return; }
-        LDA ZP.IDXL
-        STA Scanner.sPosL
-        LDA ZP.IDXH
-        STA Scanner.sPosH
-        LDA ZP.TOP0
-        STA ZP.ACCL
-        LDA ZP.TOP1
-        STA ZP.ACCH
-        LDA #(srcName % 256)
-        STA ZP.STRL
-        LDA #(srcName / 256)
-        STA ZP.STRH
-        LDA # File.FileType.Any
-        File.Load();
-        if (NC) { outOfMemory(); CLC return; }
-        // a 0 after the bytes loaded
-        CLC
-        LDA Scanner.sPosL
-        ADC ZP.ACCL
-        STA ZP.IDXL
-        LDA Scanner.sPosH
-        ADC ZP.ACCH
-        STA ZP.IDXH
-        LDA #0
-        STA [ZP.IDX]
-        LDA #1
-        STA Scanner.sLineL
-        STZ Scanner.sLineH
-        LDA #(srcName % 256)
-        LDY #(srcName / 256)
-        Scanner.Includes();                 // {$I name}: a buffer for the largest
-        if (NC) { outOfMemory(); CLC return; }
-    }
+
+
+
+
+
 
 
     // ---- the overlays: pas.001 (the declarations), pas.002 (the statements) ----
     // pas keeps here what both need: Expr, Desig and the rest of the units, all their changing
     // data, and the stubs to the two overlays' entries (Overlay.Call reads BIT 0x8000 + KK*256 + NN)
 
+    Begin() noopt        { JSR Overlay.Call  BIT 0x8003 }   // pas.003: Start.Begin
     ParseProgram() noopt { JSR Overlay.Call  BIT 0x8001 }   // pas.001: Parse.Program
+    Finish() noopt       { JSR Overlay.Call  BIT 0x8101 }   // pas.001: Start.Finish
     Compound() noopt     { JSR Overlay.Call  BIT 0x8002 }   // pas.002: Parse.Compound
 
     // Never run: what the overlays call and the data they change, so that pas has them (and
     // pas.sym names them)
     Keep()
     {
+        LDA Fail.srcName
+        LDA Fail.chainLine
         Desig.Assign();
         Desig.Heap();
         Desig.New();

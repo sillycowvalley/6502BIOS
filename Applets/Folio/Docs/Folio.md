@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (11,168 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,198 bytes).
 
 | File | What it is |
 |---|---|
@@ -161,6 +161,7 @@ A constant, a local or a global is not pushed until it is known how it is used.
 | `[p] := 1`, `[p]` (`p` a local) | `WRITEBL p 1`; `READBL p` |
 | `if n <= 1 then` (`n` a byte) | `PUSHLB 5`, `PUSHB1`, `LEB`, `BZF` (past the body) |
 | `if [p] then`, `if l = 0 then` | `READBL p`, `BZF`; `PUSHLW l`, `ORB`, `BNZF` |
+| `if l <> 1 then`, `if l * k = n then` (words) | `PUSHLW l`, `PUSHW1`, `BEQWF` (past the body); `PUSHLW l`, `PUSHLW k`, `MULW`, `PUSHLW n`, `BNEWF` |
 | `for k in a .. last` (local words) ... `end` | k := a, `BGTLF k last` (none), the body, `INCLW k`, `BLELR k last` (back) |
 | `for k in 2 .. 500` (a local word) | 500 into a hidden local first, so the test is `BLELR` too |
 | `for y in -12 .. 12` (an `int`) | `INCLW y`, `PUSHLW y`, `PUSHW 12`, `LEI`, `BNZR` |
@@ -188,9 +189,10 @@ hand (`Applets/VM/Samples`), built with `vasm` and run on the same card:
 | Sieve | 81,538,063 | 81,521,309 | 1.00 x | 7.6 x | 167 bytes |
 | Fibo | 1,828,237 | 1,819,535 | 1.00 x | 9.5 x | 35 + 40 bytes |
 | Mandelbrot | 72,737,728 | 70,198,097 | 1.04 x | 1.7 x | 221 bytes |
-| Crunch | 70,012,805 | 70,080,042 | 1.00 x | 2.4 x | 134 bytes |
+| Crunch | 67,866,072 | 66,736,055 | 1.02 x | 2.3 x | 132 bytes |
 
-Sieve, Fibo and Crunch compile to what the hand versions have. Mandelbrot is a little slower:
+Sieve and Fibo compile to what the hand versions have, and Crunch nearly: `l = 0` is `ORB`,
+`BNZF` in Folio and `BEQWF` by hand. Mandelbrot is a little slower:
 `Mandel.vma` keeps its variables in zero page (`PUSHZW`), Folio in the frame (`PUSHLW`), and its
 `>= 5` is a signed `LTI` where the hand version knew the sum was never negative. The figures in
 [Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-several-languages) are a
