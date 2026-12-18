@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (11,677 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,821 bytes).
 
 | File | What it is |
 |---|---|
@@ -57,7 +57,7 @@ total 51!
 | `var a, b : type` | Globals, in the globals page (256 bytes). The image is saved |
 | `def name(a : type, ...) : type` | A function. Its lines follow at the `. ` prompt, up to its `end`. The arguments and the type are optional. It is compiled and the image saved: `name: N bytes` |
 | `task name` | A task: its lines follow as for a `def`, up to its `end` |
-| `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays |
+| `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays. Its arguments (their number or sizes) or its type may change only while no other function or task calls it: else `f: arguments changed; called by g, h`, and the old one stays |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
 | `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each: `name: N bytes` for a `def` or `task`, `name: var` for each global, or the error (a `var` line's names its first variable and line 1; an error does not stop the rest). The image is saved once, at the end |
@@ -302,7 +302,6 @@ A function that does not compile is not kept.
 | Issue | Now |
 |---|---|
 | A function is called only once it is defined | It may call itself; two functions cannot call each other |
-| Changing a function's arguments or type | Its callers are not compiled again: redefine them too |
 | Brackets around conditions, `else if` | Not yet: nest an `if` in the `else` |
 | Words through a pointer | Only bytes: `[p]` |
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |

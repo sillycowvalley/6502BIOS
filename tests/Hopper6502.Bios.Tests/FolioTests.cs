@@ -608,6 +608,35 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// A function's arguments or type may change only while nothing else calls it: with callers
+    /// (a function and a task) it is refused and the old one stays; with none it is taken; a
+    /// change to its body alone is taken with callers too.
+    /// </summary>
+    [Fact]
+    public void ChangedArgumentsAreRefusedWhileItIsCalled()
+    {
+        var m = Board();
+        Start(m, "args");
+        Assert.Matches(@"^f: \d+ bytes\n$", Define(m, "def f(a : word) : word", "  return a + 1", "end"));
+        Assert.Matches(@"^g: \d+ bytes\n$", Define(m, "def g", "  print f(1), \"\\n\"", "end"));
+        Assert.Matches(@"^t: \d+ bytes\n$", Define(m, "task t", "  print f(2)", "end"));
+        // another argument, another argument size, another type: refused, the old f kept
+        Assert.Equal("f: arguments changed; called by g, t\n", Define(m, "def f(a : word, b : word) : word", "  return a + b", "end"));
+        Assert.Equal("f: arguments changed; called by g, t\n", Define(m, "def f(a : byte) : word", "  return a", "end"));
+        Assert.Equal("f: arguments changed; called by g, t\n", Define(m, "def f(a : word) : int", "  return a", "end"));
+        Assert.Equal("def f(a : word) : word\n  return a + 1\nend\n", Line(m, "list f"));
+        // the body alone: taken, callers or not
+        Assert.Matches(@"^f: \d+ bytes\n$", Define(m, "def f(a : word) : word", "  return a + 10", "end"));
+        Assert.Equal("def f(a : word) : word\n  return a + 10\nend\n", Line(m, "list f"));
+        // no callers: taken
+        Assert.Matches(@"^h: \d+ bytes\n$", Define(m, "def h(a : word)", "  print a", "end"));
+        Assert.Matches(@"^h: \d+ bytes\n$", Define(m, "def h(a : word, b : byte) : word", "  return a + b", "end"));
+        Assert.Equal("def h(a : word, b : byte) : word\n  return a + b\nend\n", Line(m, "list h"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
     /// <summary>Keys for EDIT: after the first <paramref name="at"/> characters of the first line, <paramref name="text"/>; then save and leave.</summary>
     private static string InsertOnFirstLine(int at, string text) => string.Concat(Enumerable.Repeat("\x1B[C", at)) + text + "\x0B" + "D";
 

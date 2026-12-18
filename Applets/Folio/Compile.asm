@@ -166,6 +166,8 @@ unit Compile
         LDY # Field.Type
         STA [FRec], Y
         Lexer.ExpectEOL();
+        LDA Restore
+        if (NZ) { argsChanged(); }    // a redefinition: its callers still fit it?
         LDA TaskBase
         STA TaskNext
         LDA IsTask
@@ -213,6 +215,34 @@ unit Compile
         }
         finish();
         commit();
+    }
+
+    // A redefinition with other arguments (their number or sizes) or another type is refused
+    // while other functions or tasks still call it, and the old one stays: Files.ArgsCallers
+    // says by whom
+    argsChanged()
+    {
+        SameSignature();
+        if (C) { return; }            // the same: its callers fit it
+        Files.ArgsCallers();          // changed: refused if it is still called
+        if (C) { Fail(); }
+    }
+
+    // C set if FRec has the arguments (their number, sizes and bytes) and the type of Backup,
+    // the record it replaces
+    const byte[] signature = { Field.Type, Field.Args, Field.Mask, Field.ArgBytes };
+    SameSignature()
+    {
+        LDX #3
+        loop
+        {
+            LDY signature, X
+            LDA [FRec], Y
+            CMP Backup, Y
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { SEC return; }
+        }
     }
 
     // "(a : type, ...)", the arguments: LTab's first records, at BP+5 up, the last one nearest
