@@ -3257,6 +3257,33 @@ STLW:
             TAX
             JMP [opCodeJumps, X]
 
+PUSH2LW:
+            // Push local[a], then local[b] (words): two PUSHLW in one; operands a, b
+            CLC
+            LDA BP            // BP + a (LSB address)
+            ADC [codePage], Y
+            INY
+            TAX
+            LDA 0x0100, X     // LSB
+            PHA
+            DEX
+            LDA 0x0100, X     // MSB
+            PHA
+            CLC
+            LDA BP            // BP + b
+            ADC [codePage], Y
+            INY
+            TAX
+            LDA 0x0100, X
+            PHA
+            DEX
+            LDA 0x0100, X
+            PHA
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 #ifdef DEMAND
             // The program too big for memory (Demand): its functions are read when called
 CALLD:

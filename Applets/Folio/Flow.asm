@@ -137,6 +137,7 @@ unit Flow
         {
             LDA CodeLenL              // where the right starts: a byte left may need widening there
             STA MarkL
+            STZ Push2On               // (code may go in here)
             LDA relations + 1, X
             PHA
             LDX #0
@@ -574,7 +575,8 @@ unit Flow
     // The forward branch whose offset is at A goes here
     Patch()
     {
-        STZ StoreOn                   // a branch comes here: no STLW across it
+        STZ StoreOn                   // a branch comes here: no STLW or PUSH2LW across it
+        STZ Push2On
         LDX CodeLenH
         if (NZ) { return; }           // too big: refused at the end
         TAY
@@ -1250,7 +1252,8 @@ unit Flow
 
     setTop()
     {
-        STZ StoreOn                   // a branch comes here: no STLW across it
+        STZ StoreOn                   // a branch comes here: no STLW or PUSH2LW across it
+        STZ Push2On
         LDY # Slot.Top
         LDA CodeLenL
         slotStore();

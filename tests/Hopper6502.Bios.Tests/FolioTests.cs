@@ -521,10 +521,10 @@ public class FolioTests
 
     /// <summary>load compiles every def and task of a sample, each reported; the program then runs as typed in.</summary>
     [Theory]
-    [InlineData("sieve", "main: 159 bytes\n", "10 iterations\n\n1899 primes\n")]
+    [InlineData("sieve", "main: 157 bytes\n", "10 iterations\n\n1899 primes\n")]
     [InlineData("fibo", "sum: var\nfibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
-    [InlineData("crunch", "main: 126 bytes\n", null)]
-    [InlineData("mandel", "main: 219 bytes\n", null)]
+    [InlineData("crunch", "main: 124 bytes\n", null)]
+    [InlineData("mandel", "main: 212 bytes\n", null)]
     public void LoadCompilesASample(string name, string sizes, string? output)
     {
         var m = UsrBoard();
@@ -568,7 +568,7 @@ public class FolioTests
         // change it: the end of its second line gets " * 2"
         EditKeys(m, "edit square", "\x1B[B" + "\x11" + "D" + " * 2" + "\x0B" + "D");
         string back = m.WaitFor("> ", 2_000_000_000).Replace("\r", "");
-        Assert.EndsWith("folio: demo, 1 function\nsquare: 13 bytes\n> ", back);
+        Assert.EndsWith("folio: demo, 1 function\nsquare: 12 bytes\n> ", back);
         Assert.Equal("def square(n : word) : word\n  return n * n * 2\nend\n", Line(m, "list square"));
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.EndsWith("folio.tmp"));
         // leave EDIT without saving: no change

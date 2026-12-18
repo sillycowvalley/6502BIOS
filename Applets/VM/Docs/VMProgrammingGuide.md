@@ -770,6 +770,7 @@ PUSHLQ   0x68 offset; Push 32-bit from BP+offset
 POPLB    0x6A offset; Pop byte to BP+offset
 POPLW    0x6C offset; Pop word to BP+offset
 STLW     0xF6 offset; Store the word on top at BP+offset, keeping it on the stack
+PUSH2LW  0x96 a b   ; Push the word at BP+a, then the word at BP+b
 POPLQ    0x6E offset; Pop 32-bit to BP+offset
 ```
 
