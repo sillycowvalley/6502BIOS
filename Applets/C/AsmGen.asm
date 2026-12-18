@@ -205,7 +205,9 @@ unit AsmGen
     const string tLoad32   = "CRuntime.Load32";
     const string tStore16  = "CRuntime.Store16";
     const string tStore32  = "CRuntime.Store32";
-    const string tWiden    = "LDA ZP.TOP1\nASL A\nLDA #0\nif (C) { LDA #0xFF }\nSTA ZP.TOP2\nSTA ZP.TOP3\n";
+    const string tSignFill = "ASL A\nLDA #0\nif (C) { LDA #0xFF }\n";   // A = 0, or 0xFF if its top bit was set
+    const string tShl8     = "LDA ZP.TOP0\nSTZ ZP.TOP0\n";               // shiftTo: << 8 (TOP1 in A)
+    const string tShr8     = "LDA ZP.TOP1\nSTA ZP.TOP0\n";               // >> 8 (then the fill)
     const string tMathOps  = "ShlShrMulDivMod"; // their names, by BinOpType (from Shl)
     const byte opUnsigned  = 0x40;          // genBinOp: an int * / % cc marked (AST.iUnsigned)
     const byte opSame      = 0x10;          // genBinOp: x * x, the same variable on both sides
@@ -719,6 +721,7 @@ unit AsmGen
         LDX #Op.Pla
         opLine();
     }
+
 
     // Writes gOp ZP.TOPk for byte A.
     opTop()
@@ -1942,9 +1945,15 @@ unit AsmGen
         CPX #CType.Int
         if (Z)
         {
-            LDA #(tWiden % 256)
-            LDY #(tWiden / 256)
-            AsmOut.Text();          // TOP2-3 = TOP1's sign
+            LDA #1                  // TOP2-3 = TOP1's sign
+            ldaTop();
+            LDA #(tSignFill % 256)
+            LDY #(tSignFill / 256)
+            AsmOut.Text();
+            LDA #2
+            staTop();
+            LDA #3
+            staTop();
             return;
         }
         stzHigh();
@@ -3383,6 +3392,12 @@ unit AsmGen
             }
             SEC
         }
+        else
+        {
+            AST.PeekIdx();
+            LDA bsType
+            mulPower();
+        }
         AST.PopIdx();
     }
 
@@ -3404,10 +3419,7 @@ unit AsmGen
     }
 
     // IDX = x << c or x >> c, A = the type (int or long, or a pointer): if c is a constant, TOP =
-    // x shifted, inline, a bit at a time, with its top byte in A: << is ASL, ROL; >> is CMP #0x80,
-    // ROR A (its sign) for an int or a long, LSR A for a pointer; then ROR the rest. A count over
-    // 31 (not defined in C) is taken as its low 5 bits. C set if written; else nothing written.
-    // Preserves: IDX
+    // x shifted, inline (shiftTo). C set if written; else nothing written. Preserves: IDX
     shiftBy()
     {
         PHA                         // the type
@@ -3425,72 +3437,131 @@ unit AsmGen
             child();
             TSX
             LDA 0x0105, X           // the type
-            genAs();
-            TSX
-            LDA 0x0105, X
-            STA bsType
-            widthW();
-            DEC A
-            STA gTemp2              // the top byte's index
-            ldaTop();
+            shiftTo();
             PLA
-            STA gTemp               // the count
             PLA
-            CMP #AST.BinOpType.Shl
-            if (Z) { STZ bsType }   // 0: <<
-            loop
-            {
-                DEC gTemp
-                if (MI) { break; }
-                LDA bsType
-                if (Z)
-                {
-                    // ASL ZP.TOP0, ROL ZP.TOP1 .., ROL A
-                    STZ gK
-                    LDX #Op.Asl
-                    loop
-                    {
-                        LDA gK
-                        CMP gTemp2
-                        if (Z) { break; }
-                        opTopX();
-                        INC gK
-                        LDX #Op.Rol
-                    }
-                    opA();
-                    continue;
-                }
-                CMP #CType.Ptr
-                if (Z)
-                {
-                    LDX #Op.Lsr
-                }
-                else
-                {
-                    LDX #Op.Cmp
-                    LDA #0x80
-                    opImm();
-                    LDX #Op.Ror
-                }
-                opA();
-                LDA gTemp2
-                STA gK
-                loop
-                {
-                    DEC gK
-                    if (MI) { break; }
-                    LDX #Op.Ror
-                    LDA gK
-                    opTopX();
-                }
-            }
-            LDA gTemp2
-            staTop();
             SEC
         }
         AST.PopIdx();
         PLA
     }
+
+    // IDX = x, A = its type (int or long, or a pointer), the operator and the count (0-31) on the
+    // stack under the return: TOP = x shifted, inline, with its top byte in A. An int's or a
+    // pointer's by 8 to 15 moves a byte first (tShl8: LDA ZP.TOP0, STZ ZP.TOP0; tShr8: LDA
+    // ZP.TOP1, STA ZP.TOP0, then LDA #0 for a pointer, else its sign, tSignFill), and the rest a
+    // bit at a time: << is ASL, ROL; >> is CMP #0x80, ROR A (its sign) for an int or a long, LSR
+    // A for a pointer; then ROR the rest. (A count over 31, not defined in C, is taken as its low
+    // 5 bits.)
+    shiftTo()
+    {
+        PHA
+        genAs();
+        PLA
+        STA bsType
+        widthW();
+        DEC A
+        STA gTemp2                  // the top byte's index
+        TSX
+        LDA 0x0104, X               // the operator
+        CMP #AST.BinOpType.Shl
+        if (Z) { STZ bsType }       // 0: <<
+        LDA 0x0103, X               // the count
+        STA gTemp
+        AND #0xF8
+        CMP #8
+        if (Z)
+        {
+            LDX gTemp2
+            DEX
+            if (Z)                  // 2 bytes, by 8 to 15: a byte moved
+            {
+                LDA bsType
+                if (Z)
+                {
+                    LDA #(tShl8 % 256)
+                    LDY #(tShl8 / 256)
+                    AsmOut.Text();
+                }
+                else
+                {
+                    PHA
+                    LDA #(tShr8 % 256)
+                    LDY #(tShr8 / 256)
+                    AsmOut.Text();
+                    PLA
+                    CMP #CType.Ptr
+                    if (Z)
+                    {
+                        LDA #0
+                        ldaDec();
+                    }
+                    else
+                    {
+                        LDA #(tSignFill % 256)
+                        LDY #(tSignFill / 256)
+                        AsmOut.Text();
+                    }
+                }
+                LDA gTemp
+                AND #7
+                STA gTemp           // the bits left
+                BRA shiftBits
+            }
+        }
+        LDA gTemp2
+        ldaTop();
+shiftBits:
+        loop
+        {
+            DEC gTemp
+            if (MI) { break; }
+            LDA bsType
+            if (Z)
+            {
+                // ASL ZP.TOP0, ROL ZP.TOP1 .., ROL A
+                STZ gK
+                LDX #Op.Asl
+                loop
+                {
+                    LDA gK
+                    CMP gTemp2
+                    if (Z) { break; }
+                    opTopX();
+                    INC gK
+                    LDX #Op.Rol
+                }
+                opA();
+                continue;
+            }
+            CMP #CType.Ptr
+            if (Z)
+            {
+                LDX #Op.Lsr
+            }
+            else
+            {
+                LDX #Op.Cmp
+                LDA #0x80
+                opImm();
+                LDX #Op.Ror
+            }
+            opA();
+            LDA gTemp2
+            STA gK
+            loop
+            {
+                DEC gK
+                if (MI) { break; }
+                LDX #Op.Ror
+                LDA gK
+                opTopX();
+            }
+        }
+        LDA gTemp2
+        staTop();
+    }
+
 
     // Writes the instruction X with the operand A ("ROL A").
     opA()
@@ -3522,6 +3593,75 @@ unit AsmGen
         LDA mulNodeH
         STA ZP.IDXH
         child();
+        SEC
+    }
+
+    // IDX = x * c or c * x, A = the type (an int), c a constant 2^n, n 8 to 15 (shiftMul takes
+    // those below): TOP = x << n (shiftTo: a byte moved). C set if written; else nothing written.
+    // Preserves: IDX
+    mulPower()
+    {
+        STA bsType
+        CMP #CType.Int
+        if (NZ) { CLC return; }
+        AST.PushIdx();
+        child();
+        powerOf2();
+        if (C)
+        {
+            next();                 // c x: x
+        }
+        else
+        {
+            next();
+            powerOf2();
+            if (NC)
+            {
+                AST.PopIdx();
+                CLC
+                return;
+            }
+            AST.PeekIdx();
+            child();                // x c: x
+        }
+        LDA #AST.BinOpType.Shl
+        PHA
+        LDA gTemp                   // n
+        PHA
+        LDA bsType
+        shiftTo();
+        PLA
+        PLA
+        AST.PopIdx();
+        SEC
+    }
+
+    // Is the expression in IDX a constant 2^n, n 8 to 15, for the type bsType? C set if so,
+    // gTemp = n. Preserves: IDX
+    powerOf2()
+    {
+        LDA bsType
+        simpleSource();
+        if (NC) { return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        LDA srcValue0
+        ORA srcValue2
+        ORA srcValue3
+        if (NZ) { CLC return; }     // under 256 (shiftMul's), or over 0xFFFF
+        LDA srcValue1
+        if (Z) { CLC return; }      // 0
+        LDX #8
+        STX gTemp
+        loop
+        {
+            LSR A
+            if (C) { break; }
+            INC gTemp
+        }
+        CMP #0                      // nothing more: one bit
+        if (NZ) { CLC return; }
         SEC
     }
 
@@ -5530,99 +5670,80 @@ unit AsmGen
         if (Z) { INC gPtrH }
     }
 
-    // One of printf's conversions: A = its letter, IDX = its argument (gLong, gWidth)
+    // printf's conversions: the letters, then each one's type and call; a long's (%ld, %lu,
+    // %lx) are 6, 7 and 8 (fmtLong)
+    const byte[] fmtLetters = { 'd', 'u', 'f', 's', 'c', 'x' };
+    const byte[] fmtLong    = { 6, 7, 2, 3, 4, 8 };
+    const byte[] fmtTypes   = { CType.Int, CType.Ptr, CType.Float, CType.Ptr, CType.Char, CType.Ptr,
+                                CType.Long, CType.Long, CType.Long };
+    const byte[] fmtCallsL  = { tPrintInt % 256, tPrintUns % 256, tFPrint % 256, tPrintStr % 256,
+                                tPrintChar % 256, tPrintHex % 256, tPrintLong % 256, tPrintUns % 256,
+                                tPrintHex % 256 };
+    const byte[] fmtCallsH  = { tPrintInt / 256, tPrintUns / 256, tFPrint / 256, tPrintStr / 256,
+                                tPrintChar / 256, tPrintHex / 256, tPrintLong / 256, tPrintUns / 256,
+                                tPrintHex / 256 };
+
+    // One of printf's conversions: A = its letter, IDX = its argument (gLong, gWidth): %f
+    // passes its precision, %c its byte, %x its width (an int's high bytes cleared)
     formatter()
     {
-        CMP #'d'
-        if (Z)
+        CMP #'X'
+        if (Z) { LDA #'x' }
+        LDX #5
+        loop
         {
-            LDA gLong
-            if (NZ)
+            CMP fmtLetters, X
+            if (Z) { break; }
+            DEX
+            if (MI)
             {
-                LDA #CType.Long
-                genAs();
-                LDA #(tPrintLong % 256)
-                LDY #(tPrintLong / 256)
-                callLine();
+                LDA #Error.UnsupportedFormatter
+                fail();
                 return;
             }
-            LDA #CType.Int
-            genAs();
-            LDA #(tPrintInt % 256)
-            LDY #(tPrintInt / 256)
-            callLine();
-            return;
         }
-        CMP #'u'
+        LDA gLong
+        if (NZ)
+        {
+            LDA fmtLong, X
+            TAX
+        }
+        PHX
+        LDA fmtTypes, X
+        genAs();
+        PLA
+        PHA
+        CMP #2
         if (Z)
         {
-            LDA gLong
-            if (NZ) { LDA #CType.Long } else { LDA #CType.Ptr }
-            genAs();
-            LDA #(tPrintUns % 256)
-            LDY #(tPrintUns / 256)
-            callLine();
-            return;
-        }
-        CMP #'f'
-        if (Z)
-        {
-            LDA #CType.Float
-            genAs();
             LDA gPrec
             ldaDec();
-            LDA #(tFPrint % 256)
-            LDY #(tFPrint / 256)
-            callLine();
-            return;
         }
-        CMP #'s'
-        if (Z)
+        else
         {
-            LDA #CType.Ptr
-            genAs();
-            LDA #(tPrintStr % 256)
-            LDY #(tPrintStr / 256)
-            callLine();
-            return;
-        }
-        CMP #'c'
-        if (Z)
-        {
-            LDA #CType.Char
-            genAs();
-            ldaTop0();
-            LDA #(tPrintChar % 256)
-            LDY #(tPrintChar / 256)
-            callLine();
-            return;
-        }
-        CMP #'x'
-        if (NZ) { CMP #'X' }
-        if (Z)
-        {
-            LDA gLong
-            if (NZ)
-            {
-                LDA #CType.Long
-                genAs();
-            }
+            CMP #4
+            if (Z) { ldaTop0(); }
             else
             {
-                LDA #CType.Ptr
-                genAs();
-                stzHigh();
+                CMP #5
+                if (Z)
+                {
+                    stzHigh();
+                    LDA #8
+                }
+                CMP #8
+                if (Z)
+                {
+                    TSX
+                    LDA 0x0106, X   // the width (formatter's caller's stack)
+                    ldaDec();
+                }
             }
-            TSX
-            LDA 0x0105, X           // the width (formatter's caller's stack)
-            ldaDec();
-            LDA #(tPrintHex % 256)
-            LDY #(tPrintHex / 256)
-            callLine();
-            return;
         }
-        LDA #Error.UnsupportedFormatter
-        fail();
+        PLX
+        LDA fmtCallsL, X
+        LDY fmtCallsH, X
+        callLine();
     }
 
     // ---------------------------------------------------------------- statements

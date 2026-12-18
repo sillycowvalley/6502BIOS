@@ -540,6 +540,31 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// How long load takes for each sample, from the Enter to the next prompt: the figures in
+    /// Folio.md (Compile speed), within 10%.
+    /// </summary>
+    [Theory]
+    [InlineData("sieve", 428_169)]
+    [InlineData("fibo", 258_629)]
+    [InlineData("mandel", 556_289)]
+    [InlineData("crunch", 385_239)]
+    [InlineData("tasks", 456_379)]
+    public void LoadIsQuick(string name, long recorded)
+    {
+        var m = UsrBoard();
+        Start(m, name);
+        m.Mark();
+        m.Type($"load {name}.fol\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        m.WaitFor("> ", 2_000_000_000);
+        long cycles = m.LastMatchCycle - start;
+        log.WriteLine($"load {name}.fol: {cycles:N0} cycles, {cycles / 14_745.6:F1} ms");
+        Assert.True(cycles <= recorded * 11 / 10, $"load {name}.fol: {cycles} cycles, recorded {recorded}");
+        Quit(m);
+    }
+
     [Fact]
     public void LoadReportsEachAndGoesOnAfterAnError()
     {
