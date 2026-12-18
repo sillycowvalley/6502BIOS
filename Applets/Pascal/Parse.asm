@@ -33,8 +33,14 @@ unit Parse
 
     const byte globFirst = 0x70;          // the program's globals: 0x70 ..
     const byte globEnd   = 0xDF;          // .. 0xDE (0xDF is v3's bank register)
-    const byte maxArrays = 16;
-    const byte[] arrList = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte globKeep  = 16;            // zero page kept for hidden variables (for limits ...)
+    const byte ptrCount  = 0xDC;          // the variables with a pointer in zero page
+    const byte dataNext  = 0xDA;          // the data area's lowest address so far (2 bytes): it grows down
+    const uint dataTop   = 0xDFF8;        // from here (the heap's top block, which the program claims)
+    const byte maxPointers = 16;          // arrays, records and strings with a pointer in zero page
+    const byte maxListed = 32;            // and those as well as strings in the data area
+    const byte[] arrList = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };  // what Hopper() sets up
 
     // ---- the program ------------------------------------------------
 
@@ -61,7 +67,12 @@ unit Parse
         STA GlobNext
         STZ Routines
         STZ arrCount
+        STZ ptrCount
         STZ DirType
+        LDA #(dataTop % 256)
+        STA dataNext
+        LDA #(dataTop / 256)
+        STA dataNext+1
         LDA #(tHeader % 256)
         LDY #(tHeader / 256)
         Gen.Fmt();
@@ -207,6 +218,8 @@ unit Parse
 
     const string tHopper   = "Hopper()|{|";
     const string tStart    = "CRuntime.Start();|if (NC) { return; }|";
+    const string tClaim    = "LDA #%n|STA ZP.ACCL|LDA #";
+    const string tClaim2   = "%n|STA ZP.ACCH|PRuntime.Claim();|if (NC) { return; }|";
     const string tAlloc    = "LDA #%n|STA ZP.ACCL|LDA #";
     const string tAlloc2   = "%n|STA ZP.ACCH|PRuntime.Alloc();|if (NC) { return; }|";
     const string tBias     = "SEC|LDA ZP.IDXL|SBC #%n|STA %d|";
@@ -227,6 +240,29 @@ unit Parse
         LDY #(tBreakSP / 256)
         LDX #Gen.uPas
         Gen.Call();
+        // the data area first: the heap's top block, cleared
+        SEC
+        LDA #(dataTop % 256)
+        SBC dataNext
+        STA Gen.FmtNumL
+        LDA #(dataTop / 256)
+        SBC dataNext+1
+        PHA
+        ORA Gen.FmtNumL
+        if (NZ)
+        {
+            LDA #(tClaim % 256)
+            LDY #(tClaim / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            PLA
+            PHA
+            STA Gen.FmtNumL
+            LDA #(tClaim2 % 256)
+            LDY #(tClaim2 / 256)
+            Gen.Fmt();
+        }
+        PLA
         LDA Routines
         if (NZ)
         {
@@ -235,6 +271,7 @@ unit Parse
             LDX #Gen.uRuntime
             Gen.Call();
         }
+        // the arrays, records and strings with a pointer: their memory; a string's n
         LDX #0
         loop
         {
@@ -243,7 +280,10 @@ unit Parse
             PHX
             LDA arrList, X
             Symbols.At();
-            allocate();
+            LDY #(Symbols.eAddr + 1)
+            LDA [Symbols.SymPtr], Y
+            if (Z) { allocate(); }
+            else   { strMax(); }
             PLX
             INX
         }
@@ -259,6 +299,32 @@ unit Parse
         LDY #(tMethodEnd / 256)
         Gen.Fmt();
         Gen.FlushStrings();
+    }
+
+    const string tStrN      = "LDA #%n|STA ";
+    const string tStrN2     = "%w|";
+
+    // the string at SymPtr: its n in the byte before it
+    strMax()
+    {
+        LDY #Symbols.eCount
+        LDA [Symbols.SymPtr], Y
+        STA Gen.FmtNumL
+        LDA #(tStrN % 256)
+        LDY #(tStrN / 256)
+        Gen.Fmt();
+        SEC
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        SBC #1
+        STA Gen.FmtNumL
+        INY
+        LDA [Symbols.SymPtr], Y
+        SBC #0
+        STA Gen.FmtNumH
+        LDA #(tStrN2 % 256)
+        LDY #(tStrN2 / 256)
+        Gen.Fmt();
     }
 
     // the array at SymPtr: its memory, and its pointer less the low bound's offset
@@ -405,6 +471,63 @@ unit Parse
         LDA #(tBias2 % 256)
         LDY #(tBias2 / 256)
         Gen.Fmt();
+    }
+
+    // ZP.ACC bytes of the data area for the variable at SymPtr: its address at eAddr (2 bytes),
+    // less the bytes A says (an array's low bound's offset, in ZP.IDX)
+    data()
+    {
+        SEC
+        LDA dataNext
+        SBC ZP.ACCL
+        STA dataNext
+        LDA dataNext+1
+        SBC ZP.ACCH
+        STA dataNext+1
+        if (NC) { Pas.ErrorTooMany(); }
+        CMP #0x20                           // below 0x2000: too much
+        if (NC) { Pas.ErrorTooMany(); }
+        SEC
+        LDA dataNext
+        SBC ZP.IDXL
+        LDY #Symbols.eAddr
+        STA [Symbols.SymPtr], Y
+        LDA dataNext+1
+        SBC ZP.IDXH
+        INY
+        STA [Symbols.SymPtr], Y
+    }
+
+    // the array at SymPtr: count * size bytes of the data area, its address less the low bound's offset
+    arrayData()
+    {
+        Expr.ElemSize();
+        STA pTemp                           // the element's size
+        LDY #Symbols.eLo
+        LDA [Symbols.SymPtr], Y
+        STA ZP.ACCL
+        INY
+        LDA [Symbols.SymPtr], Y
+        STA ZP.ACCH
+        LDA pTemp
+        mulAcc();                           // the low bound's offset
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDY #Symbols.eCount
+        LDA [Symbols.SymPtr], Y
+        STA ZP.ACCL
+        INY
+        LDA [Symbols.SymPtr], Y
+        STA ZP.ACCH
+        LDA pTemp
+        mulAcc();                           // count * size
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        data();
     }
 
     // ---- declarations ----------------------------------------------
@@ -620,20 +743,21 @@ unit Parse
                 LDA #Symbols.stRecord
                 INY
                 STA [Symbols.SymPtr], Y
-                LDA #2
-                global();
                 LDY #Symbols.eCount
                 LDA tySize
                 STA [Symbols.SymPtr], Y
                 LDY #Symbols.eArgs
                 LDA tyRec
                 STA [Symbols.SymPtr], Y
-                LDX arrCount
-                CPX #maxArrays
-                if (C) { Pas.ErrorTooMany(); }
-                LDA Symbols.SymIndex
-                STA arrList, X
-                INC arrCount
+                pointerRoom();
+                if (C) { listed(); return; }
+                LDY #Symbols.eCount
+                LDA [Symbols.SymPtr], Y
+                STA ZP.ACCL
+                STZ ZP.ACCH
+                STZ ZP.IDXL
+                STZ ZP.IDXH
+                data();
                 return;
             }
         }
@@ -651,17 +775,24 @@ unit Parse
             LDA #Symbols.stString
             INY
             STA [Symbols.SymPtr], Y
-            LDA #2
-            global();
             LDY #Symbols.eCount
             LDA tyCount
             STA [Symbols.SymPtr], Y
-            LDX arrCount
-            CPX #maxArrays
-            if (C) { Pas.ErrorTooMany(); }
-            LDA Symbols.SymIndex
-            STA arrList, X
-            INC arrCount
+            pointerRoom();
+            if (C) { listed(); return; }
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            CLC
+            ADC #2                          // n, its length, n characters
+            STA ZP.ACCL
+            LDA #0
+            ADC #0
+            STA ZP.ACCH
+            LDA #0xFF                       // its address: its length's byte
+            STA ZP.IDXL
+            STA ZP.IDXH
+            data();
+            listed();                       // (for its n, when the program starts)
             return;
         }
         LDA tyArray
@@ -675,8 +806,6 @@ unit Parse
             LDA #Symbols.stArray
             INY
             STA [Symbols.SymPtr], Y
-            LDA #2
-            global();
             LDY #Symbols.eLo
             LDA tyLo
             STA [Symbols.SymPtr], Y
@@ -698,12 +827,9 @@ unit Parse
             LDY #Symbols.eArgs
             LDA tyRec
             STA [Symbols.SymPtr], Y     // a record element's type
-            LDX arrCount
-            CPX #maxArrays
-            if (C) { Pas.ErrorTooMany(); }
-            LDA Symbols.SymIndex
-            STA arrList, X
-            INC arrCount
+            pointerRoom();
+            if (C) { listed(); return; }
+            arrayData();
             return;
         }
         LDA tyType
@@ -712,12 +838,32 @@ unit Parse
         LDA Level
         if (Z)
         {
-            LDA #Symbols.stZp
-            INY
+            // in zero page while it lasts (less what is kept for hidden variables), else the data area
+            LDA tyType
+            Gen.Width();
+            CLC
+            ADC GlobNext
+            CMP #(globEnd + 1 - globKeep)
+            if (NC)
+            {
+                LDA #Symbols.stZp
+                LDY #Symbols.eStore
+                STA [Symbols.SymPtr], Y
+                LDA tyType
+                Gen.Width();
+                global();
+                return;
+            }
+            LDA #Symbols.stAbs
+            LDY #Symbols.eStore
             STA [Symbols.SymPtr], Y
             LDA tyType
             Gen.Width();
-            global();
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            STZ ZP.IDXL
+            STZ ZP.IDXH
+            data();
             return;
         }
         LDA #Symbols.stFrame
@@ -735,6 +881,40 @@ unit Parse
         ADC FrameNext
         if (C) { Pas.ErrorTooMany(); }
         STA FrameNext
+    }
+
+    // An array, record or string at SymPtr: C set if it takes a pointer in zero page (its eAddr;
+    // the memory from the heap when the program starts), else C clear: the data area. The
+    // pointer while zero page lasts (less what is kept for hidden variables) and the list has
+    // room: a while's pointer loop takes only such an array (its address is low in the heap)
+    pointerRoom()
+    {
+        LDA ptrCount
+        CMP #maxPointers
+        if (C) { CLC return; }
+        LDA arrCount
+        CMP #maxListed
+        if (C) { CLC return; }
+        LDA GlobNext
+        CLC
+        ADC #2
+        CMP #(globEnd + 1 - globKeep)
+        if (C) { CLC return; }
+        LDA #2
+        global();
+        INC ptrCount
+        SEC
+    }
+
+    // the variable at SymPtr in the list of those the program's start sets up
+    listed()
+    {
+        LDX arrCount
+        CPX #maxListed
+        if (C) { Pas.ErrorTooMany(); }
+        LDA Symbols.SymIndex
+        STA arrList, X
+        INC arrCount
     }
 
     // A bytes of zero page for the variable at SymPtr: its eAddr
@@ -1895,6 +2075,8 @@ unit Parse
         if (C) { recordAssign(); return; }
         LDY #Symbols.eStore
         LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stAbs
+        if (Z) { LDA #Symbols.stZp }        // (in the data area: as one in zero page, but DirType)
         CMP #Symbols.stZp
         if (Z)
         {
@@ -1909,6 +2091,8 @@ unit Parse
             LDA Gen.dVal0
             STA DirAddr                     // the last operation may put its value there
             LDA Gen.dType
+            LDX Gen.dVal1
+            if (NZ) { LDA #0 }              // (only a zero page variable)
             STA DirType
             Expr.Expression();
             STZ DirType
@@ -1930,9 +2114,14 @@ unit Parse
                 CMP Gen.tVal0
                 if (Z)
                 {
-                    LDA Gen.dType
-                    CMP Gen.tType
-                    if (Z) { return; }      // the variable to itself
+                    LDA Gen.dVal1
+                    CMP Gen.tVal1
+                    if (Z)
+                    {
+                        LDA Gen.dType
+                        CMP Gen.tType
+                        if (Z) { return; }  // the variable to itself
+                    }
                 }
             }
             storeD();
@@ -2006,8 +2195,7 @@ unit Parse
             CMP #Symbols.stString
             if (Z)
             {
-                LDY #Symbols.eAddr
-                LDA [Symbols.SymPtr], Y
+                LDA Symbols.SymIndex
                 LDX #Gen.smZp
             }
             else
@@ -2125,6 +2313,8 @@ unit Parse
         LDA [Symbols.SymPtr], Y
         CMP Gen.lVal0
         if (NZ) { notIncrement(); return; }
+        LDA Gen.lVal1
+        if (NZ) { notIncrement(); return; } // (in the data area)
         LDA Gen.lType
         CMP #Gen.tInt
         if (NZ) { notIncrement(); return; }
