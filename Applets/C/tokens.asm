@@ -30,6 +30,9 @@ unit Tokens
         Return       = 24,
         Break        = 25,
         Continue     = 26,
+        Switch       = 27,
+        Case         = 28,
+        Default      = 29,
         
         // Other keywords (30-39)
         Null         = 30,  // null constant
@@ -44,12 +47,17 @@ unit Tokens
         Decrement    = 46,  // --
         BitwiseAnd   = 47,  // &
         BitwiseOr    = 48,  // |
+        BitwiseXor   = 49,  // ^
         
         
         // Assignment operators (50-59)
         Assign       = 50,  // =
         PlusAssign   = 51,  // +=
         MinusAssign  = 52,  // -=
+        ShlAssign    = 53,  // <<=
+        ShrAssign    = 54,  // >>=
+        ShiftLeft    = 55,  // <<
+        ShiftRight   = 56,  // >>
         
         // Comparison operators (60-69)
         Equal        = 60,  // ==
@@ -63,6 +71,7 @@ unit Tokens
         LogicalAnd   = 70,  // &&
         LogicalOr    = 71,  // ||
         Not          = 72,  // !
+        Tilde        = 73,  // ~
         
         // Punctuation (80-89)
         Semicolon    = 80,  // ;
@@ -75,43 +84,53 @@ unit Tokens
         RightBracket = 87,  // ]
         Ampersand    = 88,  // & (for address-of)
         Ternary      = 89,  // ?
+        Colon        = 90,  // :
     }
     
-    // Keyword table for recognition: length, token, the keyword's characters; 0 ends it
-    // ("FILE" is FILE*: CheckKeywords expects the '*')
+    // Keyword table for recognition: length, token, the keyword's characters; by length (and the
+    // commoner first in a length), so CheckKeywords looks only at the identifier's length's
+    // (from keywordAt); 0 ends it. ("FILE" is FILE*: CheckKeywords expects the '*')
     const byte[] keywords = {
-        4, Token.Void,     'v', 'o', 'i', 'd',
-        4, Token.Char,     'c', 'h', 'a', 'r',
-        3, Token.Int,      'i', 'n', 't',
-        4, Token.Long,     'l', 'o', 'n', 'g',
-        5, Token.Float,    'f', 'l', 'o', 'a', 't',
-        6, Token.Float,    'd', 'o', 'u', 'b', 'l', 'e',  // double: a float
-        5, Token.Const,    'c', 'o', 'n', 's', 't',
-        8, Token.Continue, 'c', 'o', 'n', 't', 'i', 'n', 'u', 'e',
-        5, Token.Break,    'b', 'r', 'e', 'a', 'k',
-        2, Token.If,       'i', 'f',
-        4, Token.Else,     'e', 'l', 's', 'e',
+        2, Token.If,       'i', 'f',                                    // 0
+        3, Token.Int,      'i', 'n', 't',                               // 4
         3, Token.For,      'f', 'o', 'r',
-        5, Token.While,    'w', 'h', 'i', 'l', 'e',
-        6, Token.Return,   'r', 'e', 't', 'u', 'r', 'n',
+        4, Token.Char,     'c', 'h', 'a', 'r',                          // 14
+        4, Token.Void,     'v', 'o', 'i', 'd',
+        4, Token.Else,     'e', 'l', 's', 'e',
+        4, Token.Long,     'l', 'o', 'n', 'g',
+        4, Token.Case,     'c', 'a', 's', 'e',
         4, Token.Null,     'n', 'u', 'l', 'l',
         4, Token.FilePtr,  'F', 'I', 'L', 'E',
+        5, Token.While,    'w', 'h', 'i', 'l', 'e',                     // 56
+        5, Token.Break,    'b', 'r', 'e', 'a', 'k',
+        5, Token.Const,    'c', 'o', 'n', 's', 't',
+        5, Token.Float,    'f', 'l', 'o', 'a', 't',
+        6, Token.Return,   'r', 'e', 't', 'u', 'r', 'n',                // 84
+        6, Token.Switch,   's', 'w', 'i', 't', 'c', 'h',
+        6, Token.Float,    'd', 'o', 'u', 'b', 'l', 'e',                // double: a float
+        7, Token.Default,  'd', 'e', 'f', 'a', 'u', 'l', 't',           // 108
+        8, Token.Continue, 'c', 'o', 'n', 't', 'i', 'n', 'u', 'e',      // 117
         0
     };
+    // where each length's keywords start in keywords (lengths 0 to 8; none for 0 and 1)
+    const byte[] keywordAt = { 0, 0, 0, 4, 14, 56, 84, 108, 117 };
     
-    // Check token buffer against all keywords
+    // Check token buffer against the keywords of its length
     // Input: TokenBuffer = the identifier, tokenLength = its length
     // Output: TokenType = the keyword's token or Token.Identifier, C set (clear on an error)
     CheckKeywords()
     {
-        LDX #0
-        loop
+        LDX Lexer.tokenLength
+        CPX #9
+        if (NC)
         {
-            LDA keywords, X              // keyword length (0: end of the table)
-            if (Z) { break; }
-            CMP Lexer.tokenLength
-            if (Z)
+            LDA keywordAt, X
+            TAX
+            loop
             {
+                LDA keywords, X          // keyword length: past this length's?
+                CMP Lexer.tokenLength
+                if (NZ) { break; }
                 LDA keywords+1, X        // its token
                 STA Lexer.TokenType
                 STX Lexer.keywordEntry
@@ -130,15 +149,13 @@ unit Tokens
                         return;
                     }
                 }
-                LDX Lexer.keywordEntry
+                // next entry: X += length + 2
                 LDA Lexer.tokenLength
+                SEC
+                ADC #1
+                ADC Lexer.keywordEntry
+                TAX
             }
-            // next entry: X += length + 2
-            STX Lexer.keywordEntry
-            SEC
-            ADC #1
-            ADC Lexer.keywordEntry
-            TAX
         }
         
         // Not a keyword, must be identifier

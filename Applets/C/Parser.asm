@@ -957,6 +957,7 @@ unit Parser
             {
                 break;
             }
+            declsFirst();            // its switches' temporaries
             
             // Add compound as another child of function
             LDA functionNodeL
@@ -1642,13 +1643,28 @@ unit Parser
                 if (NC) { return; }
             }
             case Token.For:
-            {
-                parseForStatement(); // -> IDY
-                if (NC) { return; }
-            }
             case Token.While:
             {
-                parseWhileStatement(); // -> IDY
+                // a continue in it is its own, not a switch's around it
+                LDX swFlagH
+                PHX
+                STZ swFlagH
+                CMP #Token.For
+                if (Z)
+                {
+                    parseForStatement(); // -> IDY
+                }
+                else
+                {
+                    parseWhileStatement(); // -> IDY
+                }
+                PLX
+                STX swFlagH
+                if (NC) { return; }
+            }
+            case Token.Switch:
+            {
+                parseSwitch(); // -> IDY
                 if (NC) { return; }
             }
             case Token.If:
@@ -1700,6 +1716,12 @@ unit Parser
                 LDA #NodeType.Continue
                 parseSimpleStatement(); // -> IDY
                 if (NC) { return; }
+                LDA swFlagH
+                if (NZ)
+                {
+                    switchContinue();   // in a switch: { f = 2; break; }
+                    if (NC) { return; }
+                }
             }
             case Token.Semicolon:
             {
@@ -2061,7 +2083,7 @@ unit Parser
     
     parseBitwiseOr()  // -> IDY
     {
-        parseBitwiseAnd();  // Parse left side -> IDY
+        parseBitwiseXor();  // Parse left side -> IDY
         if (NC) { return; }
         loop
         {
@@ -2074,6 +2096,32 @@ unit Parser
             }
             
             LDA #BinOpType.BitwiseOr
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            AST.PushIdx();
+            parseBitwiseXor();  // right operand -> IDY
+            AST.PopIdx();
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
+            if (NC) { break; }
+        } // loop
+    }
+    
+    // ^: between | and & (C's precedence)
+    parseBitwiseXor()  // -> IDY
+    {
+        parseBitwiseAnd();  // Parse left side -> IDY
+        if (NC) { return; }
+        loop
+        {
+            LDA currentToken
+            CMP # Token.BitwiseXor
+            if (NZ)
+            {
+                SEC
+                break;  // Not ^, return what we have
+            }
+            
+            LDA #BinOpType.BitwiseXor
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
             AST.PushIdx();
@@ -2186,6 +2234,18 @@ unit Parser
                 STA binOp
                 parseAssignmentOperator();    
             }
+            case Token.ShlAssign:
+            {
+                LDA # BinOpType.Shl
+                STA binOp
+                parseAssignmentOperator();    
+            }
+            case Token.ShrAssign:
+            {
+                LDA # BinOpType.Shr
+                STA binOp
+                parseAssignmentOperator();    
+            }
             default:
             {
                 // No assignment - return what we have
@@ -2260,7 +2320,7 @@ unit Parser
     // Parse relational operators (<, >, <=, >=)
     parseRelational() // -> IDY
     {
-        parseAdditive(); // Parse left side -> IDY
+        parseShift(); // Parse left side -> IDY
         if (NC) { return; }
         
         loop
@@ -2291,6 +2351,40 @@ unit Parser
                 }
             }
             
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            AST.PushIdx();
+            parseShift();  // right operand -> IDY
+            AST.PopIdx();
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
+            if (NC) { break; }
+        } // loop
+    }
+    
+    // Parse shift operators (<<, >>): between relational and additive (C's precedence)
+    parseShift() // -> IDY
+    {
+        parseAdditive(); // Parse left side -> IDY
+        if (NC) { return; }
+        loop
+        {
+            LDA currentToken
+            switch (A)
+            {
+                case Token.ShiftLeft:
+                {
+                    LDA #BinOpType.Shl
+                }
+                case Token.ShiftRight:
+                {
+                    LDA #BinOpType.Shr
+                }
+                default:
+                {
+                    SEC
+                    break;  // Not << or >>, return what we have
+                }
+            }
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
             AST.PushIdx();
@@ -2406,6 +2500,15 @@ unit Parser
                     PLA
                     return;
                 }
+            }
+            case Token.Tilde:
+            {
+                consume(); // Move past ~
+                if (NC) { return; }
+                parseUnary();
+                if (NC) { return; }
+                bitNot();  // x ^ -1
+                return;
             }
             case Token.Plus:
             {
@@ -3051,9 +3154,1035 @@ LDA #'p' Print.Char();
     }
     
        
+    // ---- switch and ~ (Docs/CC.md, "switch")
+    //
+    // A switch becomes an if chain in a loop that runs once (cc2 knows no switch):
+    //     switch (e) { case 1: case 2: A; break; case 3: B; default: C; }
+    // is, with t a temporary (e itself when e is a variable) and f a flag (only if a segment
+    // falls into the next, or a continue is in it):
+    //     { t = e; f = 0;
+    //       for (;;) { if (t == 1 || t == 2) { A; break; }
+    //                  if (t == 3) { f = 1; B; }
+    //                  { C; }                      (default, last: reached only if nothing matched)
+    //                  break; } }
+    // A segment (its labels, then its statements) that follows one that may fall into it is
+    // tested as f || ...; a default with cases after it as !(t == those). break leaves the
+    // loop; a continue (not in a loop in the switch) is { f = 2; break; }, and the loop is
+    // followed by if (f == 2) continue;. The temporaries are locals at the function's start,
+    // named 1t and 1f and the switch's number in two letters (no C name starts with a digit);
+    // t's type is e's (Signs).
+
+    const byte swFlagL  = 0x90;     // the switch's flag's name (0: not in a switch, or in a loop in one)
+    const byte swFlagH  = 0x91;
+    const byte swCont   = 0x92;     // not zero: a continue in it was made f = 2; break;
+    const byte swTL     = 0x93;     // the name its tests compare: e's, or its temporary's
+    const byte swTH     = 0x94;
+    const uint swBody   = 0x95;     // the loop's body: the segments (If nodes); e at its bytes 7-8
+    const byte swBodyL  = 0x95;
+    const byte swBodyH  = 0x96;
+    const uint swSeg    = 0x97;     // the segment being parsed (labels, statements); then the result
+    const byte swSegL   = 0x97;
+    const byte swSegH   = 0x98;     // (0x90-0x98: kept for an outer switch while one is parsed)
+    const byte swCount  = 0x99;     // the switches so far: their temporaries' names
+    const byte swDeclsL = 0x9A;     // the function's temporaries: VarDecls, chained by iNext
+    const byte swDeclsH = 0x9B;
+    const uint swA      = 0x9C;     // a left side, a condition
+    const byte swAL     = 0x9C;
+    const byte swAH     = 0x9D;
+    const byte swBL     = 0x9E;
+    const byte swBH     = 0x9F;
+    const byte swFalls  = 0xA0;     // building: the segment before may fall into this one
+    const byte swNeedF  = 0xA1;     // building: the flag is used
+    const byte swPendL  = 0xA2;     // the continue a switch's end made (0: none)
+    const byte swPendH  = 0xA3;
+
+    // ~x: x ^ -1 (as an int, or as a long for a long x; a char's is an int, as C's)
+    // Input: IDY = x. Output: IDY = the BinOp, C clear on no memory (shown)
+    bitNot()
+    {
+        LDA ZP.IDYL
+        STA swAL
+        LDA ZP.IDYH
+        STA swAH
+        LDA swAL
+        PHA
+        LDA swAH
+        PHA
+        LDA #1
+        LDX #AST.NodeType.IntLit
+        newLit();                   // IDY = 1
+        if (NC) { PLA PLA return; }
+        LDA #AST.NodeType.UnaryOp
+        AST.CreateNode();           // IDX = -1 (Minus is 0)
+        if (C) { AST.AddChild(); AST.IDXToIDY(); }
+        PLA
+        STA swAH
+        PLA
+        STA swAL
+        if (NC) { return; }
+        LDA #AST.BinOpType.BitwiseXor
+        newBin();
+    }
+
+    // IDY = a new BinOp A of swA (left) and IDY (right). C clear on no memory (shown). Munts: IDX
+    newBin()
+    {
+        PHA
+        LDA #AST.NodeType.BinOp
+        AST.CreateNode();           // IDX (IDY kept)
+        PLA
+        if (NC) { return; }
+        LDY #AST.iBinOp
+        STA [ZP.IDX], Y
+        twoChildren();
+    }
+
+    // IDX gets the children swA and IDY; IDY = IDX, C set
+    twoChildren()
+    {
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        LDA swAL
+        STA ZP.IDYL
+        LDA swAH
+        STA ZP.IDYH
+        AST.AddChild();
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        AST.AddChild();
+        AST.IDXToIDY();
+        SEC
+    }
+
+    // IDY = the statement swA = IDY;. C clear on no memory (shown). Munts: IDX
+    assignTo()
+    {
+        LDA #AST.NodeType.Assign
+        AST.CreateNode();
+        if (NC) { return; }
+        twoChildren();
+        LDA #AST.NodeType.ExprStmt
+        AST.CreateNode();
+        if (NC) { return; }
+        AST.AddChild();
+        AST.IDXToIDY();
+        SEC
+    }
+
+    // IDY = a new literal of A (0..255): X = AST.NodeType.IntLit or CharLit (its value 4
+    // bytes either way). C clear on no memory (shown). Munts: IDX
+    newLit()
+    {
+        PHA
+        TXA
+        AST.CreateNode();           // IDX
+        if (NC) { PLA return; }
+        AST.PushIdx();
+        LDA #4
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Memory.Allocate();          // IDX = its value (zeroed)
+        if (NC) { PLA PLA PLA Errors.OutOfMemory(); return; }
+        TSX
+        LDA 0x0103, X               // (0x0101-2: the node)
+        STA [ZP.IDX]
+        LDA ZP.IDXL
+        STA ZP.ACCL
+        LDA ZP.IDXH
+        STA ZP.ACCH
+        AST.PopIdx();
+        AST.SetData();
+        PLA
+        AST.IDXToIDY();
+        SEC
+    }
+
+    // IDY = a new Identifier named STR. C clear on no memory (shown). Munts: IDX
+    newIdent()
+    {
+        LDA #AST.NodeType.Identifier
+        AST.CreateNode();
+        if (NC) { return; }
+        AST.SetDataSTR();
+        AST.IDXToIDY();
+        SEC
+    }
+
+    // IDY = an Identifier of the name the switch tests (tIdent), or of its flag (fIdent)
+    tIdent()
+    {
+        LDA swTL
+        STA ZP.STRL
+        LDA swTH
+        STA ZP.STRH
+        newIdent();
+    }
+    fIdent()
+    {
+        LDA swFlagL
+        STA ZP.STRL
+        LDA swFlagH
+        STA ZP.STRH
+        newIdent();
+    }
+
+    // IDY = the statement f = A;. C clear on no memory (shown). Munts: IDX
+    setFlag()
+    {
+        PHA
+        fIdent();
+        PLX
+        if (NC) { return; }
+        LDA ZP.IDYL
+        STA swAL
+        LDA ZP.IDYH
+        STA swAH
+        TXA
+        LDX #AST.NodeType.CharLit
+        newLit();
+        if (NC) { return; }
+        assignTo();
+    }
+
+    // STR = the name 1A + two letters for swCount (A = 't' or 'f'), kept in Tree.names. Uses
+    // the token buffer: the current token must not need it. C clear on no memory (shown)
+    swName()
+    {
+        LDY #1
+        STA [Lexer.TokenBuffer], Y
+        LDA #'1'
+        STA [Lexer.TokenBuffer]
+        LDA swCount
+        LSR A
+        LSR A
+        LSR A
+        LSR A
+        CLC
+        ADC #'a'
+        INY
+        STA [Lexer.TokenBuffer], Y
+        LDA swCount
+        AND #0x0F
+        CLC
+        ADC #'a'
+        INY
+        STA [Lexer.TokenBuffer], Y
+        LDA #0
+        INY
+        STA [Lexer.TokenBuffer], Y
+        internName();
+    }
+
+    // A temporary: a VarDecl named STR of type A, first in swDecls. Out: IDX = it, C clear on
+    // no memory (shown)
+    newDecl()
+    {
+        PHA
+        newIdent();                 // IDY
+        if (NC) { PLA return; }
+        LDA #AST.NodeType.VarDecl
+        AST.CreateNode();           // IDX (a local: VarScope.Local is 0)
+        PLA
+        if (NC) { return; }
+        LDY #AST.iVarType
+        STA [ZP.IDX], Y
+        AST.AddChild();
+        LDY #AST.iNext
+        LDA swDeclsL
+        STA [ZP.IDX], Y
+        INY
+        LDA swDeclsH
+        STA [ZP.IDX], Y
+        LDA ZP.IDXL
+        STA swDeclsL
+        LDA ZP.IDXH
+        STA swDeclsH
+        SEC
+    }
+
+    // The function body in IDY gets the switches' temporaries (swDecls) at its start.
+    // Preserves: IDY
+    declsFirst()
+    {
+        LDA swDeclsH
+        if (Z) { return; }
+        LDA swDeclsL
+        STA ZP.IDXL
+        LDA swDeclsH
+        STA ZP.IDXH
+        loop
+        {
+            LDY #(AST.iNext + 1)
+            LDA [ZP.IDX], Y
+            if (Z) { break; }       // (a node is never in page 0)
+            LDY #AST.iNext
+            AST.FollowIDX();
+        }
+        LDY #AST.iChild
+        LDA [ZP.IDY], Y
+        LDY #AST.iNext
+        STA [ZP.IDX], Y
+        LDY #(AST.iChild + 1)
+        LDA [ZP.IDY], Y
+        LDY #(AST.iNext + 1)
+        STA [ZP.IDX], Y
+        LDY #AST.iChild
+        LDA swDeclsL
+        STA [ZP.IDY], Y
+        INY
+        LDA swDeclsH
+        STA [ZP.IDY], Y
+        STZ swDeclsL
+        STZ swDeclsH
+    }
+
+    // The Continue in IDY, in a switch (not in a loop in it), becomes { f = 2; break; } in place
+    // (and swCont is set). Preserves: IDY. C clear on no memory (shown)
+    switchContinue()
+    {
+        LDA #1
+        STA swCont
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        LDA #2
+        setFlag();                  // IDY
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        LDA #AST.NodeType.CompoundStmt
+        STA [ZP.IDX]
+        AST.AddChild();
+        AST.PushIdx();
+        LDA #AST.NodeType.Break
+        AST.CreateNode();
+        if (C) { AST.IDXToIDY(); }
+        AST.PopIdx();
+        if (NC) { return; }
+        AST.AddChild();
+        AST.IDXToIDY();
+        SEC
+    }
+
+    // IDX = the statements of the segment being parsed (its second child)
+    segBody()
+    {
+        LDA swSegL
+        STA ZP.IDXL
+        LDA swSegH
+        STA ZP.IDXH
+        LDY #AST.iChild
+        AST.FollowIDX();
+        LDY #AST.iNext
+        AST.FollowIDX();
+    }
+
+    // case e: or default: the segment for it (a new one unless the current has no statements
+    // yet). C clear on an error (shown)
+    swLabel()
+    {
+        LDA swSegH
+        if (NZ)
+        {
+            segBody();
+            LDY #(AST.iChild + 1)
+            LDA [ZP.IDX], Y
+        }
+        else
+        {
+            LDA #1                  // none yet
+        }
+        if (NZ)
+        {
+            // a new segment: an If (labels, statements), in the loop's body
+            LDA #AST.NodeType.CompoundStmt
+            AST.CreateNode();       // its labels
+            if (NC) { return; }
+            AST.IDXToIDY();
+            LDA #AST.NodeType.If
+            AST.CreateNode();
+            if (NC) { return; }
+            AST.AddChild();
+            LDA ZP.IDXL
+            STA swSegL
+            LDA ZP.IDXH
+            STA swSegH
+            LDA #AST.NodeType.CompoundStmt
+            AST.CreateNode();       // its statements
+            if (NC) { return; }
+            AST.IDXToIDY();
+            LDA swSegL
+            STA ZP.IDXL
+            LDA swSegH
+            STA ZP.IDXH
+            AST.AddChild();
+            AST.IDXToIDY();
+            LDA swBodyL
+            STA ZP.IDXL
+            LDA swBodyH
+            STA ZP.IDXH
+            AST.AddChild();
+        }
+        LDA currentToken
+        PHA
+        consume();
+        PLA
+        if (NC) { return; }
+        CMP #Token.Case
+        if (Z)
+        {
+            parseExpression();      // IDY = its value
+            if (NC) { return; }
+            LDA swSegL
+            STA ZP.IDXL
+            LDA swSegH
+            STA ZP.IDXH
+            LDY #AST.iChild
+            AST.FollowIDX();
+            AST.AddChild();
+        }
+        else
+        {
+            LDA #1
+            LDY #7
+            STA [swSeg], Y          // the default (an If's byte 7, not used otherwise)
+        }
+        LDA #Token.Colon
+        expect();
+    }
+
+    // swA = swA || (t == IDY), or t == IDY if swA is 0. C clear on no memory (shown). Munts: IDX
+    orLabel()
+    {
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        LDA swAL
+        PHA
+        LDA swAH
+        PHA
+        tIdent();
+        if (NC) { PLA PLA PLA PLA return; }
+        LDA ZP.IDYL
+        STA swAL
+        LDA ZP.IDYH
+        STA swAH
+        PLA
+        STA swBH
+        PLA
+        STA swBL
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        LDA #AST.BinOpType.EQ
+        newBin();
+        if (NC) { return; }
+        LDA swBH
+        if (NZ)
+        {
+            STA swAH
+            LDA swBL
+            STA swAL
+            LDA #AST.BinOpType.LogicalOr
+            newBin();
+            if (NC) { return; }
+        }
+        LDA ZP.IDYL
+        STA swAL
+        LDA ZP.IDYH
+        STA swAH
+        SEC
+    }
+
+    // swA = the labels from IDX on, each t == label, ORed in: X = 0 takes each out of its list
+    // (its own segment's), else they stay (a default's, from the segments after it, which take
+    // them out later: a label is then in two conditions). C clear on no memory (shown)
+    orLabels()
+    {
+        loop
+        {
+            LDA ZP.IDXH
+            if (Z) { SEC break; }
+            AST.IDXToIDY();
+            LDY #AST.iNext
+            AST.FollowIDX();        // the next label
+            PHX
+            CPX #0
+            if (Z)
+            {
+                LDA #0
+                LDY #AST.iNext
+                STA [ZP.IDY], Y
+                INY
+                STA [ZP.IDY], Y
+            }
+            AST.PushIdx();
+            orLabel();
+            AST.PopIdx();
+            PLX
+            if (NC) { break; }
+        }
+    }
+
+    // C set if the statements in IDX may end without break or return (an empty list may; a
+    // block ends as its last statement does)
+    mayFall()
+    {
+        loop
+        {
+            LDY #AST.iChild
+            AST.FollowIDX();
+            LDA #AST.NodeType.Empty     // (none: falls; swFalls and swB: scratch here)
+            STA swFalls
+            loop
+            {
+                LDA ZP.IDXH
+                if (Z) { break; }
+                LDA ZP.IDXL
+                STA swBL                // the last one
+                LDA ZP.IDXH
+                STA swBH
+                LDA [ZP.IDX]
+                STA swFalls                // and its type
+                LDY #AST.iNext
+                AST.FollowIDX();
+            }
+            LDA swFalls
+            CMP #AST.NodeType.CompoundStmt
+            if (NZ) { break; }
+            LDA swBL
+            STA ZP.IDXL
+            LDA swBH
+            STA ZP.IDXH
+        }
+        CMP #AST.NodeType.Break
+        if (Z) { CLC return; }
+        CMP #AST.NodeType.Return
+        if (Z) { CLC return; }
+        SEC
+    }
+
+    // The switch's statement from its segments (swBody): IDY. swPend = the Continue its end
+    // made (0: none). C clear on no memory (shown)
+    swBuild()
+    {
+        STZ swPendL
+        STZ swPendH
+        STZ swFalls
+        STZ swNeedF
+        LDA swBodyL
+        STA ZP.IDXL
+        LDA swBodyH
+        STA ZP.IDXH
+        LDY #AST.iChild
+        AST.FollowIDX();
+        loop
+        {
+            LDA ZP.IDXH
+            if (Z) { break; }
+            LDA ZP.IDXL
+            STA swSegL
+            LDA ZP.IDXH
+            STA swSegH
+            // its condition (swA; 0: none)
+            STZ swAL
+            STZ swAH
+            LDY #7
+            LDA [swSeg], Y
+            if (NZ)
+            {
+                // the default: no case after it matches
+                LDA swSegL
+                STA ZP.IDXL
+                LDA swSegH
+                STA ZP.IDXH
+                loop
+                {
+                    LDY #AST.iNext
+                    AST.FollowIDX();
+                    LDA ZP.IDXH
+                    if (Z) { SEC break; }
+                    AST.PushIdx();
+                    LDY #AST.iChild
+                    AST.FollowIDX();    // its labels
+                    LDY #AST.iChild
+                    AST.FollowIDX();
+                    LDX #1
+                    orLabels();
+                    AST.PopIdx();
+                    if (NC) { break; }
+                }
+                if (NC) { return; }
+                LDA swAH
+                if (NZ)
+                {
+                    LDA #AST.NodeType.UnaryOp
+                    AST.CreateNode();
+                    if (NC) { return; }
+                    LDA #AST.UnaryOpType.Not
+                    LDY #AST.iUnaryOp
+                    STA [ZP.IDX], Y
+                    LDA swAL
+                    STA ZP.IDYL
+                    LDA swAH
+                    STA ZP.IDYH
+                    AST.AddChild();
+                    LDA ZP.IDXL
+                    STA swAL
+                    LDA ZP.IDXH
+                    STA swAH
+                }
+            }
+            else
+            {
+                LDY #AST.iChild
+                LDA [swSeg], Y
+                STA ZP.IDXL
+                INY
+                LDA [swSeg], Y
+                STA ZP.IDXH
+                LDY #AST.iChild
+                AST.FollowIDX();        // its labels
+                LDX #0
+                orLabels();
+                if (NC) { return; }
+            }
+            // after a segment that may fall into it: f || the condition
+            LDA swFalls
+            if (NZ)
+            {
+                LDA swAH
+                if (NZ)
+                {
+                    STA swNeedF
+                    LDA swAL
+                    PHA
+                    LDA swAH
+                    PHA
+                    fIdent();
+                    if (NC) { PLA PLA return; }
+                    LDA ZP.IDYL
+                    STA swAL
+                    LDA ZP.IDYH
+                    STA swAH
+                    PLA
+                    STA ZP.IDYH
+                    PLA
+                    STA ZP.IDYL
+                    LDA #AST.BinOpType.LogicalOr
+                    newBin();
+                    if (NC) { return; }
+                    LDA ZP.IDYL
+                    STA swAL
+                    LDA ZP.IDYH
+                    STA swAH
+                }
+            }
+            // its statements: may they fall into the next segment? Then f = 1 first
+            segBody();
+            AST.PushIdx();
+            mayFall();
+            STZ swFalls
+            if (C)
+            {
+                INC swFalls
+                LDY #AST.iNext
+                LDA [swSeg], Y
+                INY
+                ORA [swSeg], Y
+                if (NZ)
+                {
+                    STA swNeedF
+                    LDA swAL
+                    PHA
+                    LDA swAH
+                    PHA
+                    LDA #1
+                    setFlag();              // IDY
+                    PLA
+                    STA swAH
+                    PLA
+                    STA swAL
+                    if (NC) { PLA PLA return; }
+                    AST.PeekIdx();          // f = 1; before its first statement
+                    LDY #AST.iChild
+                    LDA [ZP.IDX], Y
+                    LDY #AST.iNext
+                    STA [ZP.IDY], Y
+                    LDY #(AST.iChild + 1)
+                    LDA [ZP.IDX], Y
+                    LDY #(AST.iNext + 1)
+                    STA [ZP.IDY], Y
+                    LDY #AST.iChild
+                    LDA ZP.IDYL
+                    STA [ZP.IDX], Y
+                    INY
+                    LDA ZP.IDYH
+                    STA [ZP.IDX], Y
+                }
+            }
+            AST.PopIdx();               // its statements
+            // the segment: If (condition, statements), or its statements alone
+            AST.IDXToIDY();
+            LDA swAH
+            if (NZ)
+            {
+                LDY #AST.iNext
+                LDA ZP.IDYL
+                STA [swA], Y
+                INY
+                LDA ZP.IDYH
+                STA [swA], Y
+                LDA swAL
+                STA ZP.IDYL
+                LDA swAH
+                STA ZP.IDYH
+            }
+            else
+            {
+                LDA #AST.NodeType.CompoundStmt
+                STA [swSeg]
+            }
+            LDY #AST.iChild
+            LDA ZP.IDYL
+            STA [swSeg], Y
+            INY
+            LDA ZP.IDYH
+            STA [swSeg], Y
+            LDA swSegL
+            STA ZP.IDXL
+            LDA swSegH
+            STA ZP.IDXH
+            LDY #AST.iNext
+            AST.FollowIDX();
+        }
+        // the loop: for (;;) { the segments; break; }
+        LDA #AST.NodeType.Break
+        AST.CreateNode();
+        if (NC) { return; }
+        AST.IDXToIDY();
+        LDA swBodyL
+        STA ZP.IDXL
+        LDA swBodyH
+        STA ZP.IDXH
+        AST.AddChild();
+        LDA #AST.NodeType.For
+        AST.CreateNode();               // (no init, condition or next)
+        if (NC) { return; }
+        LDA swBodyL
+        STA ZP.IDYL
+        LDA swBodyH
+        STA ZP.IDYH
+        AST.AddChild();
+        AST.PushIdx();                  // the loop
+        LDA #AST.NodeType.CompoundStmt
+        AST.CreateNode();               // the statement
+        if (NC) { PLA PLA return; }
+        LDA ZP.IDXL
+        STA swSegL
+        LDA ZP.IDXH
+        STA swSegH
+        // t = e; (its temporary, typed by Signs from e, which its bytes 7-8 point to)
+        LDY #7
+        LDA [swBody], Y
+        STA swAL
+        INY
+        LDA [swBody], Y
+        STA swAH
+        LDA #0
+        STA [swBody], Y
+        DEY
+        STA [swBody], Y
+        LDA swAH
+        if (NZ)
+        {
+            LDA swTL
+            STA ZP.STRL
+            LDA swTH
+            STA ZP.STRH
+            LDA #0
+            newDecl();                  // IDX
+            if (NC) { PLA PLA return; }
+            LDY #7
+            LDA swAL
+            STA [ZP.IDX], Y
+            INY
+            LDA swAH
+            STA [ZP.IDX], Y
+            LDA swAL
+            PHA
+            LDA swAH
+            PHA                         // e
+            tIdent();
+            if (NC) { PLA PLA PLA PLA return; }
+            LDA ZP.IDYL
+            STA swAL
+            LDA ZP.IDYH
+            STA swAH
+            PLA
+            STA ZP.IDYH
+            PLA
+            STA ZP.IDYL
+            swStmt();                   // t = e;
+            if (NC) { PLA PLA return; }
+        }
+        // f = 0;
+        LDA swCont
+        ORA swNeedF
+        if (NZ)
+        {
+            LDA swFlagL
+            STA ZP.STRL
+            LDA swFlagH
+            STA ZP.STRH
+            LDA #Token.Char
+            newDecl();
+            if (NC) { PLA PLA return; }
+            LDA #0
+            setFlag();
+            if (NC) { PLA PLA return; }
+            swAdd();
+        }
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        swAdd();                        // the loop
+        // if (f == 2) continue;
+        LDA swCont
+        if (NZ)
+        {
+            fIdent();
+            if (NC) { return; }
+            LDA ZP.IDYL
+            STA swAL
+            LDA ZP.IDYH
+            STA swAH
+            LDA #2
+            LDX #AST.NodeType.CharLit
+            newLit();
+            if (NC) { return; }
+            LDA #AST.BinOpType.EQ
+            newBin();
+            if (NC) { return; }
+            LDA #AST.NodeType.If
+            AST.CreateNode();
+            if (NC) { return; }
+            AST.AddChild();
+            AST.PushIdx();
+            LDA #AST.NodeType.Continue
+            AST.CreateNode();
+            if (C)
+            {
+                AST.IDXToIDY();
+                STA swPendH
+                LDA ZP.IDYL
+                STA swPendL
+            }
+            AST.PopIdx();
+            if (NC) { return; }
+            AST.AddChild();
+            AST.IDXToIDY();
+            swAdd();
+        }
+        LDA swSegL
+        STA ZP.IDYL
+        LDA swSegH
+        STA ZP.IDYH
+        SEC
+    }
+
+    // The statement swA = e (e: what was pushed before the call that called this, now IDY)
+    swStmt()
+    {
+        assignTo();
+        if (NC) { return; }
+        swAdd();
+    }
+
+    // The statement in IDY goes last in the switch's statement (swSeg)
+    swAdd()
+    {
+        LDA swSegL
+        STA ZP.IDXL
+        LDA swSegH
+        STA ZP.IDXH
+        AST.AddChild();
+        SEC
+    }
+
+    // Parse: switch (e) { case c: ... default: ... } -> IDY
+    parseSwitch()
+    {
+        LDX #(swSegH - swFlagL)
+        loop
+        {
+            LDA swFlagL, X
+            PHA
+            DEX
+            if (MI) { break; }
+        }
+        STZ swCont
+        loop
+        {
+            consume();                  // past 'switch'
+            if (NC) { break; }
+            LDA #Token.LeftParen
+            expect();
+            if (NC) { break; }
+            parseExpression();          // IDY = e
+            if (NC) { break; }
+            LDA #Token.RightParen
+            CMP currentToken
+            if (NZ) { Errors.Expected(); break; }
+            LDA ZP.IDYL
+            STA swAL
+            LDA ZP.IDYH
+            STA swAH
+            LDA #'f'
+            swName();                   // (the current token is ')')
+            if (NC) { break; }
+            LDA ZP.STRL
+            STA swFlagL
+            LDA ZP.STRH
+            STA swFlagH
+            LDA [swA]
+            CMP #AST.NodeType.Identifier
+            if (Z)
+            {
+                // a variable (or a constant): tested as it is
+                LDY #AST.iData
+                LDA [swA], Y
+                STA swTL
+                INY
+                LDA [swA], Y
+                STA swTH
+                STZ swAL
+                STZ swAH
+            }
+            else
+            {
+                LDA #'t'
+                swName();
+                if (NC) { break; }
+                LDA ZP.STRL
+                STA swTL
+                LDA ZP.STRH
+                STA swTH
+            }
+            INC swCount
+            consume();                  // past ')'
+            if (NC) { break; }
+            LDA #Token.LeftBrace
+            expect();
+            if (NC) { break; }
+            LDA #AST.NodeType.CompoundStmt
+            AST.CreateNode();
+            if (NC) { break; }
+            LDA ZP.IDXL
+            STA swBodyL
+            LDA ZP.IDXH
+            STA swBodyH
+            LDY #7
+            LDA swAL
+            STA [swBody], Y             // e, for swBuild (0: none)
+            INY
+            LDA swAH
+            STA [swBody], Y
+            STZ swSegL
+            STZ swSegH
+            loop
+            {
+                LDA currentToken
+                CMP #Token.RightBrace
+                if (Z)
+                {
+                    consume();
+                    break;
+                }
+                CMP #Token.Case
+                if (NZ) { CMP #Token.Default }
+                if (Z)
+                {
+                    swLabel();
+                    if (NC) { break; }
+                    continue;
+                }
+                LDA swSegH
+                if (Z)
+                {
+                    LDA #Token.Case     // a statement before the first case
+                    Errors.Expected();
+                    break;
+                }
+                parseStatement();       // IDY
+                if (NC) { break; }
+                segBody();
+                AST.AddChild();
+            }
+            if (NC) { break; }
+            swBuild();                  // IDY
+            break;
+        }
+        // the outer switch's state back (C and IDY kept)
+        LDA #0
+        ROL A
+        TAY
+        LDX #0
+        loop
+        {
+            PLA
+            STA swFlagL, X
+            INX
+            CPX #(swSegH - swFlagL + 1)
+            if (Z) { break; }
+        }
+        TYA
+        LSR A
+        if (C)
+        {
+            // the continue its end made: in an outer switch too, one more
+            LDA swPendH
+            if (NZ)
+            {
+                LDA swFlagH
+                if (NZ)
+                {
+                    LDA ZP.IDYL
+                    PHA
+                    LDA ZP.IDYH
+                    PHA
+                    LDA swPendL
+                    STA ZP.IDYL
+                    LDA swPendH
+                    STA ZP.IDYH
+                    switchContinue();
+                    PLA
+                    STA ZP.IDYH
+                    PLA
+                    STA ZP.IDYL
+                }
+            }
+        }
+    }
+
     // Main parse function
     Parse()
     {
+        STZ swFlagL
+        STZ swFlagH
+        STZ swCount
+        STZ swDeclsL
+        STZ swDeclsH
         // Get first token
         consume();
         if (NC) 
