@@ -216,8 +216,8 @@ The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), 
 `folio` on the board and run by `vm` ([Folio.md](../Applets/Folio/Docs/Folio.md#speed)); `FolioTests` types
 them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
 program there takes about 0.26 M cycles less than on the full card the other columns use; on the
-same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 3.2% less for Crunch, and
-Mandelbrot's is 2.9% faster.
+same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 2.3% less for Crunch, and
+Mandelbrot's is 1.0% faster.
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
 run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,
@@ -232,9 +232,9 @@ one above:
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 4.89 | 4.87 | 7.36 |
-| Cycles | 10,658,700 | 9,875,041 | 72,103,157 | 71,839,826 | 108,576,552 |
-| Against assembly | 1 x | 0.93 x | 6.8 x | 6.7 x | 10.2 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 4.85 | 4.83 | 7.36 |
+| Cycles | 10,658,700 | 9,875,041 | 71,531,185 | 71,267,666 | 108,576,552 |
+| Against assembly | 1 x | 0.93 x | 6.7 x | 6.7 x | 10.2 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -271,9 +271,9 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 4.90 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 72,228,792 | 85,504,472 |
-| Against assembly | 1 x | 0.84 x | 1.6 x | 1.7 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 4.81 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 70,886,235 | 85,504,472 |
+| Against assembly | 1 x | 0.84 x | 1.6 x | 1.6 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero), or `MULIB` and `DIVIB` where
@@ -290,8 +290,8 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.23 | 4.35 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 62,344,843 | 64,102,958 | 71,951,928 |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.17 | 4.25 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 61,434,981 | 62,629,681 | 71,951,928 |
 | Against assembly | 1 x | 0.88 x | 2.1 x | 2.2 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and

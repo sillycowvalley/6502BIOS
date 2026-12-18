@@ -90,6 +90,32 @@ unit Expr
         SEC
     }
 
+    // A = the push to emit. C set if it is a PUSHLW right after another (Push2On): that one
+    // becomes PUSH2LW, with this one's local after it. A kept.
+    pushTwo()
+    {
+        CMP # OpCode.PUSHLW
+        if (NZ) { CLC return; }
+        LDX Push2On
+        if (Z) { CLC return; }
+        LDX Push2End
+        CPX CodeLenL
+        if (NZ) { CLC return; }
+        LDX CodeLenH
+        if (NZ) { CLC return; }
+        PHA
+        LDY Push2End
+        DEY
+        DEY
+        LDA # OpCode.PUSH2LW
+        STA [CodeBuf], Y
+        LDA VOff
+        EmitByte();
+        STZ Push2On
+        PLA
+        SEC
+    }
+
     // Pushes the value as A bytes (1 or 2): a byte widened (CHARW for a char), a word's high
     // byte dropped. Then VKind is Desc.Stack and VType the type it has now.
     Push()
@@ -141,8 +167,21 @@ unit Expr
             keepStored();
             if (NC)
             {
-                LDX VOff
-                Emit2();
+                pushTwo();
+                if (NC)
+                {
+                    PHA
+                    LDX VOff
+                    Emit2();
+                    PLA
+                    CMP # OpCode.PUSHLW
+                    if (Z)                // a second one right after can join it
+                    {
+                        STA Push2On
+                        LDA CodeLenL
+                        STA Push2End
+                    }
+                }
             }
             STZ VKind
         }
