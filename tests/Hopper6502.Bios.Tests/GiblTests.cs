@@ -503,6 +503,18 @@ public class GiblVasmMandelbrotTests
     public void Mandelbrot() => GiblMandelbrot.Check(log, GiblVasmTests.VasmMachine(), "giblv", Recorded);
 }
 
+/// <summary>Mandelbrot.bas on giblc (C): 11.1 billion cycles (six minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
+public class GiblCMandelbrotTests
+{
+    public const long Recorded = 11_075_338_796;
+    private readonly ITestOutputHelper log;
+
+    public GiblCMandelbrotTests(ITestOutputHelper log) { this.log = log; }
+
+    [GiblLongFact]
+    public void Mandelbrot() => GiblMandelbrot.Check(log, GiblCTests.CMachine(), "giblc", Recorded);
+}
+
 /// <summary>
 /// byte.bas, the BYTE sieve in GIBL: 6.1 billion cycles on gibl (about two and a half minutes of
 /// emulation in a Release build), in its own class so that it runs beside the others. The Hopper
