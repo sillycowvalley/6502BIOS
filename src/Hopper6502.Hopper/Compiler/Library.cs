@@ -47,7 +47,7 @@ public static class Library
         ["File.Append(file,string)"] = Sys(Service.FileAppendString),
         ["File.Flush(file)"] = Sys(Service.FileFlush),
         ["File.IsValid(file)"] = Sys(Service.FileIsValid),
-        ["Directory.Exists(string)"] = Sys(Service.DirExists),
+        ["Directory.exists(string)"] = Sys(Service.DirExists),
         ["Directory.delete(string)"] = Sys(Service.FileDelete),
         ["Directory.Create(string)"] = Sys(Service.DirCreate),
         ["Directory.count(string,bool)"] = Sys(Service.DirCount),

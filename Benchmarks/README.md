@@ -159,6 +159,19 @@ which GIBL does not have. GIBL is the slowest BASIC here: it reads the program t
 through the IL, and finds each GOTO and GOSUB line by walking the lines from the first. The tests are
 `tests/Hopper6502.Bios.Tests/GiblTests.cs` (10% guard on Mandelbrot).
 
+Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
+
+| GIBL | Cycles | Seconds at 14.7456 MHz | Against the native port |
+|---|---:|---:|---:|
+| Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
+| GIBL in Hopper (hvm) | 32,738,037,255 | 2,220.19 | 25.7 x |
+
+GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
+routines in Hopper, run by `hvm gibl`; the other programs take it 4,032,415,423 (`sieve.bas`),
+1,807,979,375 (`nrl.bas`) and 384,692,943 cycles (`prime.bas`), 27 to 29 times the native port.
+Its tests are `tests/Hopper6502.Bios.Tests/HopperGiblTests.cs`; `Mandelbrot.bas` and `byte.bas` are
+opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
+
 ## The same work in several languages
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
