@@ -241,6 +241,11 @@ A program bigger than memory keeps part of its code in overlay files beside it (
   from the heap, as big as the largest overlay. `Overlay.Call` loads the overlay when another is
   there and loads the caller's back when it returns, so any call works, recursion too; A, X, Y
   and the flags pass both ways, and IDX, IDY, ACC and STR are kept across a load.
+- The IDE builds a program's overlays with it: `name.001.asm`, `name.002.asm` ... beside
+  `name.asm`, as many as there are, each with the program's symbols as `name.sym`
+  (`AssemblyResult.Overlays`; their errors are the program's). Install /bin and Run put them on
+  the card as data files `name.001` ... beside the program. An exporting program's own methods are
+  entries for the optimiser, so none is dropped or copied into another.
 
 ---
 

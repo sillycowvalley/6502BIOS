@@ -35,8 +35,9 @@ public class BinTests
 
         var fs = new BoardFileSystem(board.Session.CardSnapshot());
         var bin = fs.Files.Where(f => f.Name.StartsWith("bin/", StringComparison.Ordinal)).ToList();
-        Assert.Equal(Expected.Select(n => "bin/" + n), bin.Select(f => f.Name));
-        Assert.All(bin, f => Assert.True(f.IsExecutable));
+        Assert.Equal(built.Value.SelectMany(p => p.Files()).Select(f => f.Path[1..]), bin.Select(f => f.Name));   // each program, then its overlays
+        Assert.Contains("bin/pas.001", bin.Select(f => f.Name));
+        Assert.All(bin, f => Assert.Equal(!f.Name.Contains('.'), f.IsExecutable));   // an overlay is data
         Assert.Equal(cRuntime.Select(f => f.Path[1..]), fs.Files.Where(f => f.Name.StartsWith("usr/", StringComparison.Ordinal)).Select(f => f.Name));
         var cc = built.Value.Single(p => p.Name == "cc");
         Assert.Equal(cc.Result.Image, fs.Read("bin/cc"));
