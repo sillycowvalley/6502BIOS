@@ -6,8 +6,14 @@ unit Directory
     uses "/Source/System/System"
     uses "/Source/System/Path"
 
-    // Whether the path names a folder
-    bool Exists(string path) system;
+    bool exists(string path) system;
+
+    // Whether the path names a folder ("/" always does: the BIOS's test of a folder does not
+    // take the root)
+    bool Exists(string path)
+    {
+        return (path == "/") || exists(path);
+    }
 
     // Makes the folder (its parent must exist); nothing if the BIOS refuses
     Create(string path) system;
