@@ -625,7 +625,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | `CShift` | `<<` and `>>` by a variable: `Shl16`, `Shr16` (arithmetic), `Shr16U` (logical, for a `char*`), `Shl` and `Shr` (`long`); whole bytes, then bits | It has a `<<` or `>>` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
-| `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
+| `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)), `dirEntry` (a folder's entries, through FileEntry) | It calls one of them |
 | `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`, with the `floatprint.asm` it uses) and its faster `FloatAdd.asm` and `FloatMul.asm` (with `FloatSq.asm`; the first multiply takes 2K of the heap for FloatMul's tables), and the program calls Float's compares (`Float.LT` ...) directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
 | `COled` | The OLED (below) | It calls an `oled` function |
 
