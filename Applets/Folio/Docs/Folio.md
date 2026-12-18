@@ -280,4 +280,3 @@ A function that does not compile is not kept.
 | Removing a global or a function | Not possible yet |
 | Renaming a function inside EDIT | It makes a new function; the old one stays |
 | `load` and `edit`'s return (`-e`) with `var` lines | The globals are made, but nothing is said for them (only for each `def` and `task`) |
-| A string's address kept in a variable, in a program too big for memory | Good only until the next call: `vmd` may reuse the page the string is in. A program that fits is not affected |

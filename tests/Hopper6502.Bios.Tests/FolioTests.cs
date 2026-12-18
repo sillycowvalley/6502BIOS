@@ -597,42 +597,56 @@ public class FolioTests
     }
 
     /// <summary>
-    /// A program larger than free memory: 30 functions of about 234 bytes each (two 100-character
-    /// strings and a byte read from each), 3 that call 10 of them each, a task and main, made with
-    /// load. It runs as usual, then again with the top of RAM at 0x4000 (as on a board with less
-    /// memory), where vm hands it to vmd, which reads its functions from the image when they are
-    /// called, and again as its few pages are reused. The output is the same.
+    /// A program larger than free memory: 30 functions of over 200 bytes each (a string, and ten
+    /// lines that read it), 3 that call 10 of them each, a task and main, made with load. f1 also
+    /// keeps a string's address in a global, which main prints at the end, after many calls. It
+    /// runs as usual, then again with the top of RAM at 0x4000 (as on a board with less memory),
+    /// where vm hands it to vmd, which reads its functions from the image when they are called,
+    /// and again as its few pages are reused. The output is the same: the kept string too.
     /// </summary>
     [Fact]
     public void AProgramLargerThanMemoryReadsItsPagesWhenCalled()
     {
-        var text = new System.Text.StringBuilder();
-        long total = 0;
+        var text = new System.Text.StringBuilder("var keep : ptr\n");
+        int x = 0;
+        int[] Calls(int g) => Enumerable.Range((g - 1) * 10 + 1, 10).ToArray();
+        int F(int k, int v)
+        {
+            string s = $"f{k:D2}strings";
+            for (int i = 0; i < 10; i++) v = (v + s[i] * k) & 0xFFFF;
+            return v;
+        }
         for (int k = 1; k <= 30; k++)
         {
-            char c = (char)('A' + k % 26);
-            text.Append($"def f{k}(x : word) : word\n  var s, u : ptr\n  s := \"{new string(c, 100)}\"\n  u := \"{new string((char)(c + 1), 100)}\"\n  return x + [s + {k}] + [u + {k}]\nend\n");
-            total += c + c + 1;
+            text.Append($"def f{k}(x : word) : word\n  var s : ptr\n  s := \"f{k:D2}strings\"\n");
+            if (k == 1) text.Append("  keep := \"kept across calls\"\n");
+            for (int i = 0; i < 10; i++) text.Append($"  x := x + [s + {i}] * {k}\n");
+            text.Append("  return x\nend\n");
         }
         for (int g = 1; g <= 3; g++)
         {
             text.Append($"def g{g}(x : word) : word\n");
-            for (int k = (g - 1) * 10 + 1; k <= g * 10; k++) text.Append($"  x := f{k}(x)\n");
+            foreach (int k in Calls(g)) text.Append($"  x := f{k}(x)\n");
             text.Append("  return x\nend\n");
         }
         text.Append("task t\n  print \"task\\n\"\nend\n");
         text.Append("def main\n  var x : word\n  x := 0\n");
         for (int g = 1; g <= 3; g++) text.Append($"  x := g{g}(x)\n");
         text.Append("  print x, \"\\n\"\n");
-        for (int g = 3; g >= 1; g--) text.Append($"  x := g{g}(x)\n");
-        text.Append("  print x, \"\\n\"\n  start t\nend\n");
+        for (int g = 1; g <= 3; g++) text.Append($"  x := g{g}(x)\n");
+        text.Append("  print x, \"\\n\"\n  var p : ptr\n  p := keep\n  while [p] <> 0\n    print char [p]\n    p += 1\n  end\n");
+        text.Append("  print \"\\n\"\n  start t\nend\n");
+        for (int g = 1; g <= 3; g++) foreach (int k in Calls(g)) x = F(k, x);
+        int first = x;
+        for (int g = 1; g <= 3; g++) foreach (int k in Calls(g)) x = F(k, x);
         var m = UsrBoard(("big.fol", text.ToString()));
         Start(m, "big");
         string sizes = Line(m, "load big.fol", "> ", 8_000_000_000);
+        log.WriteLine(sizes);
         Assert.Equal(35, sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.DoesNotContain(",", sizes);                     // no errors
         Quit(m);
-        string expected = $"{total}\n{2 * total}\ntask\n";
+        string expected = $"{first}\n{x}\nkept across calls\ntask\n";
         long Run()
         {
             m.Mark();

@@ -528,10 +528,8 @@ hands a Hopper program to `hvm`): the shell runs `vmd` with the same arguments. 
 | A call to a function not in the cache | It is read from the file (`FileReadAt`) into the next page in turn that is not pinned or the running function's |
 | Calls and returns | `CALL`, `RET` and `START` are replaced (in the dispatch table) by versions that keep the caller's function ID on the stack where `CALL` keeps its page: a return reads the caller again if its page was reused |
 | Tasks | `.MAIN`'s page and each started task's are pinned: never reused |
+| Strings | `PUSHF` is replaced by a version that copies the string into a block the first time (a list of them, found by function ID and offset), so its address stays good after the page is reused. One that `print` uses at once (`PUSHF`, then `POPZW STR`) is used where it is |
 | A program that fits | Runs in `vmd` exactly as in `vm` |
-
-A string's address in a function's page (`PUSHD` data is not affected, `PUSHF` is) is good only until
-the next call, which may reuse that page.
 
 ## VM Assembly Examples
 
