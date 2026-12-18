@@ -165,11 +165,11 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 |---|---:|---:|---:|
 | Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
 | GIBL in VM assembly (`giblv`) | 18,375,379,673 | 1,246.16 | 14.4 x |
-| GIBL in Hopper (hvm) | 32,738,037,255 | 2,220.19 | 25.7 x |
+| GIBL in Hopper (hvm) | 27,616,944,863 | 1,872.89 | 21.6 x |
 
 GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
-routines in Hopper, run by `hvm gibl`; the other programs take it 4,032,415,423 (`sieve.bas`),
-1,807,979,375 (`nrl.bas`) and 384,692,943 cycles (`prime.bas`), 27 to 29 times the native port.
+routines in Hopper, run by `hvm gibl`; the other programs take it 3,359,886,292 (`sieve.bas`),
+1,520,580,805 (`nrl.bas`) and 322,891,690 cycles (`prime.bas`), 22 to 24 times the native port.
 Its tests are `tests/Hopper6502.Bios.Tests/HopperGiblTests.cs`; `Mandelbrot.bas` and `byte.bas` are
 opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
 
