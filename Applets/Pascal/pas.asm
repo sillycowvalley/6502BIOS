@@ -77,7 +77,6 @@ program Pas exports
         LDA Fail.srcName
         LDA Fail.chainLine
         Desig.Assign();
-        Desig.Heap();
         Desig.New();
         Desig.Takes();
         Desig.WithAssign();

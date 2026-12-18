@@ -826,11 +826,15 @@ unit Loops
         PHA
         LDA Scanner.incVars+Scanner.incMark
         PHA
-        LDA Scanner.incVars+Scanner.incMarkCount
+        LDA Scanner.incVars+Scanner.markDir
+        PHA
+        LDA Scanner.incVars+Scanner.markDir+1
         PHA
         scan();
         PLA
-        STA Scanner.incVars+Scanner.incMarkCount
+        STA Scanner.incVars+Scanner.markDir+1
+        PLA
+        STA Scanner.incVars+Scanner.markDir
         PLA
         STA Scanner.incVars+Scanner.incMark
         PLA

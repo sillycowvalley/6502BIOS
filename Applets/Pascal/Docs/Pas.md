@@ -323,9 +323,9 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,694 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,732 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm) | 6,894 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,445 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,513 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,135 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
@@ -337,7 +337,7 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 33,279 bytes (0x0B00-0x8CFF, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 33,347 bytes (0x0B00-0x8D43, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 500 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
@@ -356,7 +356,9 @@ started in: declarations, routines or statements. pas holds one file at a time:
 
 So a big program fits when each file does: giblp (40 KB) is a 6.8 KB source and five includes of
 5-8 KB. An error in an include is `name line N: message` (turbo shows it, but cannot open the
-editor there). An include in an include is `not taken yet`. Without an include, pas writes the same
+editor there). An include in an include is `not taken yet`. A statement may run on from one include into the
+next: where pas looks ahead and comes back over an include's end, it loads the include again
+(its `{$I name}` read again from the source, `Scanner.Back`). Without an include, pas writes the same
 code as before; looking for one costs about 0.1% of a compile (20-40K cycles).
 
 ## Small code: {$S+}
