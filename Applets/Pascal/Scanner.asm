@@ -591,6 +591,51 @@ unit Scanner
         STA sLineH
     }
 
+    // Mark's place at IDX (7 bytes: Parse.deferTry's, kept)
+    SaveMark()
+    {
+        LDY #0
+        loop
+        {
+            LDA markPos, Y
+            STA [ZP.IDX], Y
+            INY
+            CPY #4
+            if (Z) { break; }
+        }
+        LDA incVars+incMark
+        STA [ZP.IDX], Y
+        INY
+        LDA incVars+markDir
+        STA [ZP.IDX], Y
+        INY
+        LDA incVars+markDir+1
+        STA [ZP.IDX], Y
+    }
+
+    // Mark's place from IDX (SaveMark's), and Back to it
+    BackTo()
+    {
+        LDY #0
+        loop
+        {
+            LDA [ZP.IDX], Y
+            STA markPos, Y
+            INY
+            CPY #4
+            if (Z) { break; }
+        }
+        LDA [ZP.IDX], Y
+        STA incVars+incMark
+        INY
+        LDA [ZP.IDX], Y
+        STA incVars+markDir
+        INY
+        LDA [ZP.IDX], Y
+        STA incVars+markDir+1
+        Back();
+    }
+
     Back()
     {
         restoreMark();
@@ -608,7 +653,11 @@ unit Scanner
         else
         {
             LDA incVars+incActive
-            if (NZ)
+            if (Z)
+            {
+                LDA #1                      // (from the source into an include)
+            }
+            else
             {
                 LDA incVars+incDir
                 CMP incVars+markDir

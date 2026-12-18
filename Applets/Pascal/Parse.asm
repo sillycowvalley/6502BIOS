@@ -373,6 +373,15 @@ unit Parse
 #endif
         exitEnd();
         endMethod();
+        LDA defer+1
+        if (NZ)
+        {
+#ifdef PAS_OVERLAY
+            JSR PasSym.Pas_Deferred            // the statements put off: pas.002, through pas's stub
+#else
+            Deferred();
+#endif
+        }
     }
 
     // Exit's and Break's labels: Exit's (its label and whether an Exit went there), the loops'
@@ -438,6 +447,7 @@ unit Parse
     // Exit, Break or Halt (A): a jump out of the routine or the loop, or the program's end
     wayOut()
     {
+        INC defer                           // (Exit, Break: not put off)
         CMP #Symbols.bHalt
         if (Z)
         {
@@ -517,6 +527,8 @@ unit Parse
         LDY #(tMethodEnd / 256)
         Gen.Fmt();
         Gen.FlushStrings();
+        STZ Gen.lines
+        STZ Gen.lines+1
     }
 
     const string tStrN      = "LDA #%n|STA ";
@@ -2621,6 +2633,15 @@ unit Parse
             Gen.CallEither();
         }
         endMethod();
+        LDA defer+1
+        if (NZ)
+        {
+#ifdef PAS_OVERLAY
+            JSR PasSym.Pas_Deferred            // the statements put off: pas.002, through pas's stub
+#else
+            Deferred();
+#endif
+        }
         PLA
         STA CurFuncH
         PLA
@@ -2688,20 +2709,251 @@ unit Parse
     {
         LDA #Scanner.kBegin
         Expect();
+        LDA #1
+        PHA                                 // not 0: a run of statements may be put off
         loop
         {
-            Statement();
+            LDA Gen.lines+1
+            CMP #deferAt
+            if (C)
+            {
+                PLA
+                PHA
+                if (NZ)
+                {
+                    LDA #255
+                    deferTry();             // a run of them put off
+                    if (NC)
+                    {
+                        PLA
+                        LDA #0
+                        PHA                 // (no: no more runs tried here)
+                        CLC
+                    }
+                }
+                else
+                {
+                    CLC
+                }
+            }
+            if (NC) { Statement(); }
             LDA Scanner.Tok
             CMP #Scanner.tSemi
             if (NZ) { break; }
             Scanner.Next();
         }
+        PLA
         LDA #Scanner.kEnd
         Expect();
     }
 
+    // ---- a long method: statements put off, each compiled later in its own method -------
+    // Once a method has written deferAt * 256 lines, a statement that has no goto, label, Exit
+    // or Break, outside a with and a pointer loop, is tried first with nothing written; then
+    // pas writes a call to dLNNNN and keeps the statement's place (Scanner's Mark) in the pool's
+    // top (Gen.qLow): after the routine, Deferred compiles it again as dLNNNN (whose own
+    // statements may be put off too). asm reads a method whole, so none gets too long for it.
+    const byte deferAt = 2;
+    const byte[] defer = { 0, 0 };          // not 0: the statement tried may not be put off; the statements put off
+    const byte[] dHere = { 0, 0, 0, 0, 0, 0, 0 };   // Deferred's: where the source was (pas has it)
+    const byte[] dSlot = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // deferTry's: the place kept (2), the pool's end (2), the frame's next
+                                            // slot, the most, the method's lines (2), how many
+    const string tDeferCall = "d%l();|";
+
+    // statements at Tok put off (A: up to so many, separated by ';', some 256 lines of them)?
+    // C set if they were (their call written)
+    deferTry()
+    {
+        STA dSlot+5                         // (the most)
+        LDA Gen.mute
+        ORA Desig.withState+Desig.WithDepth
+        ORA Loops.trCount
+        if (NZ) { CLC return; }
+        LDA Scanner.Tok                     // (not an empty statement; a label: the trial says)
+        CMP #Scanner.tSemi
+        if (Z) { CLC return; }
+        CMP #Scanner.kEnd
+        if (Z) { CLC return; }
+        // 10 bytes below the queue (Mark, the method's label, how many), a page above the strings at least
+        SEC
+        LDA Gen.qLow
+        SBC #10
+        STA dSlot
+        LDA Gen.qLow+1
+        SBC #0
+        STA dSlot+1
+        SEC
+        SBC Gen.poolEndH
+        CMP #2
+        if (NC) { CLC return; }
+        Scanner.Mark();
+        LDA dSlot
+        STA ZP.IDXL
+        LDA dSlot+1
+        STA ZP.IDXH
+        Scanner.SaveMark();
+        LDA Gen.poolEndL
+        STA dSlot+2
+        LDA Gen.poolEndH
+        STA dSlot+3
+        LDX Level
+        LDA slotNext, X
+        STA dSlot+4
+        LDA Gen.lines
+        STA dSlot+6
+        LDA Gen.lines+1
+        STA dSlot+7
+        STZ Gen.lines
+        STZ Gen.lines+1
+        // the trial: compiled with nothing written (its lines counted), what it took given back
+        INC Gen.mute
+        STZ defer
+        STZ dSlot+8                         // how many
+        loop
+        {
+            Statement();
+            INC dSlot+8
+            LDA dSlot+8
+            CMP dSlot+5
+            if (Z) { break; }
+            LDA Scanner.Tok
+            CMP #Scanner.tSemi
+            if (NZ) { break; }
+            LDA Gen.lines+1
+            if (NZ) { break; }              // (enough for one method)
+            Scanner.Next();
+        }
+        DEC Gen.mute
+        LDA dSlot+2
+        STA Gen.poolEndL
+        LDA dSlot+3
+        STA Gen.poolEndH
+        LDX Level
+        LDA dSlot+4
+        STA slotNext, X
+        LDA dSlot
+        STA ZP.IDXL
+        LDA dSlot+1
+        STA ZP.IDXH
+        LDA Gen.lines                       // its lines
+        LDX Gen.lines+1
+        PHA
+        LDA dSlot+6
+        STA Gen.lines
+        LDA dSlot+7
+        STA Gen.lines+1
+        PLA
+        CPX #0
+        if (Z)
+        {
+            CMP #8
+            if (NC) { INC defer }           // (a few lines: not worth a method)
+        }
+        LDA defer
+        if (NZ)
+        {
+            Scanner.BackTo();               // compiled here after all
+            CLC
+            return;
+        }
+        Gen.NewLabel();
+        LDY #7
+        LDA Gen.FmtLabelL
+        STA [ZP.IDX], Y
+        INY
+        LDA Gen.FmtLabelH
+        STA [ZP.IDX], Y
+        INY
+        LDA dSlot+8
+        STA [ZP.IDX], Y
+        LDA ZP.IDXL
+        STA Gen.qLow
+        LDA ZP.IDXH
+        STA Gen.qLow+1
+        INC defer+1
+        LDA #(tDeferCall % 256)
+        LDY #(tDeferCall / 256)
+        Gen.Fmt();
+        SEC
+    }
+
+    // After a routine (pas.002's second entry): the statements it put off, each its own method
+    const string tDeferHead = "d%l()|{|";
+
+    Deferred()
+    {
+        Scanner.Mark();
+        LDA #(dHere % 256)
+        STA ZP.IDXL
+        LDA #(dHere / 256)
+        STA ZP.IDXH
+        Scanner.SaveMark();
+        loop
+        {
+            LDA defer+1
+            if (Z) { break; }
+            DEC defer+1
+            LDA Gen.qLow
+            STA ZP.IDXL
+            LDA Gen.qLow+1
+            STA ZP.IDXH
+            LDY #7
+            LDA [ZP.IDX], Y
+            STA Gen.FmtLabelL
+            INY
+            LDA [ZP.IDX], Y
+            STA Gen.FmtLabelH
+            INY
+            LDA [ZP.IDX], Y
+            STA dSlot+8                     // how many
+            CLC
+            LDA Gen.qLow
+            ADC #10
+            STA Gen.qLow
+            if (C) { INC Gen.qLow+1 }
+            LDA #(tDeferHead % 256)
+            LDY #(tDeferHead / 256)
+            Gen.Fmt();
+            INC AsmOut.depth
+            STZ Gen.lines
+            STZ Gen.lines+1
+            Scanner.BackTo();
+            loop
+            {
+                LDA dSlot+8
+                PHA
+                Statement();
+                PLA
+                DEC A
+                if (Z) { break; }
+                STA dSlot+8
+                Scanner.Next();             // (the ';')
+            }
+            DEC AsmOut.depth
+            LDA #(tMethodEnd % 256)
+            LDY #(tMethodEnd / 256)
+            Gen.Fmt();
+            Gen.FlushStrings();
+            STZ Gen.lines
+            STZ Gen.lines+1
+        }
+        LDA #(dHere % 256)
+        STA ZP.IDXL
+        LDA #(dHere / 256)
+        STA ZP.IDXH
+        Scanner.BackTo();
+    }
+
     Statement()
     {
+        LDA Gen.lines+1
+        CMP #deferAt
+        if (C)
+        {
+            LDA #1
+            deferTry();
+            if (C) { return; }
+        }
         STZ Desig.ArrSize
         LDA Scanner.Tok
         CMP #Scanner.tNumber
@@ -2969,6 +3221,7 @@ unit Parse
     // of its own, goL..., which the statements before it go on to: a routine's goto jumps there
     labelled()
     {
+        INC defer                           // (not put off: a goto may come to it)
         findLabel();
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y             // (a label's: not 0 when a routine goes to it)
@@ -3003,6 +3256,7 @@ unit Parse
     // have it, the frames left are not given back)
     gotoStatement()
     {
+        INC defer                           // (not put off)
         Scanner.Next();
         findLabel();
         LDY #Symbols.eLevel
@@ -4825,8 +5079,8 @@ unit Parse
         CLC
     }
 
-    const string tPushTop4 = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|LDA ZP.TOP2|PHA|LDA ZP.TOP3|PHA|";
-    const string tPullTop4 = "PLA|STA ZP.TOP3|PLA|STA ZP.TOP2|PLA|STA ZP.TOP1|PLA|STA ZP.TOP0|";
+    const string tPushTop4 = "PRuntime.PushTop();|";
+    const string tPullTop4 = "PRuntime.PullTop();|";
     const string tWidthAt  = "LDA ZP.TOP0|STA %n|";
 
     // a width worked out when the program runs: into a zero page byte (Gen.widthAt), the value
@@ -4988,10 +5242,10 @@ unit Parse
     const string tFAddr    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
     const string tFCharW   = "LDX %v|LDA ZP.TOP0|PFile.CharW();|";
     const string tFInt     = "LDX %v|PFile.Int();|";
-    const string tFChars   = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDX %v|LDA #";
+    const string tFChars   = "LDX %v|LDA #";
     const string tFChars2  = "%n|PFile.Chars();|";
     const string tFStr     = "LDX %v|PFile.Str();|";
-    const string tFTrue    = "LDA #(PFile.sTrue %% 256)|LDY #(PFile.sTrue / 256)|LDX ZP.TOP0|BNE +4|LDA #(PFile.sFalse %% 256)|LDY #(PFile.sFalse / 256)|";
+    const string tFTrue    = "PFile.BoolText();|";
 
     // after Write( or Read(: a text variable (or output, input) first is the file: its address
     // to PFile.To (Write's) or PFile.From (Read's, A = 1); C set if there was one

@@ -133,6 +133,13 @@ unit Gen
         LDA ZP.IDXH
         STA poolH
         STA poolEndH
+        CLC
+        LDA ZP.IDXL
+        ADC #(poolSize % 256)
+        STA qLow
+        LDA ZP.IDXH
+        ADC #(poolSize / 256)
+        STA qLow+1
         SEC
     }
 
@@ -158,6 +165,23 @@ unit Gen
     {
         STA fmtPtrL
         STY fmtPtrH
+        LDX mute
+        if (NZ)
+        {
+            LDY #0                          // Parse.deferTry's trial: nothing written, its lines counted
+            loop
+            {
+                LDA [fmtPtr], Y
+                if (Z) { return; }
+                CMP #'|'
+                if (Z)
+                {
+                    INC lines
+                    if (Z) { INC lines+1 }
+                }
+                INY
+            }
+        }
         loop
         {
             LDA [fmtPtr]
@@ -181,7 +205,13 @@ unit Gen
             INC fmtPtrL
             if (Z) { INC fmtPtrH }
             CMP #'|'
-            if (Z) { AsmOut.NewLine(); continue; }
+            if (Z)
+            {
+                INC lines
+                if (Z) { INC lines+1 }
+                AsmOut.NewLine();
+                continue;
+            }
             LDA [fmtPtr]
             INC fmtPtrL
             if (Z) { INC fmtPtrH }
@@ -537,6 +567,9 @@ unit Gen
     const byte[] setUsed = { 0 };         // not 0 once the program uses PSet
     const byte[] fileUsed = { 0 };        // and PFile
     const byte[] widthAt  = { 0, 0 };     // not 0: Write's width is worked out when the program runs, into the zero page byte widthAt+1
+    const byte[] lines    = { 0, 0 };    // the lines written in this method (Parse.deferTry)
+    const byte[] mute     = { 0 };       // not 0: Fmt writes nothing
+    const byte[] qLow     = { 0, 0 };    // the pool's top: Parse's statements put off are above it
     const byte[] frameUsed = { 0 };       // and PFrame ({$S+})
 
     const byte[] small = { 0 };           // 1 under {$S+}: small code (calls into PFrame)
@@ -1437,12 +1470,12 @@ unit Gen
         ADC #0
         STA ZP.ACCH
         // room? (pool + poolSize - 1)
-        LDA poolL
-        CLC
-        ADC #((poolSize - 1) % 256)
+        LDA qLow                            // (the strings end below Parse's statements put off)
+        SEC
+        SBC #1
         STA genTemp
-        LDA poolH
-        ADC #((poolSize - 1) / 256)
+        LDA qLow+1
+        SBC #0
         CMP ZP.ACCH
         if (NC) { Fail.ErrorTooMany(); }
         if (Z)

@@ -566,13 +566,27 @@ unit PFile
         Chars();
     }
 
-    // A characters at IDY (an array of char), right-aligned in X characters
+    // A, Y = "TRUE" or "FALSE", as TOP0 (a boolean)
+    BoolText()
+    {
+        LDA ZP.TOP0
+        if (Z)
+        {
+            LDA #(sFalse % 256)
+            LDY #(sFalse / 256)
+            return;
+        }
+        LDA #(sTrue % 256)
+        LDY #(sTrue / 256)
+    }
+
+    // A characters at TOP (an array of char), right-aligned in X characters
     Chars()
     {
         PHA
-        LDA ZP.IDYL
+        LDA ZP.TOP0
         STA work+4
-        LDA ZP.IDYH
+        LDA ZP.TOP1
         STA work+5
         PLA
         chars();
