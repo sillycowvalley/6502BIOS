@@ -434,6 +434,118 @@ public class PasTests
             "4 16 25 20\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/pointers.pas: a pointer type before its record (^Node), New, nil, a
+    /// linked list built in a routine and walked (p^.next^.val), Dispose of a node in its
+    /// middle, Mark and Release, a pointer to an integer, and with: on p^ in a routine (its
+    /// address kept in the frame), on a record, and on p^ in the program's statements.
+    /// </summary>
+    [Fact]
+    public void PointersAndWith()
+    {
+        var m = Board(("usr/src/pas/pointers.pas", File.ReadAllText(TestPaths.TestData("Pascal/pointers.pas")).Replace("\r", "")));
+        string built = Compile(m, "pointers");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/pointers"), built);
+        string text = m.Command("pointers", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "15 5 4 fxe\n" +
+            "11\n" +
+            "15\n" +
+            "1235\n" +
+            "11 TRUE TRUE\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/nested.pas: routines that use outer routines' variables (locals,
+    /// value and var parameters, an array) two levels out, through the display, also in a
+    /// recursion (Fact's Below); and for over a routine's own integer and char variables
+    /// (to, downto, a limit worked out once, a loop that does not run, nested loops).
+    /// </summary>
+    [Fact]
+    public void NestedAndFor()
+    {
+        var m = Board(("usr/src/pas/nested.pas", File.ReadAllText(TestPaths.TestData("Pascal/nested.pas")).Replace("\r", "")));
+        string built = Compile(m, "nested");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/nested"), built);
+        string text = m.Command("nested", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "6328 5\n" +
+            "5040\n" +
+            "20 4 abcde 30\n" +
+            "14950\n" +
+            "xyz\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/sets.pas: sets of an enumeration, of char and of 0..15 (their
+    /// sizes), [a, b..c] and [], + - *, in (as a condition, under not, as a value, out of range),
+    /// = <> <= >=, sets as value parameters (an expression passed), a set in a record.
+    /// </summary>
+    [Fact]
+    public void Sets()
+    {
+        var m = Board(("usr/src/pas/sets.pas", File.ReadAllText(TestPaths.TestData("Pascal/sets.pas")).Replace("\r", "")));
+        string built = Compile(m, "sets");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/sets"), built);
+        string text = m.Command("sets", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "23456\n" +
+            "5 0 3 2\n" +
+            "+!\n" +
+            "-!\n" +
+            "-.\n" +
+            "63\n" +
+            "19 FALSE FALSE\n" +
+            "023456\n" +
+            "TRUE TRUE TRUE FALSE TRUE TRUE\n" +
+            "ok\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/alpha.pas: packed arrays of char as names (P4's alfa): := a string
+    /// of their length, passed by value (a string too), compared with each other and with a
+    /// string (= <> < <= > >=), sorted; goto and labels in a function and in the program's
+    /// statements (back and forward).
+    /// </summary>
+    [Fact]
+    public void CharArraysAndGoto()
+    {
+        var m = Board(("usr/src/pas/alpha.pas", File.ReadAllText(TestPaths.TestData("Pascal/alpha.pas")).Replace("\r", "")));
+        string built = Compile(m, "alpha");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/alpha"), built);
+        string text = m.Command("alpha", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "3 4 0 TRUE TRUE TRUE FALSE\n" +
+            "begin   |end     |repeat  |while   |\n" +
+            "ge\n" +
+            "55\n" +
+            "done\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/files.pas: text files: Assign (a string and a string variable),
+    /// Rewrite, Write and WriteLn to a file (integers, chars, strings, a boolean, an array of
+    /// char, widths; past the first buffer), Close, Reset, Read of integers and chars, ReadLn,
+    /// Eof and Eoln; the files on the card after it.
+    /// </summary>
+    [Fact]
+    public void TextFiles()
+    {
+        var m = Board(("usr/src/pas/files.pas", File.ReadAllText(TestPaths.TestData("Pascal/files.pas")).Replace("\r", "")));
+        string built = Compile(m, "files");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/files"), built);
+        string text = m.Command("files", 400_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal("bcdef  143 6\n5\n60   hello|hello\n", text);
+        Assert.Equal("  10 b\n  20 c\n  30 d\n  40 e\n  50 f\n-7|  end|TRUE",
+                     System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/nums.txt")));
+        m.Disk.Check();
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

@@ -50,8 +50,27 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Records: `record field, ...: type; ... end` with fields of any type but a string, and a
   variant part last (`case [tag :] type of 1: (fields); 2: (fields) end`: each variant from the
   same offset, the record as long as the longest); up to 255 bytes.
-- Pointers `^T` (`T` may be declared later in the same type section) and `p^`; there is no
-  `New` or `nil` yet, so a pointer gets its value only from another.
+- Pointers `^T` (`T` may be declared later in the same type section), `p^`, `nil`, `=` and
+  `<>`; `New(p)` (`New(p, tag ...)` takes the whole record), `Dispose(p)`, `Mark(p)` and
+  `Release(p)` (everything `New` took since the `Mark` given back). `New` stops the program with
+  `out of memory` when the heap has no room.
+- Sets `set of T` (`T` an ordinal type of values 0-255: `set of char`, of an enumeration, of
+  `0..15`): `[a, b..c]`, `[]`, `+` (union), `-`, `*` (intersection), `in`, `=`, `<>`, `<=` and
+  `>=` (subsets); variables, fields, value parameters (any set expression passed).
+- A packed array of char (or any array of char) as a name: `:=` a string of its length (passed
+  by value too), and compared with another of its size or a string of its length (`= <> < <= >
+  >=`, byte by byte: `PRuntime.CompareN`).
+- Text files: `var f : text`, `Assign(f, name)` (a string or a string variable), `Reset(f)`,
+  `Rewrite(f)`, `Close(f)`; `Write(f, ...)` and `WriteLn(f, ...)` (chars, strings, arrays of
+  char, integers, booleans, with widths); `Read([f,] v, ...)` (chars and integers), `ReadLn`,
+  `Eof[(f)]`, `Eoln[(f)]`. Without a file (or with `input`, `output`) they are the console's: a
+  line typed (echoed, backspace) is read from. A file is read whole when it is reset and written
+  when it is closed (below).
+- `label 1, 2;`, `1: statement` and `goto 1`, inside one routine (or the program's statements).
+- `with r, ... do`: the records' fields are names in the statement (the innermost record's
+  first). A record whose address is worked out when the program runs (`with p^ do`,
+  `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
+  before the routine's statements), in zero page in the program's.
 - Variables of any of these, the program's and a routine's own; parameters of any of them, by
   value (a copy) or `var`; `x.f`, `x[i]`, `p^` in any order (`t[2].inn.b`, `a[i]^.next`),
   read, written and passed as `var`; a whole array or record copied (`a := b`, of one size).
@@ -80,11 +99,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): sets, `New`, `nil`, strings in
-routines (locals, value parameters, a string function), arrays of strings, strings in records,
-`with`, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
-a real), a routine's use of an outer routine's variables, a `for` variable that is not a global
-in zero page.
+Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
+value parameters, a string function), arrays of strings, strings in records, `file of`, `Read` of a longint, real or string, a `goto` out of its routine, overlays, real literals (`1.5`; an integer becomes
+a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
 
@@ -112,6 +129,13 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   by its locals and back up by both (each move inline: `SEC`, `LDA CRuntime.FPL`, `SBC #n` ...).
   Recursion is not limited by the 6502 stack. A `var` parameter is the variable's address (2
   bytes): the routine loads it into `ZP.IDY` and works through `[ZP.IDYL]`, `[ZP.IDYL], Y`.
+  After the locals come 2 bytes for each `for` limit and each `with` record kept (counted when
+  the routine starts, read ahead to its end), then the parameters: the layout is fixed before the
+  routine's first inner routine, so its variables must be declared before its routines.
+- **The display**: a routine whose variables an inner routine uses keeps its frame in zero page
+  for that level while it runs (`LDA 0x77`, `PHA` ... `LDA CRuntime.FPL`, `STA 0x77` after its
+  frame is made, the old value back before it returns), so the inner routine reaches them through
+  `ZP.IDY` loaded from there, however deep the calls between them, recursion too.
 - **`case`** works its selector out once (into a hidden variable unless it is a global), then
   compares it with each arm's labels in turn: an arm of one value is a compare and a branch past
   its statement; a list or a range goes to the statement on a match.
@@ -132,8 +156,10 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   plus one: a compare of the low byte and one branch in most passes; after the loop the variable
   is the limit, as Turbo Pascal leaves it. With another limit the variable is compared with it
   before it steps, so it never steps past it (a loop to `MAXINT` ends). The first test is left out
-  when the start and the limit are constants that meet it. The variable must be a global integer,
-  char or boolean.
+  when the start and the limit are constants that meet it. That is for a global integer, char,
+  boolean or enumeration in zero page. Any other (a routine's own, a global in the data area) is
+  `v := a`, the limit into a slot; to the end unless `v <= b` (`>=`); the statement; to the end
+  if `v = b`; `v := v + 1` (`- 1`); back.
 - **Pointer loops** (`Loops.asm`). pas reads a loop ahead and, where it may, keeps a pointer to
   `a[v]` (a global array of bytes, `v` a global integer) in zero page, so the element is `[p]`
   and costs no addition:
@@ -196,6 +222,14 @@ address). A constant index and a field are only an offset. The end is a scalar's
 record, copied with `PRuntime.Move` (or `MoveN` past 255 bytes); an array or record by value is
 copied into the callee's frame the same way.
 
+Inside `with`, `Symbols.Find` looks a name up among the with records' fields first (Desig's
+table of them, innermost last) and says `sWithField`; Desig starts such a designator at the
+record: its fixed address or frame offset, or `ZP.IDY` loaded from where its address was kept.
+
+`New` takes a block of the BIOS heap 2 bytes longer than the variable: the first 2 link it to the
+block `New` took before it (`PRuntime.heapList`, the newest first), so `Release` gives back the
+blocks up to the one `Mark` saw, and `Dispose` takes its block out of the list.
+
 ## Strings
 
 A string variable is its length, then its characters, with its n (`string[n]`) in the byte
@@ -208,6 +242,24 @@ while the right side is worked out there. A literal is a C string (`const string
 cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
 equal), and a char constant compared with a string is a string of one character.
 
+## Sets
+
+A set of values 0 to hi is `hi div 8 + 1` bytes, a bit each (`set of Sym` of 8 names is a byte,
+`set of char` 32). A set expression is worked out in `PSet.Sa` (32 bytes): a variable is loaded
+into it (`PSet.Load`, the rest 0), a constructor is `Clear` then `Add` or `AddRange` for each
+element, and a left side waits on PSet's stack while the right side is worked out (`Push`, then
+`Union` ...). `x in s` is `x` in `TOP`, `s` in `Sa`, `PSet.In` and a branch on the carry.
+
+## Files
+
+The BIOS has one file open at a time, and a program may load overlays while its files are open,
+so `PFile` never keeps one open: `Reset` loads the file whole into the heap (`FileSize`,
+`FileLoad`), and `Rewrite` gathers what is written in a buffer in the heap (256 bytes, doubled
+when full) that `Close` saves (`FileStartSave` ...). A `text` variable is 48 bytes: the buffer,
+its length, where reading is, its size, the mode and the name. A line ends with LF (CR LF is
+read as one); `Read(c)` at the end of a line gives a space. A file that cannot be read or written
+stops the program (`cannot open name`).
+
 ## The runtime
 
 pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
@@ -217,13 +269,16 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
+| `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
+| `PFile` | Text files and the console's input: `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
 `PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
-way while a string is worked on). `PStr` is kept under 10,000 bytes, so Install /usr gives it no
+way while a string is worked on); `PSet` uses no unit and `M0`-`M1`; `PFile` uses no unit and
+`0x6E`-`0x6F`. `PStr` is kept under 10,000 bytes, so Install /usr gives it no
 pre-built image.
 
 ## How it works
@@ -241,9 +296,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 | `Types` | The types' table |
-| `Desig` | Designators of any type: `.f`, `[i]`, `^` |
+| `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 29.9 KB (30,660 bytes, 0x0B00-0x82C3); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 35.1 KB (35,897 bytes, 0x0B00-0x9738); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -270,14 +325,7 @@ need: P4 is the planned overlay showcase.
 
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
-| 3 | `with` | high | small | yes |
-| 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 8 | Pointers: `nil`, `New`, `Dispose`, `Mark`, `Release` | high | small | yes |
-| 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
-| 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
-| 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
-| 12 | `goto` and `label` (inside a routine) | medium | small | yes |
 | 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
 | 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf`, `Mem[]` | medium | small | no |
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |
@@ -299,7 +347,8 @@ need: P4 is the planned overlay showcase.
   goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
   and adds); Mandelbrot is 1.04 times C.
-- A `for` variable must be a global in zero page.
+- A `for` over a variable other than a global in zero page is not the fast loop: each pass
+  compares and steps it as an assignment does.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255

@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,835 |
-| `hvmf` | 21,848 |
-| `hvmd` | 22,657 (`hvmf` and 809) |
+| `hvm` | 17,836 |
+| `hvmf` | 21,849 |
+| `hvmd` | 22,658 (`hvmf` and 809) |
 
 ## The machine
 
