@@ -454,12 +454,15 @@ unit Source
         STA AZ.rdEmpty
         STZ AZ.rdChunksL
         STZ AZ.rdChunksH
+        STZ bgSeek                           // (read in order)
     }
 
     // Reads the file's next chunk into FileDataBuffer. Out: C clear at the end of the file.
     nextChunk()
     {
-        LDA bgReading
+        LDA bgSeek
+        if (NZ) { filePath(); LDA #1 }       // (a unit's path may be in pathBuf)
+        ORA bgReading
         if (NZ)
         {
             readBack();
@@ -1147,23 +1150,17 @@ lineEnd:
         Writer.UsesLine();                   // the unit mku builds: its uses, in order (Y kept)
 #endif
         unitPath();
-        // this file's state, kept while the unit is read
-        LDA AZ.file
-        PHA
-        LDA AZ.lineL
-        PHA
-        LDA AZ.lineH
-        PHA
-        LDA AZ.rdChunksL
-        PHA
-        LDA AZ.rdChunksH
-        PHA
-        LDA AZ.rdPos
-        PHA
-        LDA AZ.rdEmpty
-        PHA
-        LDA AZ.inComment
-        PHA
+        // this file's state, kept while the unit is read: AZ.line to AZ.inComment (file, rdEnd,
+        // rdEmpty, rdPos, rdChunks; the others between are as they were), and fDepth
+        LDX #0
+        loop
+        {
+            LDA AZ.line, X
+            PHA
+            INX
+            CPX #(AZ.inComment - AZ.line + 1)
+            if (Z) { break; }
+        }
         STZ AZ.inComment
         LDA AZ.fDepth
         PHA
@@ -1172,22 +1169,22 @@ lineEnd:
         PLA
         STA AZ.fDepth
         STZ AZ.fParen
-        PLA
-        STA AZ.inComment
-        PLA
-        STA AZ.sH                            // where it was: rdEmpty, rdPos, rdChunks
-        PLA
-        STA AZ.sL
-        PLA
-        STA AZ.t1
-        PLA
+        LDX #(AZ.inComment - AZ.line)
+        loop
+        {
+            PLA
+            STA AZ.line, X
+            DEX
+            if (MI) { break; }
+        }
+        LDA AZ.rdChunksL                     // where it was
         STA AZ.t0
-        PLA
-        STA AZ.lineH
-        PLA
-        STA AZ.lineL
-        PLA
-        STA AZ.file
+        LDA AZ.rdChunksH
+        STA AZ.t1
+        LDA AZ.rdPos
+        PHA
+        LDA AZ.rdEmpty
+        PHA
         // back in this file: Resume file line
         STZ AZ.pendNL
         LDA # Store.Tk.Resume
@@ -1198,11 +1195,26 @@ lineEnd:
         Store.Put();
         LDA AZ.lineH
         Store.Put();
-        // open it again and read up to where it was
         filePath();
-        openAny();
-        STZ ZP.LastError
-        // its chunks up to the one it was in, then the position in that one
+        LDA AZ.fMode
+        CMP #3
+        if (Z)
+        {
+            // big: the rest of it with FileReadAt (readBack), from the chunk it was in
+            LDX AZ.file
+            rbFileX();
+            LDA #1
+            STA bgSeek
+            LDA AZ.rdChunksL                 // (at least 1: this line was read)
+            if (Z) { DEC AZ.rdChunksH }
+            DEC AZ.rdChunksL
+        }
+        else
+        {
+            openAny();                       // again, and read up to it
+            STZ ZP.LastError
+        }
+        // its chunks up to the one it was in
         loop
         {
             LDA AZ.rdChunksL
@@ -1216,10 +1228,11 @@ lineEnd:
             nextChunk();
             if (NC) { break; }
         }
-        LDA AZ.sL
-        STA AZ.rdPos
-        LDA AZ.sH
+        // then the position in that one
+        PLA
         STA AZ.rdEmpty
+        PLA
+        STA AZ.rdPos
         SEC
     }
 
@@ -1339,6 +1352,7 @@ lineEnd:
     const uint bigBelow   = 0xB700;          // symStart less the piece buffer and readBuf
     const uint bgMark     = 0xDFDC;          // AZ.symTop before the line, or the method (Opt.Start) (2)
     const uint bgKeep     = 0xDFDE;          // 0: the names the line makes are given back (bigRelease)
+    const uint bgSeek     = 0xDFDF;          // not 0: the file being read is read with readBack (back after a uses)
 
     // Before a line is tokenised: bgKeep = 0 if it starts inside a body that is cut (big: read
     // back later, so every token in it but line marks goes), and bgMark = AZ.symTop.
@@ -1528,6 +1542,18 @@ lineEnd:
         if (C) { INC AZ.qH }
     }
 
+    // readBuf for file X: forgotten if it holds another's
+    rbFileX()
+    {
+        CPX rbFile
+        if (NZ)
+        {
+            STX rbFile
+            STZ rbBytes
+            STZ rbBytes+1
+        }
+    }
+
     // pathBuf = the path of file X (as it was opened)
     FilePath()
     {
@@ -1605,13 +1631,7 @@ lineEnd:
         LDY #2
         LDA [AZ.tok], Y
         TAX
-        CPX rbFile
-        if (NZ)
-        {
-            STX rbFile
-            STZ rbBytes                      // readBuf holds another file's
-            STZ rbBytes+1
-        }
+        rbFileX();
         FilePath();
         // read it: from the chunk, the line's place in it
         LDA bgStoreEnd
