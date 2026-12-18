@@ -376,6 +376,11 @@ program Pas exports
         LDA Parse.forVars
         LDA Parse.fileVars
         LDA Parse.kbdRead
+        LDA Parse.exitLbl
+        LDA Parse.brkLo
+        LDA Parse.brkHi
+        LDA Parse.brkUsed
+        LDA Parse.brkCount
         LDA Expr.paramNo
         LDA Expr.setVars
         LDA Desig.withs
