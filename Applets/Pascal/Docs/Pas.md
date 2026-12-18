@@ -247,7 +247,6 @@ need: P4 is the planned overlay showcase.
 
 ### Code
 
-
 - Pointer loops take arrays of bytes only, and one array a loop; outside them each `a[i]` adds
   `i` to the array's address. A `while` pointer loop works `e = a + b` and `p = a + v` out each
   time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when
