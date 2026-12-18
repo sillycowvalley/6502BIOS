@@ -796,6 +796,48 @@ public class CcTests
     }
 
     /// <summary>
+    /// A call in another call's arguments, to a function whose body is in another batch than the
+    /// caller's (GIBL in C: wr(as + ap - 2, centiSeconds() - timerBase)). cc2 checks a call's
+    /// arguments against the function's parameters and stops at what follows them, its body: one
+    /// in a batch that is not in memory is not looked at (it held the caller's locals here, which
+    /// read as more parameters: "Error: 0x0D"). The .asm and the program are those cc makes in one
+    /// piece. y's body moves z's against the caller's locals; 0 and 7 both failed.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public void ACallToAFunctionInAnotherBatch(int pad)
+    {
+        var c = new StringBuilder("int g;\nvoid y() {\n");
+        for (int i = 0; i < pad; i++) c.Append("    g = 0;\n");
+        c.Append("}\nint z() { return 7; }\nvoid wr(int p, int v) { printf(\"%d %d\\n\", p, v); }\n");
+        for (int f = 0; f < 40; f++)
+        {
+            c.Append($"void f{f}() {{\n");
+            for (int i = 0; i < 20; i++) c.Append($"    g = g + {i};\n");
+            c.Append("}\n");
+        }
+        c.Append("void main() {\n");
+        for (int i = 0; i < 24; i++) c.Append($"    int a{i};\n");
+        c.Append("    g = 2;\n    wr(g + 1, z() - g);\n");
+        for (int f = 0; f < 40; f++) c.Append($"    f{f}();\n");
+        c.Append("    y();\n    printf(\"%d\\n\", g);\n}\n");
+        string dir = Path.Combine(Path.GetTempPath(), "CcTests", "batch" + pad);
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "calls.c");
+        File.WriteAllText(file, c.ToString());
+        var one = Card(file);
+        Build(one, "calls");
+        var m = SmallTreeCard(file, 21000);
+        string text = Compile(m, "calls");
+        log.WriteLine(text);
+        Assert.Contains("Wrote calls.asm", text);
+        Assert.Equal(Encoding.ASCII.GetString(one.Disk.Read("c/calls.asm")), Encoding.ASCII.GetString(m.Disk.Read("c/calls.asm")));
+        Assert.Equal(one.Disk.Read("c/calls"), m.Disk.Read("c/calls"));
+        Assert.Equal("3 5\n" + (2 + 40 * 190 - (pad > 0 ? 2 + 40 * 190 : 0)) + "\n", m.Command("calls", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// asm's big mode (Docs/Asm.md, "Memory"): with asm started in it (Asm.startMode 3 in its
     /// image), every method's body is read back from the .asm when it is assembled and the program
     /// is made in temporary pieces. The program is byte for byte the one asm makes in one pass, and
