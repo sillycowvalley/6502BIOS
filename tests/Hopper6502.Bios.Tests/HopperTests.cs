@@ -1417,6 +1417,17 @@ public class HopperTests
                 """, command: "prog one two"));
     }
 
+    /// <summary>The root folder exists and opens: its folders (bin, which holds hvm) and its files.</summary>
+    [Fact]
+    public void TheRootFolderIsListed()
+    {
+        Assert.Equal("true true 1 /bin/ /prog\n", Run("""
+            directory d = Directory.Open("/");
+            IO.WriteLn(Directory.Exists("/").ToString() + " " + d.IsValid().ToString() + " " + d.GetDirectoryCount().ToString()
+                + " " + d.GetDirectory(0) + " " + d.GetFile(0));
+            """));
+    }
+
     [Fact]
     public void PathsAreTakenApart()
     {

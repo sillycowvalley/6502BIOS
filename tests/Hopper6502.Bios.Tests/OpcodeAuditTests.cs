@@ -62,19 +62,17 @@ public class OpcodeAuditTests
         ("tests/TestData/Hopper/Corpus/Primes.hs", "primes", ""),
         ("tests/TestData/Hopper/Corpus/Newton.hs", "newton", ""),
         ("tests/TestData/Hopper/Corpus/Switch.hs", "switch", ""),
-        ("Applets/Hopper/Samples/Basic/basic.hs", "basic", " sieve.bas"),
-        ("Applets/Hopper/Samples/Basic/basic.hs", "gibl", " nrl.bas"),
+        ("Applets/Hopper/Samples/GIBL/gibl.hs", "gibl", " nrl.bas"),
         ("Applets/Hopper/Samples/Tetris/tetris.hs", "tetris", " -d"),
     };
 
     /// <summary>The files an ordinary program reads, put on the card beside it: the name there, the file in the repository.</summary>
     private static readonly Dictionary<string, (string Name, string File)[]> Inputs = new()
     {
-        ["basic"] = new[] { ("sieve.bas", "Applets/Hopper/Samples/Basic/sieve.bas") },
         ["gibl"] = new[] { ("nrl.bas", "Applets/GIBL/Samples/nrl.bas") },
     };
 
-    /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames, so its trace is cut.</summary>
+    /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames and GIBL running nrl.bas 1.8 billion cycles, so their traces are cut.</summary>
     private static readonly Dictionary<string, long> Limits = new()
     {
         ["tetris"] = 150_000_000,

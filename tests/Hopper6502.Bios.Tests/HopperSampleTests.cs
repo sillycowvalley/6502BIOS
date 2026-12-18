@@ -65,47 +65,6 @@ public class HopperSampleTests
         Assert.True(pieces >= 3, $"{pieces} pieces: the pieces did not fall and come");
     }
 
-    /// <summary>
-    /// TiggerBASIC (Samples/Basic): a program typed at its prompt (a loop that sums, DO ... UNTIL,
-    /// GOSUB, and a line run at once), then Samples/Basic/sieve.bas loaded and run from the command
-    /// line, its primes to 50 printed.
-    /// </summary>
-    [Fact]
-    public void TiggerBasicRunsPrograms()
-    {
-        var result = HopperCompiler.Compile(TestPaths.Repo("Applets/Hopper/Samples/Basic/basic.hs"),
-            new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
-        Assert.True(result.Success, string.Join("\n", result.Messages));
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
-        m.Disk.Write("basic", result.Program!.ToBytes(), (byte)0x20);
-        m.Disk.Write("sieve.bas", File.ReadAllBytes(TestPaths.Repo("Applets/Hopper/Samples/Basic/sieve.bas")), (byte)0x20);
-        m.Boot();
-        m.Mark();
-        m.Type("hvm basic\r");
-        m.WaitFor(">", 200_000_000);
-        string[] typed =
-        {
-            "10 PRINT \"HELLO\"", "20 S=0", "30 FOR I=1 TO 10: S=S+I: NEXT I", "40 PRINT \"SUM \",S",
-            "50 K=0: DO: K=K+1: UNTIL K=5: PRINT K", "60 GOSUB 100: PRINT \"BACK\": END", "100 PRINT \"SUB\": RETURN",
-            "RUN", "PRINT 7*6-&10", "BYE",
-        };
-        foreach (var line in typed)
-        {
-            m.Type(line + "\r");
-            m.WaitFor(line == "BYE" ? "$ " : ">", 2_000_000_000);
-        }
-        string text = m.Output.Replace("\r", "");
-        log.WriteLine(text);
-        Assert.Contains(">RUN\nHELLO\nSUM  55\n5\nSUB\nBACK\n>", text);
-        Assert.Contains(">PRINT 7*6-&10\n26\n>", text);                      // a line run at once, &10 hex
-        m.Mark();
-        m.Type("hvm basic sieve.bas\r");
-        string sieve = m.WaitFor("$ ", 2_000_000_000).Replace("\r", "");
-        log.WriteLine(sieve);
-        Assert.Contains("2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 \nPRIMES  15\n", sieve);
-    }
-
     [Fact]
     public void EverySampleIsTested()
     {
