@@ -547,11 +547,11 @@ The rules that make this cheap, and how the compiler enforces them:
 | `WAITMS`, `WAITKEY`, `WAITPIN` | Pauses until the time (the BIOS's millisecond counter `TICK0`-`TICK3`, in zero page), a key, or a pin level | 120 bytes |
 | `STOP` | Ends the task; when none are left, `vm` exits (the compiler puts it at the end of every task and of `main`) | 30 bytes |
 | Task table | 8 tasks x 8 bytes (state, `Y`, page, wake time or pin): 64 bytes | |
-| Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 80 bytes |
+| Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 65 bytes (measured) |
 | Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
 | Pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache | 250 bytes |
 
-`vm` grows by about 550 bytes in all (tasks, measured: 4,997 to 5,469), and keeps running every `.vma`
+`vm` grows by about 800 bytes in all (measured so far: tasks 4,997 to 5,469, signed compares to 5,534), and keeps running every `.vma`
 program as before.
 
 ### The board compiler
@@ -575,7 +575,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 |---:|---|---|---|
 | 0 | BIOS: `FileReadAt` (0x86), reading from the middle of a file; BIOS 1.9 | BIOS +177 bytes (42 left in the 8K ROM) | `SysCallTests`: offsets across a half and a sector, at and past the end, a missing file |
 | 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, `STOP`) and `vasm`'s names for them | vm +472 bytes (measured), vasm +72 | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
-| 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +80 bytes | `AppletTests` cases |
+| 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +65 bytes (measured), vasm +20 | `AppletTests` cases |
 | 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls | about 5 KB | Programs typed at the prompt on the emulated board, run, saved, reloaded |
 | 4 | `folio`: loops, `if`, pointers, the fused forms | +4 KB | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
 | 5 | `folio`: tasks | +1 KB | The 3-task demo in Folio |

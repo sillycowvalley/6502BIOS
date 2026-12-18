@@ -172,6 +172,11 @@ unit OpCodes
         WAITKEY  = 0xE0,  // This task waits for a key
         WAITPIN  = 0xE2,  // WAITPIN pin level: this task waits for the pin to read the level
         STOP     = 0xE4,  // This task ends (the program ends with the last)
+        
+        // Signed compares and sign-extend (0xE6-0xEA)
+        LTI      = 0xE6,  // Pop 2 words, push 1 if NEXT < TOP (signed), else 0
+        LEI      = 0xE8,  // Pop 2 words, push 1 if NEXT <= TOP (signed), else 0
+        CHARW    = 0xEA,  // The char on top becomes an int (sign-extended)
     }
     
     const byte[] opCodes = {
@@ -328,6 +333,9 @@ unit OpCodes
         OpCode.WAITKEY,  Arguments.None,         7, 'W','A','I','T','K','E','Y', // WAITKEY
         OpCode.WAITPIN,  Arguments.ByteByte,     7, 'W','A','I','T','P','I','N', // WAITPIN + pin + level
         OpCode.STOP,     Arguments.None,         4, 'S','T','O','P',                 // STOP
+        OpCode.LTI,      Arguments.None,         3, 'L','T','I',                     // LTI
+        OpCode.LEI,      Arguments.None,         3, 'L','E','I',                     // LEI
+        OpCode.CHARW,    Arguments.None,         5, 'C','H','A','R','W',         // CHARW
         
         // End marker
         0xFF

@@ -655,6 +655,9 @@ EQW      0x3C       ; Pop 2 words, push 1 if equal, 0 if not equal
 NEW      0x3E       ; Pop 2 words, push 1 if not equal, 0 if equal
 LTW      0x40       ; Pop 2 words, push 1 if TOS-1 < TOS (unsigned), else 0
 LEW      0x42       ; Pop 2 words, push 1 if TOS-1 <= TOS (unsigned), else 0
+LTI      0xE6       ; Pop 2 words, push 1 if TOS-1 < TOS (signed, int), else 0
+LEI      0xE8       ; Pop 2 words, push 1 if TOS-1 <= TOS (signed, int), else 0
+CHARW    0xEA       ; The char (signed byte) on top becomes an int (sign-extended: 0x80 is 0xFF80)
 ```
 
 ### Bitwise Operations (0x44-0x50)
