@@ -229,6 +229,8 @@ unit Expr
                     LDA [Symbols.SymPtr], Y
                     CMP #Symbols.stZp
                     if (Z) { INC exTemp }
+                    CMP #Symbols.stAbs
+                    if (Z) { INC exTemp }
                     CMP #Symbols.stFrame
                     if (Z) { INC exTemp }
                     CMP #Symbols.stString
@@ -439,6 +441,20 @@ unit Expr
             Scanner.Next();
             return;
         }
+        CMP #Symbols.stAbs
+        if (Z)
+        {
+            LDA #Gen.kVar
+            STA Gen.dKind
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            STA Gen.dVal0
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA Gen.dVal1
+            Scanner.Next();
+            return;
+        }
         CMP #Symbols.stFrame
         if (Z)
         {
@@ -502,9 +518,7 @@ unit Expr
         CMP #Symbols.stString
         if (Z)
         {
-            PLA
-            LDY #Symbols.eAddr
-            LDA [Symbols.SymPtr], Y
+            PLA                             // its entry
             LDX #Gen.smZp
             strVarD();
             return;
@@ -677,6 +691,21 @@ unit Expr
             Scanner.Next();
             return;
         }
+        CMP #Symbols.stAbs
+        if (Z)
+        {
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            PHA
+            INY
+            LDA [Symbols.SymPtr], Y
+            TAY
+            PLA
+            LDX #Gen.tInt
+            Gen.ConstD();
+            Scanner.Next();
+            return;
+        }
         CMP #Symbols.stRef
         if (Z)
         {
@@ -712,15 +741,18 @@ unit Expr
         CMP #Symbols.stString
         if (Z)
         {
-            // a string: its pointer holds its address
-            LDY #Symbols.eAddr
-            LDA [Symbols.SymPtr], Y
-            STA Gen.dVal0
-            STZ Gen.dVal1
-            LDA #Gen.kVar
-            STA Gen.dKind
-            LDA #Gen.tInt
-            STA Gen.dType
+            // a string: its address (its pointer's value, or a constant)
+            baseT();
+            LDX #5
+            loop
+            {
+                LDA Gen.T, X
+                STA Gen.D, X
+                DEX
+                if (MI) { break; }
+            }
+            STZ Gen.dVal2
+            STZ Gen.dVal3
             Scanner.Next();
             LDA Scanner.Tok
             CMP #Scanner.tLBrack
@@ -911,8 +943,8 @@ unit Expr
         Gen.Width();
     }
 
-    const string tPtrIdy  = "LDA %n|STA ZP.IDYL|LDA ";
-    const string tPtrIdy2 = "%n|STA ZP.IDYH|";
+    const string tPtrIdy  = "LDA %d|STA ZP.IDYL|";
+    const string tPtrIdy2 = "LDA %d|STA ZP.IDYH|";
     const string tAddIdy  = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|BCC +2|INC ZP.IDYH|";
 
     // Tok is a record's name (SymPtr: a record, a var record or an array of records): ZP.IDY =
@@ -925,13 +957,12 @@ unit Expr
         CMP #Symbols.stRecord
         if (Z)
         {
-            LDY #Symbols.eAddr
-            LDA [Symbols.SymPtr], Y
-            STA Gen.FmtNumL
+            baseT();                        // its pointer, or its address
+            STZ Gen.fmtK
             LDA #(tPtrIdy % 256)
             LDY #(tPtrIdy / 256)
             Gen.Fmt();
-            INC Gen.FmtNumL
+            INC Gen.fmtK
             LDA #(tPtrIdy2 % 256)
             LDY #(tPtrIdy2 / 256)
             Gen.Fmt();
@@ -1153,17 +1184,22 @@ unit Expr
         Gen.LoadTop();
     }
 
-    // T = the array's address in zero page (a pointer)
+    // T = the array's address less its low bound's offset: its pointer in zero page (kVar), or
+    // a constant in the data area (SymPtr: an array, string or record)
     baseT()
     {
-        LDA #Gen.kVar
-        STA Gen.tKind
         LDA #Gen.tInt
         STA Gen.tType
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
         STA Gen.tVal0
-        STZ Gen.tVal1
+        INY
+        LDA [Symbols.SymPtr], Y
+        STA Gen.tVal1
+        LDA #Gen.kVar
+        LDX Gen.tVal1
+        if (NZ) { LDA #Gen.kConst }
+        STA Gen.tKind
     }
 
     // ---- calls and builtins ---------------------------------------

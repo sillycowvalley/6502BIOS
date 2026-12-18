@@ -383,6 +383,31 @@ public class PasTests
             "8 QR\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/data.pas: more globals than zero page holds. The first 16 arrays,
+    /// records and strings get a pointer in zero page; the rest of them, and the scalars once
+    /// zero page is full, are in the data area (PRuntime.Claim): arrays read in for and while
+    /// loops and passed by element, scalars read, written and passed as var, records copied
+    /// and passed as var, strings, and an array of records and one of chars.
+    /// </summary>
+    [Fact]
+    public void DataArea()
+    {
+        var m = Board(("usr/src/pas/data.pas", File.ReadAllText(TestPaths.TestData("Pascal/data.pas")).Replace("\r", "")));
+        string built = Compile(m, "data");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/data"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/data.asm"));
+        Assert.Contains("PRuntime.Claim();", asm);
+        string text = m.Command("data", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "10 30 4 175\n" +
+            "118 79 176 106 300079\n" +
+            "3 13 q 4 17\n" +
+            "Jello|hello, world|12 8\n" +
+            "afk TRUE\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

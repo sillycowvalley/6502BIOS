@@ -52,11 +52,12 @@ unit Symbols
     // a variable's place
     const byte stZp       = 0;            // a global in zero page at eAddr
     const byte stFrame    = 1;            // a routine's: [FP] + eAddr
-    const byte stArray    = 2;            // an array in the heap: its address (less its low bound's offset) in zero page at eAddr
+    const byte stArray    = 2;            // a global array in the data area: its address less its low bound's offset at eAddr (2 bytes)
     const byte stImage    = 3;            // a typed constant in the program: gNAME
     const byte stRef      = 4;            // a var parameter: its variable's address at [FP] + eAddr
-    const byte stString   = 5;            // a global string: its address in zero page at eAddr, its n in eCount
-    const byte stRecord   = 6;            // a global record: its address in zero page at eAddr, its type's entry in eArgs
+    const byte stString   = 5;            // a global string: its address (its length's byte) at eAddr (2 bytes), its n in eCount
+    const byte stRecord   = 6;            // a global record: its address at eAddr (2 bytes), its type's entry in eArgs
+    const byte stAbs      = 7;            // a global scalar in the data area: its address at eAddr (2 bytes)
     // (a type that is an array type has eStore = stArray, with eLo, eCount, eElem, and for an
     // array of records the element's size in eParams and its type's entry in eArgs)
 
