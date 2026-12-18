@@ -362,9 +362,11 @@ public class GiblMandelbrotTests
 }
 
 /// <summary>
-/// byte.bas, the BYTE sieve in GIBL: 6.1 billion cycles, about ten minutes of emulation, so it runs
-/// only when HOPPER6502_SLOW_TESTS is set. The Hopper repository's copy uses Tigger BASIC's @(F,I)
-/// arrays, which GIBL release 4 does not have; Applets/GIBL/Samples/byte.bas reads ?(F+I) instead.
+/// byte.bas, the BYTE sieve in GIBL: 6.1 billion cycles (about two and a half minutes of
+/// emulation in a Release build), in its own class so that it runs beside the others. The Hopper
+/// repository's copy uses Tigger BASIC's @(F,I) arrays, which GIBL release 4 does not have;
+/// Applets/GIBL/Samples/byte.bas reads ?(F+I) instead. Its 16-bit timer runs over: "Time:" is
+/// not checked.
 /// </summary>
 public class GiblByteTests
 {
@@ -372,17 +374,7 @@ public class GiblByteTests
 
     public GiblByteTests(ITestOutputHelper log) { this.log = log; }
 
-    /// <summary>A test that runs only when HOPPER6502_SLOW_TESTS is set.</summary>
-    public sealed class SlowFactAttribute : FactAttribute
-    {
-        public SlowFactAttribute()
-        {
-            if (Environment.GetEnvironmentVariable("HOPPER6502_SLOW_TESTS") == null)
-                Skip = "Set HOPPER6502_SLOW_TESTS to run the tests that take minutes";
-        }
-    }
-
-    [SlowFact]
+    [Fact]
     public void ByteSieve()
     {
         var m = GiblTests.Machine();

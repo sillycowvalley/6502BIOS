@@ -96,5 +96,4 @@ Tigger BASIC's `@(F,I)` arrays, which GIBL release 4 does not have, so here it r
 (the same bytes). `Mandelbrot.bas` and `nrl.bas` print `!160 / 10` as seconds, as written for
 Tigger BASIC's clock; on this one the figure is ten times the seconds. The cycles are in
 [Benchmarks/README.md](../../../Benchmarks/README.md#gibl). The tests are
-`tests/Hopper6502.Bios.Tests/GiblTests.cs`; `byte.bas` takes ten minutes, so it runs only when
-`HOPPER6502_SLOW_TESTS` is set.
+`tests/Hopper6502.Bios.Tests/GiblTests.cs`.
