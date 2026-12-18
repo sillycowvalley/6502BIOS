@@ -728,6 +728,24 @@ fill:
     BLELR -4 -15 fill    ; while (p <= last)
 ```
 
+### Tasks (0xDA-0xE4)
+```
+START        0xDA  + byte           ; START fn: a task that runs the function fn from its start
+YIELD        0xDC                   ; The next task that can run runs; this one stays ready
+WAITMS       0xDE                   ; Pop a word (ms, at most 32767): this task waits that long
+WAITKEY      0xE0                   ; This task waits until a key is waiting
+WAITPIN      0xE2  + byte + byte    ; WAITPIN pin level: this task waits until the pin reads level
+STOP         0xE4                   ; This task ends; the program ends with the last one
+```
+Up to 8 tasks run at once, taking turns: each runs until it waits (`YIELD`, `WAITMS`, `WAITKEY`,
+`WAITPIN`) or stops, then the next one that can run runs, in turn. `.MAIN` is the first task;
+`START` adds one (a ninth does nothing). A task may wait only with nothing of its own on the
+stack (not inside a function it called, not after `ENTER`): `vm` stops with "A task paused with
+the stack in use" if one does. So a task keeps what it needs in the globals page. When nothing can
+run, `vm` keeps looking at the waiting tasks' times, keys and pins; Ctrl+C or the NMI button ends
+the program. A switch costs about 160 cycles. `Samples/Tasks.vma` blinks pin 0, echoes the keys
+typed and prints their count every 5 seconds, all at once.
+
 ### Zero Page Operations (0x54-0x62)
 ```asm
 PUSHZB   0x54 addr  ; Push byte from ZP[addr]
