@@ -116,6 +116,8 @@ unit Symbols
     const byte bEoln      = 25;
     const byte bInput     = 26;
     const byte bOutput    = 27;
+    const byte bMem       = 28;           // Mem[address]: a byte of memory (Expr.memRead, Parse.memWrite)
+    const byte bMillis    = 29;           // Millis: milliseconds since the board started (a longint)
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -155,6 +157,8 @@ unit Symbols
         "EOLN", 0, sBuiltin, 0, bEoln, 0,
         "INPUT", 0, sBuiltin, 0, bInput, 0,
         "OUTPUT", 0, sBuiltin, 0, bOutput, 0,
+        "MEM", 0, sBuiltin, 0, bMem, 0,
+        "MILLIS", 0, sBuiltin, 0, bMillis, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count

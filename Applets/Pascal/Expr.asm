@@ -1670,11 +1670,68 @@ unit Expr
     const string tAbsReal = "LDA ZP.TOP3|AND #0x7F|STA ZP.TOP3|";
     const string tSqr    = "LDA ZP.TOP%k|STA ZP.NEXT%k|";
 
+    const string tMemRead = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDA [ZP.IDYL]|STA ZP.TOP0|STZ ZP.TOP1|";
+    const string tMillis  = "PRuntime.Millis();|";
+
+    // Mem[address] (Tok is MEM): D = the byte there, an integer
+    memRead()
+    {
+        MemAddress();
+        LDA #(tMemRead % 256)
+        LDY #(tMemRead / 256)
+        Gen.Fmt();
+        topInt();
+    }
+
+    // Tok is MEM: past [address], the address in TOP
+    MemAddress()
+    {
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tLBrack
+        if (NZ) { Fail.ErrorIndex(); }
+        Scanner.Next();
+        Inner();
+        LDA Scanner.Tok
+        CMP #Scanner.tRBrack
+        if (NZ) { Fail.ErrorExpected(); }
+        Scanner.Next();
+        LDA Gen.dKind
+        CMP #Gen.kConst
+        if (Z)
+        {
+            LDA #Gen.tInt                   // a constant: its low 16 bits ($C000, a longint, too)
+            STA Gen.dType
+        }
+        LDA Gen.dType
+        CMP #Gen.tInt
+        if (NZ) { Fail.ErrorType(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+    }
+
     // a builtin function at SymPtr
     builtin()
     {
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
+        CMP #Symbols.bMem
+        if (Z) { memRead(); return; }
+        CMP #Symbols.bMillis
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #(tMillis % 256)
+            LDY #(tMillis / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            LDA #Gen.tLong
+            STA Gen.dType
+            return;
+        }
         CMP #Symbols.bCopy
         if (Z) { copy(); return; }
         CMP #Symbols.bPos
