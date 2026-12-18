@@ -271,7 +271,7 @@ begin
   resetCursor;
   while (Ord(ram[cursor]) and 128) = 0 do
   begin
-    regA := Ord(ram[cursor]) * 256 + Ord(ram[cursor + 1]);
+    regA := Ord(ram[cursor]) shl 8 + Ord(ram[cursor + 1]);
     pDec;
     y := 3;
     while Ord(ram[cursor + y]) <> 13 do

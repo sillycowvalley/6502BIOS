@@ -19,7 +19,7 @@ end;
 
 function rd(p : integer) : integer;
 begin
-  rd := Ord(ram[p]) + Ord(ram[p + 1]) * 256
+  rd := Ord(ram[p]) + Ord(ram[p + 1]) shl 8
 end;
 
 procedure wr(p, v : integer);
@@ -244,7 +244,7 @@ end;
 
 procedure testFail;
 begin
-    pc := (Ord(il[pc]) + (Ord(il[(pc + 1)]) * 256))
+    pc := (Ord(il[pc]) + (Ord(il[(pc + 1)]) shl 8))
 end;
 
 procedure ilReturn;
@@ -275,41 +275,43 @@ begin
     pc := pc + 2
 end;
 
+var tsY : integer; tsCh : integer;    { testStr's, at fixed addresses (faster than its frame) }
+
 procedure testStr;
-var y : integer; ch : integer;
 begin
     skipSpaces;
-    y := 0;
+    tsY := 0;
     while true do
     begin
-      ch := Ord(il[(pc + y)]);
-      if (((ch and 127)) <> Ord(ram[cursor + y])) then
+      tsCh := Ord(il[(pc + tsY)]);
+      if (((tsCh and 127)) <> Ord(ram[cursor + tsY])) then
       begin
         pc := v;
         Exit;
       end;
-      y := y + 1;
-      if ((ch and 128) <> 0) then
+      tsY := tsY + 1;
+      if ((tsCh and 128) <> 0) then
         Break;
     end;
-    cursor := cursor + y;
-    pc := pc + y
+    cursor := cursor + tsY;
+    pc := pc + tsY
 end;
 
+var ieLo : integer; ieH : integer; ieV : integer;    { ilExec's, at fixed addresses (faster than its frame) }
+
 procedure ilExec;
-var lo : integer; h : integer; v : integer;
 begin
     while (quit = 0) do
     begin
-      lo := Ord(il[pc]);
-      h := Ord(il[(pc + 1)]);
+      ieLo := Ord(il[pc]);
+      ieH := Ord(il[(pc + 1)]);
       pc := pc + 2;
-      v := ((((h and 31)) * 256) + lo);
-      if (((h and 224)) = 0) then
-        ml(v)
-      else if ((h and 32) <> 0) then
-        testStr(v)
-      else if ((h and 128) <> 0) then
+      ieV := ((((ieH and 31)) shl 8) + ieLo);
+      if (((ieH and 224)) = 0) then
+        ml(ieV)
+      else if ((ieH and 32) <> 0) then
+        testStr(ieV)
+      else if ((ieH and 128) <> 0) then
       begin
         if (pcPtr = pcStackSize) then
           progErr(eNEST)
@@ -317,11 +319,11 @@ begin
         begin
           wr(((ws + wsPc) + pcPtr), pc);
           pcPtr := pcPtr + 2;
-          pc := v;
+          pc := ieV;
         end;
       end
       else
-        pc := v;
+        pc := ieV;
     end
 end;
 
@@ -370,20 +372,4 @@ end;
 procedure saveCursor;
 begin
     svCursor := cursor
-end;
-
-procedure restoreCursor;
-begin
-    cursor := svCursor
-end;
-
-procedure popAE;
-begin
-    ap := ap - 2;
-    regA := rd((arith + ap))
-end;
-
-procedure push1;
-begin
-    push(1)
 end;
