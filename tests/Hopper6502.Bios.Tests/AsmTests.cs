@@ -280,6 +280,36 @@ public class AsmTests
         Assert.Equal(Hex(plain.Image), Hex(output!));
     }
 
+    /// <summary>
+    /// A program bigger than the arena whose every method is reached: one pass and two run out of
+    /// memory, so asm keeps no method's body and reads each back from its file when it assembles
+    /// it (big mode, AZ.fMode 3), and makes the program in temporary pieces (/.asm0 ...) that it
+    /// then joins. The program is the IDE's, byte for byte, and the pieces are gone.
+    /// </summary>
+    [Fact]
+    public void ReadsBodiesBack()
+    {
+        var unit = new StringBuilder("unit U\n{\nconst uint[] Table = { First, 7 };\nconst string Hello = \"hi\";\n" +
+            "Inlined() inline { INX }\nFirst() { Inlined(); LDA #(Hello % 256) Second0(); }\n");
+        for (int i = 0; i < 70; i++)
+        {
+            unit.Append($"Second{i}()\n{{\n    loop\n    {{\n");
+            for (int j = 0; j < 50; j++) unit.Append(j % 10 == 0 ? $"    L{j}:\n    if (Z) {{ BRA L{j} }}\n" : "    LDA 0x1234 STA 0x1235 // filler\n");
+            unit.Append(i < 69 ? $"    Second{i + 1}();\n    break;\n    }}\n}}\n" : "    break;\n    }\n}\n");
+        }
+        unit.Append("}\n");
+        string program = Head + "uses \"u\"\nHopper()\n{\nU.First(); LDA U.Table\n}\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(3, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: big
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit.ToString() };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/.asm", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("Sieve", false)]
     [InlineData("Sieve", true)]
@@ -351,14 +381,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 31_086)]
-    [InlineData("hello.c", true, 30_846)]
-    [InlineData("sieve.c", false, 28_569)]
-    [InlineData("sieve.c", true, 28_329)]
-    [InlineData("snake.c", false, 8_075)]
-    [InlineData("snake.c", true, 11_370)]
-    [InlineData("fmandel.c", false, 2_227)]
-    [InlineData("fmandel.c", true, 6_756)]
+    [InlineData("hello.c", false, 30_062)]
+    [InlineData("hello.c", true, 29_822)]
+    [InlineData("sieve.c", false, 27_545)]
+    [InlineData("sieve.c", true, 27_305)]
+    [InlineData("snake.c", false, 7_008)]
+    [InlineData("snake.c", true, 10_303)]
+    [InlineData("fmandel.c", false, 1_160)]
+    [InlineData("fmandel.c", true, 5_689)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

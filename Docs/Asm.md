@@ -154,7 +154,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 15,785 bytes, from 0x0B00 to 0x48A8. Its arena (the source's tokens, names and
+asm's code is 16,782 bytes, from 0x0B00 to 0x4C8E. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -181,6 +181,28 @@ This adds pass 1's reading (about 65% more time), and only when one pass would n
 program is the same either way (`AsmTests.KeepsOnlyWhatIsReached`): the IDE's build also
 emits only the methods used, and every one of them is among those reached.
 
+If the two passes do not fit either, asm starts a third time ("big", `AZ.fMode` 3) and keeps
+no method's body (but an inline method's):
+
+1. It reads every file once; after each body's `{` a `Body` token says where the line with the
+   `{` starts in its file, and on what line (`Source.inject`). Declarations, constants, arrays
+   and strings are kept as in one pass. The names and declarations start below two buffers
+   (0xBF00-0xCFFF).
+2. As Gen sizes a method, and again as it writes it, `Source.BodyBack` reads its lines back
+   with `FileReadAt` (a 256-byte chunk at a time, through `readBuf`) and tokenises them after the
+   token store; Gen reads the body there. The method's room is taken back by the next.
+3. The program cannot be written while files are read (one file open at a time), so it goes
+   into 4 KB pieces, each written whole as a temporary file (`/.asm0`, `/.asm1` ...); at the end
+   asm opens the program and copies each piece in with `FileLoad` (which BIOS 1.10 allows while a
+   file is being written), then deletes the pieces.
+
+The program is the IDE's, byte for byte (`AsmTests.ReadsBodiesBack`; every C sample and test
+assembles to the same program with asm started in big mode). Each body is read back from the
+card twice (or more while a method's branches are being sized: the body stays after the store
+until another is read), so it is slower: about twice the one pass for the C samples, and GIBL in
+C (`giblc.c`, a 171.9 KB `.asm`, 9,287 lines) takes 348 M cycles (23.6 s) in big mode alone, for a
+17,899-byte program.
+
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
 free in one pass, with and without pre-built units ([AsmUnits.md](AsmUnits.md)); it fails if a
 figure shrinks by more than 10%. "Two passes" is what is left in the fuller of the two passes when
@@ -188,19 +210,18 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 31,086 | 31,910 | 30,846 | 31,702 |
-| `sieve.c` | 28,569 | 29,387 | 28,329 | 29,179 |
-| `snake.c` (and the OLED unit) | 8,075 | 10,706 | 11,370 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,227 | not measured | 6,756 | not measured |
+| `hello.c` | 30,062 | 31,910 | 29,822 | 31,702 |
+| `sieve.c` | 27,545 | 29,387 | 27,305 | 29,179 |
+| `snake.c` (and the OLED unit) | 7,008 | 10,706 | 10,303 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,160 | not measured | 5,689 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
 been measured again.
 
-C programs are limited by asm: `fmandel.c` with 120 small functions added (1,200 lines, none of
-them called, so the two passes drop them) builds, and at 125 asm runs out of memory. GIBL in C
-(`giblc.c`) goes through `cc` and `cc2` ([CC.md](../Applets/C/Docs/CC.md#two-programs)) but its
-`.asm`, 172 KB, is far past the arena: asm stops with out of memory.
+A method has at most 64 labels of its own (`too many labels in a method`), 256 labels in all;
+a program at most 256 methods and data together (`more than 256 methods and data`); an
+expression at most 32 values waiting.
 
 ## Open issues
 
@@ -217,7 +238,12 @@ them called, so the two passes drop them) builds, and at 125 asm runs out of mem
   their callers (NRL is 36% slower than the IDE's build), stepping-stone jumps and shared exits.
 - An error found once a statement's last token is read (`break;` outside a loop, a mode the
   instruction lacks) is reported with the line after it.
-- At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
+- At most 32 files, 255 labels (64 of its own) and 255 branches in a method, 256 methods,
+  strings and arrays together.
+- Big mode: a body is read back with the `#define`s as they are at the end of the program, not
+  where the body is (a `#define` or `#undef` after a method that tests it inside its body would
+  change it; no unit does). A line holds at most 255 bytes of tokens after a body's `{`. Its code
+  (1 KB: reading bodies back, the pieces) costs every program's arena four pages.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
   /usr/include/interface/zeropage.asm`.
