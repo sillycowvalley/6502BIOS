@@ -25,9 +25,10 @@ program Folio
     uses "Expr"
     uses "Flow"
     uses "Tasks"
+    uses "Files"
     uses "Compile"
 
-    // ---- Zero page (0x60-0xC6) -----------------------------------------------------------------
+    // ---- Zero page (0x60-0xD5) -----------------------------------------------------------------
 
     // The heap blocks (setUp): seven pointers in this order
     const byte SrcBuf    = 0x60;   // a line typed, or a function's source (SrcMax bytes)
@@ -142,6 +143,25 @@ program Folio
     const byte TaskBase  = 0xC4;   // its variables' first byte in the globals page
     const byte TaskNext  = 0xC5;   // and the next free one
     const byte HidKind   = 0xC6;   // Desc.Local, or Desc.Global in a task: where AllocLocal put it
+    const byte Feed      = 0xC7;
+    const byte FeedL     = 0xC7;   // load: the next line of the file in memory, and its end
+    const byte FeedH     = 0xC8;
+    const byte FeedEndL  = 0xC9;
+    const byte FeedEndH  = 0xCA;
+    const byte FeedOn    = 0xCB;   // 1: lines come from the file, not the console
+    const byte Batch     = 0xCC;   // 1: the image is saved at the end, not after each change
+    const byte BlockL    = 0xCD;   // the file's block
+    const byte BlockH    = 0xCE;
+    const byte HaveName  = 0xCF;   // 1: FRec is the function being compiled (errors name it)
+    const byte TokStart  = 0xD0;
+    const byte TokStartL = 0xD0;   // where the token starts
+    const byte TokStartH = 0xD1;
+    const byte What      = 0xD2;   // an error's thing: the string it names
+    const byte WhatL     = 0xD2;
+    const byte WhatH     = 0xD3;
+    const byte CName     = 0xD4;   // the name of the function a call is to
+    const byte CNameL    = 0xD4;
+    const byte CNameH    = 0xD5;
 
     // ---- Limits --------------------------------------------------------------------------------
 
@@ -181,15 +201,18 @@ program Folio
     const string msgTypeSep   = " : ";
     const string chainVm      = "@vm ";
     const string chainFolio   = "!folio ";
-    const string MsgSyntax    = "syntax error";
-    const string MsgUnknown   = "unknown name ";
-    const string MsgDefined   = "already defined: ";
+    const string MsgSyntax    = "did not expect ";
+    const string msgEndOfLine = "the end of the line";
+    const string MsgNoEnd     = "missing end";
+    const string MsgUnknown   = "no such name: ";
+    const string MsgDefined   = "name taken: ";
     const string MsgTooMany   = "too many names";
-    const string MsgNameLong  = "name too long";
-    const string MsgArgs      = "wrong number of arguments";
-    const string MsgNoValue   = "no value: ";
+    const string MsgNameLong  = "name too long: ";
+    const string MsgArgs      = "wrong number of arguments for ";
+    const string MsgNoValue   = "gives no value: ";
     const string MsgMemory    = "out of memory";
     const string MsgTooLong   = "function too long";
+    const string MsgNoFile    = "no such file: ";
     const string MsgNoSave    = "cannot save ";
     const string MsgNotImage  = "not a Folio image: ";
     const string MsgRun       = "cannot run ";
@@ -197,6 +220,7 @@ program Folio
     const string MsgNotTask   = "not a task: ";
     const string MsgIsTask    = "a task, not a function: ";
     const string MsgTasks     = "too many tasks";
+    const string MsgTaskArgs  = "a task takes no arguments and has no type";
 
     Hopper()
     {
@@ -221,6 +245,9 @@ program Folio
         open();
         if (C)
         {
+            Args.Count();
+            CMP #3
+            if (C) { Files.TakeBack(); }   // "folio name -e": back from EDIT
             loop
             {
                 command();
@@ -326,23 +353,36 @@ program Folio
     {
         TSX
         STX SavedSP
+        LDA #(msgPrompt % 256)
+        LDY #(msgPrompt / 256)
+        text();
+        StartLine();
+        ReadLine();
+        if (NC) { CLC return; }          // Ctrl+C
+        DoLine();
+    }
+
+    // A fresh line in SrcBuf, nothing being compiled
+    StartLine()
+    {
         STZ LineNo
         STZ Restore
         STZ NewFn
         STZ LCount
         STZ TokType
         STZ IsTask
-        LDA #(msgPrompt % 256)
-        LDY #(msgPrompt / 256)
-        text();
+        STZ HaveName
         STZ SrcLenL
         STZ SrcLenH
         LDA SrcBufL
         STA PtrL
         LDA SrcBufH
         STA PtrH
-        ReadLine();
-        if (NC) { CLC return; }          // Ctrl+C
+    }
+
+    // The line in SrcBuf: a command (from a file: only var, def and task). C set: leave folio.
+    DoLine()
+    {
         LDA SrcBufL
         STA PosL
         LDA SrcBufH
@@ -351,9 +391,22 @@ program Folio
         LDA TokType
         CMP # Token.EOL
         if (Z) { CLC return; }           // an empty line
+        CMP # Token.EOF
+        if (Z) { CLC return; }
         CMP # Token.Name
         if (NZ) { ErrorSyntax(); }
         LDA TokKw
+        LDX FeedOn
+        if (NZ)
+        {
+            CMP # Kw.Var
+            if (Z) { Names.Globals(); CLC return; }
+            CMP # Kw.Def
+            if (Z) { define(); CLC return; }
+            CMP # Kw.Task
+            if (Z) { define(); CLC return; }
+            ErrorSyntax();
+        }
         switch (A)
         {
             case Kw.Var:
@@ -369,6 +422,16 @@ program Folio
             case Kw.List:
             {
                 list();
+            }
+            case Kw.Load:
+            {
+                Files.Load();
+            }
+            case Kw.Edit:
+            {
+                Files.Edit();
+                SEC
+                return;
             }
             case Kw.Run:
             {
@@ -404,15 +467,26 @@ program Folio
                 LDY #(MsgTooLong / 256)
                 Error();
             }
-            LDA #(msgMore % 256)
-            LDY #(msgMore / 256)
-            text();
+            LDA FeedOn
+            if (Z)
+            {
+                LDA #(msgMore % 256)
+                LDY #(msgMore / 256)
+                text();
+            }
             LDA PtrL
             STA PosL
             LDA PtrH
             STA PosH
             ReadLine();
-            if (NC) { return; }          // Ctrl+C: the function is dropped
+            if (NC)                      // Ctrl+C: the function is dropped
+            {
+                LDA FeedOn
+                if (Z) { return; }
+                LDA #(MsgNoEnd % 256)    // the end of the file came first
+                LDY #(MsgNoEnd / 256)
+                Error();
+            }
             STZ TokType
             Lexer.Next();
             LDA TokType
@@ -597,6 +671,12 @@ program Folio
     // character back, Ctrl+C abandons it (C clear). The line ends with '\n' (counted) and a 0.
     ReadLine()
     {
+        LDA FeedOn
+        if (NZ)
+        {
+            feedLine();
+            return;
+        }
         STZ LineLen
         loop
         {
@@ -637,6 +717,46 @@ program Folio
             incPtr();
         }
         Print.NewLine();
+        LDA #0x0A
+        STA [Ptr]
+        incPtr();
+        LDA #0
+        STA [Ptr]
+        SEC
+    }
+
+    // The next line of the file being loaded into [Ptr], as ReadLine (no echo): C clear at its end
+    feedLine()
+    {
+        LDA FeedL
+        CMP FeedEndL
+        LDA FeedH
+        SBC FeedEndH
+        if (C) { CLC return; }
+        STZ LineLen
+        loop
+        {
+            LDA FeedL
+            CMP FeedEndL
+            LDA FeedH
+            SBC FeedEndH
+            if (C) { break; }
+            LDA [Feed]
+            INC FeedL
+            if (Z) { INC FeedH }
+            CMP #0x0A
+            if (Z) { break; }
+            CMP #0x09
+            if (Z) { LDA #' ' }
+            CMP #' '
+            if (NC) { continue; }        // CR and the other control characters
+            LDX LineLen
+            CPX #127
+            if (C) { continue; }
+            STA [Ptr]
+            INC LineLen
+            incPtr();
+        }
         LDA #0x0A
         STA [Ptr]
         incPtr();
@@ -719,28 +839,42 @@ program Folio
 
     // ---- Errors --------------------------------------------------------------------------------
 
+    // "did not expect" and the token: its text, or "the end of the line"
     ErrorSyntax()
     {
         LDA #(MsgSyntax % 256)
         LDY #(MsgSyntax / 256)
-        Error();
+        LDX #2
+        report();
     }
 
     // The message at A (low), Y (high), then the name in NameBuf
     ErrorName()
     {
+        LDX #(NameBuf % 256)
+        STX WhatL
+        LDX #(NameBuf / 256)
+        STX WhatH
         LDX #1
         report();
     }
 
-    // The message at A (low), Y (high): "line N: " first while compiling. Then back to the
-    // prompt (Fail).
+    // The message at A (low), Y (high), then the string at What
+    ErrorWhat()
+    {
+        LDX #1
+        report();
+    }
+
+    // The message at A (low), Y (high). Then back to the prompt (Fail).
     Error()
     {
         LDX #0
         report();
     }
 
+    // While compiling, "name, line N: " first (or "line N: " before the name is known); then the
+    // message, and X: 1 the string at What, 2 the token
     report()
     {
         PHX
@@ -749,6 +883,16 @@ program Folio
         LDA LineNo
         if (NZ)
         {
+            LDA HaveName
+            if (NZ)
+            {
+                LDA FRecL
+                LDY FRecH
+                text();
+                LDA #(msgCommaSp % 256)
+                LDY #(msgCommaSp / 256)
+                text();
+            }
             LDA #(msgLine % 256)
             LDY #(msgLine / 256)
             text();
@@ -763,14 +907,57 @@ program Folio
         PLY
         text();
         PLX
-        if (NZ)
+        CPX #1
+        if (Z)
         {
-            LDA #(NameBuf % 256)
-            LDY #(NameBuf / 256)
+            LDA WhatL
+            LDY WhatH
             text();
+        }
+        else
+        {
+            CPX #2
+            if (Z) { printToken(); }
         }
         Print.NewLine();
         Fail();
+    }
+
+    // The token's text, from where it starts to Pos
+    printToken()
+    {
+        LDA TokType
+        CMP # Token.EOL
+        if (Z)
+        {
+            LDA #(msgEndOfLine % 256)
+            LDY #(msgEndOfLine / 256)
+            text();
+            return;
+        }
+        CMP # Token.EOF
+        if (Z)
+        {
+            LDA #(msgEndOfLine % 256)
+            LDY #(msgEndOfLine / 256)
+            text();
+            return;
+        }
+        loop
+        {
+            LDA TokStartL
+            CMP PosL
+            if (Z)
+            {
+                LDA TokStartH
+                CMP PosH
+                if (Z) { break; }
+            }
+            LDA [TokStart]
+            Print.Char();
+            INC TokStartL
+            if (Z) { INC TokStartH }
+        }
     }
 
     // Back to the stack as the command found it (the command returns, C clear); a function

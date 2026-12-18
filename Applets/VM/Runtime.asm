@@ -2850,7 +2850,14 @@ nextTask:
                     PHX
                     Serial.IsAvailable();
                     PLX
-                    if (C) { break; }
+                    if (C)
+                    {
+                        LDA ZP.FLAGS                     // a break counts as available too: it
+                        LSR A                            // may have come since the test above
+                        if (NC) { break; }
+                        Serial.IsBreak();
+                        JMP HALT
+                    }
                     continue;
                 }
                 PHX                                      // TaskState.Pin

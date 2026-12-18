@@ -36,7 +36,7 @@ public class FolioTests
     }
 
     /// <summary>Leaves folio: the shell's prompt follows at once.</summary>
-    private void Quit(BiosMachine m) => Assert.Equal("/ ", Line(m, "quit", "$ "));
+    private void Quit(BiosMachine m) => Assert.Matches(@"^/\S* $", Line(m, "quit", "$ "));
 
     /// <summary>Starts folio on an image and returns its first line.</summary>
     private string Start(BiosMachine m, string name)
@@ -183,15 +183,15 @@ public class FolioTests
         var m = Board();
         Start(m, "errs");
         Assert.Equal("", Line(m, "var x : word"));
-        Assert.Equal("already defined: x\n", Line(m, "var x : byte"));
-        Assert.Equal("syntax error\n", Line(m, "var y word"));
-        Assert.Equal("line 3: syntax error\n", Define(m, "def bad", "  x := 1", "  x := (1 + ", "end"));
-        Assert.Equal("line 2: unknown name y\n", Define(m, "def bad", "  y := 1", "end"));
+        Assert.Equal("name taken: x\n", Line(m, "var x : byte"));
+        Assert.Equal("did not expect word\n", Line(m, "var y word"));
+        Assert.Equal("bad, line 3: did not expect the end of the line\n", Define(m, "def bad", "  x := 1", "  x := (1 + ", "end"));
+        Assert.Equal("bad, line 2: no such name: y\n", Define(m, "def bad", "  y := 1", "end"));
         Assert.Matches(@"^two: \d+ bytes\n$", Define(m, "def two(a : word, b : word) : word", "  return a + b", "end"));
-        Assert.Equal("line 2: wrong number of arguments\n", Define(m, "def bad", "  x := two(1)", "end"));
-        Assert.Equal("line 2: no value: main\n", Define(m, "def main", "  x := main()", "end"));
-        Assert.Equal("unknown name bad\n", Line(m, "list bad"));
-        Assert.Equal("syntax error\n", Line(m, "frobnicate"));
+        Assert.Equal("bad, line 2: wrong number of arguments for two\n", Define(m, "def bad", "  x := two(1)", "end"));
+        Assert.Equal("main, line 2: gives no value: main\n", Define(m, "def main", "  x := main()", "end"));
+        Assert.Equal("no such name: bad\n", Line(m, "list bad"));
+        Assert.Equal("did not expect frobnicate\n", Line(m, "frobnicate"));
         m.Mark();                                               // Ctrl+C drops a function being typed
         m.Type("def gone\r");
         m.WaitFor(". ");
@@ -426,8 +426,8 @@ public class FolioTests
             "end"));
         Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  conds()", "  loops()", "  nested()", "  ptrs()", "end"));
         Assert.Equal("neg big or -1 200 35 6 -2-1012 250,252,\n32\nabcdefghiZb\nfolio: flow, 5 functions\n", Line(m, "run", "> ", 2_000_000_000));
-        Assert.Equal("line 2: syntax error\n", Define(m, "def bad", "  break", "end"));
-        Assert.Equal("line 4: syntax error\n", Define(m, "def bad", "  if 1 then", "  else", "  else", "  end", "end"));
+        Assert.Equal("bad, line 2: did not expect break\n", Define(m, "def bad", "  break", "end"));
+        Assert.Equal("bad, line 4: did not expect else\n", Define(m, "def bad", "  if 1 then", "  else", "  else", "  end", "end"));
         Quit(m);
         m.Disk.Check();
     }
@@ -474,15 +474,15 @@ public class FolioTests
     {
         var m = Board();
         Start(m, "rules");
-        Assert.Equal("line 2: only in a task\n", Define(m, "def f", "  wait 10 ms", "end"));
-        Assert.Equal("line 2: only in a task\n", Define(m, "def f", "  yield", "end"));
+        Assert.Equal("f, line 2: only in a task\n", Define(m, "def f", "  wait 10 ms", "end"));
+        Assert.Equal("f, line 2: only in a task\n", Define(m, "def f", "  yield", "end"));
         Assert.Matches(@"^t1: \d+ bytes\n$", Define(m, "task t1", "  var c : byte", "  for c in 1 .. 3", "    yield", "  end", "end"));
-        Assert.Equal("line 2: a task, not a function: t1\n", Define(m, "def f", "  t1()", "end"));
-        Assert.Equal("line 2: a task, not a function: t1\n", Define(m, "def f", "  print t1", "end"));
+        Assert.Equal("f, line 2: a task, not a function: t1\n", Define(m, "def f", "  t1()", "end"));
+        Assert.Equal("f, line 2: a task, not a function: t1\n", Define(m, "def f", "  print t1", "end"));
         Assert.Matches(@"^g: \d+ bytes\n$", Define(m, "def g", "end"));
-        Assert.Equal("line 2: not a task: g\n", Define(m, "def f", "  start g", "end"));
-        Assert.Equal("line 1: syntax error\n", Define(m, "task t2(a : byte)", "end"));
-        Assert.Equal("line 1: already defined: g\n", Define(m, "task g", "end"));
+        Assert.Equal("f, line 2: not a task: g\n", Define(m, "def f", "  start g", "end"));
+        Assert.Equal("t2, line 1: a task takes no arguments and has no type\n", Define(m, "task t2(a : byte)", "end"));
+        Assert.Equal("line 1: name taken: g\n", Define(m, "task g", "end"));
         for (int i = 2; i <= 7; i++) Assert.Matches(@"^t\d: \d+ bytes\n$", Define(m, $"task t{i}", "  var c : word", "  repeat 2", "    yield", "  end", "end"));
         Assert.Equal("line 1: too many tasks\n", Define(m, "task t8", "end"));
         Quit(m);
@@ -501,5 +501,97 @@ public class FolioTests
         Assert.Equal("a1 b10 a2 b11 a3 b12 folio: vars, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
         Quit(m);
         m.Disk.Check();
+    }
+
+    /// <summary>A board with folio, vm and edit in /bin and the samples in /usr/src/folio, as Install /bin and /usr leave it.</summary>
+    private static BiosMachine UsrBoard(params (string Name, string Text)[] more)
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/folio", Builds.Applet("Folio/folio.asm").Image, true);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/folio" }) m.Disk.MakeFolder(folder);
+        foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/Folio/Samples"), "*.fol"))
+            m.Disk.Write("usr/src/folio/" + Path.GetFileName(file).ToLowerInvariant(), File.ReadAllBytes(file).Where(b => b != '\r').ToArray(), false);
+        foreach (var (name, text) in more) m.Disk.Write("usr/src/folio/" + name, System.Text.Encoding.ASCII.GetBytes(text), false);
+        m.Boot();
+        m.Command("cd /usr/src/folio");
+        return m;
+    }
+
+    /// <summary>load compiles every def and task of a sample, each reported; the program then runs as typed in.</summary>
+    [Theory]
+    [InlineData("sieve", "main: 167 bytes\n", "10 iterations\n\n1899 primes\n")]
+    [InlineData("fibo", "fibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
+    [InlineData("crunch", "main: 134 bytes\n", null)]
+    [InlineData("mandel", "main: 221 bytes\n", null)]
+    public void LoadCompilesASample(string name, string sizes, string? output)
+    {
+        var m = UsrBoard();
+        Start(m, name);
+        Assert.Equal(sizes, Line(m, $"load {name}.fol", "> ", 2_000_000_000));
+        string expected = output ?? (name == "crunch"
+            ? "Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n"
+            : RegularBenchmarkTests.MandelbrotPicture());
+        Assert.Equal(expected + $"folio: {name}, {sizes.Split('\n').Length - 1} function{(sizes.Count(c => c == '\n') == 1 ? "" : "s")}\n",
+            Line(m, "run", "> ", 4_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void LoadReportsEachAndGoesOnAfterAnError()
+    {
+        var m = UsrBoard(("bad.fol",
+            "; two good, one bad, one with no end\nvar n : word\ndef a\n  x := 1\nend\n\ndef b\n  n := 2\nend\ntask t\n  yield\nend\ndef c\n  print 1\n"));
+        Start(m, "mix");
+        Assert.Equal("a, line 2: no such name: x\nb: 9 bytes\nt: 2 bytes\nmissing end\n", Line(m, "load bad.fol", "> ", 2_000_000_000));
+        Assert.Equal("var n : word\ndef b\ntask t\n", Line(m, "list"));
+        Assert.Equal("no such file: none.fol\n", Line(m, "load none.fol"));
+        Assert.Equal("tasks.fol", m.Disk.AllFiles().Select(f => f.Path).Where(p => p.EndsWith("tasks.fol")).Select(Path.GetFileName).Single());
+        Assert.Equal("blink: 29 bytes\necho: 20 bytes\ncounter: 29 bytes\nmain: 13 bytes\n", Line(m, "load tasks.fol", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// edit opens a function in EDIT (through folio.tmp) and folio takes it back when EDIT ends:
+    /// a change is compiled, no change is said, a new name starts as "def name" and "end".
+    /// </summary>
+    [Fact]
+    public void EditOpensAFunctionInEditAndTakesItBack()
+    {
+        var m = UsrBoard();
+        Start(m, "demo");
+        Assert.Matches(@"^square: \d+ bytes\n$", Define(m, "def square(n : word) : word", "  return n * n", "end"));
+        // change it: the end of its second line gets " * 2"
+        EditKeys(m, "edit square", "\x1B[B" + "\x11" + "D" + " * 2" + "\x0B" + "D");
+        string back = m.WaitFor("> ", 2_000_000_000).Replace("\r", "");
+        Assert.EndsWith("folio: demo, 1 function\nsquare: 13 bytes\n> ", back);
+        Assert.Equal("def square(n : word) : word\n  return n * n * 2\nend\n", Line(m, "list square"));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.EndsWith("folio.tmp"));
+        // leave EDIT without saving: no change
+        EditKeys(m, "edit square", "\x0B" + "Q");
+        Assert.EndsWith("square: no change\n> ", m.WaitFor("> ", 2_000_000_000).Replace("\r", ""));
+        // a new name: its skeleton, a line added
+        EditKeys(m, "edit hello", "\x11" + "D" + "\r  print \"hi\\n\"" + "\x0B" + "D");
+        Assert.EndsWith("folio: demo, 1 function\nhello: 14 bytes\n> ", m.WaitFor("> ", 2_000_000_000).Replace("\r", ""));
+        Assert.Equal("def hello\n  print \"hi\\n\"\nend\n", Line(m, "list hello"));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.EndsWith("folio.tmp"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>Types "edit name" at folio's prompt, waits for EDIT to show the file, then types the keys a few at a time.</summary>
+    private void EditKeys(BiosMachine m, string line, string keys)
+    {
+        m.Mark();
+        m.Type(line + "\r");
+        m.Run(150_000_000);
+        foreach (string part in System.Text.RegularExpressions.Regex.Split(keys, "(?=[\x0B\x11\x1B\r])"))
+        {
+            m.Type(part);
+            m.Run(35_000_000);
+        }
     }
 }

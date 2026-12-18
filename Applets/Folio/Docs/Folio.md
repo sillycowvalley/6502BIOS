@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (9,325 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (10,582 bytes).
 
 | File | What it is |
 |---|---|
@@ -17,6 +17,7 @@ The compiler runs on the board only. It is `folio` in `/bin` (9,325 bytes).
 | `Expr.asm` | Expressions: values held until they are used, then pushed |
 | `Flow.asm` | Conditions, branches, `if`, the loops, `break` |
 | `Tasks.asm` | `start`, `wait`, `yield`, `pin` |
+| `Files.asm` | `load`, `edit`: text files in and out of the image |
 | `Image.asm` | The image file: saved, loaded |
 | `Samples/*.fol` | The benchmarks in Folio, as typed at the prompt |
 
@@ -59,6 +60,8 @@ total 51!
 | `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
+| `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each (`name: N bytes`, or its error; an error does not stop the rest). The image is saved once, at the end |
+| `edit name` | The function's source in EDIT (a new name starts as `def name` and `end`); when EDIT ends, `folio` comes back and takes it in |
 | `run` | Saves, then the shell runs `vm name`, then `folio name` again (also after Ctrl+C) |
 | `quit` | Back to the shell |
 | Backspace or Delete | Takes back a character |
@@ -66,6 +69,18 @@ total 51!
 
 `run` starts `main`; with no `main`, the first function defined. The image has the VM flag, so
 the shell also runs it by its name.
+
+## Files: load and edit
+
+The samples are in `/usr/src/folio` once Install /usr has run (`Samples/*.fol`): `cd /usr/src/folio`,
+`folio sieve`, `load sieve.fol`, `run`. A file for `load` is what would be typed at the prompt:
+`var`, `def` and `task`, each `def` and `task` up to its `end`; `;` lines are comments.
+
+`edit name` writes the source to `folio.tmp` in the current folder, then the shell runs
+`edit folio.tmp` and `folio image -e`. With `-e`, `folio` reads `folio.tmp` back and deletes it at
+once, so no file is left behind. If the text is as it was: `name: no change`. Otherwise it is
+compiled as a `load` of that file: `name: N bytes`, or its error (the old version then stays). A
+name changed in EDIT makes a new function and leaves the old one.
 
 ## The language
 
@@ -223,21 +238,27 @@ A record (`Names.asm`):
 
 ## Errors
 
+While a function is compiled, a message starts with its name and the line (its `def` is line 1):
+`square, line 2: no such name: y`. At the prompt it has no line. Each names the thing it is about.
+
 | Message | Means |
 |---|---|
-| `line N: syntax error` | Line N of the function (its `def` is line 1). At the prompt, no line. Also `break` outside a loop |
-| `unknown name x` | Not a local, an argument, a global or a function |
-| `already defined: x` | A name used twice |
+| `did not expect x` | `x` (a word, a sign, or `the end of the line`) cannot come there; also `break` outside a loop, an `else` too many |
+| `no such name: x` | Not a local, an argument, a global or a function |
+| `name taken: x` | A name used twice; a def and a task cannot replace each other |
+| `wrong number of arguments for f` | A call with more or fewer than `f` takes |
+| `gives no value: f` | A function without a type, used in an expression |
 | `only in a task` | `wait` or `yield` outside a task |
 | `a task, not a function: t` | A task called |
 | `not a task: f` | `start` for a def |
+| `a task takes no arguments and has no type` | `task t(a : byte)` or `task t : word` |
 | `too many tasks` | An 8th task |
-| `wrong number of arguments` | A call with more or fewer than the function takes |
-| `no value: f` | A function without a type, used in an expression |
 | `too many names` | Over a limit above |
-| `name too long` | Over 15 characters |
+| `name too long: x` | Over 15 characters (the first 15 shown) |
 | `name: N bytes, too big for a page` | The function is over 255 bytes. Split it into two |
 | `function too long` | Its source is over the limit |
+| `missing end` | `load`: the file ended inside a `def` or `task` |
+| `no such file: f` | `load` |
 | `not a Folio image: name` | The file is there but is not an image |
 | `cannot save name` | The disk refused it |
 
@@ -247,7 +268,6 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| `edit name` in EDIT | Not yet (step 6) |
 | A function is called only once it is defined | It may call itself; two functions cannot call each other |
 | Changing a function's arguments or type | Its callers are not compiled again: redefine them too |
 | Brackets around conditions, `else if` | Not yet: nest an `if` in the `else` |
