@@ -1,0 +1,268 @@
+program TestFiles
+{
+#define MCU
+    uses "/Source/System/System"
+    uses "Compat"
+    uses "/Source/System/File"
+    uses "/Source/System/Directory"
+    uses "/Source/System/Path"
+    
+    uses "/Source/System/IO"
+    uses "/Source/System/Diagnostics"
+    
+    PrintFailed(string message)
+    {
+        WriteLn("  " + message);
+        //Die(0x0B);
+    }
+    
+    TestFiles()
+    {
+        WriteLn("File text IO");
+        
+        string testPath = "/temp/testfile.txt";
+        if (File.Exists(testPath))
+        {
+            File.Delete(testPath);
+        }
+        file testFile = File.Create(testPath);
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Create(..) failed");
+        }
+        testFile.Append("Test Content");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Append(..) failed");
+        }
+        testFile.Flush();
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Flush(..) failed");
+        }
+        
+        file testFile2 = File.Open(testPath);
+        if (!testFile2.IsValid())
+        {
+            PrintFailed("File.Open(..) failed");
+        }
+        string ln = testFile2.ReadLine();
+        if (!testFile2.IsValid())
+        {
+            PrintFailed("File.ReadLine(..) failed");
+        }
+        if (ln != "Test Content")
+        {
+            PrintFailed("File text IO failed");
+        }
+        
+        long pos = 0;
+        ln = "";
+        loop
+        {
+            byte b = testFile2.Read();
+            if (!testFile2.IsValid())
+            {
+                break;
+            }
+            ln = ln + char(b);
+            pos = pos + 1;
+        }
+        if (ln != "Test Content")
+        {
+            WriteLn("'" + ln + "'");
+            PrintFailed("File char IO failed");
+        }
+        
+        WriteLn("File byte IO");
+        
+        if (File.Exists(testPath))
+        {
+            File.Delete(testPath);
+        }
+        
+        testFile = File.Create(testPath);
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Create(..) failed");
+        }
+        byte content = 42;
+        testFile.Append(content);
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Append(..) failed");
+        }
+        testFile.Flush();
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Flush(..) failed");
+        }
+        
+        testFile2 = File.Open(testPath);
+        if (!testFile2.IsValid())
+        {
+            PrintFailed("File.Open(..) failed");
+        }
+        content = testFile2.Read();
+        if (!testFile2.IsValid())
+        {
+            PrintFailed("File.Read(..) failed");
+        }
+        if (content != 42)
+        {
+            WriteLn("'" + content.ToString() + "'");
+            PrintFailed("File byte IO failed");
+        }
+        
+        if (File.Exists(testPath))
+        {
+            File.Delete(testPath);
+        }
+    }
+    
+    TestDirectories()
+    {
+        WriteLn("Directories");
+        
+        Directory.Delete("/temp/testfolder");
+        Directory.Delete("/temp/testfolder2");
+        Directory.Delete("/temp/testfolder3");
+        
+        
+        string testPath = "/temp/";
+        if (!Directory.Exists(testPath))
+        {
+            PrintFailed("Directory.Exists(..) failed 1");
+        }
+        
+        testPath = "/temp/testfolder";
+        Directory.Create(testPath);
+        
+        directory testDirectory = Directory.Open(testPath);
+        if (!testDirectory.IsValid())
+        {
+            PrintFailed("Directory.Create(..) failed");    
+        }
+        if (!Directory.Exists(testPath))
+        {
+            PrintFailed("Directory.Exists(..) failed 2");
+        }
+        
+        file testFile = File.Create("/temp/testfolder/file1.txt");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Create(..) failed");
+        }
+        testFile.Append("Test Content 1");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Append(..) failed");
+        }
+        testFile.Flush();
+        testFile = File.Create("/temp/testfolder/file2.txt");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Create(..) failed");
+        }
+        testFile.Append("Test Content 2");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Append(..) failed");
+        }
+        testFile.Flush();
+        testFile = File.Create("/temp/testfolder/file3.txt");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Create(..) failed");
+        }
+        testFile.Append("Test Content 3");
+        if (!testFile.IsValid())
+        {
+            PrintFailed("File.Append(..) failed");
+        }
+        testFile.Flush();
+        Directory.Create("/temp/testfolder2");
+        Directory.Create("/temp/testfolder3");
+        
+        directory sourceDirectory = Directory.Open("/temp/testfolder");
+        if (!sourceDirectory.IsValid())
+        {
+            PrintFailed("Directory.Open(..) failed");    
+        }
+        uint fileCount = sourceDirectory.GetFileCount();
+        if (fileCount != 3)
+        {
+            PrintFailed("Directory.GetFileCount(..) failed");    
+        }
+        string str = "";
+        for (uint i = 0; i < fileCount; i ++)
+        {
+            str = str + sourceDirectory.GetFile(i);
+        }
+        if (str.Length < 30)
+        {
+            PrintFailed("Directory.GetFile(..) failed");    
+        }
+        while (sourceDirectory.GetFileCount() > 0)
+        {
+            File.Delete(sourceDirectory.GetFile(0));
+        }
+        
+        
+        sourceDirectory = Directory.Open("/temp");
+        uint directoryCount = sourceDirectory.GetDirectoryCount();
+        if (directoryCount != 3)
+        {
+            PrintFailed("Directory.GetDirectoryCount(..) failed");    
+        }
+        str = "";
+        for (uint i = 0; i < directoryCount; i ++)
+        {
+            str = str + sourceDirectory.GetDirectory(i);
+        }
+        if (str.Length < 30)
+        {
+            PrintFailed("Directory.GetDirectory(..) failed");    
+        }
+        Directory.Delete("/temp/testfolder2");
+        Directory.Delete("/temp/testfolder3");
+        
+        string timestamp1 = "";
+        string timestamp2 = "";
+        if (timestamp1 == "")
+        {
+            PrintFailed("Directory.GetTime(..) failed");    
+        }
+        if (timestamp1 >= timestamp2)
+        {
+            PrintFailed("Directory.GetTime(..) failed");    
+        }
+        
+        Directory.Delete(testPath);
+        if (Directory.Exists(testPath))
+        {
+            PrintFailed("Directory.Delete(..) failed");
+        }
+        
+        
+    }
+    
+    {
+        //EchoToLCD = true;
+        //Screen.Clear();
+        
+        TestDirectories();
+        TestFiles();
+        
+        // File:
+        //  long GetSize(string path) system;
+        //  long GetTime(string path) system;
+        //  bool Exists(ref string filePath, ref string extension, string searchFolder)
+        
+        WriteLn();
+        WriteLn("TestSuite Ok");
+#ifndef MCU
+        Key key = ReadKey();
+#endif
+    }
+}

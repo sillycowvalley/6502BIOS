@@ -13,9 +13,13 @@ public class HopperTests
 
     public HopperTests(ITestOutputHelper log) { this.log = log; }
 
+    /// <summary>When set (by OpcodeAuditTests), each program's text Compile is given is kept here.</summary>
+    internal static List<string>? Captured;
+
     /// <summary>Compiles the program's text against the library in Applets/Hopper.</summary>
     internal static HopperResult Compile(string source)
     {
+        lock (typeof(HopperTests)) { Captured?.Add(source); }
         string path = Path.Combine(TestPaths.Repo("Applets/Hopper"), "Probe.hs");
         var result = HopperCompiler.Compile(path, new HopperOptions
         {

@@ -41,12 +41,27 @@ public class OpcodeAuditTests
         ("Benchmarks/Crunch.hs", "hcrunch", "hvm"), ("Benchmarks/FMandelbrot.hs", "hfmandel", "hvmf"),
     };
 
-    /// <summary>The ordinary programs (not benchmarks): the samples and the test programs.</summary>
-    private static readonly (string File, string Name)[] Ordinary =
+    /// <summary>
+    /// The ordinary programs (not benchmarks), each run with its arguments: the samples, Bits, and
+    /// the corpus (tests/TestData/Hopper/Corpus: programs from sillycowvalley/hopper, ported). The
+    /// programs HopperTests compiles are counted statically too (<see cref="HopperTests.Captured"/>).
+    /// </summary>
+    private static readonly (string File, string Name, string Args)[] Ordinary =
     {
-        ("Applets/Hopper/Samples/Hello.hs", "hello"), ("Applets/Hopper/Samples/Records.hs", "records"),
-        ("Applets/Hopper/Samples/Delegates.hs", "delegates"), ("Applets/Hopper/Samples/Files.hs", "files"),
-        ("tests/TestData/Hopper/Bits.hs", "bits"),
+        ("Applets/Hopper/Samples/Hello.hs", "hello", ""), ("Applets/Hopper/Samples/Records.hs", "records", ""),
+        ("Applets/Hopper/Samples/Delegates.hs", "delegates", ""), ("Applets/Hopper/Samples/Files.hs", "files", ""),
+        ("tests/TestData/Hopper/Bits.hs", "bits", ""),
+        ("tests/TestData/Hopper/Corpus/TestStrings.hs", "teststrings", ""),
+        ("tests/TestData/Hopper/Corpus/TestNumbers.hs", "testnumbers", ""),
+        ("tests/TestData/Hopper/Corpus/TestFiles.hs", "testfiles", ""),
+        ("tests/TestData/Hopper/Corpus/Dir.hs", "dir", " /bin"),
+        ("tests/TestData/Hopper/Corpus/CD.hs", "cd", " /bin"),
+        ("tests/TestData/Hopper/Corpus/HELP.hs", "help", ""),
+        ("tests/TestData/Hopper/Corpus/hexdump.hs", "hexdump", " /bin/hvm"),
+        ("tests/TestData/Hopper/Corpus/PiSpigot.hs", "pispigot", ""),
+        ("tests/TestData/Hopper/Corpus/Primes.hs", "primes", ""),
+        ("tests/TestData/Hopper/Corpus/Newton.hs", "newton", ""),
+        ("tests/TestData/Hopper/Corpus/Switch.hs", "switch", ""),
     };
 
     /// <summary>
@@ -200,7 +215,7 @@ public class OpcodeAuditTests
     }
 
     /// <summary>Runs the program one instruction at a time, counting what the VM dispatches.</summary>
-    private static Trace Run(string vm, string name, byte[] program)
+    private static Trace Run(string vm, string name, byte[] program, string args = "")
     {
         var symbols = Builds.Applet($"Hopper/VM/{vm}.asm").Constants;
         int tramp = Symbol(symbols, "Runtime.TRAMP"), jvl = Symbol(symbols, "Runtime.JVL");
@@ -209,7 +224,7 @@ public class OpcodeAuditTests
         var m = Machine(name, program);
         var trace = new Trace();
         int start = m.Output.Length;
-        m.Type(vm + " " + name + "\r");
+        m.Type(vm + " " + name + args + "\r");
         long begin = m.Cycles, limit = m.Cycles + 4_000_000_000;
         string? a = null, b = null;
         int nextAt = -1, pendingAt = -1;
@@ -285,13 +300,18 @@ public class OpcodeAuditTests
         var baseCycles = new Dictionary<string, long>();
         var baseText = new Dictionary<string, string>();
 
-        foreach (var (file, name) in Ordinary)
+        foreach (var (file, name, args) in Ordinary)
         {
             var result = Compile(file);
             CountStatic(result.Hasm, ordinaryStatic);
-            traces[name] = Run("hvm", name, result.Program!.ToBytes());
-            log.WriteLine($"{name}: traced");
+            byte[] bytes = result.Program!.ToBytes();
+            traces[name] = Run((bytes[3] & 1) != 0 ? "hvmf" : "hvm", name, bytes, args);
+            log.WriteLine($"{name}: traced, {traces[name].Ops.Values.Sum():N0} instructions");
         }
+        // the programs HopperTests compiles (each test's program), counted statically
+        var tested = new Statics();
+        int testedPrograms = CountTestedPrograms(tested);
+        log.WriteLine($"HopperTests: {testedPrograms} programs");
         foreach (var (file, name, vm) in Benchmarks)
         {
             var result = Compile(file);
@@ -330,7 +350,7 @@ public class OpcodeAuditTests
         sb.AppendLine("# Hopper VM opcode audit");
         sb.AppendLine();
         sb.AppendLine("Written by `OpcodeAuditTests` (set HOPPER6502_OPCODE_AUDIT to this file's path). Cycles on the emulated v2 board.");
-        sb.AppendLine($"Static counts are instructions in the compiled programs: the benchmarks ({string.Join(", ", benches.Select(Short))}) and the ordinary programs ({string.Join(", ", Ordinary.Select(o => o.Name))}), each with the library code it uses.");
+        sb.AppendLine($"Static counts are instructions in the compiled programs: the benchmarks ({string.Join(", ", benches.Select(Short))}); the ordinary programs ({string.Join(", ", Ordinary.Select(o => o.Name))}), each with the library code it uses; and the {testedPrograms} programs HopperTests compiles (static only: \"Static: tests\").");
         sb.AppendLine("Dynamic counts are instructions the VM dispatched in a run. A pair or triple counts only when each instruction is at the byte after the one before it.");
         sb.AppendLine();
         sb.AppendLine("Benchmark cycles: " + string.Join(", ", benches.Select(b => $"{Short(b)} {baseCycles[b]:N0}")) + ".");
@@ -345,8 +365,8 @@ public class OpcodeAuditTests
         sb.AppendLine();
         sb.AppendLine("Saved: the benchmark's cycles with the opcode put back as its instructions, less its cycles now (exact, a whole run each). Per run: saved / the dynamic count. n/a: an array store (no rewrite of the one instruction gives its unfused form) or a rewrite that does not assemble.");
         sb.AppendLine();
-        sb.AppendLine("| Opcode | Kind | Stands for | Static: ordinary | Static: benchmarks | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Per run | " + string.Join(" | ", benches.Select(b => "Saved " + Short(b))) + " | Saved, the five | Pays on |");
-        sb.AppendLine("|---|---|---|---:|---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|---|");
+        sb.AppendLine("| Opcode | Kind | Stands for | Static: ordinary | Static: tests | Static: benchmarks | Runs: ordinary | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Per run | " + string.Join(" | ", benches.Select(b => "Saved " + Short(b))) + " | Saved, the five | Pays on |");
+        sb.AppendLine("|---|---|---|---:|---:|---:|---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|---|");
         var rows = Expansions.Select(kv =>
         {
             long total = five.Sum(b => saved.GetValueOrDefault((kv.Key, b)) ?? 0);
@@ -360,7 +380,7 @@ public class OpcodeAuditTests
                 if (saved.GetValueOrDefault((r.Op, b)) is long s) { runs += traces[b].Ops.GetValueOrDefault(r.Op); cyc += s; }
             var pays = benches.Where(b => (saved.GetValueOrDefault((r.Op, b)) ?? 0) > 0).Select(Short).ToList();
             string where = pays.Count == 0 ? "none" : pays.Count == 1 ? "**" + pays[0] + " only**" : string.Join(", ", pays);
-            sb.AppendLine($"| `{r.Op}` | {r.Kind} | {(r.Text == null ? "(index before the value)" : "`" + r.Text.Replace("|", "; ") + "`")} | {ordinaryStatic.Ops.GetValueOrDefault(r.Op)} | {benchStatic.Ops.GetValueOrDefault(r.Op)} | "
+            sb.AppendLine($"| `{r.Op}` | {r.Kind} | {(r.Text == null ? "(index before the value)" : "`" + r.Text.Replace("|", "; ") + "`")} | {ordinaryStatic.Ops.GetValueOrDefault(r.Op)} | {tested.Ops.GetValueOrDefault(r.Op)} | {benchStatic.Ops.GetValueOrDefault(r.Op)} | {OrdinaryRuns(traces, r.Op):N0} | "
                 + string.Join(" | ", benches.Select(b => traces[b].Ops.GetValueOrDefault(r.Op).ToString("N0")))
                 + $" | {(runs > 0 ? ((double)cyc / runs).ToString("F1") : "")} | "
                 + string.Join(" | ", benches.Select(b => saved.TryGetValue((r.Op, b), out var s) ? (s is long v ? v.ToString("N0") : "n/a") : ""))
@@ -374,8 +394,12 @@ public class OpcodeAuditTests
         sb.AppendLine();
         sb.AppendLine($"Estimated saving: {perBoundary:F0} cycles for each instruction a fusion removes (the median, per instruction removed, of section 1's measured fusions), times the dynamic count. Flow instructions (a jump, a call, a return) end a sequence only at their end.");
         sb.AppendLine();
-        sb.AppendLine("| Sequence | Static: ordinary | Static: benchmarks | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Estimated saving, the five | Pays on |");
-        sb.AppendLine("|---|---:|---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|---|");
+        sb.AppendLine("### Ranked by the five benchmarks");
+        sb.AppendLine();
+        string seqHeader = "| Sequence | Static: ordinary | Static: tests | Static: benchmarks | Runs: ordinary | " + string.Join(" | ", benches.Select(b => "Runs " + Short(b))) + " | Estimated saving, the five | Pays on |";
+        string seqRule = "|---|---:|---:|---:|---:|" + string.Concat(benches.Select(_ => "---:|")) + "---:|---|";
+        sb.AppendLine(seqHeader);
+        sb.AppendLine(seqRule);
         var sequences = new Dictionary<string, long>();
         foreach (var b in benches)
         {
@@ -398,12 +422,36 @@ public class OpcodeAuditTests
                 long runs = five.Sum(b => Dynamic(traces[b], watched));
                 candidates.Add((watched, runs, (long)(runs * perBoundary)));
             }
-        foreach (var c in candidates)
+        void SequenceRow((string Seq, long Runs, long Est) c)
         {
             var pays = five.Where(b => Dynamic(traces[b], c.Seq) * 100 >= c.Runs * 5).Select(Short).ToList();   // 5% of its runs or more
-            string where = pays.Count == 0 ? "none" : pays.Count == 1 ? "**" + pays[0] + " only**" : string.Join(", ", pays);
-            sb.AppendLine($"| `{c.Seq}` | {StaticOf(ordinaryStatic, c.Seq)} | {StaticOf(benchStatic, c.Seq)} | "
+            string where = c.Runs == 0 ? "none" : pays.Count == 1 ? "**" + pays[0] + " only**" : string.Join(", ", pays);
+            sb.AppendLine($"| `{c.Seq}` | {StaticOf(ordinaryStatic, c.Seq)} | {StaticOf(tested, c.Seq)} | {StaticOf(benchStatic, c.Seq)} | {OrdinarySequenceRuns(traces, c.Seq):N0} | "
                 + string.Join(" | ", benches.Select(b => Dynamic(traces[b], c.Seq).ToString("N0"))) + $" | {c.Est:N0} | {where} |");
+        }
+        foreach (var c in candidates) SequenceRow(c);
+        sb.AppendLine();
+
+        // the same, ranked by what the ordinary programs run and what the tests' programs hold: common code
+        sb.AppendLine("### Ranked by the ordinary programs (runs, then the static count in them and the tests' programs)");
+        sb.AppendLine();
+        sb.AppendLine(seqHeader);
+        sb.AppendLine(seqRule);
+        var ordinarySequences = new HashSet<string>();
+        foreach (var o in Ordinary)
+        {
+            foreach (var k in traces[o.Name].Pairs.Keys) ordinarySequences.Add(k);
+            foreach (var k in traces[o.Name].Triples.Keys) ordinarySequences.Add(k);
+        }
+        foreach (var k in ordinaryStatic.Pairs.Keys.Concat(tested.Pairs.Keys)) ordinarySequences.Add(k);
+        var common = ordinarySequences
+            .Where(k => !k.Split(' ')[..^1].Any(IsFlow))
+            .Select(k => (Seq: k, Ord: OrdinarySequenceRuns(traces, k), Stat: StaticOf(ordinaryStatic, k) + StaticOf(tested, k)))
+            .OrderByDescending(c => c.Ord).ThenByDescending(c => c.Stat).Take(30);
+        foreach (var c in common)
+        {
+            long runs = five.Sum(b => Dynamic(traces[b], c.Seq));
+            SequenceRow((c.Seq, runs, (long)(runs * (c.Seq.Split(' ').Length - 1) * perBoundary)));
         }
         sb.AppendLine();
 
@@ -412,8 +460,8 @@ public class OpcodeAuditTests
         sb.AppendLine();
         sb.AppendLine("Runs over the six benchmarks (fmandel included) and the ordinary programs. A primary opcode costs 22 cycles less a run than one behind EXT.");
         sb.AppendLine();
-        sb.AppendLine("| Opcode | Byte | Runs: benchmarks | Runs: ordinary | Static: benchmarks | Static: ordinary | Cost behind EXT (benchmarks) |");
-        sb.AppendLine("|---|---|---:|---:|---:|---:|---:|");
+        sb.AppendLine("| Opcode | Byte | Runs: benchmarks | Runs: ordinary | Static: benchmarks | Static: ordinary | Static: tests | Cost behind EXT (benchmarks and ordinary) |");
+        sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|");
         var primaries = Enum.GetValues<OpCode>().Where(o => !OpCodes.IsExtended(o) && o != OpCode.EXT && o != OpCode.HALT)
             .Select(o =>
             {
@@ -422,13 +470,50 @@ public class OpcodeAuditTests
                 long ro = Ordinary.Sum(p => traces[p.Name].Ops.GetValueOrDefault(n));
                 return (Name: n, Code: (int)o, Bench: rb, Ord: ro);
             })
-            .OrderBy(p => p.Bench + p.Ord).ThenBy(p => p.Code).Take(70);
+            .OrderBy(p => p.Bench + p.Ord).ThenBy(p => ordinaryStatic.Ops.GetValueOrDefault(p.Name) + tested.Ops.GetValueOrDefault(p.Name)).ThenBy(p => p.Code).Take(70);
         foreach (var p in primaries)
-            sb.AppendLine($"| `{p.Name}` | 0x{p.Code:X2} | {p.Bench:N0} | {p.Ord:N0} | {benchStatic.Ops.GetValueOrDefault(p.Name)} | {ordinaryStatic.Ops.GetValueOrDefault(p.Name)} | {p.Bench * 22:N0} |");
+            sb.AppendLine($"| `{p.Name}` | 0x{p.Code:X2} | {p.Bench:N0} | {p.Ord:N0} | {benchStatic.Ops.GetValueOrDefault(p.Name)} | {ordinaryStatic.Ops.GetValueOrDefault(p.Name)} | {tested.Ops.GetValueOrDefault(p.Name)} | {(p.Bench + p.Ord) * 22:N0} |");
         sb.AppendLine();
 
         File.WriteAllText(report, sb.ToString());
         log.WriteLine(sb.ToString());
+    }
+
+    private static long OrdinaryRuns(Dictionary<string, Trace> traces, string op) => Ordinary.Sum(o => traces[o.Name].Ops.GetValueOrDefault(op));
+
+    private static long OrdinarySequenceRuns(Dictionary<string, Trace> traces, string seq) => Ordinary.Sum(o => Dynamic(traces[o.Name], seq));
+
+    /// <summary>
+    /// Runs each of HopperTests' facts and theories with <see cref="HopperTests.Captured"/> set, so
+    /// each program its tests compile is kept, then counts those programs statically.
+    /// </summary>
+    private int CountTestedPrograms(Statics s)
+    {
+        var captured = new List<string>();
+        HopperTests.Captured = captured;
+        try
+        {
+            var tests = new HopperTests(log);
+            foreach (var method in typeof(HopperTests).GetMethods())
+            {
+                var rows = new List<object?[]>();
+                if (method.GetCustomAttributes(typeof(FactAttribute), false).Length > 0 && method.GetParameters().Length == 0) rows.Add(Array.Empty<object?>());
+                foreach (InlineDataAttribute data in method.GetCustomAttributes(typeof(InlineDataAttribute), false))
+                    rows.AddRange(data.GetData(method));
+                foreach (var row in rows)
+                {
+                    try { method.Invoke(tests, row); }
+                    catch (System.Reflection.TargetInvocationException) { }      // a test's own assertion: its program is kept all the same
+                }
+            }
+        }
+        finally { HopperTests.Captured = null; }
+        foreach (var source in captured.Distinct())
+        {
+            var result = HopperTests.Compile(source);
+            CountStatic(result.Hasm, s);
+        }
+        return captured.Distinct().Count();
     }
 
     private static bool IsFlow(string op) =>
