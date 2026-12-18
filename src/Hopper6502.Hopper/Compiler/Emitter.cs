@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
-public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal, ArrayIfZero, AddWideIncrementCompareLocal }
+public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal, ArrayIfZero, AddWideIncrementCompareLocal, StoreAlways }
 
 /// <summary>
 /// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
@@ -25,7 +25,7 @@ public sealed class Emitter
     {
         public bool Long { get; set; }
 
-        /// <summary>A CompareLocal's (and an IncrementCompareLocal's) local slot and constant.</summary>
+        /// <summary>A CompareLocal's (and an IncrementCompareLocal's) local slot and constant; a StoreAlways's local, stored into before the jump.</summary>
         public string Local { get; set; } = "";
         public int Constant { get; init; }
 
@@ -298,6 +298,43 @@ public sealed class Emitter
             for (int hops = 0; hops < 8 && first.GetValueOrDefault(j.Label) is JumpItem { Kind: JumpKind.Always } next && next != items[i]; hops++)
                 items[i] = j = j with { Label = next.Label };
         }
+        FuseNeighbours();
+    }
+
+    /// <summary>
+    /// The fused forms the opcode audit found common in ordinary programs, made last from instructions
+    /// next to each other (no label between): ADD STL (ADDSTL), STL PUSHL2 (STLPUSHL2), STL and an
+    /// unconditional jump (STLJMPB, or STL and JMP out of reach), PUSHL CALL (PUSHLCALL), PUSHI0 RET1 (RET0).
+    /// </summary>
+    private void FuseNeighbours()
+    {
+        for (int i = 0; i + 1 < items.Count; i++)
+        {
+            var next = items[i + 1];
+            switch (items[i])
+            {
+                case OpItem { Op: OpCode.ADD } add when next is OpItem { Op: OpCode.STL } store:
+                    items[i] = add with { Op = OpCode.ADDSTL, Operand = store.Operand };
+                    items.RemoveAt(i + 1);
+                    break;
+                case OpItem { Op: OpCode.STL } store when next is OpItem { Op: OpCode.PUSHL2 } two:
+                    items[i] = store with { Op = OpCode.STLPUSHL2, Operand = store.Operand + " " + two.Operand };
+                    items.RemoveAt(i + 1);
+                    break;
+                case OpItem { Op: OpCode.STL } store when next is JumpItem { Kind: JumpKind.Always } go:
+                    items[i] = new JumpItem(JumpKind.StoreAlways, OpCode.STLJMPB, go.Label, store.Place) { Local = store.Operand! };
+                    items.RemoveAt(i + 1);
+                    break;
+                case OpItem { Op: OpCode.PUSHL } local when next is OpItem { Op: OpCode.CALL } call:
+                    items[i] = local with { Op = OpCode.PUSHLCALL, Operand = local.Operand + " " + call.Operand };
+                    items.RemoveAt(i + 1);
+                    break;
+                case OpItem { Op: OpCode.PUSHI0 } zero when next is OpItem { Op: OpCode.RET1 } ret:
+                    items[i] = zero with { Op = OpCode.RET0, Operand = ret.Operand };
+                    items.RemoveAt(i + 1);
+                    break;
+            }
+        }
     }
 
     /// <summary>Whether the last thing emitted ends the code's flow (a return, a jump).</summary>
@@ -374,6 +411,7 @@ public sealed class Emitter
         JumpItem { Long: false } j => OpCodes.SizeOf(ShortOf(j)),
         JumpItem { Kind: JumpKind.Compare } j => OpCodes.SizeOf(WordInverse(j.Compare)) + 3,   // the inverse over a JMP
         JumpItem { Kind: JumpKind.IfNotZero } => OpCodes.SizeOf(OpCode.JNZ),
+        JumpItem { Kind: JumpKind.StoreAlways } => OpCodes.SizeOf(OpCode.STL) + OpCodes.SizeOf(OpCode.JMP),
         JumpItem => 3,
         _ => 0,
     };
@@ -443,6 +481,13 @@ public sealed class Emitter
                     Instruction("ADDLW", j.Addend, j.Place);
                     Instruction("INCJLELI", $"{j.Local} {j.Constant} F{++islands}", j.Place);
                     Island(j, islands);
+                    break;
+                case JumpItem { Kind: JumpKind.StoreAlways, Long: false } j:
+                    Instruction("STLJMPB", $"{j.Local} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.StoreAlways } j:
+                    Instruction("STL", j.Local, j.Place);
+                    Instruction("JMP", j.Label, j.Place);
                     break;
                 case JumpItem { Kind: JumpKind.ArrayIfZero, Long: false } j:
                     Instruction(j.Compare.ToString(), $"{j.Addend} {j.Label}", j.Place);

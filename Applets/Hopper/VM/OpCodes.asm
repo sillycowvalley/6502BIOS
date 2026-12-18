@@ -34,12 +34,16 @@ unit OpCodes
         PUSHLA   = 0x32,
         PUSHRL   = 0x34,
         STRL     = 0x36,
+        STLJMPB  = 0x38,         // fused: STL and JMPB (a loop's last store and its jump back)
         ADDLW    = 0x3A,         // fused: long local += int local
         FMULL    = 0x3C,         // the float part's (hvmf): PUSHLL and FMUL
         FADDL    = 0x3E,         // and FADD
         ADD      = 0x40,
         SUB      = 0x42,
         MUL      = 0x44,
+        PUSHLCALL = 0x46,        // fused: PUSHL and CALL (a call with one local argument)
+        RET0     = 0x48,         // fused: PUSHI0 and RET1 (0 or false returned)
+        ADDSTL   = 0x4A,         // fused: ADD and STL
         ADDU     = 0x4C,
         SUBU     = 0x4E,
         MULU     = 0x50,
@@ -47,6 +51,7 @@ unit OpCodes
         MODU     = 0x54,
         AND      = 0x56,
         OR       = 0x58,
+        STLPUSHL2 = 0x5A,        // fused: STL and PUSHL2
         RETL     = 0x5C,         // fused: PUSHL and RET1 (a local returned)
         NOT      = 0x5E,
         SHL      = 0x60,

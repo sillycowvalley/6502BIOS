@@ -31,11 +31,11 @@ Measured effect of that batch (`Benchmarks/README.md`):
 
 | Benchmark | Compiled Hopper | Assembler reference | Ratio |
 |---|---:|---:|---:|
-| BYTE sieve | 110,884,330 | 10,591,381 | 10.5× |
+| BYTE sieve | 109,766,946 | 10,591,381 | 10.4× |
 | Fibo(16) | 1,984,179 | 121,801 | ≈16× |
-| Mandelbrot | 84,610,338 | 43,159,278 | 2.0× |
-| Interface Age / Crunch | 72,125,457 | 27,974,689 | 2.6× |
-| NRL | 2,777,069 | 1,438,197 | 1.9× |
+| Mandelbrot | 83,195,751 | 43,159,278 | 1.9× |
+| Interface Age / Crunch | 72,107,942 | 27,974,689 | 2.6× |
+| NRL | 2,779,741 | 1,438,197 | 1.9× |
 
 (Ratios computed from the cycles in `Benchmarks/README.md`; `Hopper.md`'s table rounds Fibo to 10× against a 0.19 M reference.)
 
@@ -164,7 +164,17 @@ behind `EXT`: `AGETGLBJZB` (the unproved scan, which nothing runs), `AGETLL` `AG
 each). The benchmarks moved by +676 cycles (hvm's 26 bytes more to load), FMandelbrot by +0.08%
 (code after the longer `EXT` table shifted); BASIC and Tetris by under 0.01%. `ENTER` stays primary:
 `CALL` looks for it at every method's first byte, and behind `EXT` that test would cost every call.
-13 primary slots are free; `EXT` has room for 19 more.
+Five of the freed slots went to the pairs that audit found most common in ordinary code (static
+and dynamic), not to single-benchmark sequences: `ADDSTL` (`ADD STL`), `STLPUSHL2` (`STL PUSHL2`),
+`STLJMPB` (`STL` and an unconditional jump: the end of a then-branch, a `break` after a store),
+`PUSHLCALL` (`PUSHL CALL`, a call with one local argument) and `RET0` (`PUSHI0 RET1`, `return false`).
+The compiler makes them last, from instructions next to each other. Measured against the same
+programs just before: the sieve 110,866,925 → 109,766,946 (−1.0%), Mandelbrot 84,497,363 →
+83,195,751 (−1.5%), FMandelbrot 491,031,752 → 490,596,329 (−0.09%); BASIC running `sieve.bas`
+71,191,619 → 70,381,134 (−1.1%) and Gordon's `nrl.bas` 2,349,881,918 → 2,320,242,538 (−1.3%); Tetris
+playing itself for 3000 frames 925,301,740 → 923,392,326 (−0.2%). Fibo, NRL and Crunch run none of
+them in their loops and move by +0.05%, +0.03% and +0.01% (hvm's 198 bytes more to load, code layout).
+8 primary slots are free; `EXT` has room for 19 more.
 
 ### 2.3 Long arithmetic after `ADDLW`
 

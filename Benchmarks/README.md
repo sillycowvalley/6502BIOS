@@ -93,11 +93,11 @@ without its title.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| BYTE sieve | `Sieve.hs` | 110,884,330 | 7.52 | 10.5 x |
-| Fibo | `Fibo.hs` | 1,842,090 | 0.12 | 15 x |
-| Mandelbrot | `Mandelbrot.hs` | 84,610,338 | 5.74 | 2.0 x |
-| NRL | `NRL.hs` (a long sum) | 2,777,069 | 0.19 | 1.9 x |
-| Interface Age | `Crunch.hs` | 72,125,457 | 4.89 | 2.6 x |
+| BYTE sieve | `Sieve.hs` | 109,766,946 | 7.44 | 10.4 x |
+| Fibo | `Fibo.hs` | 1,843,980 | 0.13 | 15 x |
+| Mandelbrot | `Mandelbrot.hs` | 83,195,751 | 5.64 | 1.9 x |
+| NRL | `NRL.hs` (a long sum) | 2,779,741 | 0.19 | 1.9 x |
+| Interface Age | `Crunch.hs` | 72,107,942 | 4.89 | 2.6 x |
 
 "Against assembly" is against the IDE's builds in the first table. Every sum, product, index and
 cast is checked, as the language says, and an array is copied before a write if anything else
@@ -111,7 +111,7 @@ includes both starts.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against cc's fmandel |
 |---|---|---:|---:|---:|
-| fmandel | `FMandelbrot.hs` | 490,562,440 | 33.27 | 1.5 x (cc's also draws) |
+| fmandel | `FMandelbrot.hs` | 490,596,329 | 33.27 | 1.5 x (cc's also draws) |
 
 ## Pascal
 
@@ -167,9 +167,9 @@ one above:
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 7.52 |
-| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 110,884,330 |
-| Against assembly | 1 x | 0.93 x | 7.7 x | 10.4 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 7.44 |
+| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 109,766,946 |
+| Against assembly | 1 x | 0.93 x | 7.7 x | 10.3 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).

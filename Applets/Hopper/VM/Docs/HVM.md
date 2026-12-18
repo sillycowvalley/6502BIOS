@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,637 |
-| `hvmf` | 21,650 |
-| `hvmd` | 22,459 (`hvmf` and 809) |
+| `hvm` | 17,835 |
+| `hvmf` | 21,848 |
+| `hvmd` | 22,657 (`hvmf` and 809) |
 
 ## The machine
 
@@ -188,12 +188,16 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x32` | `PUSHLA` | b | Pushes a reference to local *b* (its slot) |
 | `0x34` | `PUSHRL` | b | Pushes the value that the reference in local *b* names (a slot or a global) |
 | `0x36` | `STRL` | b | Pops into what the reference in local *b* names |
+| `0x38` | `STLJMPB` | l r | Fused: `STL` *l*, then `JMPB` *r* (a branch's or a loop's last store and its jump) |
 | `0x3A` | `ADDLW` | a b | The `long` local *a* += the `int` local *b* (`PUSHLL` *a*, `PUSHL` *b*, `WIDEN`, `ADDL`, `STLL` *a*), checked |
 | `0x3C` | `FMULL` | l | `hvmf`: *t* * the float local *l* (`PUSHLL` *l* and `FMUL`) |
 | `0x3E` | `FADDL` | l | `hvmf`: *t* + the float local *l* (`PUSHLL` *l* and `FADD`) |
 | `0x40` | `ADD` | | *s* + *t*, checked `int` |
 | `0x42` | `SUB` | | *s* - *t*, checked `int` |
 | `0x44` | `MUL` | | *s* × *t*, checked `int` |
+| `0x46` | `PUSHLCALL` | l a | Fused: `PUSHL` *l*, then `CALL` *a* (a call with one local argument) |
+| `0x48` | `RET0` | b | Fused: `PUSHI0` and `RET1` *b* (0 or `false` returned) |
+| `0x4A` | `ADDSTL` | l | Fused: `ADD`, then `STL` *l*: *s* + *t*, checked `int`, into local *l* |
 | `0x4C` | `ADDU` | | *s* + *t*, checked `uint` |
 | `0x4E` | `SUBU` | | *s* - *t*, checked `uint` |
 | `0x50` | `MULU` | | *s* × *t*, checked `uint` |
@@ -201,6 +205,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x54` | `MODU` | | *s* % *t*, `uint`; by 0 faults 0x04 |
 | `0x56` | `AND` | | *s* & *t* |
 | `0x58` | `OR` | | *s* \| *t* |
+| `0x5A` | `STLPUSHL2` | l a b | Fused: `STL` *l*, then `PUSHL2` *a b* |
 | `0x5C` | `RETL` | b b | Fused: `PUSHL` *b1* and `RET1` *b2*, a local returned |
 | `0x5E` | `NOT` | | !*t* (a `bool`) |
 | `0x60` | `SHL` | | *s* << *t*; *t* 0-15, else 0x0D |

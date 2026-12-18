@@ -826,6 +826,45 @@ public class HopperTests
     }
 
     /// <summary>
+    /// ADDSTL, STLPUSHL2, STLJMPB, PUSHLCALL and RET0 give what the instructions they fuse give, near
+    /// and (a long loop body, STL and JMP) far; and ADDSTL's overflow faults.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StoresCallsAndReturnsFusedComputeAsTheirParts(bool far)
+    {
+        string filler = far ? string.Concat(Enumerable.Repeat("            spare = spare + 1;\n", 40)) : "";
+        Assert.Equal("9 18 115 true false 1 2 0\n", Run($$"""
+            int spare = 0;
+            int a = 7;
+            int b = 2;
+            int c = a + b;
+            int d = c * 2;
+            int e = d * b;
+            int s = 7;
+            while (s < 100)
+            {
+                s = s + e;
+            }
+            int g;
+            int h;
+            for (int k = 0; k < 2; k++)
+            {
+                if (k == 0) { g = 1; }
+                else
+                {
+                    h = 2;
+            {{filler}}
+                }
+            }
+            IO.WriteLn(c.ToString() + " " + d.ToString() + " " + s.ToString() + " " + Odd(s).ToString() + " " + Odd(b).ToString()
+                + " " + g.ToString() + " " + h.ToString() + " " + (spare % 40).ToString());
+            """, "    bool Odd(int n) { if ((n & 1) == 1) { return true; } return false; }\n"));
+        Assert.StartsWith("fault 0x0D at 0x", Run("int a = 32000;\n int b = 1000;\n int c = a + b;\n IO.WriteLn(c.ToString());").TrimStart());
+    }
+
+    /// <summary>
     /// MOVL, AGETGLBJZB and ADDLWINCJLELI give what the instructions they fuse give, near and (a long
     /// body) far: a local copied, a byte array's element tested, a long sum's loop; and its overflow.
     /// </summary>

@@ -981,6 +981,21 @@ ADD:
             if (V) { STY PCY Overflow(); }
             INX
             Next();
+ADDSTL:
+            // fused: ADD and STL l: s + t, checked int, into local l
+            localSlot();
+            CLC
+            LDA VSLO1, X
+            ADC VSLO, X
+            STA VSLO, Y
+            LDA VSHI1, X
+            ADC VSHI, X
+            STA VSHI, Y
+            if (V) { Overflow(); }
+            INX
+            INX
+            LDY PCY
+            Next();
 SUB:
             SEC
             LDA VSLO1, X
@@ -1363,6 +1378,32 @@ JNZ:
             INY
             if (Z) { INC CODEH }
             Next();
+STLJMPB:
+            // fused: STL l and JMPB r: the top popped into local l, then JMPB's jump (its own copy:
+            // JNZB falls into JMPB)
+            localSlot();
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            INX
+            LDY PCY
+            LDA [CODE], Y
+            if (MI)
+            {
+                TYA
+                SEC
+                ADC [CODE], Y
+                TAY
+                if (NC) { DEC CODEH }
+                Next();
+            }
+            TYA
+            SEC
+            ADC [CODE], Y
+            TAY
+            if (C) { INC CODEH }
+            Next();
 JZB:
             INX
             LDA VSLOM1, X
@@ -1401,6 +1442,15 @@ JMPB:
             Next();
 
 // ---- calls
+PUSHLCALL:
+            // fused: PUSHL l and CALL a: local l pushed (the argument), then the call (into CALL)
+            localSlot();
+            DEX
+            LDA VSLO, Y
+            STA VSLO, X
+            LDA VSHI, Y
+            STA VSHI, X
+            LDY PCY
 CALL:
             // the method's address in T0/T1; Y, CODEH the return address
             fetchAddress();
@@ -1499,6 +1549,16 @@ RETL:
             STA VSHI, Y
             TYA
             TAX
+            BRA doReturn
+RET0:
+            // fused: PUSHI0 and RET1 n: 0 returned, the frame dropped under it
+            LDA [CODE], Y
+            CLC
+            ADC BP
+            TAX
+            DEX
+            STZ VSLO, X
+            STZ VSHI, X
             BRA doReturn
 RET2:
             LDA [CODE], Y
@@ -2401,6 +2461,15 @@ ADDULL:
             if (C) { Overflow(); }
             LDY PCY
             Next();
+STLPUSHL2:
+            // fused: STL l and PUSHL2 a b: the top popped into local l, then the two locals pushed (into PUSHL2)
+            localSlot();
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            INX
+            LDY PCY
 PUSHL2:
             // the first local, then the second on top
             twoLocals();
