@@ -1,0 +1,227 @@
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>
+/// folio, the Folio language at the board's prompt (Applets/Folio/Docs/Folio.md), on the emulated
+/// v2 board: sessions typed at its "> " and ". " prompts, the messages it prints, and the image
+/// it saves, which vm runs.
+/// </summary>
+public class FolioTests
+{
+    private readonly ITestOutputHelper log;
+
+    public FolioTests(ITestOutputHelper log) { this.log = log; }
+
+    /// <summary>A board with folio and vm in /bin.</summary>
+    private static BiosMachine Board()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/folio", Builds.Applet("Folio/folio.asm").Image, true);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Boot();
+        return m;
+    }
+
+    /// <summary>Types a line at a folio prompt; returns what it printed before the next prompt, without the echo and the prompt.</summary>
+    private string Line(BiosMachine m, string line, string prompt = "> ", long maxCycles = 200_000_000)
+    {
+        m.Mark();
+        m.Type(line + "\r");
+        m.WaitFor("\n", maxCycles);
+        string text = m.WaitFor(prompt, maxCycles).Replace("\r", "");
+        text = text[..^prompt.Length];
+        log.WriteLine($"{line}\n{text}");
+        return text;
+    }
+
+    /// <summary>Leaves folio: the shell's prompt follows at once.</summary>
+    private void Quit(BiosMachine m) => Assert.Equal("/ ", Line(m, "quit", "$ "));
+
+    /// <summary>Starts folio on an image and returns its first line.</summary>
+    private string Start(BiosMachine m, string name)
+    {
+        m.Mark();
+        m.Type("folio " + name + "\r");
+        m.WaitFor("\n");
+        string text = m.WaitFor("> ", 400_000_000).Replace("\r", "")[..^2];
+        log.WriteLine(text);
+        return text;
+    }
+
+    /// <summary>Types the lines of a definition; returns what folio printed after the last.</summary>
+    private string Define(BiosMachine m, params string[] lines)
+    {
+        for (int i = 0; i < lines.Length - 1; i++) Assert.Equal("", Line(m, lines[i], ". "));
+        return Line(m, lines[^1]);
+    }
+
+
+    /// <summary>The demo image: a global, a function with an argument and a value, and main.</summary>
+    private void DefineDemo(BiosMachine m)
+    {
+        Assert.Equal("folio: demo, 0 functions\n", Start(m, "demo"));
+        Assert.Equal("", Line(m, "var total : word"));
+        Assert.Matches(@"^square: \d+ bytes\n$", Define(m, "def square(n : word) : word", "  return n * n", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m,
+            "def main",
+            "  var i : word",
+            "  i := 7",
+            "  total := square(i) + 1",
+            "  total += 1",
+            "  print \"square \", i, \" = \", square(i), \"\\n\"",
+            "  print \"total \", total, char 33, \"\\n\"",
+            "end"));
+    }
+
+    [Fact]
+    public void ASessionDefinesRunsAndComesBack()
+    {
+        var m = Board();
+        DefineDemo(m);
+        Assert.Equal("square 7 = 49\ntotal 51!\nfolio: demo, 2 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        // the image is a VM program: the shell runs it through vm
+        Assert.Equal("square 7 = 49\ntotal 51!\n", m.Command("demo").Replace("\r", ""));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void TheImageKeepsItsFunctionsAndARedefinitionReplacesOne()
+    {
+        var m = Board();
+        DefineDemo(m);
+        Quit(m);
+        Assert.Equal("folio: demo, 2 functions\n", Start(m, "demo"));
+        Assert.Equal("def square(n : word) : word\n  return n * n\nend\n", Line(m, "list square"));
+        Assert.Equal("var total : word\ndef square(n : word) : word\ndef main\n", Line(m, "list"));
+        Assert.Equal("square 7 = 49\ntotal 51!\nfolio: demo, 2 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Assert.Matches(@"^square: \d+ bytes\n$", Define(m, "def square(n : word) : word", "  return n * n * 2", "end"));
+        Assert.Equal("folio: demo, 2 functions\n", Line(m, "run", "> ", 2_000_000_000)[^25..]);
+        Quit(m);
+        Assert.Equal("square 7 = 98\ntotal 100!\n", m.Command("demo").Replace("\r", ""));
+        m.Disk.Check();
+    }
+
+    /// <summary>A function's code, from the image vm runs, is what a hand writer would write.</summary>
+    [Fact]
+    public void TheCodeIsWhatAHandWriterWouldWrite()
+    {
+        var m = Board();
+        Assert.Equal("folio: code, 0 functions\n", Start(m, "code"));
+        Assert.Equal("", Line(m, "var g : word"));
+        Assert.Equal("f: 29 bytes\n", Define(m,
+            "def f(a : byte, b : word) : word",
+            "  var t : word",
+            "  t := b",
+            "  t += 1",
+            "  g := a * 3 + t",
+            "  return g / 2",
+            "end"));
+        Quit(m);
+        byte[] image = m.Disk.Read("code");
+        Assert.Equal("VMB", System.Text.Encoding.ASCII.GetString(image, 0, 3));
+        Assert.Equal(2, image[3]);                          // the start and f
+        Assert.Equal(0, image[4] | image[5] << 8);           // no data
+        Assert.Equal(5, image[6] | image[7] << 8);           // the start: ENTER 5 (f's value and arguments), CALL f, HALT
+        Assert.Equal(29, image[8] | image[9] << 8);
+        Assert.Equal(new byte[] { 0x90, 5, 0x88, 4, 0x02 }, image[10..15]);
+        Assert.Equal(new byte[]
+        {
+            0x90, 2,                    // ENTER 2       t
+            0x66, 6, 0x6C, 0,           // PUSHLW 6, POPLW 0              t := b
+            0x32, 0,                    // INCLW 0                        t += 1
+            0x64, 7, 0x06, 0xD6, 3,     // PUSHLB 7, PUSHB0, MULIB 3      a * 3
+            0x66, 0, 0x2A, 0x76, 0,     // PUSHLW 0, ADDW, POPGW 0        + t, g :=
+            0x72, 0, 0x0A, 2, 0, 0xB2,  // PUSHGW 0, PUSHW 2, DIVW        g / 2
+            0x6C, 9,                    // POPLW 9                        return (the word above a and b)
+            0x1C, 0x92, 0x8A,           // DROPW, LEAVE, RET
+        }, image[15..44]);
+        Assert.Equal("FOL", System.Text.Encoding.ASCII.GetString(image, 44, 3));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void ExpressionsHavePrecedenceAndIntIsSigned()
+    {
+        var m = Board();
+        Start(m, "sums");
+        Assert.Equal("", Line(m, "var n : int"));
+        Assert.Matches(@"^show: \d+ bytes\n$", Define(m, "def show(a : int, b : int)", "  print a, \" \", b, \"\\n\"", "end"));
+        Assert.Matches(@"^half: \d+ bytes\n$", Define(m, "def half(c : byte) : byte", "  return c / 2 ; a comment", "end"));
+        Assert.Matches(@"^consts: \d+ bytes\n$", Define(m,
+            "def consts",
+            "  print 2 + 3 * 4, \" \", (2 + 3) * 4, \" \", 100 / 7, \" \", 100 % 7, \" \", 10 - 2 - 3, \"\\n\"",
+            "end"));
+        Assert.Matches(@"^signed: \d+ bytes\n$", Define(m,
+            "def signed",
+            "  n := -7",
+            "  print n / 2, \" \", n % 2, \" \", n * 3, \" \", -n, \" \", 1 - n, \"\\n\"",
+            "end"));
+        Assert.Matches(@"^add: \d+ bytes\n$", Define(m, "def add(a : word, b : byte) : word", "  return a + b", "end"));
+        Assert.Matches(@"^nest: \d+ bytes\n$", Define(m, "def nest", "  print add(add(1, 2), 3), char ' ', add(1000, 255), \"\\n\"", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m,
+            "def main",
+            "  var k : byte",
+            "  consts()",
+            "  signed()",
+            "  nest",
+            "  print char 'A', char 'a' + 1, '0', char '\\n'",
+            "  show(1 - 2, 300 / 3)",
+            "  k := 254",
+            "  k += 1",
+            "  k += 1",
+            "  print k, \" \", half(201), \" \", 0x10 * 0x10, \"\\n\"",
+            "end"));
+        Assert.Equal("14 20 14 2 5\n-3 -1 -21 7 8\n6 1255\nAb48\n-1 100\n0 100 256\nfolio: sums, 7 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+    }
+
+    [Fact]
+    public void ErrorsNameTheirLineAndKeepWhatWasThere()
+    {
+        var m = Board();
+        Start(m, "errs");
+        Assert.Equal("", Line(m, "var x : word"));
+        Assert.Equal("already defined: x\n", Line(m, "var x : byte"));
+        Assert.Equal("syntax error\n", Line(m, "var y word"));
+        Assert.Equal("line 3: syntax error\n", Define(m, "def bad", "  x := 1", "  x := (1 + ", "end"));
+        Assert.Equal("line 2: unknown name y\n", Define(m, "def bad", "  y := 1", "end"));
+        Assert.Matches(@"^two: \d+ bytes\n$", Define(m, "def two(a : word, b : word) : word", "  return a + b", "end"));
+        Assert.Equal("line 2: wrong number of arguments\n", Define(m, "def bad", "  x := two(1)", "end"));
+        Assert.Equal("line 2: no value: main\n", Define(m, "def main", "  x := main()", "end"));
+        Assert.Equal("unknown name bad\n", Line(m, "list bad"));
+        Assert.Equal("syntax error\n", Line(m, "frobnicate"));
+        m.Mark();                                               // Ctrl+C drops a function being typed
+        m.Type("def gone\r");
+        m.WaitFor(". ");
+        m.Type("\x03");
+        m.WaitFor("> ");
+        Assert.Equal("var x : word\ndef two(a : word, b : word) : word\n", Line(m, "list"));
+        Quit(m);
+    }
+
+    /// <summary>A function over a page is refused by name; a redefinition that is too big keeps the one there.</summary>
+    [Fact]
+    public void AFunctionTooBigForItsPageIsRefused()
+    {
+        var m = Board();
+        Start(m, "big");
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print \"small\\n\"", "end"));
+        var lines = new List<string> { "def main" };
+        for (int i = 0; i < 12; i++) lines.Add("  print \"0123456789\", " + i);
+        lines.Add("end");
+        Assert.Equal("main: 348 bytes, too big for a page\n", Define(m, lines.ToArray()));
+        Assert.Equal("def main\n  print \"small\\n\"\nend\n", Line(m, "list main"));
+        Assert.Equal("small\nfolio: big, 1 function\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void FolioNeedsAName()
+    {
+        var m = Board();
+        Assert.Equal("usage: folio name\n", m.Command("folio").Replace("\r", ""));
+    }
+}
