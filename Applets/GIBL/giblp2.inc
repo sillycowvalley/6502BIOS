@@ -1,12 +1,15 @@
 { giblp2.inc: part of giblp.pas (giblp.pas has the notes) }
 
+{$S+}
 procedure newProg;
 begin
     resetCursor;
     ram[cursor] := Chr(255);
     top := cursor
 end;
+{$S-}
 
+{$S+}
 procedure oldProg;
 var y : integer;
 begin
@@ -22,6 +25,7 @@ begin
     findLine;
     top := cursor
 end;
+{$S-}
 
 procedure pokeCommon;
 begin
@@ -168,6 +172,7 @@ begin
     pc := ilStatement
 end;
 
+{$S+}
 procedure progStart;
 var h : integer;
 begin
@@ -182,6 +187,7 @@ begin
     cursor := cursor + 3;
     runMod := 1
 end;
+{$S-}
 
 procedure doGoto;
 begin

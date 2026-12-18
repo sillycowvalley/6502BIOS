@@ -141,6 +141,7 @@ begin
     push((getChar and 255))
 end;
 
+{$S+}
 procedure doGetLine;
 begin
     if (runMod <> 0) then
@@ -149,6 +150,7 @@ begin
       getLine(62);
     cursor := lineInput
 end;
+{$S-}
 
 procedure oHex4;
 begin
@@ -208,6 +210,7 @@ begin
     putChar((regA and 255))
 end;
 
+{$S+}
 procedure listProg;
 var y : integer;
 begin
@@ -228,7 +231,9 @@ begin
       cursor := cursor + (y + 1);
     end
 end;
+{$S-}
 
+{$S+}
 procedure editor;
 var x : integer;
 begin
@@ -247,7 +252,9 @@ begin
       deleteLine;
     insertNew(x)
 end;
+{$S-}
 
+{$S+}
 procedure insertNew;
 var b : integer; c : integer; y : integer;
 begin
@@ -273,7 +280,9 @@ begin
       y := y + 1;
     end
 end;
+{$S-}
 
+{$S+}
 procedure deleteLine;
 var b : integer; c : integer;
 begin
@@ -289,18 +298,23 @@ begin
     end;
     top := b
 end;
+{$S-}
 
+{$S+}
 procedure doLd;
 begin
     if (loadText = 0) then
       progErr(eFILE)
 end;
+{$S-}
 
+{$S+}
 procedure doCh;
 begin
     doLd;
     feedRun := 1
 end;
+{$S-}
 
 { remDiv: his 16 steps of shift and subtract on the magnitudes (unsigned): QUOT and REM }
 function remDiv;
@@ -385,23 +399,4 @@ begin
   if (Ord(ram[f + 4]) and 128) <> 0 then
     for k := 1 to 4 do
       ram[arith + ap - k] := Chr(255 - Ord(ram[arith + ap - k]))
-end;
-
-procedure nextV;
-var f, y : integer;
-begin
-  if forPtr = 0 then
-  begin
-    progErr(eNEXT);
-    Exit
-  end;
-  f := ws + wsFor + forPtr - 7;
-  y := Ord(ram[arith + ap - 1]);
-  if y <> Ord(ram[f]) then
-  begin
-    progErr(eFOR);
-    Exit
-  end;
-  ap := ap - 1;
-  nextStep(f, y)
 end;

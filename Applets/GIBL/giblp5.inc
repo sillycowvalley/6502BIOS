@@ -108,6 +108,7 @@ begin
     ml3(n)
 end;
 
+{$S+}
 { an IL constant into IL }
 procedure ilLoad(var s : string);
 var i : integer;

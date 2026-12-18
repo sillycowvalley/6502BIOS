@@ -166,6 +166,7 @@ procedure deleteLine; forward;
 procedure doLd; forward;
 procedure doCh; forward;
 
+{$S+}
 procedure getLine;
 var iLen : integer; c : integer;
 begin
@@ -226,6 +227,7 @@ begin
       end;
     end
 end;
+{$S-}
 
 procedure push;
 begin
@@ -323,6 +325,7 @@ begin
     end
 end;
 
+{$S+}
 procedure clear;
 var x : integer;
 begin
@@ -339,6 +342,7 @@ begin
     runMod := 0;
     pcPtr := 0
 end;
+{$S-}
 
 procedure storeV;
 var y : integer;

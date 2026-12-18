@@ -1,11 +1,31 @@
 { giblp4.inc: part of giblp.pas (giblp.pas has the notes) }
 
+procedure nextV;
+var f, y : integer;
+begin
+  if forPtr = 0 then
+  begin
+    progErr(eNEXT);
+    Exit
+  end;
+  f := ws + wsFor + forPtr - 7;
+  y := Ord(ram[arith + ap - 1]);
+  if y <> Ord(ram[f]) then
+  begin
+    progErr(eFOR);
+    Exit
+  end;
+  ap := ap - 1;
+  nextStep(f, y)
+end;
+
 { CALL: Pascal cannot run machine code }
 procedure callML;
 begin
   progErr(eSTMT)
 end;
 
+{$S+}  { small code for what runs seldom (errors, files, DIR), so that giblp fits a BIOS file }
 procedure progErr;
 var i, k : integer;
 begin
@@ -38,6 +58,7 @@ begin
   progFin
 end;
 
+{$S-}
 { testNum: a number onto the stack (VALU if it grows past 15 bits, as he checks it) }
 procedure testNum;
 var r, orig, c : integer;
@@ -110,6 +131,7 @@ begin
     putChar(Ord(ram[d + k]))
 end;
 
+{$S+}
 { the next line of a file being typed in; 0 at its end (then RUN, or the keyboard) }
 function feedLine;
 var n, c : integer;
@@ -297,6 +319,7 @@ begin
   end
 end;
 
+{$S-}
 { the handlers by number, as the IL names them: in four, so that each is a small method for asm }
 procedure ml0(n : integer);
 begin
