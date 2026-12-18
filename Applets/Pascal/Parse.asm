@@ -3019,7 +3019,11 @@ unit Parse
                 CMP #Symbols.bNew
                 if (Z) { Desig.New(); return; }
                 CMP #Symbols.bExit
-                if (C) { wayOut(); return; }
+                if (C)
+                {
+                    CMP #(Symbols.bHalt + 1)
+                    if (NC) { wayOut(); return; }
+                }
                 CMP #Symbols.bAssign
                 if (C)
                 {
