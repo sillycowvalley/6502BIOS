@@ -111,6 +111,17 @@ unit File
         JMP [ZP.BIOSDISPATCH]
     }
 
+    // Read from the middle of a file
+    // Input:  ZP.STR = path, A = FileType, ZP.TOP = where in the file (24 bits), ZP.IDX = destination,
+    //         ZP.ACC = most bytes
+    // Output: C set on success, ZP.ACC = bytes read (fewer at the end of the file, 0 past it);
+    //         C clear with LastError (FileNotFound). TOP is changed
+    ReadAt()
+    {
+        LDX # SysCall.FileReadAt
+        JMP [ZP.BIOSDISPATCH]
+    }
+
     // Length of a file
     // Input:  ZP.STR = path, A = FileType
     // Output: C set on success, ZP.TOP = length (32-bit)

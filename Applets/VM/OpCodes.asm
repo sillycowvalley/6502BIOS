@@ -10,6 +10,7 @@ unit OpCodes
         CharByte,      // 5: a local, then a byte (WRITEBL)
         CharChar,      // 6: two locals (ADDLL)
         CharCharByte,  // 7: two locals, then a byte or a label (BLELR, BGTLF)
+        ByteByte,      // 8: two bytes (WAITPIN)
     }
     
     enum OpCode
@@ -163,6 +164,19 @@ unit OpCodes
         // Signed multiply and divide by a byte constant (0xD6-0xD8)
         MULIB    = 0xD6,  // Pop a word, push it * the byte operand (signed: PUSHW n, MULI)
         DIVIB    = 0xD8,  // Pop a word, push it / the byte operand (signed: PUSHW n, DIVI)
+        
+        // Tasks (0xDA-0xE4)
+        START    = 0xDA,  // START id: a task at the function's start
+        YIELD    = 0xDC,  // The next task that can run runs
+        WAITMS   = 0xDE,  // Pop a word: this task waits that many ms
+        WAITKEY  = 0xE0,  // This task waits for a key
+        WAITPIN  = 0xE2,  // WAITPIN pin level: this task waits for the pin to read the level
+        STOP     = 0xE4,  // This task ends (the program ends with the last)
+        
+        // Signed compares and sign-extend (0xE6-0xEA)
+        LTI      = 0xE6,  // Pop 2 words, push 1 if NEXT < TOP (signed), else 0
+        LEI      = 0xE8,  // Pop 2 words, push 1 if NEXT <= TOP (signed), else 0
+        CHARW    = 0xEA,  // The char on top becomes an int (sign-extended)
     }
     
     const byte[] opCodes = {
@@ -313,6 +327,15 @@ unit OpCodes
         OpCode.MODI,     Arguments.None,         4, 'M','O','D','I',             // MODI
         OpCode.MULIB,    Arguments.Byte,         5, 'M','U','L','I','B',         // MULIB + byte
         OpCode.DIVIB,    Arguments.Byte,         5, 'D','I','V','I','B',         // DIVIB + byte
+        OpCode.START,    Arguments.Byte,         5, 'S','T','A','R','T',         // START + function
+        OpCode.YIELD,    Arguments.None,         5, 'Y','I','E','L','D',         // YIELD
+        OpCode.WAITMS,   Arguments.None,         6, 'W','A','I','T','M','S',     // WAITMS
+        OpCode.WAITKEY,  Arguments.None,         7, 'W','A','I','T','K','E','Y', // WAITKEY
+        OpCode.WAITPIN,  Arguments.ByteByte,     7, 'W','A','I','T','P','I','N', // WAITPIN + pin + level
+        OpCode.STOP,     Arguments.None,         4, 'S','T','O','P',                 // STOP
+        OpCode.LTI,      Arguments.None,         3, 'L','T','I',                     // LTI
+        OpCode.LEI,      Arguments.None,         3, 'L','E','I',                     // LEI
+        OpCode.CHARW,    Arguments.None,         5, 'C','H','A','R','W',         // CHARW
         
         // End marker
         0xFF

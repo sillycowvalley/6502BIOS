@@ -1,6 +1,6 @@
 unit AZ
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // The board assembler's zero page (0x5C-0xDF) and fixed RAM (0xD000-0xDFFF).
     //

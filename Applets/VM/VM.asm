@@ -18,6 +18,8 @@ program VM
     uses "../System/File"
     uses "../System/Memory"
     uses "../System/Char"
+    uses "../System/Serial"
+    uses "../System/GPIO"
     
     uses "Runtime"
     

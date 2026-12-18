@@ -156,6 +156,12 @@ public sealed class Model
     /// <summary><c>reserve</c> declarations still to be evaluated.</summary>
     public List<(UnitInfo unit, Expr start, Expr length)> PendingReserves { get; } = new();
 
+    /// <summary><c>program Name at origin</c>: where the program runs (Docs/Asm.md, Overlays).</summary>
+    public Expr? ProgramAt { get; set; }
+
+    /// <summary><c>program Name exports</c>: its symbols are written as a unit of constants.</summary>
+    public bool Exports { get; set; }
+
     /// <summary>Records a short name.</summary>
     public void AddShortName(string shortName, string fullName)
     {

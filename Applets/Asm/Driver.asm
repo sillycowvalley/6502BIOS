@@ -1,6 +1,6 @@
 unit Driver
 {
-    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // What asm (asm.asm) and mku (mku.asm) share: a build's start and restarts, messages, the
     // stop back to the shell, and the output file.
@@ -98,9 +98,10 @@ unit Driver
         Print.Char();
         SEC
         LDA AZ.endAddrL
+        SBC Gen.Origin16
         STA ZP.TOP0
         LDA AZ.endAddrH
-        SBC #0x0B
+        SBC Gen.Origin16+1
         STA ZP.TOP1
         STZ ZP.TOP2
         STZ ZP.TOP3
@@ -297,6 +298,12 @@ unit Driver
             flush();
         }
         LDA # File.Flags.Executable
+        LDX Decls.Header+Decls.hAtTok+1
+        if (NZ) { LDA #0 }                    // a program "at" elsewhere (an overlay): data
         File.EndSave();
+#ifndef MKU
+        LDA Decls.Header+Decls.hExports
+        if (NZ) { Exports.Write(); }
+#endif
     }
 }

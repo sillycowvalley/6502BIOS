@@ -9,7 +9,7 @@ unit Runtime
     const byte functionTableL   = runtimeSlots+0;
     const uint functionTableH   = runtimeSlots+1;
     
-    //const byte PC             = runtimeSlots+2;
+    const byte currentTask      = runtimeSlots+2;  // the running task's slot (0, 8 ... 56) in taskSlots
     const byte BP               = runtimeSlots+3;
     
     const byte globals          = runtimeSlots+4;
@@ -39,6 +39,25 @@ unit Runtime
     const byte aStore           = runtimeSlots+15;
     
     const OpCode[] opCodeJumps;
+    
+    // Tasks: 8 slots of 8 bytes: state, Y, the function's page (2), then the wake time (TICK0-1)
+    // or the pin and its level. Slot 0 is .MAIN's.
+    enum TaskState
+    {
+        Free  = 0,
+        Ready = 1,
+        Time  = 2,
+        Key   = 3,
+        Pin   = 4,
+    }
+    const byte taskSize  = 8;
+    const byte taskCount = 8;
+    const uint taskEnd   = taskSlots + 6;   // slot 0's spare byte: one past the last slot used
+    const byte[] taskSlots = {
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0
+    };
+    const string msgTaskStack = "A task paused with the stack in use\n";
     
     const string msgBadOpCode    = "Bad OpCode: 0x";
     
@@ -169,6 +188,24 @@ unit Runtime
         INY
         LDA [functionTable], Y
         STA codePageH
+        
+        // the tasks: only .MAIN's, slot 0, ready
+        LDX #(taskSize * taskCount - 1)
+        loop
+        {
+            STZ taskSlots, X
+            DEX
+            if (MI) { break; }
+        }
+        STZ currentTask
+        LDA # TaskState.Ready
+        STA taskSlots
+        LDA codePageL
+        STA taskSlots + 2
+        LDA codePageH
+        STA taskSlots + 3
+        LDA #taskSize
+        STA taskEnd
         
         LDY #0 // PC
         
@@ -1404,6 +1441,42 @@ LTB:
             TAX
             JMP [opCodeJumps, X]                                                                       
                       
+LTI:
+            // NEXT < TOP, signed: the sign bits flipped (in place), then as LTW
+            TSX
+            LDA 0x0101, X
+            EOR #0x80
+            STA 0x0101, X
+            LDA 0x0103, X
+            EOR #0x80
+            STA 0x0103, X
+            JMP LTW
+            
+LEI:
+            // NEXT <= TOP, signed: the sign bits flipped (in place), then as LEW
+            TSX
+            LDA 0x0101, X
+            EOR #0x80
+            STA 0x0101, X
+            LDA 0x0103, X
+            EOR #0x80
+            STA 0x0103, X
+            JMP LEW
+            
+CHARW:
+            // the char on top becomes an int: its high byte 0xFF if it is negative, else 0
+            TSX
+            LDA 0x0101, X
+            ASL A
+            LDA #0
+            if (C) { LDA #0xFF }
+            PHA
+            
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 LEW:
             TSX               // Get stack pointer to X
             
@@ -2599,6 +2672,191 @@ DUMP:
             INY
             TAX
             JMP [opCodeJumps, X]                                                                 
+            // Tasks (Docs: VMOverview.md, Tasks): up to 8, each a function run from its start;
+            // a task pauses only at YIELD, WAITMS, WAITKEY, WAITPIN or STOP, with nothing of its
+            // own on the stack, so a switch is its Y and page saved and the next one's loaded.
+START:
+            // START id: a task at the function's start, ready (no room: nothing happens)
+            LDA [codePage], Y
+            INY
+            STA operandL      // the function's ID
+            LDX #0
+            loop
+            {
+                LDA taskSlots, X
+                if (Z) { break; }
+                TXA
+                CLC
+                ADC #taskSize
+                TAX
+                CPX #(taskSize * taskCount)
+                if (Z) { break; }
+            }
+            CPX #(taskSize * taskCount)
+            if (NZ)
+            {
+                PHY
+                LDY operandL
+                LDA [functionTable], Y
+                STA taskSlots + 2, X
+                INY
+                LDA [functionTable], Y
+                STA taskSlots + 3, X
+                PLY
+                STZ taskSlots + 1, X
+                LDA # TaskState.Ready
+                STA taskSlots, X
+                TXA
+                CLC
+                ADC #taskSize
+                CMP taskEnd
+                if (C) { STA taskEnd }
+            }
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+WAITMS:
+            // pop ms (a word, at most 32767): this task waits until that many have passed
+            LDX currentTask
+            PLA
+            STA operandH
+            PLA
+            PHP
+            SEI               // the tick's two bytes from the same millisecond
+            CLC
+            ADC ZP.TICK0
+            STA taskSlots + 4, X
+            LDA operandH
+            ADC ZP.TICK1
+            PLP
+            STA taskSlots + 5, X
+            LDA # TaskState.Time
+            BRA pause
+WAITKEY:
+            // this task waits until a key is waiting (SerialIsAvailable)
+            LDX currentTask
+            LDA # TaskState.Key
+            BRA pause
+WAITPIN:
+            // WAITPIN pin level: this task waits until the pin reads the level (0 or 1)
+            LDX currentTask
+            LDA [codePage], Y
+            INY
+            STA taskSlots + 4, X
+            LDA [codePage], Y
+            INY
+            STA taskSlots + 5, X
+            LDA # TaskState.Pin
+            BRA pause
+STOP:
+            // this task ends; when none is left, the program ends
+            LDX currentTask
+            LDA # TaskState.Free
+            STA taskSlots, X
+            LDX #0
+            loop
+            {
+                LDA taskSlots, X
+                if (NZ) { break; }
+                TXA
+                CLC
+                ADC #taskSize
+                TAX
+                CPX #(taskSize * taskCount)
+                if (Z) { JMP HALT }
+            }
+            LDX currentTask
+            BRA nextTask
+YIELD:
+            // the next task that can run runs; this one stays ready
+            LDX currentTask
+            LDA # TaskState.Ready
+pause:
+            STA taskSlots, X
+            TYA
+            STA taskSlots + 1, X
+nextTask:
+            // X = this task's slot: on round from it to the first that can run (each waiting
+            // task's condition is looked at as it comes); a break (Ctrl+C, NMI) ends vm
+            STX operandL      // a task pauses with nothing of its own on the stack
+            TSX
+            CPX stackStore
+            if (NZ)
+            {
+                LDA #(msgTaskStack % 256)
+                STA ZP.STRL
+                LDA #(msgTaskStack / 256)
+                STA ZP.STRH
+                Print.String();
+                JMP HALT
+            }
+            LDX operandL
+            loop
+            {
+                TXA
+                CLC
+                ADC #taskSize
+                CMP taskEnd
+                if (C) { LDA #0 }
+                TAX
+                LDA ZP.FLAGS                             // Flag.Break (bit 0): Ctrl+C or NMI
+                LSR A
+                if (C)
+                {
+                    Serial.IsBreak();                    // taken
+                    JMP HALT
+                }
+                LDA taskSlots, X
+                if (Z) { continue; }                     // free
+                CMP # TaskState.Ready
+                if (Z) { break; }
+                CMP # TaskState.Time
+                if (Z)
+                {
+                    PHP
+                    SEI
+                    SEC
+                    LDA ZP.TICK0
+                    SBC taskSlots + 4, X
+                    LDA ZP.TICK1
+                    SBC taskSlots + 5, X
+                    STA operandH
+                    PLP
+                    LDA operandH
+                    if (PL) { break; }                   // the time has come
+                    continue;
+                }
+                CMP # TaskState.Key
+                if (Z)
+                {
+                    PHX
+                    Serial.IsAvailable();
+                    PLX
+                    if (C) { break; }
+                    continue;
+                }
+                PHX                                      // TaskState.Pin
+                LDA taskSlots + 4, X
+                GPIO.PinRead();
+                PLX
+                CMP taskSlots + 5, X
+                if (Z) { break; }
+            }
+            STX currentTask
+            LDA # TaskState.Ready
+            STA taskSlots, X
+            LDA taskSlots + 2, X
+            STA codePageL
+            LDA taskSlots + 3, X
+            STA codePageH
+            LDY taskSlots + 1, X
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 HALT:         
             break;
             
