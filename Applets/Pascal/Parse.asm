@@ -657,6 +657,7 @@ unit Parse
     const string tTyped    = "const byte[] %g = { %n";
     const string tTypedByte = ", %n";
     const string tTypedEnd = " };|";
+    const string tTypedLine = "|   ";       // a new line every 16 bytes (asm reads lines of up to 255 characters)
 
     // name : string[n] = 'text'; (the entry at SymPtr): a string in the program, gNAME
     typedConst()
@@ -725,6 +726,16 @@ unit Parse
             Gen.Fmt();
             PLX
             INX
+            TXA
+            AND #15
+            if (Z)
+            {
+                PHX
+                LDA #(tTypedLine % 256)
+                LDY #(tTypedLine / 256)
+                Gen.Fmt();
+                PLX
+            }
         }
         LDA #(tTypedEnd % 256)
         LDY #(tTypedEnd / 256)
