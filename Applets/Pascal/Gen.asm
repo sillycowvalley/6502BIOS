@@ -161,12 +161,26 @@ unit Gen
         {
             LDA [fmtPtr]
             if (Z) { break; }
+            CMP #'|'
+            if (NZ)
+            {
+                CMP #'%'
+                if (NZ)
+                {
+                    LDA fmtPtrL             // the characters up to the next '|' or '%' at once
+                    LDY fmtPtrH
+                    AsmOut.Run();
+                    CLC
+                    ADC fmtPtrL
+                    STA fmtPtrL
+                    if (C) { INC fmtPtrH }
+                    continue;
+                }
+            }
             INC fmtPtrL
             if (Z) { INC fmtPtrH }
             CMP #'|'
             if (Z) { AsmOut.NewLine(); continue; }
-            CMP #'%'
-            if (NZ) { AsmOut.Char(); continue; }
             LDA [fmtPtr]
             INC fmtPtrL
             if (Z) { INC fmtPtrH }
