@@ -203,7 +203,7 @@ total 51!</pre>
         <table class="grp tight">
           <tr><td class="k"><b>Assign</b></td><td><code>x := e</code> · <code>x += e</code> · <code>x -= e</code></td></tr>
           <tr><td class="k"><b>Memory</b></td><td><code>[p]</code> the byte at <code>p</code> · <code>[p] := e</code> · <code>alloc n</code> (0: no room) · <code>free p</code></td></tr>
-          <tr><td class="k"><b>Choose</b></td><td><code>if c then</code> … <code>else</code> … <code>end</code> (<code>then</code>, <code>else</code> optional)</td></tr>
+          <tr><td class="k"><b>Choose</b></td><td><code>if c then</code> … <code>else if c</code> … <code>else</code> … <code>end</code> (one <code>end</code>)</td></tr>
           <tr><td class="k"><b>Loop</b></td><td><code>while c</code> … <code>end</code> · <code>repeat n</code> … <code>end</code> · <code>forever</code> … <code>end</code></td></tr>
           <tr><td class="k"></td><td><code>for v in a .. b</code> (inclusive; none when a &gt; b) · <code>by s</code> (up only) · <code>break</code></td></tr>
           <tr><td class="k"><b>Print</b></td><td><code>print "text", n, char c</code> · numbers in decimal (signed for <code>int</code>, <code>char</code>)</td></tr>
@@ -216,10 +216,10 @@ total 51!</pre>
         <table class="grp tight">
           <tr><td class="k"><b>Arithmetic</b></td><td><code>+ - * / %</code> with the usual precedence · <code>-e</code> · brackets</td></tr>
           <tr><td class="k"><b>Compare</b></td><td><code>= &lt;&gt; &lt; &lt;= &gt; &gt;=</code></td></tr>
-          <tr><td class="k"><b>Logic</b></td><td><code>and</code> before <code>or</code> · <code>not</code> takes the comparison after it</td></tr>
+          <tr><td class="k"><b>Logic</b></td><td><code>and</code> before <code>or</code> · <code>not</code> takes the comparison or bracket after it · <code>not (a &lt; b or c = 0)</code></td></tr>
           <tr><td class="k"><b>Alone</b></td><td>an expression alone is true when it is not 0</td></tr>
         </table>
-        <div class="note" style="margin-top:3px">No brackets around conditions, no <code>else if</code>: nest an <code>if</code> in the <code>else</code>.</div>
+        <div class="note" style="margin-top:3px"><code>x := a &lt; b</code> gives 0 or 1 · <code>(a + b) * 2 &gt; c</code>: a bracket without a comparison is arithmetic.</div>
       </section>
 
       <section class="panel" style="flex:1">

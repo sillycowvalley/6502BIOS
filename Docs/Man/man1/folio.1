@@ -138,7 +138,11 @@ as a statement or in an expression, and
 Blocks, each ended by
 .BR end :
 .BI if " c " then
-.RB ... " else " ... ,
+.RB ... " else if " ...
+.RB " else " ...
+(one
+.B end
+for the chain),
 .BI while " c" ,
 .BI repeat " n" ,
 .BR forever ,
@@ -157,7 +161,11 @@ and join with
 .BR and ,
 .B or
 and
-.BR not .
+.BR not ,
+in brackets where needed:
+.BR "not (a < b or c = 0)" .
+.B "x := a < b"
+gives 0 or 1.
 .BI [ p ]
 is the byte at
 .IR p ;

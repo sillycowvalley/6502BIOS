@@ -608,6 +608,118 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>The code of the image's n-th page (0 the start; no globals).</summary>
+    private static byte[] CodeOf(byte[] image, int n)
+    {
+        int at = 6 + 2 * image[3];
+        for (int i = 0; i < n; i++) at += image[6 + 2 * i] | image[7 + 2 * i] << 8;
+        return image[at..(at + (image[6 + 2 * n] | image[7 + 2 * n] << 8))];
+    }
+
+    /// <summary>else if is the if nested in the else, with the one end: the same code, byte for byte.</summary>
+    [Fact]
+    public void ElseIfIsTheNestedIfWithOneEnd()
+    {
+        var m = Board();
+        Start(m, "nest");
+        string nested = Define(m,
+            "def f(n : word) : byte",
+            "  if n = 0",
+            "    return 0",
+            "  else",
+            "    if n = 1 then",
+            "      return 1",
+            "    else",
+            "      if n < 10",
+            "        return 2",
+            "      else",
+            "        return 3",
+            "      end",
+            "    end",
+            "  end",
+            "end");
+        Quit(m);
+        Start(m, "chain");
+        Assert.Equal(nested, Define(m,
+            "def f(n : word) : byte",
+            "  if n = 0",
+            "    return 0",
+            "  else if n = 1 then",
+            "    return 1",
+            "  else if n < 10",
+            "    return 2",
+            "  else",
+            "    return 3",
+            "  end",
+            "end"));
+        Assert.Matches(@"^g: \d+ bytes\n$", Define(m,
+            "def g(n : word)",
+            "  if n = 0",
+            "    print \"zero\"",
+            "  else if n = 1",
+            "    print \"one\"",
+            "  end",
+            "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m,
+            "def main",
+            "  print f(0), f(1), f(5), f(50), \" \"",
+            "  g(0)",
+            "  g(1)",
+            "  g(2)",
+            "  print \"\\n\"",
+            "end"));
+        Assert.Equal("0123 zeroone\nfolio: chain, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Assert.Equal("f, line 5: did not expect else\n", Define(m,
+            "def f(n : word) : byte", "  if n = 0", "    return 0", "  else", "  else if n = 1", "  end", "end"));
+        Quit(m);
+        int size = int.Parse(nested.Split(':', ' ')[2]);
+        Assert.Equal(CodeOf(m.Disk.Read("nest"), 1), CodeOf(m.Disk.Read("chain"), 1));
+        Assert.Equal(size, CodeOf(m.Disk.Read("chain"), 1).Length);
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// Brackets group conditions (not (...), and inside or, or inside and, nested); a bracket
+    /// that starts an expression stays arithmetic; a condition assigned gives 0 or 1.
+    /// </summary>
+    [Fact]
+    public void BracketsGroupConditions()
+    {
+        var m = Board();
+        Start(m, "brackets");
+        Assert.Matches(@"^t: \d+ bytes\n$", Define(m,
+            "def t(a : word, b : word, c : word)",
+            "  var x : byte",
+            "  var w : word",
+            "  x := not (a < b)",
+            "  print x",
+            "  x := (a < b or b < c) and c = 3",
+            "  print x",
+            "  x := a < b and (b < c or c = 0)",
+            "  print x",
+            "  x := not ((a = 1) or (b = 2 and c = 3))",
+            "  print x",
+            "  if (a + b) * 2 > c",
+            "    print \"y\"",
+            "  end",
+            "  if (a < b) and not (c = 0) then",
+            "    print \"Y\"",
+            "  end",
+            "  w := a < b",
+            "  print w, \" \"",
+            "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m,
+            "def main",
+            "  t(1, 2, 3)",
+            "  t(2, 1, 0)",
+            "  t(1, 2, 5)",
+            "  print \"\\n\"",
+            "end"));
+        Assert.Equal("0110yY1 1001y0 0010yY1 \nfolio: brackets, 2 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
     /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
     private static readonly string[][] OddEven =
     {

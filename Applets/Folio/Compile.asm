@@ -793,7 +793,7 @@ unit Compile
         CMP # Token.Assign
         if (Z)
         {
-            Expression();
+            Flow.Value();
             store();
             return;
         }

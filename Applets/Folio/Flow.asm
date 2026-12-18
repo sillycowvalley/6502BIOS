@@ -41,7 +41,7 @@ unit Flow
 
     // ---- Conditions ----------------------------------------------------------------------------
 
-    // c: a { or a }   a: n { and n }   n: not n | r   r: e [op e]
+    // c: a { or a }   a: n { and n }   n: not n | ( c ) | r   r: e [op e]
     Condition()
     {
         andCond();
@@ -97,6 +97,21 @@ unit Flow
             LDA # OpCode.XORB
             EmitByte();
             return;
+        }
+        LDA TokType                   // ( c ), or ( e ) that starts an expression
+        CMP #'('
+        if (Z)
+        {
+            LDA #1
+            IsCondition();
+            if (C)
+            {
+                Lexer.Next();
+                Condition();
+                LDA #')'
+                Lexer.Expect();
+                return;
+            }
         }
         relation();
     }
@@ -191,6 +206,142 @@ unit Flow
         STA CmpKind
         PLA
         STA Ctx
+    }
+
+
+    // The depth of brackets, the depth the scan ends below, and whether it found a condition
+    const byte[] scan = { 0, 0, 0 };
+
+    // C set when the tokens from here hold a comparison, and, or or not: up to the end of the
+    // line, or to the ')' that closes the A brackets the scan starts in (A 1 at a '('). The
+    // tokens are read again after, from this one.
+    IsCondition()
+    {
+        INC A
+        STA scan + 1
+        LDA #1
+        STA scan
+        STZ scan + 2
+        LDA TokStartL
+        PHA
+        LDA TokStartH
+        PHA
+        loop
+        {
+            LDA TokType
+            if (Z) { break; }
+            CMP # Token.EOL
+            if (Z) { break; }
+            CMP #'('
+            if (Z)
+            {
+                INC scan
+            }
+            else
+            {
+                CMP #')'
+                if (Z)
+                {
+                    DEC scan
+                    LDA scan
+                    CMP scan + 1
+                    if (NC) { break; }
+                }
+                else
+                {
+                    LDX #0
+                    loop
+                    {
+                        LDA relations, X
+                        if (Z) { break; }
+                        CMP TokType
+                        if (Z) { break; }
+                        INX
+                        INX
+                    }
+                    LDA relations, X
+                    if (NZ) { INC scan + 2 break; }
+                    LDA TokKw
+                    CMP # Kw.And
+                    if (C)
+                    {
+                        CMP #(Kw.Not + 1)
+                        if (NC) { INC scan + 2 break; }
+                    }
+                }
+            }
+            Lexer.Next();
+        }
+        PLA
+        STA PosH
+        PLA
+        STA PosL
+        STZ TokType
+        Lexer.Next();
+        LDA scan + 2
+        CMP #1
+    }
+
+    // x := c: a condition as 0 or 1, else the expression
+    Value()
+    {
+        mayCompare();
+        if (C)
+        {
+            LDA #0
+            IsCondition();
+            if (C)
+            {
+                Condition();
+                ToBool();
+                STZ VKind
+                LDA # Kw.Byte
+                STA VType
+                return;
+            }
+        }
+        Expression();
+    }
+
+    // C when the line from here may hold a condition (the tokens decide): not, or <, = or >,
+    // "or", "nd" or "no" in the text after this token
+    mayCompare()
+    {
+        LDA TokKw
+        CMP # Kw.Not
+        if (Z) { return; }
+        LDY #0
+        loop
+        {
+            LDA [Pos], Y
+            if (Z) { CLC return; }
+            CMP #0x0A
+            if (Z) { CLC return; }
+            INY
+            CMP #'<'
+            if (C)
+            {
+                CMP #('>' + 1)
+                if (NC) { SEC return; }
+            }
+            CMP #'o'
+            if (Z)
+            {
+                LDA [Pos], Y
+                CMP #'r'
+                if (Z) { return; }
+                continue;
+            }
+            CMP #'n'
+            if (Z)
+            {
+                LDA [Pos], Y
+                CMP #'d'
+                if (Z) { return; }
+                CMP #'o'
+                if (Z) { return; }
+            }
+        }
     }
 
     // A byte on the stack (L*) under a word (V*): the byte is widened where the right starts
@@ -589,10 +740,19 @@ unit Flow
 
     // ---- Statements ----------------------------------------------------------------------------
 
-    // if c [then] ... [else ...] end
+    // if c [then] ... [else if c [then] ...] [else ...] end: an else if is an if nested in the
+    // else, with the one end
     If()
     {
         Lexer.Next();
+        ifTail();
+        Lexer.Next();
+        STZ EndedRet
+    }
+
+    // From the condition to the end (not passed)
+    ifTail()
+    {
         Condition();
         LDA TokKw
         CMP # Kw.Then
@@ -607,20 +767,28 @@ unit Flow
         if (Z)
         {
             Lexer.Next();
-            Lexer.ExpectEOL();
             Forward();
             TAY
             PLA
             PHY
             Patch();
-            Compile.Block();
-            CMP # Kw.End
-            if (NZ) { ErrorSyntax(); }
+            LDA TokKw
+            CMP # Kw.If
+            if (Z)
+            {
+                Lexer.Next();
+                ifTail();
+            }
+            else
+            {
+                Lexer.ExpectEOL();
+                Compile.Block();
+                CMP # Kw.End
+                if (NZ) { ErrorSyntax(); }
+            }
         }
         PLA
         Patch();
-        Lexer.Next();
-        STZ EndedRet
     }
 
     // while c ... end: a branch to the test at the bottom, which is compiled after the body
