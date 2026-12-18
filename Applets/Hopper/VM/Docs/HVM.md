@@ -236,6 +236,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x88` | `JZB` | r | Pops; jumps if 0 |
 | `0x8A` | `JNZB` | r | Pops; jumps if not 0 |
 | `0xDE`-`0xF0` (not `0xEE`) | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
+| `0xEE` | `DIVIBSTL` | b x | `DIVIB` *b*, then `STL` *x*: the top over a byte, into the local *x* |
 | `0xF2` | `CNVB` | | *t* must be 0-255 (the casts to `byte` and `char`), else 0x08 |
 | `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls, `hvmd`'s 224) |
 | `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
@@ -267,6 +268,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xD2` | `SUBUI` | b | *t* - *b*, checked `uint` |
 | `0xD4` | `PADDI` | l b | Pushes local *l* + *b*, checked `int` |
 | `0xD6` | `PADDUI` | l b | The same, checked `uint` |
+| `0xD8` | `DIVLLSTL` | a b x | `DIVLL` *a b*, then `STL` *x*: the quotient into the local *x* (Crunch's `l = n / k`) |
 | `0xDA` | `PSUBUI` | l b | The same, checked `uint` |
 | `0xF4` | `MULLL` | l l | The first local times the second, pushed (`PUSHL2` and `MUL`) |
 | `0xF6` | `DIVLL` | l l | The first local over the second, pushed (`PUSHL2` and `DIV`) |

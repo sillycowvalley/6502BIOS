@@ -65,6 +65,8 @@ public enum OpCode : ushort
     INCG = 0x76, INCGU = 0x78, DECG = 0x7C, DECGU = 0x84,
     // fused: a global array's element at a global index (PUSHG AGETG); a local and a constant (PUSHL PUSHI AND)
     AGETGG = 0xAC, PANDI = 0xB2,
+    // fused: a quotient stored into a local (DIVLL STL, DIVIB STL)
+    DIVLLSTL = 0xD8, DIVIBSTL = 0xEE,
     // fused: a local copied into a local (PUSHL STL); ADDLW and INCJLELI
     MOVL = 0x7A, ADDLWINCJLELI = 0x7E,
     // ASETGLIB and AGETGLBJZB without the bounds test: a for loop's index the compiler proved in range
@@ -180,7 +182,8 @@ public static class OpCodes
         OpCode.ADDLWINCJLELI => Operand.ByteByteByteWordRelative,
         OpCode.STLJMPB => Operand.ByteRelative,
         OpCode.PUSHLCALL => Operand.ByteAddress,
-        OpCode.STLPUSHL2 => Operand.ByteByteByte,
+        OpCode.STLPUSHL2 or OpCode.DIVLLSTL => Operand.ByteByteByte,
+        OpCode.DIVIBSTL => Operand.ByteByte,
         OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL

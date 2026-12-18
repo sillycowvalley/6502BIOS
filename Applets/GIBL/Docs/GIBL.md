@@ -48,7 +48,7 @@ Everything else is his code, instruction for instruction.
 | Zero page `$00`-`$8F`, data at `$0400` | Zero page `0x59`-`0xDE`, the stacks and the input line at `0x0400` | The applets' zero page; his SXB ports split it the same way |
 | `LD n`, `SV n`, `CH n` (a number) | `LD name`, `SV name`, `CH name` | The BIOS has names |
 | `DIR`, `LD`, `SV` printed `Unimp`; his IL loads a memory image, then OLD's check | Files are text: SV writes the lines, LD and CH type them in (as his PORTING.TXT suggests), so no OLD after LD | Text files that `cat`, `edit` and `gibl name` read |
-| `!160`: Ruby OS's centisecond counter | Writing `!160` starts a count; reading it gives the BIOS's milliseconds / 10 since then | The BIOS keeps milliseconds in `TICK` |
+| `!160`: Ruby OS's centisecond counter | Writing `!160` starts a count; reading it gives the BIOS's milliseconds / 10 since then, in 16 bits: it wraps at 655.36 s, so a longer run reads its time modulo 655.36 s | The BIOS keeps milliseconds in `TICK` |
 | Error 14 | `FILE ERROR`: LD, SV or CH could not | New |
 | Ctrl+D | Leaves on an empty line | There is a shell to go back to |
 | Macros (`incCursor`, `skipSpaces`, ...) | Inline methods | Hopper Assembly has no macros |

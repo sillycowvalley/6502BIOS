@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (10,582 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,089 bytes).
 
 | File | What it is |
 |---|---|
@@ -77,10 +77,18 @@ The samples are in `/usr/src/folio` once Install /usr has run (`Samples/*.fol`):
 `var`, `def` and `task`, each `def` and `task` up to its `end`; `;` lines are comments.
 
 `edit name` writes the source to `folio.tmp` in the current folder, then the shell runs
-`edit folio.tmp` and `folio image -e`. With `-e`, `folio` reads `folio.tmp` back and deletes it at
+`edit folio.tmp` and `folio image -e name`. With `-e`, `folio` reads `folio.tmp` back and deletes it at
 once, so no file is left behind. If the text is as it was: `name: no change`. Otherwise it is
-compiled as a `load` of that file: `name: N bytes`, or its error (the old version then stays). A
-name changed in EDIT makes a new function and leaves the old one.
+compiled as a `load` of that file: `name: N bytes`, or its error (the old version then stays).
+
+| A new name on the first line | What happens |
+|---|---|
+| Not in use, and no other function calls or starts the old name | A rename: the function keeps its place (its ID) with the new name and the edited text; the old name is gone |
+| Taken (a function or a global) | `name taken: new`; nothing changes |
+| The old name is still called or started by another function | `still called: old`; nothing changes |
+| The text does not compile | Its error; the old function stays as it was |
+
+Only the words of the code count as a call: a name in a string, a character or a comment does not.
 
 ## The language
 
@@ -278,5 +286,4 @@ A function that does not compile is not kept.
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
 | Reading a pin | Not yet: `wait pin` waits for a level |
 | Removing a global or a function | Not possible yet |
-| Renaming a function inside EDIT | It makes a new function; the old one stays |
 | `load` and `edit`'s return (`-e`) with `var` lines | The globals are made, but nothing is said for them (only for each `def` and `task`) |
