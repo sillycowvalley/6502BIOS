@@ -2837,6 +2837,12 @@ unit Parse
         PHA
         LDA Gen.poolEndH
         PHA
+        LDA Gen.strOff
+        PHA
+        LDA Gen.strBase
+        PHA
+        LDA Gen.strBase+1
+        PHA
         LDX Level
         LDA slotNext, X
         PHA
@@ -2879,6 +2885,12 @@ unit Parse
         PLA
         LDX Level
         STA slotNext, X
+        PLA
+        STA Gen.strBase+1
+        PLA
+        STA Gen.strBase
+        PLA
+        STA Gen.strOff
         PLA
         STA Gen.poolEndH
         PLA
@@ -5346,6 +5358,8 @@ unit Parse
             STA Gen.FmtNumL
             LDA Gen.dVal1
             STA Gen.FmtNumH
+            LDA Gen.dVal3
+            STA Gen.FmtOff
             LDA #(tFAddr % 256)
             LDY #(tFAddr / 256)
             Gen.Fmt();
@@ -5701,6 +5715,8 @@ unit Parse
             STA Gen.FmtNumL
             LDA Gen.dVal1
             STA Gen.FmtNumH
+            LDA Gen.dVal3
+            STA Gen.FmtOff
             LDA #(tWriteStr % 256)
             LDY #(tWriteStr / 256)
             LDX #Gen.uPrint

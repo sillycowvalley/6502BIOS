@@ -133,8 +133,10 @@ a real), a `for` variable of an outer routine, a routine's variables declared af
 A program, `program PasProgram`, that `uses` only the runtime units it calls (their `uses` lines
 come last, when pas knows them). Each routine `f` is a method `pF()` (the name in upper case),
 written when its body is read; the program's statements are `Hopper()`. Its strings follow the
-method that uses them as `const string sNNNN`, and a typed constant is a `const byte[] gNAME`
-(its length, then its characters).
+method that uses them, after each other in one `const string sNNNN` (each ends in its 0, `\x00`;
+a new one when a group would pass 255 bytes), and code names one as `(sNNNN+0xOO)`: asm keeps a
+name and a declaration for each constant, so few of them leave it more room. A typed constant is a
+`const byte[] gNAME` (its length, then its characters).
 
 - **Globals in zero page**, from `0x70` to `0xDE`, as wide as their type, while it lasts (16
   bytes stay for hidden variables). The first 16 arrays, records and strings are a pointer there:
@@ -266,7 +268,7 @@ program starts (as an array's), and its address is in zero page; a typed constan
 `const byte[] gNAME = { n, length, characters ... }`. A string expression is worked out in
 `PStr.Sb` (256 bytes: its length, then up to 255 characters): `s := t + 'x'` is `PStr.Load`
 (t), `PStr.AppendLit`, `PStr.Store` (s). A left side that is already in `Sb` waits in `PStr.Sb2`
-while the right side is worked out there. A literal is a C string (`const string sNNNN`), so it
+while the right side is worked out there. A literal is a C string (in a `const string sNNNN`), so it
 cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
 equal), and a char constant compared with a string is a string of one character.
 
@@ -333,9 +335,9 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,054 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,145 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,538 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,140 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,203 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,630 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,199 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
@@ -347,7 +349,7 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,628 bytes (0x0B00-0x9244, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 34,976 bytes (0x0B00-0x93A0, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 450 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
