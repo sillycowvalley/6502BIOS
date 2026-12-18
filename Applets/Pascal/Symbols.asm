@@ -123,6 +123,9 @@ unit Symbols
     const byte bParamCount = 32;          // ParamCount, ParamStr(i): the command line's words
     const byte bParamStr  = 33;
     const byte bIOResult  = 34;           // IOResult: the first I/O error kept under {$I-}
+    const byte bExit      = 35;           // Exit, Break, Halt: statements (Parse.identStatement); Loops.scan keeps no pointer past them
+    const byte bBreak     = 36;
+    const byte bHalt      = 37;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -169,6 +172,9 @@ unit Symbols
         "PARAMCOUNT", 0, sBuiltin, 0, bParamCount, 0,
         "PARAMSTR", 0, sBuiltin, 0, bParamStr, 0,
         "IORESULT", 0, sBuiltin, 0, bIOResult, 0,
+        "EXIT", 0, sBuiltin, 0, bExit, 0,
+        "BREAK", 0, sBuiltin, 0, bBreak, 0,
+        "HALT", 0, sBuiltin, 0, bHalt, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count

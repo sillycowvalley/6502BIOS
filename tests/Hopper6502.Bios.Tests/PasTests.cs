@@ -612,6 +612,32 @@ public class PasTests
     }
 
     /// <summary>
+    /// Exit leaves a procedure, a function (with its value) and the program; Break leaves the
+    /// innermost while, repeat, for (integer and char) and a loop over an array (no pointer then);
+    /// Halt ends the program.
+    /// </summary>
+    [Fact]
+    public void ExitBreakHalt()
+    {
+        var m = Board(("usr/src/pas/way.pas",
+            "program Way;\nvar i, j, n : integer; c : char; a : array[1..10] of char;\n" +
+            "procedure P(k : integer);\nbegin\n  if k > 2 then Exit;\n  Write('p', k, ' ')\nend;\n" +
+            "function F(k : integer) : integer;\nbegin\n  F := k * 10;\n  if k > 2 then Exit;\n  F := k\nend;\n" +
+            "begin\n  P(1); P(3); WriteLn(F(2), ' ', F(5));\n" +
+            "  i := 0;\n  while true do begin i := i + 1; if i = 4 then Break end;\n  WriteLn('w', i);\n" +
+            "  i := 0;\n  repeat i := i + 1; if i = 6 then Break until i > 100;\n  WriteLn('r', i);\n" +
+            "  n := 0;\n  for i := 1 to 10 do begin\n    for j := 1 to 10 do begin if j > 2 then Break; n := n + 1 end;\n" +
+            "    if i = 5 then Break\n  end;\n  WriteLn('f', i, ' ', n);\n" +
+            "  for c := 'a' to 'z' do if c = 'e' then Break;\n  WriteLn('c', c);\n" +
+            "  for i := 1 to 10 do a[i] := 'x';\n  a[7] := 'y';\n" +
+            "  for i := 1 to 10 do if a[i] = 'y' then Break;\n  WriteLn('a', i);\n" +
+            "  if n = 10 then begin WriteLn('halt'); Halt end;\n  WriteLn('not here')\nend.\n"));
+        string built = Compile(m, "way");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/way"), built);
+        Assert.Equal("p1 2 50\nw4\nr6\nf5 10\nce\na7\nhalt\n", m.Command("way", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

@@ -67,6 +67,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   line typed (echoed, backspace) is read from. A file is read whole when it is reset and written
   when it is closed (below).
 - `label 1, 2;`, `1: statement` and `goto 1`, inside one routine (or the program's statements).
+- `Exit` leaves the routine (a function with the value it has) or the program's statements;
+  `Break` leaves the innermost `while`, `repeat` or `for` (8 deep at most); `Halt` ends the
+  program.
 - `with r, ... do`: the records' fields are names in the statement (the innermost record's
   first). A record whose address is worked out when the program runs (`with p^ do`,
   `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
@@ -313,9 +316,9 @@ pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` a
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,356 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,474 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,232 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,427 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,522 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,418 |
 
 The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
 loaded from beside `pas` as typed or from `/bin`: pas calls `pas.001` once, and the declarations
@@ -325,7 +328,7 @@ program, so each routine loads both once more (about 17 cycles a byte: 2-8% of a
 `pas` has them. An overlay is loaded while the `.asm` is being written: that needs BIOS 1.10 (a
 `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 33.4 KB (0x0B00-0x8F2A, its overlays' area included); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 34,020 bytes (0x0B00-0x8FE4, its overlays' area included); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 440 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
@@ -377,7 +380,7 @@ need: P4 is the planned overlay showcase.
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
 | 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
-| 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf` | medium | small | no |
+| 14 | `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf` | medium | small | no |
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |
 | 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
 | 17 | The console: `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
