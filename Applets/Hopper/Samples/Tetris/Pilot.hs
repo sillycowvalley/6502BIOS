@@ -19,6 +19,9 @@ unit Pilot
     int[10] basetop;
     int[10] baseholes;
     int[20] rowfill;                 // each row's squares taken
+    int[4] rowcells;                 // quick: the piece's cells in each of its rows
+    int[4] colcells;                 // and in each of its columns (on the board),
+    int[4] coltop;                   // with the top one
 
     // The rotation and the column the search found best so far.
     int Rot
@@ -154,25 +157,37 @@ unit Pilot
     {
         uint base = uint((piece * 4 + rot) * 4);
         uint i;
+        for (i = 0; i < 4; i++)
+        {
+            rowcells[i] = 0;
+            colcells[i] = 0;
+            coltop[i] = 20;
+        }
+        // the four cells taken once: each row's and each column's count, each column's top
+        for (i = base; i < base + 4; i++)
+        {
+            uint dr = Shapes.CELLR[i];
+            uint dc = Shapes.CELLC[i];
+            rowcells[dr] = rowcells[dr] + 1;
+            int r = row + int(dr);
+            if (r >= 0)
+            {
+                colcells[dc] = colcells[dc] + 1;
+                if (r < coltop[dc])
+                {
+                    coltop[dc] = r;
+                }
+            }
+        }
         int full = 0;
         int d;
         for (d = 0; d < 4; d++)
         {
             int r = row + d;
-            if ((r >= 0) && (r < 20))
+            int k = rowcells[uint(d)];
+            if ((r >= 0) && (r < 20) && (k > 0) && (rowfill[uint(r)] + k == 10))
             {
-                int k = 0;
-                for (i = base; i < base + 4; i++)
-                {
-                    if (int(Shapes.CELLR[i]) == d)
-                    {
-                        k++;
-                    }
-                }
-                if ((k > 0) && (rowfill[r] + k == 10))
-                {
-                    full++;
-                }
+                full++;
             }
         }
         int sum = 0;
@@ -186,24 +201,12 @@ unit Pilot
             int h = baseholes[c];
             if ((c >= col) && (c < col + 4))
             {
-                int k = 0;
-                int ntop = 20;
-                for (i = base; i < base + 4; i++)
-                {
-                    int r = row + int(Shapes.CELLR[i]);
-                    if ((col + int(Shapes.CELLC[i]) == c) && (r >= 0))
-                    {
-                        k++;
-                        if (r < ntop)
-                        {
-                            ntop = r;
-                        }
-                    }
-                }
+                uint x = uint(c - col);
+                int k = colcells[x];
                 if (k > 0)
                 {
-                    h = h + top - ntop - k;
-                    top = ntop;
+                    h = h + top - coltop[x] - k;
+                    top = coltop[x];
                 }
             }
             holes = holes + h;
@@ -221,25 +224,35 @@ unit Pilot
     // A new piece: the columns taken, the search begun.
     Aim(byte[] board, int rot, int col)
     {
-        int c;
+        // one pass down the board: each column's top and the holes under it, each row's count
+        uint c;
         for (c = 0; c < 10; c++)
         {
-            int h = 0;
-            basetop[c] = column(board, c, ref h);
-            baseholes[c] = h;
+            basetop[c] = 20;
+            baseholes[c] = 0;
         }
-        int r;
+        uint r;
+        uint at = 0;
         for (r = 0; r < 20; r++)
         {
             int n = 0;
             for (c = 0; c < 10; c++)
             {
-                if (board[uint(r * 16 + c)] != 0)
+                if (board[at + c] != 0)
                 {
                     n++;
+                    if (basetop[c] == 20)
+                    {
+                        basetop[c] = int(r);
+                    }
+                }
+                else if (basetop[c] < 20)
+                {
+                    baseholes[c] = baseholes[c] + 1;
                 }
             }
             rowfill[r] = n;
+            at = at + 16;
         }
         aimbest = -32767;
         aimrot = rot;

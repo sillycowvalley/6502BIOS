@@ -58,6 +58,22 @@ unit Screen
         IO.Write('[');
     }
 
+    // n, 0 to 999, in decimal (no string made)
+    number(uint n)
+    {
+        if (n >= 100)
+        {
+            IO.Write(char(48 + n / 100));
+            n = n % 100;
+            IO.Write(char(48 + n / 10));
+        }
+        else if (n >= 10)
+        {
+            IO.Write(char(48 + n / 10));
+        }
+        IO.Write(char(48 + n % 10));
+    }
+
     // ESC [ n m: the nearest ANSI colour, 30 + n for a foreground, 40 + n for a background
     // (90 + n and 100 + n bright); 39 and 49 the terminal's own
     colour(uint rgb, uint base)
@@ -65,7 +81,7 @@ unit Screen
         escape();
         if (rgb >= 0x1000)
         {
-            IO.Write((base + 9).ToString());
+            number(base + 9);
         }
         else
         {
@@ -77,7 +93,7 @@ unit Screen
             if (g >= 4) { n = n | 2; }
             if (b >= 4) { n = n | 4; }
             if ((r >= 0x0C) || (g >= 0x0C) || (b >= 0x0C)) { base = base + 60; }
-            IO.Write((base + n).ToString());
+            number(base + n);
         }
         IO.Write('m');
     }
@@ -130,9 +146,9 @@ unit Screen
     {
         if ((col == termX) && (row == termY)) { return; }
         escape();
-        IO.Write((row + 1).ToString());
+        number(row + 1);
         IO.Write(';');
-        IO.Write((col + 1).ToString());
+        number(col + 1);
         IO.Write('H');
         termX = col;
         termY = row;
@@ -185,7 +201,7 @@ unit Screen
         uint n = s.Length;
         if (start >= n) { return; }
         if (start + length > n) { length = n - start; }
-        Print(s.Substring(start, length), foreColour, backColour);
+        for (uint i = start; i < start + length; i++) { Print(s[i], foreColour, backColour); }
     }
 
     // The value right aligned in width columns
