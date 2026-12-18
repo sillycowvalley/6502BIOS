@@ -1409,11 +1409,6 @@ unit Parser
             SEC
             return;
         }
-        CPY # Arguments.Raw
-        if (Z) { parseRaw(); return; }
-        CPY # Arguments.Resume
-        if (Z) { emitResume(); return; }
-        
         Buffer.Emit(); // emit the opcode
         
         // the operands: one of a simple kind, or two or three for the combined kinds
@@ -1449,51 +1444,6 @@ unit Parser
         }
         
         // function ID in TOP
-        LDA currentFunctionID
-        STA ZP.TOP0
-        Buffer.CheckFunctionSize();
-    }
-    
-    // BYTES: the line's numbers, each emitted as a byte (6502 code in a NATIVE block)
-    parseRaw()
-    {
-        loop
-        {
-            GetToken();
-            LDA tokenType
-            CMP # TokenType.Comma
-            if (Z) { continue; }
-            CMP # TokenType.Number
-            if (NZ) { UngetToken(); break; }
-            LDA numberType
-            AND # NumberType.Byte
-            if (Z)
-            {
-                LDA #(errByteExpected / 256) STA ZP.STRH LDA #(errByteExpected % 256) STA ZP.STRL
-                ErrorLineValue();
-                return;
-            }
-            LDA tokenValueL
-            Buffer.Emit();
-        }
-        LDA currentFunctionID
-        STA ZP.TOP0
-        Buffer.CheckFunctionSize();
-    }
-    
-    // RESUME: LDY #(the offset after it in the function), RTS: back to the VM after a NATIVE block
-    emitResume()
-    {
-        LDA # 0xA0           // LDY #
-        Buffer.Emit();
-        LDA currentFunctionID
-        STA ZP.TOP0
-        Buffer.GetFunctionOffset(); // A: this byte's offset in the function
-        CLC
-        ADC #2               // past this byte and the RTS
-        Buffer.Emit();
-        LDA # 0x60           // RTS
-        Buffer.Emit();
         LDA currentFunctionID
         STA ZP.TOP0
         Buffer.CheckFunctionSize();

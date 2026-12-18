@@ -1,6 +1,7 @@
 # A high-level language for the VM
 
-Research. Only option E's `NATIVE` is built (measured below); no compiler. The VM is `Applets/VM` (`vm`, `vasm`,
+Research. **Decided: design A**, the VM improved, bytecode only, no native code. Option E was built,
+measured and taken out again; no compiler yet. The VM is `Applets/VM` (`vm`, `vasm`,
 [VMOverview.md](../../Applets/VM/Docs/VMOverview.md)); today only hand-written VM assembly (`.vma`) targets it.
 The goal: close to native speed, with 16-bit work as easy as in a high-level language.
 
@@ -9,10 +10,12 @@ The goal: close to native speed, with 16-bit work as easy as in a high-level lan
 | Rank | Design | Sieve | Fibo | Mandelbrot | Crunch | Reaches the goal? |
 |---:|---|---:|---:|---:|---:|---|
 | 1 | **D: Hybrid** (A, with chosen functions compiled to native code, each a page that starts with E's `NATIVE`) | ~1 x | ~1.3 x | ~0.9 x | ~0.9 x | **Yes**, for the functions made native; the rest stays small |
-| 2 | **E: Inline 6502** in `.vma` (`NATIVE` ... `RESUME`, built), written by hand | **1.3 x** (measured) | not possible | needs helpers | needs helpers | **Yes**, where a whole loop nest is inline |
+| 2 | **E: Inline 6502** in `.vma` (`NATIVE` ... `RESUME`; measured, then taken out) | **1.3 x** (measured) | not possible | needs helpers | needs helpers | **Yes**, where a whole loop nest is inline |
 | 3 | **C: Native** (the language compiled to 6502 code with 16-bit helpers) | ~1 x | ~1.3 x | ~0.9 x | ~0.9 x | **Yes**; code 2.5-5 x bigger than bytecode; no VM |
 | 4 | **A: Stack** (today's VM, faster MUL/DIV, a few new instructions) | 7.7 x | ~10 x | ~1.4 x | ~2.1 x | Only where multiply and divide dominate |
 | 5 | **B: Register** (a new VM with locals in zero page) | ~5.4 x | ~6 x | ~1.2 x | ~1.8 x | No; a new VM for a 1.4 x gain |
+
+The ranking is by speed. **The maintainer chose A**: bytecode only, so C, D and E are not built.
 
 Figures are against the Hopper Assembly benchmarks (`Benchmarks/`); `~` marks an estimate, the rest is
 measured. Our C (`cc`) is 0.84-1.56 x.
@@ -206,13 +209,14 @@ a loop). A native function sits in its own pages; `CALL` sees a flag in the func
 they run at C's speed; everything else (menus, file handling, printing) stays bytecode, 2.5-5 x
 smaller.
 
-### E: Inline 6502 code in VM assembly (built and measured)
+### E: Inline 6502 code in VM assembly (measured, not kept)
 
 `NATIVE` (0xD6) runs the 6502 code that follows it in the function; vasm's `BYTES` writes that code
 as bytes, and `RESUME` ends it (`LDY #next`, `RTS`). The code must not depend on where its page is
 loaded: relative branches, zero page, locals through `LDX BP`, `JSR` to the BIOS; no absolute
-`JMP`, `JSR` or data in its own function ([VMOverview.md](../../Applets/VM/Docs/VMOverview.md#inline-6502-code-0xd6)).
-Measured on the emulated v2 board (`SameWorkTests`):
+`JMP`, `JSR` or data in its own function . Built on a branch
+and measured on the emulated v2 board, then taken out (the maintainer chose A; its samples
+`SieveNat.vma` and `SievePass.vma` were not kept):
 
 | Sieve | What is 6502 code | Bytes | Cycles | x asm | x C |
 |---|---|---:|---:|---:|---:|
@@ -238,11 +242,9 @@ What it shows:
 | Mandelbrot and Crunch need helpers | Their loops multiply and divide; inline code cannot name the VM's routines. A table of the VM's helpers at a fixed address (or in zero page) would let it `JSR` them |
 | By hand it is hard | Bytes and branch offsets counted by hand. vasm with 6502 mnemonics (a small 6502 assembler in it, about 2-3 KB) or a compiler (D) would write them |
 
-**E against D.** E is D's mechanism, already in the VM: a function that is `NATIVE` ... `RESUME`, `RET`
-(as `SievePass.vma`'s `Pass`) is a native function called with the VM's own `CALL`, with no flag in the
-function table. D is E written by a compiler, which also brings what E lacks: native functions over
-several pages and calls between them (the loader fixing their absolute addresses), and the helper
-table. Build D on E.
+**E against D.** E is D's mechanism: a function that is `NATIVE` ... `RESUME`, `RET` is a native
+function called with the VM's own `CALL`. D is E written by a compiler. Neither is kept: the
+maintainer chose A.
 
 ### Estimates against the hand-written VM, assembly and C
 
@@ -279,7 +281,7 @@ function into one page at a time, which keeps it small.
 | Signed compares (`LTI`, `LEI`) and sign-extend (`CHARW`) | yes | yes | | yes | |
 | Compare a local with a constant and branch (Fibo's `n <= 1`) | yes | | | yes | |
 | `CALLS`: call the ID on the stack (function pointers) | later | later | | later | |
-| `NATIVE` ... `RESUME` (built) | | | | yes | yes |
+| `NATIVE` ... `RESUME` (measured, taken out) | | | | yes | yes |
 | A table of the VM's helpers (multiply, divide) native code can `JSR` | | | | yes | yes |
 | Native functions over several pages, their absolute addresses fixed by the loader | | | | yes | |
 | 6502 mnemonics in `vasm` (today `BYTES`) | | | | | yes |
@@ -297,8 +299,9 @@ native 6502 code has not:
 | A place in the program is 2 bytes: the function's ID and `Y` | Saving and resuming a point of execution is two byte moves. Native code needs a 16-bit PC and, for a chain of calls, a stack of its own |
 | One stack, the 6502's | Nothing to manage; but it is shared, so anything that pauses must leave nothing on it |
 
-Three shapes built on those. In each, the sieve's loops run as the VM's `WRITEBL`, `ADDLL`, `BLELR`
-(7.7 x assembly, as `Sieve.vma`), or, marked `native`, as an E block (1.3 x, as `SievePass.vma`).
+Three shapes built on those, all bytecode only (design A). In each, the sieve's strike loop compiles
+to the VM's `WRITEBL`, `ADDLL`, `BLELR`, as `Sieve.vma` (7.7 x assembly); speed comes from A's VM
+changes, not from the shape.
 
 ### Shape 1: the live page image
 
@@ -320,12 +323,9 @@ def sieve                              ; one page: the compiler says if it is to
       for k in p + prime .. last by prime : [k] := 0
       count += 1
   print count " primes"
-
-native def pass ...                    ; the same body as an E block, entered with CALL
 ```
 
-The strike loop compiles to `WRITEBL k 0`, `ADDLL k prime`, `BLELR k last strike`; marked
-`native`, to `SievePass.vma`'s bytes.
+The strike loop compiles to `WRITEBL k 0`, `ADDLL k prime`, `BLELR k last strike`.
 
 | For it | Against it |
 |---|---|
@@ -384,26 +384,25 @@ machine sieve
   next:   p += 1   if p <= last goto scan
 ```
 
-`strike` compiles as before, and a state can be `native`. Good for lexers, protocols, menus and
+`strike` compiles as before. Good for lexers, protocols, menus and
 games; for the sieve, no better than shape 1. VM change: `ONGOTO` (`Y` = page[`Y` + x]).
 
 ### Ranked
 
 | Rank | Shape | Why |
 |---:|---|---|
-| 1 | **The live page image** | The VM's one big advantage over native code: relocatable pages, so loading on demand, redefining while running, and a compiler small enough for the board. Speed from `native` functions (E) |
+| 1 | **The live page image** | The VM's one big advantage over native code: relocatable pages, so loading on demand, redefining while running, and a compiler small enough for the board |
 | 2 | **Tasks** | Cheap pausing is the VM's second advantage, and the board's I/O wants it. Adds to shape 1 later (a task is a page in the image) |
 | 3 | **Machines** | Natural for `Y`, but narrow: `on goto` can be one instruction in either other shape |
 
-Recommendation: shape 1, tasks added once it works, `native` (E) for speed.
+Recommendation: shape 1, with tasks added once it works.
 
-## Open questions for the maintainer
+## Decisions and open questions
 
-| Question | Recommendation |
+| Question | Answer |
 |---|---|
-| Which design? | **D**, built on E's `NATIVE`: A first (the bytecode back end and the VM changes), then the native back end |
-| Keep `NATIVE` in the VM? | Yes: 1.3 x on the sieve by hand today, and D's native functions need it |
-| Faster `MUL`/`DIV` in the VM now? | Yes: about a third off Mandelbrot and Crunch, no language needed |
-| Where does the compiler run? | The IDE first, in C#, writing `.vma` and `.asm` text; for shape 1, then a one-function compiler on the board |
+| Which design? | **A** (the maintainer): the VM improved, bytecode only; C, D and E not built |
+| Next step | A's VM changes, each kept only if it shows a cycle reduction: cc's multiply and divide first (about a third off Mandelbrot and Crunch), then `GOTO id` and signed compares |
+| Where does the compiler run? | The IDE first, in C#, writing `.vma` text for `vasm`; for shape 1, then a one-function compiler on the board |
 | The shape? | Section 6: **the live page image** (shape 1), with tasks (shape 2) as its second step |
 | The name? | The maintainer's |

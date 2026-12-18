@@ -93,22 +93,6 @@ public class SameWorkTests
         Assert.Equal("10 iterations\n\n1899 primes\n", text);
     }
 
-    /// <summary>Sieve.vma with its strike loop as inline 6502 code (NATIVE ... RESUME): the same output.</summary>
-    [Fact]
-    public void SieveWithANativeLoop()
-    {
-        string text = Run(Language.Vm, "sievenat", Recorded.SieveNatVm);
-        Assert.Equal("10 iterations\n\n1899 primes\n", text);
-    }
-
-    /// <summary>Sieve.vma with each pass (fill, scan, strike) as inline 6502 code in a function: the same output.</summary>
-    [Fact]
-    public void SieveWithANativePass()
-    {
-        string text = Run(Language.Vm, "sievepass", Recorded.SievePassVm);
-        Assert.Equal("10 iterations\n\n1899 primes\n", text);
-    }
-
     [Theory]
     [InlineData(Language.Asm, Recorded.FiboAsm)]
     [InlineData(Language.C, Recorded.FiboC)]
@@ -208,8 +192,6 @@ public class SameWorkTests
         public const long MandelbrotVm = 84_569_573;
         public const long MandelbrotHvm = 98_029_351;
         public const long SieveVm = 81_785_649;
-        public const long SieveNatVm = 53_425_712;
-        public const long SievePassVm = 13_844_705;
         public const long SieveHvm = 217_878_697;
         public const long CrunchAsm = 29_339_959;
         public const long CrunchC = 25_690_080;
