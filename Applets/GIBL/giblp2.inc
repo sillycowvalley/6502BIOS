@@ -1,8 +1,75 @@
 { giblp2.inc: part of giblp.pas (giblp.pas has the notes) }
 
+procedure newProg;
+begin
+    resetCursor;
+    ram[cursor] := Chr(255);
+    top := cursor
+end;
+
+procedure oldProg;
+var y : integer;
+begin
+    resetCursor;
+    y := (((Ord(ram[cursor + 2]) + 255)) and 255);
+    if (Ord(ram[cursor + y]) <> 13) then
+    begin
+      progErr(eBAD);
+      Exit;
+    end;
+    ram[cursor] := Chr(0);
+    regA := (-1);
+    findLine;
+    top := cursor
+end;
+
+procedure pokeCommon;
+begin
+    regB := rd(((arith + ap) - 2));
+    regC := rd(((arith + ap) - 4));
+    ap := ap - 4;
+    poke(regC, (regB and 255))
+end;
+
+procedure pokeByte;
+begin
+    pokeCommon
+end;
+
+procedure pokeWord;
+begin
+    pokeCommon;
+    poke((regC + 1), hi(regB));
+    if (regC = 160) then
+      timerBase := (centiSeconds - regB)
+end;
+
+procedure peekCommon;
+begin
+    regC := rd(((arith + ap) - 2));
+    ram[arith + (ap - 2)] := Chr(peek(regC))
+end;
+
+procedure peekByte;
+begin
+    peekCommon;
+    ram[arith + (ap - 1)] := Chr(0)
+end;
+
+procedure peekWord;
+begin
+    peekCommon;
+    if (regC = 160) then
+    begin
+      wr(((arith + ap) - 2), (centiSeconds - timerBase));
+      Exit;
+    end;
+    ram[arith + (ap - 1)] := Chr(peek((regC + 1)))
+end;
+
 procedure comment;
 begin
-    while (Ord(mem[cursor]) <> 13) do
+    while (Ord(ram[cursor]) <> 13) do
       cursor := cursor + 1
 end;
 
@@ -17,14 +84,13 @@ begin
 end;
 
 procedure getHex;
-label 99;
 var c : integer; d : integer;
 begin
     num := 0;
     regB := 0;
     while true do
     begin
-      c := Ord(mem[cursor]);
+      c := Ord(ram[cursor]);
       if ((c >= 65) and (c <= 70)) then
         d := (c - 55)
       else if ((c >= 48) and (c <= 57)) then
@@ -34,16 +100,15 @@ begin
         if (num = 0) then
         begin
           progErr(eSNTX);
-          goto 99;
+          Exit;
         end;
         push(regB);
-        goto 99;
+        Exit;
       end;
       regB := ((regB * 16) + d);
       num := num + 1;
       cursor := cursor + 1;
-    end;
-99:
+    end
 end;
 
 procedure runMode;
@@ -53,20 +118,18 @@ begin
 end;
 
 procedure stmtDone;
-label 99;
 var c : integer;
 begin
     skipSpaces;
-    c := Ord(mem[cursor]);
+    c := Ord(ram[cursor]);
     if (c = 13) then
-      goto 99;
+      Exit;
     if (c = 58) then
     begin
       cursor := cursor + 1;
-      goto 99;
+      Exit;
     end;
-    progErr(eCHAR);
-99:
+    progErr(eCHAR)
 end;
 
 procedure progFin;
@@ -76,217 +139,194 @@ begin
 end;
 
 procedure stmtNext;
-label 99;
 var h : integer;
 begin
     if (runMod = 0) then
     begin
       progFin;
-      goto 99;
+      Exit;
     end;
-    if (Ord(mem[cursor]) = 13) then
+    if (Ord(ram[cursor]) = 13) then
     begin
-      h := Ord(mem[cursor + 1]);
+      h := Ord(ram[cursor + 1]);
       if ((h and 128) <> 0) then
       begin
         progFin;
-        goto 99;
+        Exit;
       end;
-      line := ((h * 256) + Ord(mem[cursor + 2]));
+      line := ((h * 256) + Ord(ram[cursor + 2]));
       cursor := cursor + 4;
     end;
-    pc := ilStatement;
-99:
+    pc := ilStatement
 end;
 
 procedure progStart;
-label 99;
 var h : integer;
 begin
     resetCursor;
-    h := Ord(mem[cursor]);
+    h := Ord(ram[cursor]);
     if ((h and 128) <> 0) then
     begin
       progFin;
-      goto 99;
+      Exit;
     end;
-    line := ((h * 256) + Ord(mem[cursor + 1]));
+    line := ((h * 256) + Ord(ram[cursor + 1]));
     cursor := cursor + 3;
-    runMod := 1;
-99:
+    runMod := 1
 end;
 
 procedure doGoto;
-label 99;
 begin
     if (checkInt <> 0) then
-      goto 99;
+      Exit;
     if ((findlFlag and 128) <> 0) then
     begin
       progErr(eNOGO);
-      goto 99;
+      Exit;
     end;
-    line := ((Ord(mem[cursor]) * 256) + Ord(mem[cursor + 1]));
+    line := ((Ord(ram[cursor]) * 256) + Ord(ram[cursor + 1]));
     runMod := 1;
     cursor := cursor + 3;
-    pc := ilStatement;
-99:
+    pc := ilStatement
 end;
 
 procedure saveDo;
-label 99;
 begin
     if (doPtr = 16) then
     begin
       progErr(eNEST);
-      goto 99;
+      Exit;
     end;
     wr(((ws + wsDo) + doPtr), (cursor));
-    doPtr := doPtr + 2;
-99:
+    doPtr := doPtr + 2
 end;
 
 procedure untilOp;
-label 99;
 begin
     if (checkInt <> 0) then
-      goto 99;
+      Exit;
     if (doPtr = 0) then
     begin
       progErr(eUNTL);
-      goto 99;
+      Exit;
     end;
     if (regA <> 0) then
     begin
       doPtr := doPtr - 2;
-      goto 99;
+      Exit;
     end;
-    cursor := (rd((((ws + wsDo) + doPtr) - 2)));
-99:
+    cursor := (rd((((ws + wsDo) + doPtr) - 2)))
 end;
 
 procedure saveSub;
-label 99;
 var p : integer;
 begin
     if (sbrPtr = 16) then
     begin
       progErr(eNEST);
-      goto 99;
+      Exit;
     end;
     p := ((ws + wsSbr) + sbrPtr);
-    mem[p] := Chr(((cursor) and 255));
+    ram[p] := Chr(((cursor) and 255));
     if (runMod = 0) then
-      mem[p + 1] := Chr(255)
+      ram[p + 1] := Chr(255)
     else
-      mem[p + 1] := Chr(hi((cursor)));
-    sbrPtr := sbrPtr + 2;
-99:
+      ram[p + 1] := Chr(hi((cursor)));
+    sbrPtr := sbrPtr + 2
 end;
 
 procedure returnSub;
-label 99;
 var p : integer;
 begin
     if (sbrPtr = 0) then
     begin
       progErr(eRTRN);
-      goto 99;
+      Exit;
     end;
     sbrPtr := sbrPtr - 2;
     p := ((ws + wsSbr) + sbrPtr);
     cursor := (rd(p));
-    if ((Ord(mem[p + 1]) and 128) <> 0) then
-      runMod := 0;
-99:
+    if ((Ord(ram[p + 1]) and 128) <> 0) then
+      runMod := 0
 end;
 
 procedure saveFor;
-label 99;
 var f : integer;
 begin
     if (forPtr = 56) then
     begin
       progErr(eNEST);
-      goto 99;
+      Exit;
     end;
     f := ((ws + wsFor) + forPtr);
-    mem[f] := mem[arith + (ap - 7)];
-    mem[f + 1] := mem[arith + (ap - 4)];
-    mem[f + 2] := mem[arith + (ap - 3)];
-    mem[f + 3] := mem[arith + (ap - 2)];
-    mem[f + 4] := mem[arith + (ap - 1)];
+    ram[f] := ram[arith + (ap - 7)];
+    ram[f + 1] := ram[arith + (ap - 4)];
+    ram[f + 2] := ram[arith + (ap - 3)];
+    ram[f + 3] := ram[arith + (ap - 2)];
+    ram[f + 4] := ram[arith + (ap - 1)];
     wr((f + 5), (cursor));
     forPtr := forPtr + 7;
-    ap := ap - 4;
-99:
+    ap := ap - 4
 end;
 
 procedure nextV;
-label 99;
 var f : integer; y : integer; step : integer; k : integer;
 begin
     if (forPtr = 0) then
     begin
       progErr(eNEXT);
-      goto 99;
+      Exit;
     end;
     f := (((ws + wsFor) + forPtr) - 7);
-    y := Ord(mem[arith + (ap - 1)]);
-    if (y <> Ord(mem[f])) then
+    y := Ord(ram[arith + (ap - 1)]);
+    if (y <> Ord(ram[f])) then
     begin
       progErr(eFOR);
-      goto 99;
+      Exit;
     end;
     ap := ap - 1;
-    step := (Ord(mem[f + 3]) + (Ord(mem[f + 4]) * 256));
-    regB := ((Ord(mem[vL + y]) + (Ord(mem[vH + y]) * 256)) + step);
-    mem[vL + y] := Chr((regB and 255));
-    mem[vH + y] := Chr(hi(regB));
-    mem[arith + ap] := mem[vL + y];
-    mem[arith + (ap + 1)] := mem[vH + y];
-    mem[arith + (ap + 2)] := mem[f + 1];
-    mem[arith + (ap + 3)] := mem[f + 2];
+    step := (Ord(ram[f + 3]) + (Ord(ram[f + 4]) * 256));
+    regB := ((Ord(ram[vL + y]) + (Ord(ram[vH + y]) * 256)) + step);
+    ram[vL + y] := Chr((regB and 255));
+    ram[vH + y] := Chr(hi(regB));
+    ram[arith + ap] := ram[vL + y];
+    ram[arith + (ap + 1)] := ram[vH + y];
+    ram[arith + (ap + 2)] := ram[f + 1];
+    ram[arith + (ap + 3)] := ram[f + 2];
     ap := ap + 4;
-    if ((Ord(mem[f + 4]) and 128) <> 0) then
+    if ((Ord(ram[f + 4]) and 128) <> 0) then
     begin
       k := 1;
       while (k <= 4) do
       begin
-        mem[arith + (ap - k)] := Chr((255 - Ord(mem[arith + (ap - k)])));
+        ram[arith + (ap - k)] := Chr((255 - Ord(ram[arith + (ap - k)])));
         k := k + 1;
       end;
-    end;
-99:
+    end
 end;
 
 procedure nextV1;
-label 99;
 begin
     if (checkInt <> 0) then
-      goto 99;
+      Exit;
     if (((regA and 255)) = 0) then
     begin
       cursor := (rd((((ws + wsFor) + forPtr) - 2)));
-      goto 99;
+      Exit;
     end;
-    forPtr := forPtr - 7;
-99:
+    forPtr := forPtr - 7
 end;
 
 procedure doIF;
-label 99;
 begin
     if (regA <> 0) then
-      goto 99;
-    while (Ord(mem[cursor]) <> 13) do
+      Exit;
+    while (Ord(ram[cursor]) <> 13) do
       cursor := cursor + 1;
-    stmtNext;
-99:
+    stmtNext
 end;
 
 procedure findLine;
-label 99;
 var h : integer; ah : integer; al : integer;
 begin
     ah := (hi(regA) and 255);
@@ -294,30 +334,29 @@ begin
     resetCursor;
     while true do
     begin
-      h := Ord(mem[cursor]);
+      h := Ord(ram[cursor]);
       if ((h and 128) <> 0) then
       begin
         findlFlag := 128;
-        goto 99;
+        Exit;
       end;
-      if ((h = ah) and (Ord(mem[cursor + 1]) = al)) then
+      if ((h = ah) and (Ord(ram[cursor + 1]) = al)) then
       begin
         findlFlag := 0;
-        goto 99;
+        Exit;
       end;
       if (ah < h) then
       begin
         findlFlag := 128;
-        goto 99;
+        Exit;
       end;
-      if ((ah = h) and (al < Ord(mem[cursor + 1]))) then
+      if ((ah = h) and (al < Ord(ram[cursor + 1]))) then
       begin
         findlFlag := 128;
-        goto 99;
+        Exit;
       end;
-      cursor := cursor + Ord(mem[cursor + 2]);
-    end;
-99:
+      cursor := cursor + Ord(ram[cursor + 2]);
+    end
 end;
 
 procedure syntaxErr;
@@ -326,7 +365,6 @@ begin
 end;
 
 procedure ADD;
-label 99;
 var r : longint;
 begin
     r := rd(((arith + ap) - 4));
@@ -335,14 +373,12 @@ begin
     if ((r > 32767) or (r < (-32768))) then
     begin
       progErr(eVALU);
-      goto 99;
+      Exit;
     end;
-    ap := ap - 2;
-99:
+    ap := ap - 2
 end;
 
 procedure SUB;
-label 99;
 var r : longint;
 begin
     r := rd(((arith + ap) - 4));
@@ -351,10 +387,9 @@ begin
     if ((r > 32767) or (r < (-32768))) then
     begin
       progErr(eVALU);
-      goto 99;
+      Exit;
     end;
-    ap := ap - 2;
-99:
+    ap := ap - 2
 end;
 
 procedure flipSign;
@@ -365,69 +400,14 @@ end;
 procedure fixSigns;
 begin
     num := 0;
-    if ((Ord(mem[arith + (ap - 1)]) and 128) <> 0) then
+    if ((Ord(ram[arith + (ap - 1)]) and 128) <> 0) then
     begin
       flipSign(((arith + ap) - 2));
       num := num + 1;
     end;
-    if ((Ord(mem[arith + (ap - 3)]) and 128) <> 0) then
+    if ((Ord(ram[arith + (ap - 3)]) and 128) <> 0) then
     begin
       flipSign(((arith + ap) - 4));
       num := num + 1;
     end
-end;
-
-procedure MUL;
-label 1, 99;
-var b : longint; c : longint; p : longint;
-begin
-    fixSigns;
-    b := (rd(((arith + ap) - 4)) and 65535);
-    c := (rd(((arith + ap) - 2)) and 65535);
-    p := 0;
-    wr(((arith + ap) - 4), 0);
-    while (c <> 0) do
-    begin
-      if ((c and 1) <> 0) then
-      begin
-        p := (p + b);
-        if (p > 65535) then
-        begin
-          wr(((arith + ap) - 4), p);
-          progErr(eVALU);
-          goto 99;
-        end;
-        wr(((arith + ap) - 4), p);
-      end;
-      c := (c div 2);
-      b := (((b * 2)) and 65535);
-      if (b = 0) then
-        goto 1;
-    end;
-    1:;
-    ap := ap - 2;
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2));
-99:
-end;
-
-procedure NEG;
-begin
-    flipSign(((arith + ap) - 2))
-end;
-
-procedure divOp;
-begin
-    if (remDiv <> 0) then
-      wr(((arith + ap) - 2), quot);
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
-end;
-
-procedure modOp;
-begin
-    if (remDiv <> 0) then
-      wr(((arith + ap) - 2), rem);
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
 end;

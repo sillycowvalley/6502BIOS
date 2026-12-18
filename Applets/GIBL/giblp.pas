@@ -7,22 +7,20 @@
   gibl is Copyright (c) 2023 by Gordon Henderson, distributed under a "Source Available"
   licence: Applets/GIBL/LICENSE. It is NOT Open source and must not be treated as such.
 
-  The routines are in giblp1.inc to giblp5.inc, read by {$I}: pas holds the file it reads
+  The routines are in giblp1.inc to giblp5.inc, included with $I: pas holds the file it reads
   whole, so each is kept under 8K.
 
-  GIBL's memory is one array, MEM: an address is an index in it (? and ! reach MEM only, the
-  address taken modulo its size). MEM holds the workspace (the stacks, the variables, the input
+  GIBL's memory is one array, RAM: an address is an index in it (? and ! reach RAM only, the
+  address taken modulo its size). RAM holds the workspace (the stacks, the variables, the input
   line) from 0, then the program from PAGE.
 
-  Not in Pascal yet (pas has no way to do these):
+  giblp          the > prompt
+  giblp NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the shell
+
+  Not in Pascal (yet):
     - CALL is STMT ERROR (no machine code).
     - DIR lists nothing (no folder listing).
-    - !160, the timer, reads 0 (no clock).
-    - Ctrl+C stops giblp (pas's own break), not BRK AT; Ctrl+D does not leave (pas's line
-      input ignores it): Ctrl+C is the way back to the shell.
-    - Lines are typed with pas's line input (79 characters); GET reads from that line.
-    - giblp takes no file name (no arguments): CH name loads and runs one.
-    - LD, SV or CH of a file that cannot be opened stops giblp (pas stops on a file error). }
+    - Ctrl+C stops giblp (pas's own break) rather than BRK AT line. }
 
 program giblp;
 
@@ -51,7 +49,7 @@ const
   ilStart = 4;
   ilStatement = 112;
 
-  { the workspace, at MEM's start: his data that is not in zero page }
+  { the workspace, at RAM's start: his data that is not in zero page }
   wsArith = 0;          { the arithmetic stack (his 26 bytes; 64 here) }
   wsPc = 64;            { the IL call stack: 14 words }
   wsSbr = 92;           { GOSUB: 8 words }
@@ -62,9 +60,9 @@ const
   wsLine = 234;         { the input line (maxLen) }
   wsDigits = 418;       { pDec's digits (his were on the 6502 stack) }
   wsSize = 560;
-  maxLen = 80;
+  maxLen = 120;
   pcStackSize = 28;
-  memSize = 16384;      { MEM: the workspace and the program }
+  memSize = 16384;      { RAM: the workspace and the program }
   memMask = 16383;
 
   errBase = 795;   { his error messages, after the IL in IL: the top bit set on each one's last character }
@@ -80,7 +78,7 @@ const
   il3 : string[86] = #6'#TO'#208'H'#0'='#0#16'#PAG'#197'I'#0'='#0#25'#RN'#196'J'#0'='#0'+BSTM'#212'CHA'#210'SNT'#216'VAL'#213'EN'#196'NOG'#207'RTR'#206'NES'#212'NEX'#212'FO'#210'DIV'#176'BR'#203'UNT'#204'BA'#196'FIL'#197;
 
 var
-  mem : array [0..16383] of char;
+  ram : array [0..16383] of char;
   il : array [0..850] of char;
   ilN : integer;
   ws, arith, vL, vH, lineInput : integer;
@@ -131,9 +129,27 @@ begin
   timerBase := 0;
   rndX := 0;
   rndY := 0;
-  msg := 'GIBL: [v04]';
-  putMsg;
-  newLine;
+  if ParamCount > 0 then
+  begin
+    fname := ParamStr(1);
+    if Pos('.', fname) = 0 then
+      fname := fname + '.bas';
+    if loadText = 0 then
+    begin
+      msg := 'FILE ERROR';
+      putMsg;
+      newLine;
+      Halt
+    end;
+    feedRun := 1;
+    feedExit := 1
+  end
+  else
+  begin
+    msg := 'GIBL: [v04]';
+    putMsg;
+    newLine
+  end;
   pc := ilBegin;
   ilExec
 end.

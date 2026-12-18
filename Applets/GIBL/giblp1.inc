@@ -1,14 +1,14 @@
 { giblp1.inc: part of giblp.pas (giblp.pas has the notes) }
 
-{ GIBL's memory: ? and ! reach MEM, the address taken modulo its size }
+{ GIBL's memory: ? and ! reach RAM, the address taken modulo its size }
 function peek(a : integer) : integer;
 begin
-  peek := Ord(mem[a and memMask])
+  peek := Ord(ram[a and memMask])
 end;
 
 procedure poke(a, v : integer);
 begin
-  mem[a and memMask] := Chr(v and 255)
+  ram[a and memMask] := Chr(v and 255)
 end;
 
 { the high byte of a 16-bit value }
@@ -19,13 +19,13 @@ end;
 
 function rd(p : integer) : integer;
 begin
-  rd := Ord(mem[p]) + Ord(mem[p + 1]) * 256
+  rd := Ord(ram[p]) + Ord(ram[p + 1]) * 256
 end;
 
 procedure wr(p, v : integer);
 begin
-  mem[p] := Chr(v and 255);
-  mem[p + 1] := Chr(hi(v))
+  ram[p] := Chr(v and 255);
+  ram[p + 1] := Chr(hi(v))
 end;
 
 { system: his putChar, newLine, getChar, putStr, checkInt (gibl.asm's system-hopper) }
@@ -51,11 +51,11 @@ begin
     putChar(Ord(msg[i]))
 end;
 
-{ a key: from the line pas's input has typed }
+{ a key, not shown }
 function getChar : integer;
 var ch : char;
 begin
-  Read(ch);
+  Read(Kbd, ch);
   getChar := Ord(ch)
 end;
 
@@ -65,10 +65,10 @@ begin
   checkInt := 0
 end;
 
-{ !160: no clock in pas }
+{ !160: the BIOS's clock in hundredths of a second }
 function centiSeconds : integer;
 begin
-  centiSeconds := 0
+  centiSeconds := Millis div 10
 end;
 
 procedure progErr(e : integer); forward;
@@ -79,11 +79,11 @@ function loadText : integer; forward;
 procedure doSv; forward;
 procedure doDir; forward;
 procedure ml(n : integer); forward;
-procedure getLine(prompt : integer); forward;
 function feedLine : integer; forward;
 procedure callML; forward;
 function remDiv : integer; forward;
 
+procedure getLine(prompt : integer); forward;
 procedure push(v : integer); forward;
 procedure skipSpaces; forward;
 procedure testFail; forward;
@@ -167,16 +167,77 @@ procedure deleteLine; forward;
 procedure doLd; forward;
 procedure doCh; forward;
 
+procedure getLine;
+var iLen : integer; c : integer;
+begin
+    if (feeding <> 0) then
+    begin
+      if (feedLine <> 0) then
+        Exit;
+    end
+    else if ((feedExit = 2) and (runMod = 0)) then
+    begin
+      quit := 1;
+      Exit;
+    end;
+    putChar(prompt);
+    iLen := 0;
+    while true do
+    begin
+      c := getChar;
+      if (c = 3) then
+      begin
+        putChar(92);
+        newLine;
+        putChar(prompt);
+        iLen := 0;
+      end
+      else if (c = 4) then
+      begin
+        if (iLen = 0) then
+        begin
+          quit := 1;
+          Exit;
+        end;
+      end
+      else if ((c = 8) or (c = 127)) then
+      begin
+        if (iLen <> 0) then
+        begin
+          putChar(8);
+          putChar(32);
+          putChar(8);
+          iLen := iLen - 1;
+        end;
+      end
+      else if ((c = 13) or (c = 10)) then
+      begin
+        ram[lineInput + iLen] := Chr(13);
+        newLine;
+        Exit;
+      end
+      else if ((c >= 32) and (c < 127)) then
+      begin
+        if (iLen <> (maxLen - 1)) then
+        begin
+          ram[lineInput + iLen] := Chr(c);
+          putChar(c);
+          iLen := iLen + 1;
+        end;
+      end;
+    end
+end;
+
 procedure push;
 begin
-    mem[arith + ap] := Chr((v and 255));
-    mem[arith + (ap + 1)] := Chr(hi(v));
+    ram[arith + ap] := Chr((v and 255));
+    ram[arith + (ap + 1)] := Chr(hi(v));
     ap := ap + 2
 end;
 
 procedure skipSpaces;
 begin
-    while (Ord(mem[cursor]) = 32) do
+    while (Ord(ram[cursor]) = 32) do
       cursor := cursor + 1
 end;
 
@@ -192,31 +253,28 @@ begin
 end;
 
 procedure testVar;
-label 99;
 var c : integer; n : integer;
 begin
     skipSpaces;
-    c := Ord(mem[cursor]);
+    c := Ord(ram[cursor]);
     if ((c < 64) or (c > 90)) then
     begin
       testFail;
-      goto 99;
+      Exit;
     end;
-    n := Ord(mem[cursor + 1]);
+    n := Ord(ram[cursor + 1]);
     if ((n >= 64) and (n < 90)) then
     begin
       testFail;
-      goto 99;
+      Exit;
     end;
     cursor := cursor + 1;
-    mem[arith + ap] := Chr((c and 31));
+    ram[arith + ap] := Chr((c and 31));
     ap := ap + 1;
-    pc := pc + 2;
-99:
+    pc := pc + 2
 end;
 
 procedure testStr;
-label 1, 99;
 var y : integer; ch : integer;
 begin
     skipSpaces;
@@ -224,19 +282,17 @@ begin
     while true do
     begin
       ch := Ord(il[(pc + y)]);
-      if (((ch and 127)) <> Ord(mem[cursor + y])) then
+      if (((ch and 127)) <> Ord(ram[cursor + y])) then
       begin
         pc := v;
-        goto 99;
+        Exit;
       end;
       y := y + 1;
       if ((ch and 128) <> 0) then
-        goto 1;
+        Break;
     end;
-    1:;
     cursor := cursor + y;
-    pc := pc + y;
-99:
+    pc := pc + y
 end;
 
 procedure ilExec;
@@ -274,7 +330,7 @@ begin
     x := 0;
     while (x < 54) do
     begin
-      mem[vL + x] := Chr(0);
+      ram[vL + x] := Chr(0);
       x := x + 1;
     end;
     ap := 0;
@@ -288,18 +344,18 @@ end;
 procedure storeV;
 var y : integer;
 begin
-    y := Ord(mem[arith + (ap - 3)]);
-    mem[vL + y] := mem[arith + (ap - 2)];
-    mem[vH + y] := mem[arith + (ap - 1)];
+    y := Ord(ram[arith + (ap - 3)]);
+    ram[vL + y] := ram[arith + (ap - 2)];
+    ram[vH + y] := ram[arith + (ap - 1)];
     ap := ap - 3
 end;
 
 procedure loadV;
 var y : integer;
 begin
-    y := Ord(mem[arith + (ap - 1)]);
-    mem[arith + (ap - 1)] := mem[vL + y];
-    mem[arith + ap] := mem[vH + y];
+    y := Ord(ram[arith + (ap - 1)]);
+    ram[arith + (ap - 1)] := ram[vL + y];
+    ram[arith + ap] := ram[vH + y];
     ap := ap + 1
 end;
 
@@ -327,75 +383,4 @@ end;
 procedure push1;
 begin
     push(1)
-end;
-
-procedure newProg;
-begin
-    resetCursor;
-    mem[cursor] := Chr(255);
-    top := cursor
-end;
-
-procedure oldProg;
-label 99;
-var y : integer;
-begin
-    resetCursor;
-    y := (((Ord(mem[cursor + 2]) + 255)) and 255);
-    if (Ord(mem[cursor + y]) <> 13) then
-    begin
-      progErr(eBAD);
-      goto 99;
-    end;
-    mem[cursor] := Chr(0);
-    regA := (-1);
-    findLine;
-    top := cursor;
-99:
-end;
-
-procedure pokeCommon;
-begin
-    regB := rd(((arith + ap) - 2));
-    regC := rd(((arith + ap) - 4));
-    ap := ap - 4;
-    poke(regC, (regB and 255))
-end;
-
-procedure pokeByte;
-begin
-    pokeCommon
-end;
-
-procedure pokeWord;
-begin
-    pokeCommon;
-    poke((regC + 1), hi(regB));
-    if (regC = 160) then
-      timerBase := (centiSeconds - regB)
-end;
-
-procedure peekCommon;
-begin
-    regC := rd(((arith + ap) - 2));
-    mem[arith + (ap - 2)] := Chr(peek(regC))
-end;
-
-procedure peekByte;
-begin
-    peekCommon;
-    mem[arith + (ap - 1)] := Chr(0)
-end;
-
-procedure peekWord;
-label 99;
-begin
-    peekCommon;
-    if (regC = 160) then
-    begin
-      wr(((arith + ap) - 2), (centiSeconds - timerBase));
-      goto 99;
-    end;
-    mem[arith + (ap - 1)] := Chr(peek((regC + 1)));
-99:
 end;

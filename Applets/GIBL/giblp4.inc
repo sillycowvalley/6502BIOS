@@ -1,53 +1,87 @@
 { giblp4.inc: part of giblp.pas (giblp.pas has the notes) }
 
+{ CALL: Pascal cannot run machine code }
+procedure callML;
+begin
+  progErr(eSTMT)
+end;
+
+procedure progErr;
+var i, k : integer;
+begin
+  newLine;
+  i := errBase;
+  for k := 1 to e do                    { scan to the message }
+  begin
+    while (Ord(il[i]) and 128) = 0 do
+      i := i + 1;
+    i := i + 1
+  end;
+  while (Ord(il[i]) and 128) = 0 do
+  begin
+    putChar(Ord(il[i]));
+    i := i + 1
+  end;
+  putChar(Ord(il[i]) and 127);
+  if e <> eBRK then
+  begin
+    msg := ' ERROR';
+    putMsg
+  end;
+  if runMod <> 0 then
+  begin
+    msg := ' AT ';
+    putMsg;
+    regA := line;
+    pDec
+  end;
+  progFin
+end;
+
 { testNum: a number onto the stack (VALU if it grows past 15 bits, as he checks it) }
 procedure testNum;
-label 1, 99;
 var r, orig, c : integer;
 begin
   skipSpaces;
-  c := Ord(mem[cursor]);
+  c := Ord(ram[cursor]);
   if (c < 48) or (c > 57) then
   begin
     testFail;
-    goto 99
+    Exit
   end;
   r := 0;
   while true do
   begin
     orig := r;
     r := r * 2;
-    if r < 0 then goto 1;
+    if r < 0 then Break;
     r := r * 2;
-    if r < 0 then goto 1;
+    if r < 0 then Break;
     r := r + orig;
-    if r < 0 then goto 1;
+    if r < 0 then Break;
     r := r * 2;
-    if r < 0 then goto 1;
+    if r < 0 then Break;
     if (r and 255) + (c and 15) > 255 then
     begin
       r := r + (c and 15);
-      if r < 0 then goto 1
+      if r < 0 then Break
     end
     else
       r := r + (c and 15);
     cursor := cursor + 1;
-    c := Ord(mem[cursor]);
+    c := Ord(ram[cursor]);
     if (c < 48) or (c > 57) then
     begin
       push(r);
       pc := pc + 2;
-      goto 99
+      Exit
     end
   end;
-1:
-  progErr(eVALU);
-99:
+  progErr(eVALU)
 end;
 
 { pDec: regA in decimal, padded to @ + 1 characters (his width) }
 procedure pDec;
-label 1;
 var u, q, n, k, d : integer;
 begin
   u := regA;
@@ -56,111 +90,71 @@ begin
     u := -u;
     putChar(45)
   end;
-  num := Ord(mem[vL]) and 127;
+  num := Ord(ram[vL]) and 127;
   d := ws + wsDigits;
   n := 0;
-  while true do
-  begin
+  repeat
     q := ((u shr 1) and 32767) div 5;       { u div 10, u unsigned }
-    mem[d + n] := Chr(48 + (u - q * 10));
+    ram[d + n] := Chr(48 + (u - q * 10));
     n := n + 1;
     num := num - 1;
-    u := q;
-    if u = 0 then goto 1
-  end;
-1:
+    u := q
+  until u = 0;
   while num >= 0 do
   begin
-    mem[d + n] := ' ';
+    ram[d + n] := ' ';
     n := n + 1;
     num := num - 1
   end;
   for k := n - 1 downto 0 do
-    putChar(Ord(mem[d + k]))
+    putChar(Ord(ram[d + k]))
 end;
 
 { the next line of a file being typed in; 0 at its end (then RUN, or the keyboard) }
 function feedLine;
-label 1, 99;
 var n, c : integer;
 begin
   n := 0;
+  feedLine := 1;
   while true do
   begin
     if feedPtr >= memEnd then
     begin
-      if n <> 0 then goto 1;
+      if n <> 0 then Break;
       feeding := 0;
       feedLine := 0;
-      if feedRun = 0 then goto 99;
+      if feedRun = 0 then Exit;
       feedRun := 0;
       if feedExit <> 0 then
         feedExit := 2;
-      mem[lineInput] := 'R';
-      mem[lineInput + 1] := 'U';
-      mem[lineInput + 2] := 'N';
-      mem[lineInput + 3] := Chr(13);
+      ram[lineInput] := 'R';
+      ram[lineInput + 1] := 'U';
+      ram[lineInput + 2] := 'N';
+      ram[lineInput + 3] := Chr(13);
       feedLine := 1;
-      goto 99
+      Exit
     end;
-    c := Ord(mem[feedPtr]);
+    c := Ord(ram[feedPtr]);
     feedPtr := feedPtr + 1;
-    if c = 10 then goto 1;
+    if c = 10 then Break;
     if c = 13 then
     begin
       if feedPtr < memEnd then
-        if Ord(mem[feedPtr]) = 10 then
+        if Ord(ram[feedPtr]) = 10 then
           feedPtr := feedPtr + 1;
-      goto 1
+      Break
     end;
     if (c >= 32) and (c < 127) and (n <> maxLen - 1) then
     begin
-      mem[lineInput + n] := Chr(c);
+      ram[lineInput + n] := Chr(c);
       n := n + 1
     end
   end;
-1:
-  mem[lineInput + n] := Chr(13);
-  feedLine := 1;
-99:
-end;
-
-{ a line at lineInput, CR terminated: pas's line input (echo, backspace) }
-procedure getLine;
-label 99;
-var n : integer;
-    ch : char;
-begin
-  if feeding <> 0 then
-  begin
-    if feedLine <> 0 then goto 99
-  end
-  else if (feedExit = 2) and (runMod = 0) then
-  begin
-    quit := 1;
-    goto 99
-  end;
-  putChar(prompt);
-  {HOSTEOF}
-  n := 0;
-  while not Eoln do
-  begin
-    Read(ch);
-    if n < maxLen - 1 then
-    begin
-      mem[lineInput + n] := ch;
-      n := n + 1
-    end
-  end;
-  ReadLn;
-  mem[lineInput + n] := Chr(13);
-  {HOSTECHO}
-99:
+  ram[lineInput + n] := Chr(13)
 end;
 
 { the file name at the cursor into FNAME, ".bas" added to a name with no dot }
 procedure getName;
-label 1, 99;
 var k, dot, c : integer;
 begin
   skipSpaces;
@@ -169,38 +163,38 @@ begin
   dot := 0;
   while true do
   begin
-    c := Ord(mem[cursor]);
-    if (c = 32) or (c = 58) or (c = 13) then goto 1;
+    c := Ord(ram[cursor]);
+    if (c = 32) or (c = 58) or (c = 13) then Break;
     if k = 63 then
     begin
       progErr(eSNTX);
-      goto 99
+      Exit
     end;
     if c = 46 then dot := 1;
     fname := fname + Chr(c);
     k := k + 1;
     cursor := cursor + 1
   end;
-1:
   if (k = 0) or ((dot = 0) and (k > 59)) then
   begin
     progErr(eSNTX);
-    goto 99
+    Exit
   end;
   if dot = 0 then
-    fname := fname + '.bas';
-99:
+    fname := fname + '.bas'
 end;
 
 { the file FNAME, to be typed in from the top of the program's block. 1 if it was. }
 function loadText;
-label 1, 99;
 var p, q, n, c : integer;
     ch : char;
 begin
   loadText := 0;
   Assign(inFile, fname);
+  {$I-}
   Reset(inFile);
+  {$I+}
+  if IOResult <> 0 then Exit;
   p := top + 1;
   n := 0;
   while not Eof(inFile) do
@@ -218,9 +212,9 @@ begin
     if p + n >= memEnd then
     begin
       Close(inFile);
-      goto 99
+      Exit
     end;
-    mem[p + n] := Chr(c);
+    ram[p + n] := Chr(c);
     n := n + 1
   end;
   Close(inFile);
@@ -230,40 +224,49 @@ begin
   begin
     n := n - 1;
     q := q - 1;
-    mem[q] := mem[p + n]
+    ram[q] := ram[p + n]
   end;
   feeding := 1;
-  loadText := 1;
-99:
+  loadText := 1
 end;
 
 procedure doSv;
 var c, y, width : integer;
 begin
   Assign(outFile, fname);
+  {$I-}
   Rewrite(outFile);
+  {$I+}
+  if IOResult <> 0 then
+  begin
+    progErr(eFILE);
+    Exit
+  end;
   c := cursor;
-  width := Ord(mem[vL]);
-  mem[vL] := Chr(0);
+  width := Ord(ram[vL]);
+  ram[vL] := Chr(0);
   saving := 1;
   resetCursor;
-  while (Ord(mem[cursor]) and 128) = 0 do
+  while (Ord(ram[cursor]) and 128) = 0 do
   begin
-    regA := Ord(mem[cursor]) * 256 + Ord(mem[cursor + 1]);
+    regA := Ord(ram[cursor]) * 256 + Ord(ram[cursor + 1]);
     pDec;
     y := 3;
-    while Ord(mem[cursor + y]) <> 13 do
+    while Ord(ram[cursor + y]) <> 13 do
     begin
-      putChar(Ord(mem[cursor + y]));
+      putChar(Ord(ram[cursor + y]));
       y := y + 1
     end;
     newLine;
     cursor := cursor + y + 1
   end;
   saving := 0;
-  mem[vL] := Chr(width);
+  ram[vL] := Chr(width);
   cursor := c;
-  Close(outFile)
+  {$I-}
+  Close(outFile);
+  {$I+}
+  if IOResult <> 0 then progErr(eFILE)
 end;
 
 { DIR: pas cannot list a folder }
