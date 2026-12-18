@@ -17,6 +17,8 @@ unit Image
     // Writes the image. A failure says so and goes back to the prompt.
     Save()
     {
+        LDA Batch
+        if (NZ) { return; }           // loading a file: saved at its end
         nameToStr();
         File.StartSave();
         if (NC) { cannotSave(); }

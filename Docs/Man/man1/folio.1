@@ -52,6 +52,37 @@ Its source.
 .B list
 alone lists the globals and the first line of each function.
 .TP
+.BI load " file"
+Compiles every
+.BR var ,
+.B def
+and
+.B task
+in a text file, as if typed, and says each.
+The samples are in
+.I /usr/src/folio
+once Install /usr has run.
+.TP
+.BI edit " name"
+Opens the function in
+.BR edit (1)
+(a new name starts as
+.B def
+.I name
+and
+.BR end ).
+The text goes through
+.I folio.tmp
+in the current folder; when
+.B edit
+ends,
+.B folio
+.I name
+.B -e
+takes it back, compiles it (or says
+.BR "no change" )
+and deletes the file.
+.TP
 .B run
 Saves, then the shell runs
 .B vm
@@ -145,20 +176,24 @@ A
 starts a comment.
 Backspace takes back a character; Ctrl-C abandons the line, or the function being typed.
 .SH "SEE ALSO"
+.BR edit (1),
 .BR vm (1),
 .BR vasm (1)
 .SH DIAGNOSTICS
-.BI "line " N ": syntax error" ,
-.BI "unknown name " x ,
-.BI "already defined: " x ,
-.BR "wrong number of arguments" ,
-.BI "no value: " f
+Messages while compiling start with the function's name and the line:
+.IB f ", line " N ": did not expect " x ,
+.BI "no such name: " x ,
+.BI "name taken: " x ,
+.BI "wrong number of arguments for " f ,
+.BI "gives no value: " f
 (a function without a type in an expression),
 .BR "too many names" ,
 .BR "only in a task" ,
 .BI "a task, not a function: " t ,
 .BI "not a task: " f ,
 .BR "too many tasks" ,
+.BR "missing end" ,
+.BI "no such file: " f ,
 and
 .IB name ": " N " bytes, too big for a page"
 (a function is at most 255 bytes: split it).

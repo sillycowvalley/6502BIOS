@@ -31,6 +31,7 @@ unit Compile
         STZ RetCount
         STZ LoopDepth
         STZ BreakCount
+        STZ HaveName
         Lexer.Next();                 // def or task
         STZ IsTask
         LDA TokKw
@@ -52,6 +53,7 @@ unit Compile
             STA FRecL
             LDA RecH
             STA FRecH
+            INC HaveName              // errors name it from here on
             LDY #31
             loop
             {
@@ -64,7 +66,11 @@ unit Compile
             LDY # Field.Task          // a def stays a def, a task a task
             LDA [FRec], Y
             CMP IsTask
-            if (NZ) { Names.defined(); }
+            if (NZ)
+            {
+                STZ HaveName
+                Names.defined();
+            }
             LDA IsTask
             if (NZ)                   // its old bytes again, when they are the last in use
             {
@@ -108,6 +114,7 @@ unit Compile
             STA FRecL
             LDA RecH
             STA FRecH
+            INC HaveName              // errors name it from here on
             Names.NameInto();
             INC NewFn
         }
@@ -136,7 +143,12 @@ unit Compile
             LDY # Field.Type
             LDA [FRec], Y
             ORA LCount
-            if (NZ) { ErrorSyntax(); }
+            if (NZ)
+            {
+                LDA #(MsgTaskArgs % 256)
+                LDY #(MsgTaskArgs / 256)
+                Error();
+            }
         }
         else
         {

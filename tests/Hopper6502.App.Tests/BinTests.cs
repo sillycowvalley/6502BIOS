@@ -306,6 +306,17 @@ public class BinTests
     }
 
     [Fact]
+    public void UsrHasTheFolioSamples()
+    {
+        // Install /usr puts the Folio programs in /usr/src/folio (lower case, LF line ends), for folio's load
+        var sources = UsrFiles.Find().Where(f => f.Path.StartsWith("/usr/src/folio/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { "/usr/src/folio/crunch.fol", "/usr/src/folio/fibo.fol", "/usr/src/folio/mandel.fol", "/usr/src/folio/sieve.fol", "/usr/src/folio/tasks.fol" },
+                     sources.Select(f => f.Path));
+        Assert.All(sources, f => Assert.DoesNotContain((byte)'\r', f.Data));
+        Assert.Contains("/usr/src/folio", UsrFiles.Folders);
+    }
+
+    [Fact]
     public void UsrHasNoHopperSources()
     {
         // the Hopper compiler is the IDE's: no library, samples or Hopper Assembly on the board

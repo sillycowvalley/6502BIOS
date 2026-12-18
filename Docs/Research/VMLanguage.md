@@ -582,7 +582,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls ([Folio.md](../../Applets/Folio/Docs/Folio.md)) | 5,741 bytes (measured) | Programs typed at the prompt on the emulated board, run, saved, reloaded |
 | 4 | `folio`: loops, `if`, pointers, the fused forms; `vm`: `PUSHF` | folio 8,494 bytes (+2,753, measured), vm +21, vasm +8 | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
 | 5 | `folio`: tasks ([Folio.md](../../Applets/Folio/Docs/Folio.md#tasks)) | folio 9,325 bytes (+831, measured) | The 3-task demo in Folio (`Samples/Tasks.fol`): the pin's timing, the echo, the counts |
-| 6 | `folio`: `edit` through EDIT, `list`, error messages; man page, Install /usr | +1.5 KB | `ManualPagesTests`, a session in the tests |
+| 6 | `folio`: `edit` through EDIT, `load`, `list`, error messages; man page, Install /usr ([Folio.md](../../Applets/Folio/Docs/Folio.md#files-load-and-edit)) | folio 10,582 bytes (+1,257, measured) | `ManualPagesTests`, a session in the tests |
 | 7 | `vm` and `folio`: pages loaded on demand (`FileReadAt`), a page cache | vm +250 bytes | A program larger than memory |
 
 ### Choices

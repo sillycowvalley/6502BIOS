@@ -823,6 +823,10 @@ unit Expr
         LDY # Field.ArgBytes
         LDA [Rec], Y
         STA CBytes
+        LDA RecL                      // its name, for an error
+        STA CNameL
+        LDA RecH
+        STA CNameH
         LDA CRet
         if (NZ)
         {
@@ -855,6 +859,10 @@ unit Expr
                     PHA
                     LDA CLeft
                     PHA
+                    LDA CNameL
+                    PHA
+                    LDA CNameH
+                    PHA
                     LDA CMask
                     AND #1
                     EOR #1
@@ -863,6 +871,10 @@ unit Expr
                     Expression();
                     LDA Ctx
                     Push();
+                    PLA
+                    STA CNameH
+                    PLA
+                    STA CNameL
                     PLA
                     STA CLeft
                     PLA
@@ -918,9 +930,13 @@ unit Expr
 
     wrongArgs()
     {
+        LDA CNameL
+        STA WhatL
+        LDA CNameH
+        STA WhatH
         LDA #(MsgArgs % 256)
         LDY #(MsgArgs / 256)
-        Error();
+        ErrorWhat();
     }
 
     // C set if the value is the constant 1
