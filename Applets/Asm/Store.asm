@@ -16,6 +16,8 @@ unit Store
     //   Num b0 b1 b2 b3        a number (32-bit)
     //   Byte b                 a number 0-255
     //   Str n c1 .. cn         a string's characters (escapes done)
+    //   StrBack f o0 o1 o2 lL lH c  big mode: a const string's value that is not kept: where the
+    //                          line with its first string starts (as Body; Source.StrBack)
     //   Body f o0 o1 o2 lL lH c  big mode: a method's body that is not kept, after its '{': where
     //                          the line with the '{' starts in file f, its line, inComment there
     //                          (Source.BodyBack reads it back)
@@ -25,7 +27,7 @@ unit Store
 
     enum Tk
     {
-        Eof = 0, NL = 1, NLs = 2, File = 3, Resume = 4, Body = 5, Num = 6, Byte = 7, Str = 8, Image = 9,
+        Eof = 0, NL = 1, NLs = 2, File = 3, Resume = 4, Body = 5, Num = 6, Byte = 7, Str = 8, StrBack = 9, Image = 10,
         LBrace = 0x10, RBrace = 0x11, LParen = 0x12, RParen = 0x13, LBracket = 0x14, RBracket = 0x15,
         Semi = 0x16, Comma = 0x17, Colon = 0x18, Hash = 0x19, Assign = 0x1A, Dot = 0x1B, Other = 0x1F,
         OrOr = 0x20, AndAnd = 0x21, Or = 0x22, Xor = 0x23, And = 0x24, Eq = 0x25, Ne = 0x26,
@@ -157,8 +159,8 @@ unit Store
         STA AZ.tokH
     }
 
-    // Each token kind's size, Eof ... Str (0: from the count after it); a symbol's is 1.
-    const byte[] sizes = { 1, 1, 2, 2, 4, 8, 5, 2, 0 };
+    // Each token kind's size, Eof ... StrBack (0: from the count after it); a symbol's is 1.
+    const byte[] sizes = { 1, 1, 2, 2, 4, 8, 5, 2, 0, 8 };
 
     // Moves past line marks (counting lines) and file marks at AZ.tok.
     Skip()
@@ -256,7 +258,7 @@ unit Store
             TYA
             return;
         }
-        CMP #(Tk.Str + 1)
+        CMP #(Tk.StrBack + 1)
         if (C) { LDA #1 return; }
         TAX
         LDA sizes, X

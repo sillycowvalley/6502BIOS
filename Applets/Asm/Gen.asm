@@ -394,6 +394,7 @@ unit Gen
         INY
         LDA [AZ.decl], Y
         STA AZ.tokH
+        Source.StrBack();                     // big: read back from its file
         loop
         {
             LDY #1

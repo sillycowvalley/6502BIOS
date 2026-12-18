@@ -372,6 +372,12 @@ unit Decls
         {
             LDA # Names.Kind.String
             declAssign();
+            LDA AZ.tokL
+            PHA
+            LDA AZ.tokH
+            PHA
+            Source.StrBack();                 // big: its value read back (C set)
+            PHP
             LDA #1                            // the 0 at the end
             STA AZ.val0
             STZ AZ.val1
@@ -384,6 +390,16 @@ unit Decls
                 LDA # Store.Tk.Plus
                 Store.Accept();
                 if (NC) { break; }
+            }
+            PLP
+            PLA
+            TAX
+            PLA
+            if (C)
+            {
+                STA AZ.tokL                   // back past the StrBack token
+                STX AZ.tokH
+                Store.Advance();
             }
             LDA # Store.Tk.Semi
             Store.Expect();

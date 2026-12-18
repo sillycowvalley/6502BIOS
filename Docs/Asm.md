@@ -154,7 +154,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 17,144 bytes, from 0x0B00 to 0x4DF8 (8 bytes short of the next page). Its arena (the source's tokens, names and
+asm's code is 17,329 bytes, from 0x0B00 to 0x4EB1 (79 bytes short of the next page). Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -188,8 +188,11 @@ over 64 KB or twice the arena, it goes from one pass straight to big (`Driver.bi
 reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). Big mode:
 
 1. It reads every file once; after each body's `{` a `Body` token says where the line with the
-   `{` starts in its file, and on what line (`Source.inject`). Declarations, constants, arrays
-   and strings are kept as in one pass. The names and declarations start below two buffers
+   `{` starts in its file, and on what line (`Source.inject`). A `const string`'s value is not
+   kept either: its first string becomes a `StrBack` token that says where its line starts, and
+   the rest of the value (`+` and strings) goes up to its `;` (`Source.bigStr`); Decls reads it
+   back to work out its size, and Gen again to place it (`Source.StrBack`). Declarations,
+   constants and arrays (with any strings in them) are kept as in one pass. The names and declarations start below two buffers
    (0xB700-0xCEFF). A line inside a body makes name entries for nothing that is kept, so they
    are given back after it (`Source.bigRelease`: they are the newest, at the heads of their hash
    buckets): a program's labels take no room (pas writes hundreds). A line that makes a
@@ -228,10 +231,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 29,806 | 31,910 | 29,566 | 31,702 |
-| `sieve.c` | 27,289 | 29,387 | 27,049 | 29,179 |
-| `snake.c` (and the OLED unit) | 6,752 | 10,706 | 10,047 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 904 | not measured | 5,433 | not measured |
+| `hello.c` | 29,550 | 31,910 | 29,310 | 31,702 |
+| `sieve.c` | 27,033 | 29,387 | 26,793 | 29,179 |
+| `snake.c` (and the OLED unit) | 6,496 | 10,706 | 9,791 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 648 | not measured | 5,177 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
