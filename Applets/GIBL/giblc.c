@@ -1127,10 +1127,12 @@ void pokeByte() {
 }
 
 void pokeWord() {
-    pokeCommon();
-    poke(regC + 1, hi(regB));
-    if (regC == 160) {                  // the timer: counts from here
-        timerBase = centiSeconds() - regB;
+    if (rd(as + ap - 4) == 160) {       // the timer: counts from here (160 is not GIBL's to write)
+        ap -= 4;
+        timerBase = centiSeconds() - rd(as + ap + 2);
+    } else {
+        pokeCommon();
+        poke(regC + 1, hi(regB));
     }
 }
 
@@ -1145,9 +1147,11 @@ void peekByte() {
 }
 
 void peekWord() {
+    int t;
     peekCommon();
     if (regC == 160) {                  // the timer
-        wr(as + ap - 2, centiSeconds() - timerBase);
+        t = centiSeconds() - timerBase;
+        wr(as + ap - 2, t);
         return;
     }
     as[ap - 1] = peek(regC + 1);
@@ -2156,6 +2160,7 @@ void main(char* exe, char* arg) {
         p[k] = 0;
         if (loadText() == 0) {
             printf("FILE ERROR\n");
+            poke(1, 2);                 // ZP.LastError: Failed, said why (the shell says no more)
             return;
         }
         feedRun = 1;
@@ -2166,4 +2171,5 @@ void main(char* exe, char* arg) {
     }
     pc = ilBegin;
     ilExec();
+    poke(1, 0);                         // ZP.LastError: GIBL's own errors are not the shell's
 }
