@@ -214,6 +214,40 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 ## Open issues
 
+### Gaps against Turbo Pascal 3
+
+What Turbo Pascal 3 has and pas does not, most worth closing first (value for the cost). **P4**
+marks what Wirth's Pascal-P4 compiler (`pcom.pas`, 4,119 lines) and its interpreter (`pint.pas`)
+need: P4 is the planned overlay showcase.
+
+| # | Gap | Value | Cost | P4 |
+|---:|---|---|---|---|
+| 1 | Enumerated and subrange types (`(a, b, c)`, `1..9`): `Ord`, `Succ`, `Pred`, as an array index, as a `case` selector | high | small | yes |
+| 2 | `forward` declarations | medium | small | yes |
+| 3 | `with` | high | small | yes |
+| 4 | `packed` (read, not used); `shl`, `shr` | medium | small | `packed` |
+| 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
+| 6 | Arrays of any type (arrays, records, strings), `[a, b]`, a char, enum or boolean index, arrays in routines (locals, parameters) | high | medium | yes |
+| 7 | Records in routines (locals, value parameters), fields of any type, variant parts (`case tag of`) | high | medium | yes |
+| 8 | Pointers: `^T`, `nil`, `p^`, `New`, `Dispose`, `Mark`, `Release` | high | medium | yes |
+| 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
+| 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
+| 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
+| 12 | `goto` and `label` (inside a routine) | medium | small | yes |
+| 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
+| 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf`, `Mem[]` | medium | small | no |
+| 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |
+| 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
+| 17 | The console: `KeyPressed`, `Read(Kbd, c)`, `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
+| 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
+| 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
+| 20 | Big programs: 160 names (P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 21 | Overlays (`overlay procedure`) | medium | large | yes |
+| 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
+
+### Code
+
+
 - Pointer loops take arrays of bytes only, and one array a loop; outside them each `a[i]` adds
   `i` to the array's address. A `while` pointer loop works `e = a + b` and `p = a + v` out each
   time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when
