@@ -64,7 +64,7 @@ unit Gen
     const byte rWidth    = genSlots+40;   // renderOp's operand's width
     const byte strLeft   = genSlots+41;   // FlushStrings' characters to go
 
-    const uint poolSize  = 2048;
+    const uint poolSize  = 1792;
 
     // types
     // (the ordinal types first: up to tEnum; tLong and above are not ordinal)

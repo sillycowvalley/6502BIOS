@@ -32,6 +32,6 @@ program PasStmt at PasSym.Overlays
     Hopper() noopt
     {
         JMP Parse.Compound
-        JMP Parse.Deferred
+        JMP Parse.Run
     }
 }

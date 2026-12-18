@@ -297,11 +297,11 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`, `PadOne`; `PushTop`, `PullTop` keep a value while its width is worked out), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PRead` | `Read` of a real (`ReadReal`: digits as a longint, then times or divided by 10) | It reads a real |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
-| `PFile` | Text files and the console's input: `IoCheck` and `IOResult` ({$I-}), `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
+| `PFile` | Text files and the console's input: `IoCheck` and `IOResult` ({$I-}), `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int`, `BoolText` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 | `PFrame` | Under `{$S+}`: a word in a frame or through `IDY` (`FrameTop`, `TopFrame`, `FrameIdy`, `IdyTop`, `TopIdy`), `IDY += A` (`AddIdy`), a frame made and dropped (`Enter`, `Leave`) | It has small code that needs them |
 
@@ -333,10 +333,10 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,080 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm) | 6,948 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 9,417 |
-| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,161 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,054 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,145 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,538 |
+| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,199 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
 loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.003` (`Begin`), then
@@ -347,11 +347,25 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,507 bytes (0x0B00-0x91CB, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 34,628 bytes (0x0B00-0x9244, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 450 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
+
+## Long methods
+
+asm reads a method's body whole, so a very long one can be too much for it. Once a method has
+written 512 lines, pas puts further statements off: in a `begin ... end` a run of them (up to about
+256 lines), elsewhere one statement (a case's arm, an `if`'s branch). It first compiles them with
+nothing written (`Parse.deferTry`, `Gen.mute`), to see that they hold no `goto`, label, `Exit` or
+`Break`, are not in a `with` or a pointer loop, and come to 8 lines or more; then it writes a call,
+`dLNNNN();`, and keeps their place in the source (`Scanner.SaveMark`) above the string pool's
+strings (`Gen.qLow`). After the routine's `}`, `Parse.Deferred` (in `pas.001`) writes each as a
+method of its own, `dLNNNN()`, compiling them again from their place (`Scanner.BackTo`, through
+`pas.002`'s second entry `Run`: two overlay loads each); their own statements may be put off in
+turn. A frame's variables are reached through `CRuntime.FP`, which a call keeps, so the routine's
+locals are the same there. A method under 512 lines is written as before.
 
 ## Include files: {$I name}
 
@@ -455,7 +469,10 @@ need: P4 is the planned overlay showcase.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255
-  branches in a method, so a very long main program can be too much for asm.
+  branches in a method (a long method is split, [Long methods](#long-methods), which helps).
+- A `case` is a chain of compares, about 8 lines a label: a case of a hundred arms is long.
+- `shr` of a negative constant is worked out wrongly when compiling: `-1024 shr 9` gives -2
+  (Turbo Pascal: 126). Of a variable it is right.
 - There is no range checking (`{$R+}`) and no check of a division by zero.
 
 Tests: `tests/Hopper6502.Bios.Tests/PasTests.cs` (the benchmarks, `tests/TestData/Pascal/features.pas`,

@@ -374,14 +374,7 @@ unit Parse
         exitEnd();
         endMethod();
         LDA defer+1
-        if (NZ)
-        {
-#ifdef PAS_OVERLAY
-            JSR PasSym.Pas_Deferred            // the statements put off: pas.002, through pas's stub
-#else
-            Deferred();
-#endif
-        }
+        if (NZ) { Deferred(); }
     }
 
     // Exit's and Break's labels: Exit's (its label and whether an Exit went there), the loops'
@@ -529,6 +522,68 @@ unit Parse
         Gen.FlushStrings();
         STZ Gen.lines
         STZ Gen.lines+1
+    }
+
+    // After a routine: the statements it put off (deferTry), each its own method
+    const string tDeferHead = "d%l()|{|";
+
+    Deferred()
+    {
+        Scanner.Mark();
+        LDA #(dHere % 256)
+        STA ZP.IDXL
+        LDA #(dHere / 256)
+        STA ZP.IDXH
+        Scanner.SaveMark();
+        loop
+        {
+            LDA defer+1
+            if (Z) { break; }
+            DEC defer+1
+            LDA Gen.qLow
+            STA ZP.IDXL
+            LDA Gen.qLow+1
+            STA ZP.IDXH
+            LDY #7
+            LDA [ZP.IDX], Y
+            STA Gen.FmtLabelL
+            INY
+            LDA [ZP.IDX], Y
+            STA Gen.FmtLabelH
+            INY
+            LDA [ZP.IDX], Y
+            PHA                             // how many
+            CLC
+            LDA Gen.qLow
+            ADC #10
+            STA Gen.qLow
+            if (C) { INC Gen.qLow+1 }
+            LDA #(tDeferHead % 256)
+            LDY #(tDeferHead / 256)
+            Gen.Fmt();
+            INC AsmOut.depth
+            STZ Gen.lines
+            STZ Gen.lines+1
+            Scanner.BackTo();
+            PLA
+#ifdef PAS_OVERLAY
+            JSR PasSym.Pas_Run                 // pas.002, through pas's stub
+#else
+            Run();
+#endif
+            DEC AsmOut.depth
+            LDA #(tMethodEnd % 256)
+            LDY #(tMethodEnd / 256)
+            Gen.Fmt();
+            Gen.FlushStrings();
+            STZ Gen.lines
+            STZ Gen.lines+1
+        }
+        LDA #(dHere % 256)
+        STA ZP.IDXL
+        LDA #(dHere / 256)
+        STA ZP.IDXH
+        Scanner.BackTo();
     }
 
     const string tStrN      = "LDA #%n|STA ";
@@ -2634,14 +2689,7 @@ unit Parse
         }
         endMethod();
         LDA defer+1
-        if (NZ)
-        {
-#ifdef PAS_OVERLAY
-            JSR PasSym.Pas_Deferred            // the statements put off: pas.002, through pas's stub
-#else
-            Deferred();
-#endif
-        }
+        if (NZ) { Deferred(); }
         PLA
         STA CurFuncH
         PLA
@@ -2756,65 +2804,58 @@ unit Parse
     const byte deferAt = 2;
     const byte[] defer = { 0, 0 };          // not 0: the statement tried may not be put off; the statements put off
     const byte[] dHere = { 0, 0, 0, 0, 0, 0, 0 };   // Deferred's: where the source was (pas has it)
-    const byte[] dSlot = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // deferTry's: the place kept (2), the pool's end (2), the frame's next
-                                            // slot, the most, the method's lines (2), how many
+    const byte[] dSlot = { 0, 0, 0, 0 };    // deferTry's: the place kept (2), the most, how many
     const string tDeferCall = "d%l();|";
 
     // statements at Tok put off (A: up to so many, separated by ';', some 256 lines of them)?
     // C set if they were (their call written)
     deferTry()
     {
-        STA dSlot+5                         // (the most)
+        TAX
         LDA Gen.mute
         ORA Desig.withState+Desig.WithDepth
         ORA Loops.trCount
         if (NZ) { CLC return; }
-        LDA Scanner.Tok                     // (not an empty statement; a label: the trial says)
-        CMP #Scanner.tSemi
-        if (Z) { CLC return; }
-        CMP #Scanner.kEnd
-        if (Z) { CLC return; }
+        STX dSlot+2                         // the most
         // 10 bytes below the queue (Mark, the method's label, how many), a page above the strings at least
         SEC
         LDA Gen.qLow
         SBC #10
         STA dSlot
+        STA ZP.IDXL
         LDA Gen.qLow+1
         SBC #0
         STA dSlot+1
+        STA ZP.IDXH
         SEC
         SBC Gen.poolEndH
         CMP #2
         if (NC) { CLC return; }
         Scanner.Mark();
-        LDA dSlot
-        STA ZP.IDXL
-        LDA dSlot+1
-        STA ZP.IDXH
         Scanner.SaveMark();
-        LDA Gen.poolEndL
-        STA dSlot+2
+        LDA Gen.poolEndL                    // what the trial takes, given back after it
+        PHA
         LDA Gen.poolEndH
-        STA dSlot+3
+        PHA
         LDX Level
         LDA slotNext, X
-        STA dSlot+4
+        PHA
         LDA Gen.lines
-        STA dSlot+6
+        PHA
         LDA Gen.lines+1
-        STA dSlot+7
+        PHA
         STZ Gen.lines
         STZ Gen.lines+1
-        // the trial: compiled with nothing written (its lines counted), what it took given back
+        // the trial: compiled with nothing written, its lines counted
         INC Gen.mute
         STZ defer
-        STZ dSlot+8                         // how many
+        STZ dSlot+3                         // how many
         loop
         {
             Statement();
-            INC dSlot+8
-            LDA dSlot+8
-            CMP dSlot+5
+            INC dSlot+3
+            LDA dSlot+3
+            CMP dSlot+2
             if (Z) { break; }
             LDA Scanner.Tok
             CMP #Scanner.tSemi
@@ -2824,31 +2865,28 @@ unit Parse
             Scanner.Next();
         }
         DEC Gen.mute
-        LDA dSlot+2
-        STA Gen.poolEndL
-        LDA dSlot+3
-        STA Gen.poolEndH
+        LDA Gen.lines+1
+        if (Z)
+        {
+            LDA Gen.lines
+            CMP #8
+            if (NC) { INC defer }           // (a few lines: not worth a method)
+        }
+        PLA
+        STA Gen.lines+1
+        PLA
+        STA Gen.lines
+        PLA
         LDX Level
-        LDA dSlot+4
         STA slotNext, X
+        PLA
+        STA Gen.poolEndH
+        PLA
+        STA Gen.poolEndL
         LDA dSlot
         STA ZP.IDXL
         LDA dSlot+1
         STA ZP.IDXH
-        LDA Gen.lines                       // its lines
-        LDX Gen.lines+1
-        PHA
-        LDA dSlot+6
-        STA Gen.lines
-        LDA dSlot+7
-        STA Gen.lines+1
-        PLA
-        CPX #0
-        if (Z)
-        {
-            CMP #8
-            if (NC) { INC defer }           // (a few lines: not worth a method)
-        }
         LDA defer
         if (NZ)
         {
@@ -2864,7 +2902,7 @@ unit Parse
         LDA Gen.FmtLabelH
         STA [ZP.IDX], Y
         INY
-        LDA dSlot+8
+        LDA dSlot+3
         STA [ZP.IDX], Y
         LDA ZP.IDXL
         STA Gen.qLow
@@ -2877,71 +2915,20 @@ unit Parse
         SEC
     }
 
-    // After a routine (pas.002's second entry): the statements it put off, each its own method
-    const string tDeferHead = "d%l()|{|";
-
-    Deferred()
+    // A statements, separated by ';' (pas.002's second entry: Deferred's)
+    Run()
     {
-        Scanner.Mark();
-        LDA #(dHere % 256)
-        STA ZP.IDXL
-        LDA #(dHere / 256)
-        STA ZP.IDXH
-        Scanner.SaveMark();
         loop
         {
-            LDA defer+1
+            PHA
+            Statement();
+            PLA
+            DEC A
             if (Z) { break; }
-            DEC defer+1
-            LDA Gen.qLow
-            STA ZP.IDXL
-            LDA Gen.qLow+1
-            STA ZP.IDXH
-            LDY #7
-            LDA [ZP.IDX], Y
-            STA Gen.FmtLabelL
-            INY
-            LDA [ZP.IDX], Y
-            STA Gen.FmtLabelH
-            INY
-            LDA [ZP.IDX], Y
-            STA dSlot+8                     // how many
-            CLC
-            LDA Gen.qLow
-            ADC #10
-            STA Gen.qLow
-            if (C) { INC Gen.qLow+1 }
-            LDA #(tDeferHead % 256)
-            LDY #(tDeferHead / 256)
-            Gen.Fmt();
-            INC AsmOut.depth
-            STZ Gen.lines
-            STZ Gen.lines+1
-            Scanner.BackTo();
-            loop
-            {
-                LDA dSlot+8
-                PHA
-                Statement();
-                PLA
-                DEC A
-                if (Z) { break; }
-                STA dSlot+8
-                Scanner.Next();             // (the ';')
-            }
-            DEC AsmOut.depth
-            LDA #(tMethodEnd % 256)
-            LDY #(tMethodEnd / 256)
-            Gen.Fmt();
-            Gen.FlushStrings();
-            STZ Gen.lines
-            STZ Gen.lines+1
+            PHA
+            Scanner.Next();                 // (the ';')
+            PLA
         }
-        LDA #(dHere % 256)
-        STA ZP.IDXL
-        LDA #(dHere / 256)
-        STA ZP.IDXH
-        Scanner.BackTo();
     }
 
     Statement()
