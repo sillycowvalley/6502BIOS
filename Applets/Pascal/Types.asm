@@ -24,6 +24,7 @@ unit Types
     const byte kRec     = 9;
     const byte kArr     = 10;
     const byte kPtr     = 11;
+    const byte kSet     = 12;             // a set: its size, yLink its element type
 
     // an entry
     const byte yKind    = 0;

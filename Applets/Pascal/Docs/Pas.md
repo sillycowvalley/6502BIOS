@@ -54,6 +54,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `<>`; `New(p)` (`New(p, tag ...)` takes the whole record), `Dispose(p)`, `Mark(p)` and
   `Release(p)` (everything `New` took since the `Mark` given back). `New` stops the program with
   `out of memory` when the heap has no room.
+- Sets `set of T` (`T` an ordinal type of values 0-255: `set of char`, of an enumeration, of
+  `0..15`): `[a, b..c]`, `[]`, `+` (union), `-`, `*` (intersection), `in`, `=`, `<>`, `<=` and
+  `>=` (subsets); variables, fields, value parameters (any set expression passed).
 - `with r, ... do`: the records' fields are names in the statement (the innermost record's
   first). A record whose address is worked out when the program runs (`with p^ do`,
   `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
@@ -86,7 +89,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): sets, strings in routines (locals,
+Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
 value parameters, a string function), arrays of strings, strings in records, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
 a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
@@ -229,6 +232,14 @@ while the right side is worked out there. A literal is a C string (`const string
 cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
 equal), and a char constant compared with a string is a string of one character.
 
+## Sets
+
+A set of values 0 to hi is `hi div 8 + 1` bytes, a bit each (`set of Sym` of 8 names is a byte,
+`set of char` 32). A set expression is worked out in `PSet.Sa` (32 bytes): a variable is loaded
+into it (`PSet.Load`, the rest 0), a constructor is `Clear` then `Add` or `AddRange` for each
+element, and a left side waits on PSet's stack while the right side is worked out (`Push`, then
+`Union` ...). `x in s` is `x` in `TOP`, `s` in `Sa`, `PSet.In` and a branch on the carry.
+
 ## The runtime
 
 pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
@@ -240,6 +251,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 |---|---|---|
 | `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
+| `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
@@ -264,7 +276,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 31.8 KB (32,593 bytes, 0x0B00-0x8A50); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 32.8 KB (33,605 bytes, 0x0B00-0x8E44); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -292,7 +304,6 @@ need: P4 is the planned overlay showcase.
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
 | 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
 | 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
 | 12 | `goto` and `label` (inside a routine) | medium | small | yes |

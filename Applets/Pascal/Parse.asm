@@ -74,6 +74,7 @@ unit Parse
     const string tUsesPas  = "uses \"/usr/include/pas/pruntime\"|";
     const string tUsesReal = "uses \"/usr/include/pas/preal\"|";
     const string tUsesStr  = "uses \"/usr/include/pas/pstr\"|";
+    const string tUsesSet  = "uses \"/usr/include/pas/pset\"|";
 
     // program name; block.
     Program()
@@ -194,6 +195,13 @@ unit Parse
         {
             LDA #(tUsesStr % 256)
             LDY #(tUsesStr / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.setUsed
+        if (NZ)
+        {
+            LDA #(tUsesSet % 256)
+            LDY #(tUsesSet / 256)
             Gen.Fmt();
         }
         DEC AsmOut.depth
@@ -1053,7 +1061,60 @@ unit Parse
         }
         CMP #Scanner.tCaret
         if (Z) { pointerType(); return; }
+        CMP #Scanner.kSet
+        if (Z) { setType(); return; }
         typeName();
+    }
+
+    // set of an ordinal type of values 0-255: hi div 8 + 1 bytes (tyFull, tyGen 1)
+    setType()
+    {
+        Scanner.Next();
+        LDA #Scanner.kOf
+        Expect();
+        typeName();
+        LDA tyType
+        CMP #Gen.tLong
+        if (C) { Pas.ErrorType(); }
+        LDA tyLo+1
+        if (MI) { Pas.ErrorType(); }        // below 0
+        // hi = lo + count - 1, at most 255 (integer's: 0..255)
+        CLC
+        LDA tyLo
+        ADC tyCount
+        STA pTemp
+        LDA tyLo+1
+        ADC tyCount+1
+        TAX
+        LDA tyCount
+        ORA tyCount+1
+        if (Z) { LDX #1 STZ pTemp }         // integer: 0..255
+        LDA pTemp
+        SEC
+        SBC #1
+        PHA
+        TXA
+        SBC #0
+        if (NZ) { Pas.ErrorType(); }        // past 255
+        LDA tyFull
+        PHA
+        LDA #Types.kSet
+        Types.New();
+        STA tyFull
+        STA tyType
+        PLA
+        LDY #Types.yLink
+        STA [Types.TypPtr], Y
+        PLA                                 // hi
+        LSR A
+        LSR A
+        LSR A
+        INC A
+        LDY #Types.ySize
+        STA [Types.TypPtr], Y
+        LDA #1
+        STA tyGen
+        STZ tyArray
     }
 
     // index {, index} ] of type (after '[' or ','): an array type, tyFull. One of the first pas's

@@ -478,6 +478,32 @@ public class PasTests
             "xyz\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/sets.pas: sets of an enumeration, of char and of 0..15 (their
+    /// sizes), [a, b..c] and [], + - *, in (as a condition, under not, as a value, out of range),
+    /// = <> <= >=, sets as value parameters (an expression passed), a set in a record.
+    /// </summary>
+    [Fact]
+    public void Sets()
+    {
+        var m = Board(("usr/src/pas/sets.pas", File.ReadAllText(TestPaths.TestData("Pascal/sets.pas")).Replace("\r", "")));
+        string built = Compile(m, "sets");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/sets"), built);
+        string text = m.Command("sets", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "23456\n" +
+            "5 0 3 2\n" +
+            "+!\n" +
+            "-!\n" +
+            "-.\n" +
+            "63\n" +
+            "19 FALSE FALSE\n" +
+            "023456\n" +
+            "TRUE TRUE TRUE FALSE TRUE TRUE\n" +
+            "ok\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

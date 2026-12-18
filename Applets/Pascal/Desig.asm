@@ -835,8 +835,31 @@ unit Desig
     }
 
     // D = the scalar the designator read
+    const string tSetLoad  = "LDA #%n|PSet.Load();|";
+    const string tSetStore = "LDA #%n|PSet.Store();|";
+
     valueD()
     {
+        LDA dz+dType
+        Types.Kind();
+        CMP #Types.kSet
+        if (Z)
+        {
+            // a set: into PSet.Sa
+            toIdy();
+            LDA dz+dType
+            Types.Size();
+            LDA ZP.ACCL
+            STA Gen.FmtNumL
+            LDA #(tSetLoad % 256)
+            LDY #(tSetLoad / 256)
+            Gen.SetCall();
+            LDA #Gen.kSet
+            STA Gen.dKind
+            LDA dz+dType
+            STA Gen.dType
+            return;
+        }
         LDA dz+dType
         STA Gen.dType
         Gen.Width();
@@ -997,6 +1020,7 @@ unit Desig
         STZ dz+dOffL
         STZ dz+dOffH
     }
+    const string tFrameIdyNow = "CLC|LDA CRuntime.FPL|ADC #%n|STA ZP.IDYL|LDA CRuntime.FPH|ADC #0x00|STA ZP.IDYH|";
     const string tAbsIdy  = "LDA #%n|STA ZP.IDYL|";
     const string tAbsIdy2 = "LDA #%n|STA ZP.IDYH|";
 
@@ -1020,6 +1044,10 @@ unit Desig
     {
         LDA #Scanner.tAssign
         Parse.Expect();
+        LDA dz+dType
+        Types.Kind();
+        CMP #Types.kSet
+        if (Z) { setAssign(); return; }
         LDA dz+dType
         Gen.Width();
         if (Z) { copy(); return; }
@@ -1085,6 +1113,37 @@ unit Desig
                 Parse.storeD();
             }
         }
+    }
+
+    // a set := a set expression: the target's address waits on the 6502 stack
+    setAssign()
+    {
+        LDA dz+dType
+        PHA
+        toIdy();
+        LDA #(tPushIdy % 256)
+        LDY #(tPushIdy / 256)
+        Gen.Fmt();
+        Expr.Expression();
+        LDA Gen.dKind
+        CMP #Gen.kSet
+        if (NZ) { Pas.ErrorType(); }
+        LDA #(tPullIdy % 256)
+        LDY #(tPullIdy / 256)
+        Gen.Fmt();
+        PLA
+        storeSet();
+    }
+
+    // [IDY] = Sa, as a set of type A
+    storeSet()
+    {
+        Types.Size();
+        LDA ZP.ACCL
+        STA Gen.FmtNumL
+        LDA #(tSetStore % 256)
+        LDY #(tSetStore / 256)
+        Gen.SetCall();
     }
 
     // a whole array or record := another of its type: a copy (the target's address waits on
@@ -1276,6 +1335,27 @@ unit Desig
     {
         PHA
         PHX
+        TXA
+        Types.Kind();
+        CMP #Types.kSet
+        if (Z)
+        {
+            // a set: worked out in Sa, then stored there
+            Expr.Inner();
+            LDA Gen.dKind
+            CMP #Gen.kSet
+            if (NZ) { Pas.ErrorType(); }
+            PLX
+            PLA
+            PHX
+            STA Gen.FmtNumL
+            LDA #(tFrameIdyNow % 256)
+            LDY #(tFrameIdyNow / 256)
+            Gen.Fmt();
+            PLA
+            storeSet();
+            return;
+        }
         LDA Scanner.Tok
         CMP #Scanner.tIdent
         if (NZ) { Pas.ErrorArguments(); }

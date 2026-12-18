@@ -81,6 +81,8 @@ unit Expr
     isRelation()
     {
         LDA Scanner.Tok
+        CMP #Scanner.kIn
+        if (Z) { SEC return; }
         CMP #Scanner.tEq
         if (NC) { return; }
         CMP #(Scanner.tGe + 1)
@@ -345,6 +347,10 @@ unit Expr
             case Scanner.tIdent:
             {
                 name();
+            }
+            case Scanner.tLBrack:
+            {
+                setConstructor();
             }
             case Scanner.kNil:
             {
@@ -1426,6 +1432,198 @@ unit Expr
         Pas.ExpectRParen();
     }
 
+    // ---- sets ------------------------------------------------------------
+
+    const byte[] setVars = { 0 };
+    const byte setSense  = 0;             // setVars+setSense: 1 when `in` goes to FmtLabel if it holds
+
+    const string tSetClear  = "PSet.Clear();|";
+    const string tSetAdd    = "PSet.Add();|";
+    const string tSetRange  = "PSet.AddRange();|";
+    const string tSetIn     = "PSet.In();|";
+    const string tSetUnion  = "PSet.Union();|";
+    const string tSetDiff   = "PSet.Diff();|";
+    const string tSetInter  = "PSet.Inter();|";
+    const string tSetEqual  = "PSet.Equal();|";
+    const string tSetSub    = "PSet.Sub();|";
+    const string tSetSup    = "PSet.Sup();|";
+    const string tBccL      = "BCC %l|";
+    const string tBcsL      = "BCS %l|";
+    const string tPushTop2  = "LDA ZP.TOP1|PHA|LDA ZP.TOP0|PHA|";
+    const string tPullNext2 = "PLA|STA ZP.NEXT0|PLA|STA ZP.NEXT1|";
+
+    // [a, b..c, ...] (Tok '['): D = the set, in PSet.Sa
+    setConstructor()
+    {
+        LDA #(tSetClear % 256)
+        LDY #(tSetClear / 256)
+        Gen.SetCall();
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tRBrack
+        if (NZ)
+        {
+            loop
+            {
+                Inner();
+                LDA Gen.dType
+                CMP #Gen.tLong
+                if (C) { Pas.ErrorType(); }
+                LDX #Gen.D
+                LDA #Gen.tInt
+                Gen.LoadTop();
+                LDA Scanner.Tok
+                CMP #Scanner.tDotDot
+                if (Z)
+                {
+                    LDA #(tPushTop2 % 256)
+                    LDY #(tPushTop2 / 256)
+                    Gen.Fmt();
+                    Scanner.Next();
+                    Inner();
+                    LDX #Gen.D
+                    LDA #Gen.tInt
+                    Gen.LoadTop();
+                    LDA #(tPullNext2 % 256)
+                    LDY #(tPullNext2 / 256)
+                    Gen.Fmt();
+                    LDA #(tSetRange % 256)
+                    LDY #(tSetRange / 256)
+                }
+                else
+                {
+                    LDA #(tSetAdd % 256)
+                    LDY #(tSetAdd / 256)
+                }
+                Gen.SetCall();
+                LDA Scanner.Tok
+                CMP #Scanner.tComma
+                if (NZ) { break; }
+                Scanner.Next();
+            }
+        }
+        LDA #Scanner.tRBrack
+        Parse.Expect();
+        LDA #Gen.kSet
+        STA Gen.dKind
+        LDA #Gen.tInt                       // (a set of any type: Desig takes it for any)
+        STA Gen.dType
+    }
+
+    // D = L op D on two sets: + - *
+    setOp()
+    {
+        LDA Gen.lKind
+        CMP #Gen.kStack
+        if (NZ) { Pas.ErrorType(); }        // (a set on the left is always waiting there)
+        LDA exOp
+        CMP #Scanner.tPlus
+        if (Z)
+        {
+            LDA #(tSetUnion % 256)
+            LDY #(tSetUnion / 256)
+        }
+        else
+        {
+            CMP #Scanner.tMinus
+            if (Z)
+            {
+                LDA #(tSetDiff % 256)
+                LDY #(tSetDiff / 256)
+            }
+            else
+            {
+                CMP #Scanner.tStar
+                if (NZ) { Pas.ErrorType(); }
+                LDA #(tSetInter % 256)
+                LDY #(tSetInter / 256)
+            }
+        }
+        Gen.SetCall();
+        LDA #Gen.kSet
+        STA Gen.dKind
+    }
+
+    // L in D (a set in Sa): to FmtLabel if it is not in (setVars+0 = 1: if it is)
+    setIn()
+    {
+        LDA Gen.dKind
+        CMP #Gen.kSet
+        if (NZ) { Pas.ErrorType(); }
+        LDA Gen.lType
+        CMP #Gen.tLong
+        if (C) { Pas.ErrorType(); }
+        LDX #Gen.L
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA #(tSetIn % 256)
+        LDY #(tSetIn / 256)
+        Gen.SetCall();
+        LDA #(tBccL % 256)
+        LDY #(tBccL / 256)
+        LDX setVars+setSense
+        if (NZ)
+        {
+            LDA #(tBcsL % 256)
+            LDY #(tBcsL / 256)
+        }
+        Gen.Fmt();
+    }
+
+    // L relation D on two sets (= <> <= >=): to FmtLabel if it does not hold
+    setRelation()
+    {
+        LDA Gen.lKind
+        CMP #Gen.kStack
+        if (NZ) { Pas.ErrorType(); }
+        LDA exOp
+        LDX #0                              // 0: C set if it holds
+        CMP #Scanner.tEq
+        if (Z)
+        {
+            LDA #(tSetEqual % 256)
+            LDY #(tSetEqual / 256)
+        }
+        else
+        {
+            CMP #Scanner.tNe
+            if (Z)
+            {
+                LDX #1                      // C clear if it holds
+                LDA #(tSetEqual % 256)
+                LDY #(tSetEqual / 256)
+            }
+            else
+            {
+                CMP #Scanner.tLe
+                if (Z)
+                {
+                    LDA #(tSetSub % 256)
+                    LDY #(tSetSub / 256)
+                }
+                else
+                {
+                    CMP #Scanner.tGe
+                    if (NZ) { Pas.ErrorType(); }
+                    LDA #(tSetSup % 256)
+                    LDY #(tSetSup / 256)
+                }
+            }
+        }
+        PHX
+        Gen.SetCall();
+        PLX
+        LDA #(tBccL % 256)
+        LDY #(tBccL / 256)
+        CPX #0
+        if (NZ)
+        {
+            LDA #(tBcsL % 256)
+            LDY #(tBcsL / 256)
+        }
+        Gen.Fmt();
+    }
+
     const string tOdd    = "LDA %b|AND #0x01|STA ZP.TOP0|";
     const string tAbsInt = "PRuntime.AbsInt();|";
     const string tAbsLong = "PRuntime.AbsLong();|";
@@ -1933,6 +2131,10 @@ unit Expr
     BinOp()
     {
         STA exOp
+        LDA Gen.dKind
+        CMP #Gen.kSet
+        if (Z) { setOp(); return; }
+        LDA exOp
         // + on strings (or on two chars): one string
         CMP #Scanner.tPlus
         if (Z)
@@ -2615,6 +2817,11 @@ unit Expr
     Compare()
     {
         STA exOp
+        CMP #Scanner.kIn
+        if (Z) { STZ setVars+setSense setIn(); return; }
+        LDA Gen.dKind
+        CMP #Gen.kSet
+        if (Z) { setRelation(); return; }
         LDX #Gen.L
         Gen.IsString();
         if (C) { strCompare(); return; }
@@ -3212,6 +3419,15 @@ unit Expr
             STA StopAndOr
             Gen.PullLabel();
             PLA
+            LDX exOp
+            CPX #Scanner.kIn
+            if (Z)
+            {
+                STA setVars+setSense        // 1: to FmtLabel if it is in
+                setIn();
+                return;
+            }
+            CMP #0
             if (NZ)
             {
                 LDA exOp
