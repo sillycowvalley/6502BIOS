@@ -737,15 +737,62 @@ public class CcTests
     }
 
     /// <summary>
-    /// fmandel.c with 56 more functions of 8 lines each (about 620 lines): cc's tree and cc2's
-    /// tables fit (Docs/CC.md, "Two programs": 56 fit, 57 do not; one program took 40).
+    /// cc's Measure and Batch passes (Applets/C/Tree.asm): with cc2's reserve made 21,000 bytes in
+    /// cc's image (Tree.reserveFirst), a tree over about 11 KB does not fit in one piece, so cc
+    /// measures every body and writes them in batches (NAME.ba ...), and cc2 loads each when it is
+    /// wanted. The .asm is byte for byte the one cc writes in one piece, and so is the program.
+    /// </summary>
+    [Theory]
+    [InlineData("Applets/C/Samples/snake.c")]
+    [InlineData("Applets/C/Samples/pong.c")]
+    [InlineData("tests/TestData/C/features.c")]
+    [InlineData("tests/TestData/C/switch.c")]
+    [InlineData("tests/TestData/C/recursion.c")]
+    public void Batches(string source)
+    {
+        string file = TestPaths.Repo(source);
+        string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        var one = Card(file);
+        Build(one, name);
+        var m = SmallTreeCard(file, 21000);
+        string text = Compile(m, name);
+        log.WriteLine(text);
+        Assert.Contains("Wrote " + name + ".asm", text);
+        Assert.Equal(Encoding.ASCII.GetString(one.Disk.Read("c/" + name + ".asm")), Encoding.ASCII.GetString(m.Disk.Read("c/" + name + ".asm")));
+        Assert.Equal(one.Disk.Read("c/" + name), m.Disk.Read("c/" + name));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/c/" + name + ".ast" || f.Path.StartsWith("/c/" + name + ".b", StringComparison.Ordinal));
+    }
+
+    /// <summary>As <see cref="Card(string, (string, string)[])"/>, with cc's Tree.reserveFirst (cc2's room) set to <paramref name="reserve"/> bytes.</summary>
+    internal static BiosMachine SmallTreeCard(string cFile, int reserve)
+    {
+        var m = new BiosMachine(boot: false);
+        var cc = Builds.Applet("C/CC.asm");
+        byte[] image = (byte[])cc.Image.Clone();
+        int at = cc.Symbols["Tree.reserveFirst"] - cc.Origin;
+        image[at] = (byte)reserve;
+        image[at + 1] = (byte)(reserve >> 8);
+        m.Disk.Write("bin/cc", image, true);
+        m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        UsrInclude(m.Disk, false, "c");
+        m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
+        m.Boot();
+        m.Command("cd /c");
+        return m;
+    }
+
+    /// <summary>
+    /// fmandel.c with 120 more functions of 8 lines each (about 1,200 lines): cc's tree fits, in
+    /// batches if it must (Docs/CC.md, "Two programs"; before that 56 fitted, and as one program cc
+    /// took 40). cc2 takes 126 functions (AsmGen.maxFunctions); at 125 more, asm runs out of room.
     /// </summary>
     [Fact]
     public void ALargeProgramFits()
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 55; i++)
+        for (int i = 0; i < 120; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
