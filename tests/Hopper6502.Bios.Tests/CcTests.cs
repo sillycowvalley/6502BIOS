@@ -151,6 +151,38 @@ public class CcTests
         Assert.StartsWith(expected, text);
     }
 
+    /// <summary>
+    /// dirEntry(folder, n): the names of a folder's entries (a folder's with '/'), 0 past the last;
+    /// the next n carries on from the last one asked, any other starts again.
+    /// </summary>
+    [Fact]
+    public void DirEntryListsAFolder()
+    {
+        const string source =
+            "void main() {\n" +
+            "    char* s;\n" +
+            "    int n;\n" +
+            "    n = 0;\n" +
+            "    s = dirEntry(\"\", n);\n" +
+            "    while (s != 0) {\n" +
+            "        printf(\"%s\\n\", s);\n" +
+            "        n++;\n" +
+            "        s = dirEntry(\"\", n);\n" +
+            "    }\n" +
+            "    printf(\"[%s]\\n\", dirEntry(\"\", 1));\n" +
+            "    printf(\"%s\\n\", dirEntry(\"/c/sub\", 0));\n" +
+            "    if (dirEntry(\"/c/sub\", 1) == 0) {\n" +
+            "        printf(\"end\\n\");\n" +
+            "    }\n" +
+            "}\n";
+        var m = Card(Sample("hello.c"), null, d => { d.MakeFolder("c/sub"); d.Write("c/sub/one.txt", new byte[] { 65 }, false); },
+            ("c/ls.c", source));
+        Build(m, "ls");
+        string text = Run(m, "/c/ls");
+        log.WriteLine(text);
+        Assert.Equal("hello.c\nls.c\nsub/\nls\nls.asm\n[ls.c]\none.txt\nend\n", text);
+    }
+
     [Fact]
     public void Mandelbrot()
     {

@@ -231,6 +231,7 @@ unit AsmGen
     const string tMalloc   = "CIo.Malloc";
     const string tFree     = "CIo.Free";
     const string tFOpen    = "CFile.FOpen";
+    const string tDirEntry = "CFile.DirEntry";
     const string tFromLong = "CFloat.FromLong";
     const string tToLong   = "CFloat.ToLong";
     const string tFAdd     = "CFloat.Add";
@@ -279,14 +280,14 @@ unit AsmGen
     {
         Printf, Putchar, Getch, Kbhit, Millis, Seconds, Delay, PinMode, DigitalWrite, Malloc, Free,
         // files and the OLED
-        Fopen, Fclose, Fgetc, Fputc, Fread, Fwrite,
+        Fopen, Fclose, Fgetc, Fputc, Fread, Fwrite, DirEntry,
         OledBegin, OledClear, OledPixel, OledRect, OledChar, OledText, OledShow,
         None
     }
     const byte[] builtinNames = {   // each name: its length, then its letters (Builtin order); 0 ends them
         6, "printf", 7, "putchar", 5, "getch", 5, "kbhit", 6, "millis", 7, "seconds", 5, "delay",
         7, "pinMode", 12, "digitalWrite", 6, "malloc", 4, "free", 5, "fopen", 6, "fclose",
-        5, "fgetc", 5, "fputc", 5, "fread", 6, "fwrite", 9, "oledBegin", 9, "oledClear",
+        5, "fgetc", 5, "fputc", 5, "fread", 6, "fwrite", 8, "dirEntry", 9, "oledBegin", 9, "oledClear",
         9, "oledPixel", 8, "oledRect", 8, "oledChar", 8, "oledText", 8, "oledShow", 0
     };
 
@@ -364,7 +365,7 @@ unit AsmGen
     const byte[] builtinUnits = {
         0x04, 0x04,                                     // printf, putchar: CPrint
         0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08,   // getch .. free: CIo
-        0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
+        0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,       // fopen .. dirEntry: CFile
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
         0x00 };
     const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0cshift\0czp\0";
@@ -1178,6 +1179,10 @@ unit AsmGen
                     case Builtin.Fwrite:
                     {
                         LDA #CType.Int
+                    }
+                    case Builtin.DirEntry:
+                    {
+                        LDA #CType.Ptr
                     }
                     case Builtin.OledBegin:
                     {
@@ -5106,6 +5111,19 @@ unit AsmGen
                 LDA #(tFWrite % 256)
                 LDY #(tFWrite / 256)
                 genReadWrite();
+            }
+            case Builtin.DirEntry:
+            {
+                LDA #CType.Ptr
+                argPush();          // the folder
+                LDA #CType.Int
+                argTop();           // n
+                LDA #2
+                pullNext();
+                LDA #(tDirEntry % 256)
+                LDY #(tDirEntry / 256)
+                callLine();
+                LDA #CType.Ptr
             }
             case Builtin.OledBegin:
             {

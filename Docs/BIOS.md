@@ -61,7 +61,7 @@ What the ROM holds (bytes, code and data):
 | `Heap.asm` | `Heap` | Memory allocator |
 | `CompactFlash.asm` | `CompactFlash` | The CF card in 8-bit True IDE mode |
 | `File.asm` | `File` | The file system: paths, folders, the current folder |
-| `CFile.asm` | `CFile` | `fopen` and friends |
+| `CFile.asm` | `CFile` | `fopen` and friends, `dirEntry` |
 | `Args.asm` | `Args` | Command-line arguments, `Chain` |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
