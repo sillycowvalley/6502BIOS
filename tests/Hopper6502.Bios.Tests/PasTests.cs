@@ -334,6 +334,28 @@ public class PasTests
             "14\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/forward.pas: forward functions and procedures (the body without its
+    /// parameters, mutual recursion), shl and shr by constants (inline) and by variables
+    /// (PRuntime), worked out when compiling, and a packed array.
+    /// </summary>
+    [Fact]
+    public void ForwardShiftsPacked()
+    {
+        var m = Board(("usr/src/pas/forward.pas", File.ReadAllText(TestPaths.TestData("Pascal/forward.pas")).Replace("\r", "")));
+        string built = Compile(m, "forward");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/forward"), built);
+        string text = m.Command("forward", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "TRUE TRUE FALSE\n" +
+            "21 42\n" +
+            "16 32 40 15 0 2560 125\n" +
+            "5 0 0 1 13312 18\n" +
+            "81 80 2592 2\n" +
+            "edcb\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

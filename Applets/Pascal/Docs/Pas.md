@@ -39,10 +39,14 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Types: `integer` (16 bits, signed), `longint` (32 bits), `real` (IEEE single precision, about
   7 digits: `System/Float.asm`), `boolean`, `char`, and `array [lo..hi] of` one of them (one
   dimension, constant bounds, a negative low bound allowed) for the program's own variables.
+  `packed` is read and not used.
 - Constants: numbers (decimal, `$1F` hexadecimal; past 32767 a longint), strings and characters
   (`'it''s'`, `#13`, `'a'#10'b'`), `TRUE`, `FALSE`, `MAXINT`, and expressions of them, worked out
   when compiling (`SIZE + 1`). A typed constant `name : string[n] = 'text';` is a string in the
   program, indexed as `name[i]` (a char).
+- `forward`: a routine's heading, then `; forward;`; its body later in the same section has
+  the heading without parameters (`function IsEven;`). A heading never given its body is an
+  error from asm (no method `pNAME`).
 - Procedures and functions with value and `var` parameters, nested in the program, recursive; a
   function's result is set by assigning to its name. A `var` argument is a variable: a global, a
   local, another `var` parameter or an array element.
@@ -50,7 +54,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `repeat ... until`, `for ... := ... to | downto ... do`, `case ... of ... else ... end` (labels
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
-  bit), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
+  bit), `shl` and `shr` (integers; `shr` brings in 0s), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
 - Records: `record field, ...: type; ... end` with fields of integer, longint, real, boolean and
   char; record variables and arrays of records (the program's own), `var` record parameters;
   `r.f` and `a[i].f` read and written (a field may be a `var` argument), and `r := s` (a copy of
@@ -68,9 +72,8 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 Not taken yet (pas says `not taken yet` or `syntax error`): sets, pointers,
 strings in routines (locals, value parameters, a string function), arrays of strings, records in
 routines (locals, value parameters), strings, records or arrays inside a record, `with`, files and
-`Read`, `goto` and labels,
-`forward`, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
-more than one dimension, a routine's use of an outer routine's variables, `shl` and `shr`.
+`Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
+more than one dimension, a routine's use of an outer routine's variables.
 
 ## What it writes
 
@@ -131,7 +134,9 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   it only if `S` reads it; after the loop it is the limit, as always.
 
   In the sieve the two `for` loops over `FLAGS` are Y loops and the `while` a pointer loop.
-- A multiply by a power of two is shifts; constants are worked out when compiling.
+- A multiply by a power of two is shifts; constants are worked out when compiling. `shl` and
+  `shr` by a constant are shifts of `TOP` (by 8 or more a byte move first); by a variable,
+  `PRuntime.Shl` and `Shr`.
 - **Ctrl+C** (or the NMI button) stops the program wherever it is, and its loops carry no check:
   `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`) and makes `PRuntime.Break` the
   BIOS's break handler (`Address.BreakVector`, [API.md](../../../Docs/API.md#break-handler)), 15
@@ -171,7 +176,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
@@ -195,7 +200,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 25.0 KB (25,641 bytes, 0x0B00-0x6F29); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 25.5 KB (26,143 bytes, 0x0B00-0x711E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
 
@@ -223,9 +228,7 @@ need: P4 is the planned overlay showcase.
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
 | 1 | Enumerated and subrange types (`(a, b, c)`, `1..9`): `Ord`, `Succ`, `Pred`, as an array index, as a `case` selector | high | small | yes |
-| 2 | `forward` declarations | medium | small | yes |
 | 3 | `with` | high | small | yes |
-| 4 | `packed` (read, not used); `shl`, `shr` | medium | small | `packed` |
 | 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
 | 6 | Arrays of any type (arrays, records, strings), `[a, b]`, a char, enum or boolean index, arrays in routines (locals, parameters) | high | medium | yes |
 | 7 | Records in routines (locals, value parameters), fields of any type, variant parts (`case tag of`) | high | medium | yes |

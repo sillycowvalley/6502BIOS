@@ -1181,6 +1181,42 @@ unit Parse
         LDA Scanner.Tok
         CMP #Scanner.tIdent
         if (NZ) { Pas.ErrorExpected(); }
+        // the body of a routine declared forward in this scope: its heading is known
+        Symbols.Find();
+        if (C)
+        {
+            LDA Symbols.SymIndex
+            CMP Symbols.ScopeStart
+            if (C)
+            {
+                LDY #Symbols.eLocals
+                LDA [Symbols.SymPtr], Y
+                CMP #0xFF
+                if (Z)
+                {
+                    PLA
+                    LDA Symbols.ScopeStart
+                    PHA
+                    LDA Symbols.SymCount
+                    PHA                     // the entries to keep at its end
+                    LDA Symbols.SymIndex
+                    PHA                     // the routine
+                    LDY #Symbols.eParams
+                    LDA [Symbols.SymPtr], Y
+                    TAX
+                    LDA Symbols.SymIndex
+                    INC A
+                    LDY #0
+                    Symbols.Mark();         // its parameters seen again
+                    LDA Symbols.SymCount
+                    STA Symbols.ScopeStart
+                    Scanner.Next();
+                    LDA #Scanner.tSemi
+                    Expect();
+                    JMP block
+                }
+            }
+        }
         Symbols.Add();
         INC Routines
         PLA
@@ -1197,6 +1233,8 @@ unit Parse
         // the routine's scope: its parameters on
         LDA Symbols.ScopeStart
         PHA
+        LDA #0
+        PHA                                 // 0: its parameters are kept at its end
         LDA Symbols.SymIndex
         PHA                                 // the routine
         INC A
@@ -1311,8 +1349,20 @@ unit Parse
         Expect();
         LDA Scanner.Tok
         CMP #Scanner.kForward
-        if (Z) { Pas.ErrorUnsupported(); }
+        if (Z)
+        {
+            // its heading now, its block later: eLocals 0xFF until then
+            PLA
+            PHA
+            Symbols.At();
+            LDA #0xFF
+            LDY #Symbols.eLocals
+            STA [Symbols.SymPtr], Y
+            Scanner.Next();
+            JMP tail
+        }
         // its block
+    block:
         LDA Level
         PHA
         LDA FrameNext
@@ -1424,17 +1474,32 @@ unit Parse
         PLA
         STA Level
         // its locals go; its parameters stay, hidden, for its calls
+    tail:
         PLA                                 // the routine
+        PLX                                 // the entries to keep (0: up to its parameters)
         PHA
         Symbols.At();
         LDY #Symbols.eParams
         LDA [Symbols.SymPtr], Y
-        SEC
-        ADC Symbols.SymIndex
-        STA Symbols.SymCount
-        PLA
-        INC A
-        Symbols.Hide();
+        CPX #0
+        if (Z)
+        {
+            SEC
+            ADC Symbols.SymIndex
+            STA Symbols.SymCount
+            PLA
+            INC A
+            Symbols.Hide();
+        }
+        else
+        {
+            STX Symbols.SymCount            // a forward routine's body: what was there before it
+            TAX
+            PLA
+            INC A
+            LDY #0x80
+            Symbols.Mark();
+        }
         PLA
         STA Symbols.ScopeStart
         LDA #Scanner.tSemi
