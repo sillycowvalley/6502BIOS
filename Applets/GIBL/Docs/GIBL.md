@@ -109,8 +109,8 @@ prints, errors included, and the tests run the same sessions on both.
 
 Install /usr leaves `giblv.vma` out: at 62K it is over the 32K a file sent there may be.
 
-It is 125 functions, each at most a page: the helpers first (vasm wants a callee before its
-caller), then `Dispatch`, then the handlers. A handler is reached by writing its ID into the
+It is 125 functions, each at most a page: the helpers first, then `Dispatch`, then the
+handlers, whose IDs the IL holds. A handler is reached by writing its ID into the
 operand of `CALL Dispatch`'s instruction. It takes 14 times the cycles of `gibl`.
 
 ## Benchmarks

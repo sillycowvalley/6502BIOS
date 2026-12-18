@@ -1,8 +1,8 @@
 ; giblv: Gordon Henderson's GIBL (release 4) in VM assembly, run by vm. A port of gibl.asm
 ; (Applets/GIBL/gibl.asm, his ca65 source in Hopper Assembly) that runs his IL: the same IL
 ; table (IL below), one .FUNC for each of his machine-code routines: an IL word that calls one
-; holds its function ID. vasm wants a function declared before a call to it, so the helpers
-; come first, then Dispatch (ID 94), then the handlers (IDs 96 to 250). Same output, same
+; holds its function ID, so the IDs are fixed: the helpers come first, then Dispatch (ID 94),
+; then the handlers (IDs 96 to 250). Same output, same
 ; errors, his quirks kept (Applets/GIBL/Docs/GIBL.md). CALL is an error here: vm cannot run
 ; machine code.
 ;

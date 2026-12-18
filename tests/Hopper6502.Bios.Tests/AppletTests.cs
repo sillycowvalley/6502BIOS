@@ -163,6 +163,30 @@ public class AppletTests
 
     /// <summary>A task that waits with something on the stack is refused: vm says so and ends.</summary>
     [Fact]
+    public void VasmCallsAFunctionDeclaredLater()
+    {
+        // .MAIN first calls One, declared after it; One calls Two, after it too, and Two calls One
+        // back (declared before it) until the count is spent: ABABA, then the newline
+        const string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n    N 0x00\n" +
+            ".MAIN\n    PUSHB 5\n    POPGB N\n    CALL One\n    SYSCALL Print.NewLine\n    HALT\n" +
+            ".FUNC One\n    PUSHGB N\n    BZF oneEnd\n    PUSHB 'A'\n    POPA\n    SYSCALL Print.Char\n    CALL Two\noneEnd:\n    RET\n" +
+            ".FUNC Two\n    PUSHGB N\n    PUSHB1\n    SUBB\n    POPGB N\n    PUSHGB N\n    BZF twoEnd\n    PUSHB 'B'\n    POPA\n    SYSCALL Print.Char\n    PUSHGB N\n    PUSHB1\n    SUBB\n    POPGB N\n    CALL One\ntwoEnd:\n    RET\n";
+        Assert.Contains("ABABA\n", RunVm(source));
+    }
+
+    [Fact]
+    public void VasmReportsACallToNoFunction()
+    {
+        var m = With(("bin/vasm", "VM/vasm.asm"));
+        m.Disk.Write("prog.vma", Encoding.ASCII.GetBytes(".MAIN\n    CALL Nowhere\n    HALT\n.FUNC Somewhere\n    RET\n"), false);
+        m.Boot();
+        string text = Run(m, "vasm prog", 4_000_000_000).Replace("\r", "");
+        Assert.Contains("Unresolved label: Nowhere\n", text);
+        Assert.DoesNotContain("Created", text);
+    }
+
+    [Fact]
     public void VmTaskWaitingWithTheStackInUseEnds()
     {
         string text = RunVm(".MAIN\n    PUSHW 7\n    YIELD\n    HALT\n");
