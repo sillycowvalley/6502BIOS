@@ -32,6 +32,7 @@ program Asm
     uses "Exports"
 
     const string msgUsage  = "usage: asm [-r] source [program]\n";
+    const byte[] startMode = { 0 };
 
     Hopper()
     {
@@ -91,7 +92,8 @@ program Asm
             Driver.PrintAY();
             Driver.Stop();
         }
-        STZ AZ.fMode                          // one pass
+        LDA startMode
+        STA AZ.fMode                          // one pass (CcTests.AsmReadsBodiesBack: 3 in the image)
         STZ AZ.noImg                          // with pre-built units
         Driver.Build();
     }

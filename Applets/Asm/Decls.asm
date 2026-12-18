@@ -721,8 +721,13 @@ unit Decls
 
     // Marks Names.Reached on Hopper and on every name part in the declarations of names marked,
     // until no more are: a method is kept if any declaration of its name could use it.
+    // the lines in the reached methods' bodies (Driver.passTwoFits)
+    const uint reachedLines = 0xDFDA;     // (2)
+
     Reach()
     {
+        STZ reachedLines
+        STZ reachedLines+1
         LDA # Names.Kw.Hopper
         Names.KwName();
         LDY # Names.oFlags
@@ -773,7 +778,16 @@ unit Decls
                         DEY
                         LDA [AZ.decl], Y
                         STA AZ.tokL
+                        STZ AZ.lineL              // (Skip counts the lines it passes)
+                        STZ AZ.lineH
                         scanTokens();
+                        CLC
+                        LDA AZ.lineL
+                        ADC reachedLines
+                        STA reachedLines
+                        LDA AZ.lineH
+                        ADC reachedLines+1
+                        STA reachedLines+1
                     }
                 }
             }

@@ -26,6 +26,7 @@ unit Gen
     const string msgMode     = "no such addressing mode\n";
     const string msgLabels   = "too many labels in a method\n";
     const string msgCase     = "'case' or 'default' expected\n";
+    const string msgTooMany  = "more than 256 methods and data\n";
 
     // ---- the used lists ----
 
@@ -42,6 +43,7 @@ unit Gen
         LDA [AZ.decl], Y
         ORA # Names.Flag.Used
         STA [AZ.decl], Y
+        roomForOne();
         LDX AZ.nUsedM
         LDA AZ.declL
         STA AZ.usedMLo, X
@@ -64,13 +66,45 @@ unit Gen
         LDA [AZ.decl], Y
         ORA # Names.Flag.Used
         STA [AZ.decl], Y
-        LDX AZ.nUsedD
+        roomForOne();
+        LDA #255
+        SEC
+        SBC AZ.nUsedD
+        TAX
         LDA AZ.declL
-        STA AZ.usedDLo, X
+        STA AZ.usedMLo, X
         LDA AZ.declH
-        STA AZ.usedDHi, X
+        STA AZ.usedMHi, X
         INC AZ.nUsedD
 #endif
+    }
+
+    // X = a data's number in the used list (its order of first use): AZ.decl = it. Preserves: X
+    dataDecl()
+    {
+        PHX
+        TXA
+        EOR #0xFF                             // 255 - X: data fill the list from its end
+        TAX
+        LDA AZ.usedMLo, X
+        STA AZ.declL
+        LDA AZ.usedMHi, X
+        STA AZ.declH
+        PLX
+    }
+
+    // Stops if the used list (methods and data, 256 in all) is full.
+    roomForOne()
+    {
+        CLC
+        LDA AZ.nUsedM
+        ADC AZ.nUsedD
+        if (C)
+        {
+            LDA #(msgTooMany % 256)
+            LDY #(msgTooMany / 256)
+            Driver.FailAY();
+        }
     }
 
     // ---- the whole program ----
@@ -174,10 +208,7 @@ unit Gen
                 if (Z) { break; }
                 PHA
                 TAX
-                LDA AZ.usedDLo, X
-                STA AZ.declL
-                LDA AZ.usedDHi, X
-                STA AZ.declH
+                dataDecl();
                 STZ AZ.pass                   // evaluate only
                 arrayElements();
                 PLA
@@ -218,10 +249,7 @@ unit Gen
         {
             CPX AZ.nUsedD
             if (Z) { break; }
-            LDA AZ.usedDLo, X
-            STA AZ.declL
-            LDA AZ.usedDHi, X
-            STA AZ.declH
+            dataDecl();
             placeDecl();
             INX
         }
@@ -337,10 +365,7 @@ unit Gen
             if (Z) { break; }
             PHA
             TAX
-            LDA AZ.usedDLo, X
-            STA AZ.declL
-            LDA AZ.usedDHi, X
-            STA AZ.declH
+            dataDecl();
             LDY # Names.dKind
             LDA [AZ.decl], Y
             CMP # Names.Kind.String
@@ -612,6 +637,9 @@ unit Gen
         if (NZ) { emitBody(); return; }
         Opt.Begin();
         Expr.Enter();
+#ifndef MKU
+        Source.BodyBack();                    // big: the body read back from its file
+#endif
         STZ AZ.nLabels
         STZ AZ.nBranch
         STZ AZ.depth
@@ -1287,6 +1315,13 @@ unit Gen
                 }
             }
             INX
+        }
+        CPX #64
+        if (Z)
+        {
+            LDA #(msgLabels % 256)            // AZ.userId's room
+            LDY #(msgLabels / 256)
+            Driver.FailAY();
         }
         LDA AZ.nameL
         STA AZ.userName, X

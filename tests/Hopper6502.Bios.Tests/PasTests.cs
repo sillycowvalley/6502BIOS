@@ -693,6 +693,33 @@ public class PasTests
     }
 
     /// <summary>
+    /// The scanner looks a keyword up from its first letter: kwStart and kwToken match the keywords
+    /// string (alphabetical), for each letter the first keyword at or after it.
+    /// </summary>
+    [Fact]
+    public void KeywordIndexMatchesKeywords()
+    {
+        string scanner = File.ReadAllText(TestPaths.Repo("Applets/Pascal/Scanner.asm"));
+        string list = System.Text.RegularExpressions.Regex.Match(scanner, "const string keywords = \"([^\"]*)\";").Groups[1].Value;
+        var words = list.Split("\\0").Where(w => w.Length > 0).ToList();
+        Assert.True(words.Count > 30, list);
+        Assert.Equal(words.OrderBy(w => w, StringComparer.Ordinal), words);
+        int[] Array(string name) => System.Text.RegularExpressions.Regex.Match(scanner, $"const byte\\[\\] {name} = \\{{([^}}]*)\\}};").Groups[1].Value
+            .Split(',').Select(v => int.Parse(v.Trim())).ToArray();
+        int[] start = Array("kwStart"), token = Array("kwToken");
+        var offsets = new List<int>();
+        int o = 0;
+        foreach (var w in words) { offsets.Add(o); o += w.Length + 1; }
+        for (int c = 0; c < 26; c++)
+        {
+            int i = words.FindIndex(w => w[0] >= 'A' + c);
+            if (i < 0) i = words.Count;
+            Assert.Equal(i < words.Count ? offsets[i] : o, start[c]);
+            Assert.Equal(32 + i, token[c]);
+        }
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

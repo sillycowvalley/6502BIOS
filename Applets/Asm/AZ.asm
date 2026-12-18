@@ -169,9 +169,9 @@ unit AZ
     const uint condStack  = 0xD300; // #if: per level bit 0 active, bit 1 taken, bit 2 parent active (64)
     const uint loopCont   = 0xD340; // per open loop: its continue label (16)
     const uint loopBreak  = 0xD350; // and its break label (16)
-    const uint userName   = 0xD360; // a method's own labels: name entry (32 x 2)
-    const uint userNameH  = 0xD380;
-    const uint userId     = 0xD3A0; // and label number (32)
+    const uint userId     = 0xD360; // a method's own labels (64; Gen.userLabel): label number;
+                                    // name entry in userName, userNameH (in 0xDA80-0xDAFF)
+                                    // 0xD3A0-0xD3BF: free
     const uint fileLo     = 0xD3C0; // each file's path (name entry): 32 files
     const uint fileHi     = 0xD3E0;
     const uint labelLo    = 0xD400; // each label's address (256 labels a method)
@@ -183,14 +183,15 @@ unit AZ
     const uint brFromHi   = 0xD700;
     const uint brLabel    = 0xD800; // its label
     const uint brLong     = 0xD900; // not 0 once it is long (kept between the passes of one method)
-    const uint vstack0    = 0xDA00; // value stack, byte planes (64 entries)
-    const uint vstack1    = 0xDA40;
-    const uint vstack2    = 0xDA80;
-    const uint vstack3    = 0xDAC0;
-    const uint usedMLo    = 0xDB00; // methods to assemble, in order of first use (128)
-    const uint usedMHi    = 0xDB80;
-    const uint usedDLo    = 0xDC00; // data to place, in order of first use (128)
-    const uint usedDHi    = 0xDC80;
+    const uint vstack0    = 0xDA00; // value stack, byte planes (32 entries)
+    const uint vstack1    = 0xDA20;
+    const uint vstack2    = 0xDA40;
+    const uint vstack3    = 0xDA60;
+    const uint userName   = 0xDA80; // a method's own labels' name entries (64 x 2)
+    const uint userNameH  = 0xDAC0;
+    const uint usedMLo    = 0xDB00; // methods to assemble, in order of first use, from index 0 up;
+    const uint usedMHi    = 0xDC00; // data to place, in order of first use, from index 255 down
+                                    // (Gen.dataDecl): 256 in all
     const uint bucketLo   = 0xDD00; // name hash buckets (256)
     const uint bucketHi   = 0xDE00;
     const uint keywords   = 0xDF00; // the keywords' name entries (2 bytes each, see Names)

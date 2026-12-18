@@ -323,8 +323,8 @@ pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` a
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 26,383 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,515 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 26,595 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,496 |
 | `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,445 |
 
 The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
@@ -390,6 +390,17 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 | Mandelbrot | 3.46 s | 2.93 s | 3.33 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
 | Interface Age | 2.56 s | 1.90 s | 2.53 s |
+
+Compiling (pas alone, asm not counted; 14.7456 MHz):
+
+| Source | Cycles | Time | Where the time goes |
+|---|---:|---:|---|
+| The 13 programs in `tests/TestData/Pascal` | 99.4M | 6.7 s | Loading the overlays 27%, the BIOS (files) 22%, AsmOut 25% |
+| giblp (40 KB, 200 routines, 6 files) | 138.4M | 9.4 s | Loading the overlays 24%, the BIOS 17%, finding names 14% |
+
+A keyword is looked up among those with its first letter (`kwStart`, `kwToken`), a name from
+the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop.
+Each routine loads both overlays again (about 15 KB): the largest cost left.
 
 ## Open issues
 

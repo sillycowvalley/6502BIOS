@@ -763,6 +763,39 @@ public class CcTests
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/c/" + name + ".ast" || f.Path.StartsWith("/c/" + name + ".b", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// asm's big mode (Docs/Asm.md, "Memory"): with asm started in it (Asm.startMode 3 in its
+    /// image), every method's body is read back from the .asm when it is assembled and the program
+    /// is made in temporary pieces. The program is byte for byte the one asm makes in one pass, and
+    /// the pieces are gone.
+    /// </summary>
+    [Theory]
+    [InlineData("Applets/C/Samples/snake.c")]
+    [InlineData("tests/TestData/C/conds.c")]
+    [InlineData("tests/TestData/C/features.c")]
+    [InlineData("tests/TestData/C/fnptr.c")]
+    public void AsmReadsBodiesBack(string source)
+    {
+        string file = TestPaths.Repo(source);
+        string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        var one = Card(file);
+        Build(one, name);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
+        m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
+        var asm = Builds.Applet("Asm/asm.asm");
+        byte[] image = (byte[])asm.Image.Clone();
+        image[asm.Symbols["Asm.startMode"] - asm.Origin] = 3;
+        m.Disk.Write("bin/asm", image, true);
+        UsrInclude(m.Disk, false, "c");
+        m.Disk.Write("c/" + name + ".c", File.ReadAllBytes(file), false);
+        m.Boot();
+        m.Command("cd /c");
+        Build(m, name);
+        Assert.Equal(one.Disk.Read("c/" + name), m.Disk.Read("c/" + name));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/.asm", StringComparison.Ordinal));
+    }
+
     /// <summary>As <see cref="Card(string, (string, string)[])"/>, with cc's Tree.reserveFirst (cc2's room) set to <paramref name="reserve"/> bytes.</summary>
     internal static BiosMachine SmallTreeCard(string cFile, int reserve)
     {
