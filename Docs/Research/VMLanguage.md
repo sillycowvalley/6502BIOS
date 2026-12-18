@@ -552,7 +552,7 @@ The rules that make this cheap, and how the compiler enforces them:
 | Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 65 bytes (measured) |
 | `PUSHF offset` | Pushes the running function's address plus an offset: Folio's strings sit in the function's own page | 21 bytes (measured) |
 | Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
-| Pages loaded on demand | A program too big for memory goes from `vm` to `vmd`. In `vmd`, a function not in memory has a 0 in the function table; `CALL` reads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache | vm +0 bytes; vmd is 6,282 bytes (measured) |
+| Pages loaded on demand | A program too big for memory goes from `vm` to `vmd`. In `vmd`, a function not in memory has a 0 in the function table; `CALL` reads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache; `PUSHF` copies a string out of the page the first time, so its address stays good | vm +0 bytes; vmd is 6,551 bytes (measured) |
 
 `vm` grows by about 800 bytes in all (measured so far: tasks 4,997 to 5,469, signed compares to 5,534), and keeps running every `.vma`
 program as before.
