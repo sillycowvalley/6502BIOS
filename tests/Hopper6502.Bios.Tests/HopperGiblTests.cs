@@ -292,7 +292,7 @@ public class HopperGiblTests
             }
             return all.ToString();
         }
-        string native = Drive(GiblTests.Machine(), "gibl");
+        string native = Drive(GiblTests.AsmMachine(), "gibl");
         string here = Drive(Machine(), "hvm gibl");
         log.WriteLine(here);
         Assert.Equal(native, "gibl" + here["hvm gibl".Length..]);

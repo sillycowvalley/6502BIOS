@@ -46,6 +46,7 @@ unit Gen
     const byte tType     = T+1;
     const byte tVal0     = T+2;
     const byte tVal1     = T+3;
+    const byte tVal2     = T+4;
     const byte genTemp   = genSlots+28;
     const byte genWidth  = genSlots+29;
     const byte Uses      = genSlots+30;   // the runtime units the program needs: uXxx
@@ -86,7 +87,7 @@ unit Gen
     const byte kStr      = 7;             // a string: value: its number (2 bytes), its length
     const byte kStack    = 8;             // on the 6502 stack (low byte on top); a string: in PStr.Sb2
     const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its entry: a global's),
-                                          // smImage (val1: its entry), smRef (val1: its frame offset)
+                                          // smImage (val1, val2: its entry), smRef (val1: its frame offset)
     const byte kSb       = 10;            // a string in PStr.Sb
     const byte kSet      = 11;            // a set in PSet.Sa (on the stack: in PSet's)
 
@@ -224,19 +225,7 @@ unit Gen
     symName()
     {
         AsmOut.Char();
-        LDA [Symbols.SymPtr]
-        AND #0x7F
-        TAX
-        LDY #1
-        loop
-        {
-            CPX #0
-            if (Z) { break; }
-            LDA [Symbols.SymPtr], Y
-            AsmOut.Char();
-            INY
-            DEX
-        }
+        Symbols.WriteName();
     }
 
     // Writes byte fmtK of the operand at X (zero page address of its descriptor)
@@ -1237,7 +1226,10 @@ unit Gen
         CMP #smZp
         if (Z)
         {
+            LDA 4, X
+            PHA
             LDA 3, X
+            PLX
             Symbols.At();
             Expr.baseT();                   // its pointer, or its address
             STZ fmtK
@@ -1253,7 +1245,10 @@ unit Gen
         CMP #smImage
         if (Z)
         {
+            LDA 4, X
+            PHA
             LDA 3, X
+            PLX
             Symbols.At();
             LDA #(tAddrImage % 256)
             LDY #(tAddrImage / 256)

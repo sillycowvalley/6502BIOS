@@ -250,8 +250,7 @@ unit Desig
             ASL A
             TAX
             LDA withs+3, X                  // its type
-            LDY #Types.yLink
-            Types.Get();                    // the record's entry
+            Types.Ent();                    // the record's entry
             Symbols.FindField();
             PLX
             if (C)
@@ -509,9 +508,8 @@ unit Desig
         LDA Scanner.Tok
         CMP #Scanner.tIdent
         if (NZ) { Pas.ErrorExpected(); }
-        LDY #Types.yLink
         LDA dz+dType
-        Types.Get();                        // the record's entry
+        Types.Ent();                        // the record's entry
         Symbols.FindField();
         if (NC) { Pas.ErrorUnknown(); }
         LDY #Symbols.eType
