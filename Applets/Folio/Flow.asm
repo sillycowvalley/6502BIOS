@@ -574,6 +574,7 @@ unit Flow
     // The forward branch whose offset is at A goes here
     Patch()
     {
+        STZ StoreOn                   // a branch comes here: no STLW across it
         LDX CodeLenH
         if (NZ) { return; }           // too big: refused at the end
         TAY
@@ -1249,6 +1250,7 @@ unit Flow
 
     setTop()
     {
+        STZ StoreOn                   // a branch comes here: no STLW across it
         LDY # Slot.Top
         LDA CodeLenL
         slotStore();

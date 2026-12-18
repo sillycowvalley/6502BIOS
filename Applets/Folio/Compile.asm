@@ -33,6 +33,7 @@ unit Compile
         STZ BreakCount
         STZ HaveName
         STZ StepLen
+        STZ StoreOn
         Lexer.Next();                 // def or task
         STZ IsTask
         LDA TokKw
@@ -747,6 +748,7 @@ unit Compile
         STA MarkL
         LDA CodeLenH
         STA MarkH
+        STZ StoreOn                   // this push may be taken back
         LDA AsgKind                   // x, e, ADDB or ADDW (SUBB, SUBW), x
         INC A
         STA VKind
@@ -805,6 +807,19 @@ unit Compile
         if (Z) { CLC ADC #(OpCode.POPGB - OpCode.POPLB) }
         LDX AsgOff
         Emit2();
+        LDA AsgKind                   // a local word: the next push of it can be STLW
+        CMP # Found.Local
+        if (Z)
+        {
+            LDA Ctx
+            CMP #2
+            if (Z)
+            {
+                STA StoreOn
+                LDA CodeLenL
+                STA StoreEnd
+            }
+        }
     }
 
     // "[a] := e": the byte at a. WRITEBL for a local word and a constant, else WRITEB.
@@ -823,6 +838,7 @@ unit Compile
         STA MarkL
         LDA CodeLenH
         STA MarkH
+        STZ StoreOn                   // this push may be taken back
         LDA #2
         Push();
         LDA #']'

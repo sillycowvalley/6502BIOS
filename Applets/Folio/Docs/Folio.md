@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (11,284 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,359 bytes).
 
 | File | What it is |
 |---|---|
@@ -152,6 +152,7 @@ A constant, a local or a global is not pushed until it is known how it is used.
 | Folio | VM code |
 |---|---|
 | `t := b` (word locals) | `PUSHLW 6`, `POPLW 0` |
+| `l := n / k`, then `if l = 0` (`l` read at once) | ..., `DIVW`, `STLW l` (stored and kept), `ORB`, `BNZF` |
 | `t += 1`, `k += 1` (locals) | `INCLW 0`, `INCLB -2` |
 | `k += prime`, `t += e` (word locals) | `ADDLL k prime`; e, `ADDLW 0` |
 | `g := a * 3`, `x * 2` | `PUSHLB 7`, `PUSHB0`, `MULIB 3`, `POPGW 0`; `DUPW`, `ADDW` |
@@ -187,14 +188,14 @@ hand (`Applets/VM/Samples`), built with `vasm` and run on the same card:
 
 | | Folio | By hand (`.vma`) | Folio against it | Against assembly | Its code |
 |---|---:|---:|---:|---:|---:|
-| Sieve | 71,839,826 | 71,839,757 | 1.00 x | 6.7 x | 161 bytes |
+| Sieve | 71,840,036 | 71,840,083 | 1.00 x | 6.7 x | 159 bytes |
 | Fibo | 1,828,237 | 1,819,535 | 1.00 x | 9.5 x | 35 + 40 bytes |
-| Mandelbrot | 72,737,728 | 70,198,097 | 1.04 x | 1.7 x | 221 bytes |
-| Crunch | 66,140,108 | 62,103,676 | 1.06 x | 2.3 x | 128 bytes |
+| Mandelbrot | 72,228,792 | 70,134,091 | 1.03 x | 1.7 x | 219 bytes |
+| Crunch | 64,102,958 | 62,063,196 | 1.03 x | 2.2 x | 126 bytes |
 
-Sieve and Fibo compile to what the hand versions have. Crunch is 6% slower: the hand version
-keeps `l` on the stack for its three tests (`DUPW`), where Folio stores it and reads it back
-each time. Mandelbrot is a little slower:
+Sieve and Fibo compile to what the hand versions have. Crunch is 3% slower: the hand version
+keeps `l` on the stack for its three tests (`DUPW`); Folio keeps it for the first (`STLW`) and
+reads it back for the other two. Mandelbrot is a little slower:
 `Mandel.vma` keeps its variables in zero page (`PUSHZW`), Folio in the frame (`PUSHLW`), and its
 `>= 5` is a signed `LTI` where the hand version knew the sum was never negative. The figures in
 [Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-several-languages) are a

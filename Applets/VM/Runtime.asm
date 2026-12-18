@@ -3234,6 +3234,29 @@ STEPLL:
             STA operandH
             JMP bleTail
 
+STLW:
+            // local[offset] = the word on top, which stays on the stack: POPLW and PUSHLW of the
+            // same local in one
+            TSX
+            LDA 0x0102, X     // LSB
+            STA operandL
+            LDA 0x0101, X     // MSB
+            STA operandH
+            CLC
+            LDA BP            // BP + offset (LSB address)
+            ADC [codePage], Y
+            INY
+            TAX
+            LDA operandL
+            STA 0x0100, X
+            DEX               // BP + offset - 1 (MSB address)
+            LDA operandH
+            STA 0x0100, X
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 #ifdef DEMAND
             // The program too big for memory (Demand): its functions are read when called
 CALLD:

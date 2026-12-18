@@ -1,5 +1,21 @@
 { giblp2.inc: part of giblp.pas (giblp.pas has the notes) }
 
+procedure restoreCursor;
+begin
+    cursor := svCursor
+end;
+
+procedure popAE;
+begin
+    ap := ap - 2;
+    regA := rd((arith + ap))
+end;
+
+procedure push1;
+begin
+    push(1)
+end;
+
 {$S+}
 procedure newProg;
 begin
@@ -166,7 +182,7 @@ begin
         progFin;
         Exit;
       end;
-      line := ((h * 256) + Ord(ram[cursor + 2]));
+      line := ((h shl 8) + Ord(ram[cursor + 2]));
       cursor := cursor + 4;
     end;
     pc := ilStatement
@@ -183,7 +199,7 @@ begin
       progFin;
       Exit;
     end;
-    line := ((h * 256) + Ord(ram[cursor + 1]));
+    line := ((h shl 8) + Ord(ram[cursor + 1]));
     cursor := cursor + 3;
     runMod := 1
 end;
@@ -198,7 +214,7 @@ begin
       progErr(eNOGO);
       Exit;
     end;
-    line := ((Ord(ram[cursor]) * 256) + Ord(ram[cursor + 1]));
+    line := ((Ord(ram[cursor]) shl 8) + Ord(ram[cursor + 1]));
     runMod := 1;
     cursor := cursor + 3;
     pc := ilStatement
@@ -435,12 +451,4 @@ procedure seedRnd;
 begin
     rndX := ((regA and 255)) and 255;
     rndY := (hi(regA)) and 255
-end;
-
-procedure pushResult;
-begin
-    ram[arith + (ap - 4)] := Chr(r);
-    ram[arith + (ap - 3)] := Chr(0);
-    ap := ap - 2;
-    ilReturn
 end;

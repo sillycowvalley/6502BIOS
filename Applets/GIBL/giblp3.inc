@@ -1,5 +1,13 @@
 { giblp3.inc: part of giblp.pas (giblp.pas has the notes) }
 
+procedure pushResult;
+begin
+    ram[arith + (ap - 4)] := Chr(r);
+    ram[arith + (ap - 3)] := Chr(0);
+    ap := ap - 2;
+    ilReturn
+end;
+
 function testEq;
 begin
     if (Ord(ram[arith + (ap - 4)]) <> Ord(ram[arith + (ap - 2)])) then
@@ -218,7 +226,7 @@ begin
     ram[vL] := Chr(4);
     while (((Ord(ram[cursor]) and 128)) = 0) do
     begin
-      regA := ((Ord(ram[cursor]) * 256) + Ord(ram[cursor + 1]));
+      regA := ((Ord(ram[cursor]) shl 8) + Ord(ram[cursor + 1]));
       pDec;
       putChar(32);
       y := 3;
@@ -400,7 +408,7 @@ end;
 
 procedure nextStep(f, y : integer);
 begin
-  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) * 256 + Ord(ram[f + 3]) + Ord(ram[f + 4]) * 256;
+  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) shl 8 + Ord(ram[f + 3]) + Ord(ram[f + 4]) shl 8;
   ram[vL + y] := Chr(regB and 255);
   ram[vH + y] := Chr(hi(regB));
   nextPush(f, y)

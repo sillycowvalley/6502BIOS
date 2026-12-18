@@ -90,30 +90,50 @@ unit AsmOut
     const byte tC1        = ZP.M12;
     const byte tC2        = ZP.M13;
 
-    // Starts the file at STR. Out: C set if it could (and the buffer was allocated).
+    // Starts the file at STR. Out: C set if it could (and the buffers were allocated).
+    // One block: the buffer and the window each start a page if there is room (up to 254
+    // bytes before them), so that no [outBuffer], Y or [winPtr], Y crosses a page (a cycle
+    // each); else the buffer at the block's start and the window after it (pas: Symbols.Init
+    // leaves 576 bytes). The block's address is kept after the window's 240 bytes (Close).
     Open()
     {
         File.StartSave();
         if (NC) { return; }
-        LDA #0
+        LDA #((254 + 256 + 242) % 256)
         STA ZP.ACCL
-        LDA #1
+        LDA #((254 + 256 + 242) / 256)
         STA ZP.ACCH
         Memory.AllocateRaw();
-        if (NC) { return; }
-        LDA ZP.IDXL
-        STA outBufferL
-        LDA ZP.IDXH
+        if (C)
+        {
+            LDA ZP.IDXH
+            LDX ZP.IDXL
+            if (NZ) { INC A }       // the first page boundary in it
+            LDX #0
+        }
+        else
+        {
+            STZ ZP.LastError        // (no room for that: not an error)
+            LDA #((256 + 242) % 256)
+            STA ZP.ACCL
+            LDA #((256 + 242) / 256)
+            STA ZP.ACCH
+            Memory.AllocateRaw();
+            if (NC) { return; }
+            LDA ZP.IDXH
+            LDX ZP.IDXL
+        }
+        STX outBufferL
         STA outBufferH
-        LDA #240
-        STA ZP.ACCL
-        STZ ZP.ACCH
-        Memory.AllocateRaw();
-        if (NC) { return; }
-        LDA ZP.IDXL
-        STA winPtrL
-        LDA ZP.IDXH
+        STX winPtrL                 // 256 bytes on
+        INC A
         STA winPtrH
+        LDY #240
+        LDA ZP.IDXL
+        STA [winPtr], Y
+        INY
+        LDA ZP.IDXH
+        STA [winPtr], Y
         STZ winVars+wCount
         STZ winVars+wPin
         STZ winVars+wDirect
@@ -152,18 +172,15 @@ unit AsmOut
         LDA lineStart
         if (Z) { NewLine(); }
         flushWin();
-        LDA winPtrL
-        STA ZP.IDXL
-        LDA winPtrH
-        STA ZP.IDXH
-        Memory.Free();
         flush();
         LDA #File.Flags.Data
         File.EndSave();
         if (NC) { INC outFailed }
-        LDA outBufferL
+        LDY #240                    // the block (Open)
+        LDA [winPtr], Y
         STA ZP.IDXL
-        LDA outBufferH
+        INY
+        LDA [winPtr], Y
         STA ZP.IDXH
         Memory.Free();
         LDA outFailed

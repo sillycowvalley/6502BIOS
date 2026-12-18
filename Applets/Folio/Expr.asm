@@ -62,6 +62,34 @@ unit Expr
         }
     }
 
+    // A = the push to emit. C set if it is a PUSHLW of the local word the code has just stored
+    // with POPLW (an assignment's, StoreOn): that POPLW becomes STLW, which keeps the value on
+    // the stack, and nothing is emitted. A kept.
+    keepStored()
+    {
+        CMP # OpCode.PUSHLW
+        if (NZ) { CLC return; }
+        LDX StoreOn
+        if (Z) { CLC return; }
+        LDX StoreEnd
+        CPX CodeLenL
+        if (NZ) { CLC return; }
+        LDX CodeLenH
+        if (NZ) { CLC return; }
+        PHA
+        LDY StoreEnd
+        DEY
+        LDA [CodeBuf], Y              // the POPLW's local
+        CMP VOff
+        if (NZ) { PLA CLC return; }
+        DEY
+        LDA # OpCode.STLW
+        STA [CodeBuf], Y
+        STZ StoreOn
+        PLA
+        SEC
+    }
+
     // Pushes the value as A bytes (1 or 2): a byte widened (CHARW for a char), a word's high
     // byte dropped. Then VKind is Desc.Stack and VType the type it has now.
     Push()
@@ -110,8 +138,12 @@ unit Expr
                 CLC
                 ADC #(OpCode.PUSHGB - OpCode.PUSHLB)  // PUSHGB, PUSHGW: 0x0C on
             }
-            LDX VOff
-            Emit2();
+            keepStored();
+            if (NC)
+            {
+                LDX VOff
+                Emit2();
+            }
             STZ VKind
         }
         LDX #0

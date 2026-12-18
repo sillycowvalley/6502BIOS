@@ -164,8 +164,8 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 | GIBL | Cycles | Seconds at 14.7456 MHz | Against the native port |
 |---|---:|---:|---:|
 | Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
+| GIBL in Pascal (`giblp`) | 9,943,543,912 | 674.34 | 7.8 x |
 | GIBL in C (`giblc`) | 11,075,338,796 | 751.09 | 8.7 x |
-| GIBL in Pascal (`giblp`) | 14,612,003,875 | 990.94 | 11.5 x |
 | GIBL in VM assembly (`giblv`) | 18,375,379,673 | 1,246.16 | 14.4 x |
 | GIBL in Hopper (hvm) | 23,027,234,748 | 1,561.63 | 18.1 x |
 
@@ -191,9 +191,9 @@ the program's 16-bit timer too.
 
 GIBL in Pascal (`Applets/GIBL/giblp.pas` and its include files, [GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblp-gibl-in-pascal))
 is his IL table run by an IL interpreter in Pascal, his routines as procedures, built on the
-board by `pas`; the other programs take it 1,704,938,789 (`sieve.bas`), 764,810,303 (`nrl.bas`)
-and 139,979,572 cycles (`prime.bas`), 10 to 12 times the native port. Its tests are
-`GiblPascalTests` in `GiblTests.cs`; `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), seven
+board by `pas`; the other programs take it 1,128,177,063 (`sieve.bas`), 523,888,792 (`nrl.bas`)
+and 96,600,910 cycles (`prime.bas`), 7 to 8 times the native port. Its tests are
+`GiblPascalTests` in `GiblTests.cs`; `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), five
 minutes of emulation; its run overruns the program's 16-bit timer too.
 
 ## The same work in several languages
@@ -216,8 +216,8 @@ The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), 
 `folio` on the board and run by `vm` ([Folio.md](../Applets/Folio/Docs/Folio.md#speed)); `FolioTests` types
 them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
 program there takes about 0.26 M cycles less than on the full card the other columns use; on the
-same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 6.1% less for Crunch, and
-Mandelbrot's is 3.5% faster.
+same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 3.2% less for Crunch, and
+Mandelbrot's is 2.9% faster.
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
 run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,
@@ -271,8 +271,8 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 4.93 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 72,737,728 | 85,504,472 |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 4.90 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 72,228,792 | 85,504,472 |
 | Against assembly | 1 x | 0.84 x | 1.6 x | 1.7 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
@@ -290,9 +290,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.23 | 4.49 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 62,344,843 | 66,140,108 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 2.1 x | 2.3 x | 2.5 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.23 | 4.35 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 62,344,843 | 64,102,958 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.1 x | 2.2 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW` (and its tests with
