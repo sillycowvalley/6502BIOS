@@ -167,6 +167,8 @@ program Folio
     const byte FirstKw   = 0xD8;   // folio.tmp's first word
     const byte StepLen   = 0xD9;   // a for's step (INCLW 2, ADDLL 3 bytes) just emitted, which its BLELR test can take in
     const byte StepEnd   = 0xDA;   // CodeLenL after it
+    const byte StoreOn   = 0xDB;   // 1: the code ends with an assignment's POPLW, which a PUSHLW of it can make STLW
+    const byte StoreEnd  = 0xDC;   // CodeLenL after it
 
     // ---- Limits --------------------------------------------------------------------------------
 

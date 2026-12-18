@@ -521,10 +521,10 @@ public class FolioTests
 
     /// <summary>load compiles every def and task of a sample, each reported; the program then runs as typed in.</summary>
     [Theory]
-    [InlineData("sieve", "main: 161 bytes\n", "10 iterations\n\n1899 primes\n")]
+    [InlineData("sieve", "main: 159 bytes\n", "10 iterations\n\n1899 primes\n")]
     [InlineData("fibo", "sum: var\nfibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
-    [InlineData("crunch", "main: 128 bytes\n", null)]
-    [InlineData("mandel", "main: 221 bytes\n", null)]
+    [InlineData("crunch", "main: 126 bytes\n", null)]
+    [InlineData("mandel", "main: 219 bytes\n", null)]
     public void LoadCompilesASample(string name, string sizes, string? output)
     {
         var m = UsrBoard();
