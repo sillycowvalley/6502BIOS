@@ -106,6 +106,11 @@ unit Scanner
 
     const string keywords = "AND\0ARRAY\0BEGIN\0CASE\0CONST\0DIV\0DO\0DOWNTO\0ELSE\0END\0FILE\0FOR\0FORWARD\0FUNCTION\0GOTO\0IF\0IN\0LABEL\0MOD\0NIL\0NOT\0OF\0OR\0PACKED\0PROCEDURE\0PROGRAM\0RECORD\0REPEAT\0SET\0SHL\0SHR\0STRING\0THEN\0TO\0TYPE\0UNTIL\0VAR\0WHILE\0WITH\0XOR\0\0";
 
+    // for each first letter A..Z: where its keywords start in keywords (or the next letter's), and
+    // the first one's token
+    const byte[] kwStart = { 0, 10, 16, 27, 41, 50, 76, 81, 81, 87, 87, 87, 93, 97, 105, 111, 136, 136, 150, 169, 182, 188, 192, 203, 207, 207 };
+    const byte[] kwToken = { 32, 34, 35, 37, 40, 42, 46, 47, 47, 49, 49, 49, 50, 51, 53, 55, 58, 58, 60, 64, 67, 68, 69, 71, 72, 72 };
+
     // the one-character tokens
     const string singles  = ";,()[]=+-*/^";
     const byte[] singleTok = { tSemi, tComma, tLParen, tRParen, tLBrack, tRBrack, tEq, tPlus, tMinus, tStar, tSlash, tCaret };
@@ -695,36 +700,75 @@ unit Scanner
     // A name or a keyword, in upper case (the first maxName characters kept)
     name()
     {
-        LDY #0
+        LDY #0                              // the characters read
+        LDX #0                              // and kept
         loop
         {
-            peek();
-            CMP #'_'
-            if (NZ)
+            LDA [sPos], Y                   // a letter (upper case kept), a digit or '_'
+            CMP #'a'
+            if (C)
             {
-                Char.IsAlphaNumeric();
-                if (NC) { break; }
-                Char.ToUpper();
+                CMP #('z' + 1)
+                if (C) { break; }
+                AND #0xDF
             }
-            CPY #maxName
+            else
+            {
+                CMP #'_'
+                if (NZ)
+                {
+                    CMP #'A'
+                    if (C)
+                    {
+                        CMP #('Z' + 1)
+                        if (C) { break; }
+                    }
+                    else
+                    {
+                        CMP #'0'
+                        if (NC) { break; }
+                        CMP #('9' + 1)
+                        if (C) { break; }
+                    }
+                }
+            }
+            CPX #maxName
             if (NC)
             {
-                STA Fail.IdBuf, Y
-                INY
+                STA Fail.IdBuf, X
+                INX
             }
-            advance();
+            INY
+            if (Z) { INC sPosH }
         }
+        TYA
+        CLC
+        ADC sPosL
+        STA sPosL
+        if (C) { INC sPosH }
         LDA #0
-        STA Fail.IdBuf, Y
-        STY IdLen
-        // a keyword?
-        LDX #0
-        LDA #kFirst
+        STA Fail.IdBuf, X
+        STX IdLen
+        // a keyword? Only those with its first letter are looked at
+        LDA Fail.IdBuf
+        SEC
+        SBC #'A'
+        CMP #26
+        if (C)                              // ('_')
+        {
+            LDA #tIdent
+            STA Tok
+            return;
+        }
+        TAY
+        LDA kwToken, Y
         STA sTemp
+        LDX kwStart, Y
         loop
         {
             LDA keywords, X
-            if (Z)
+            CMP Fail.IdBuf
+            if (NZ)                         // another letter (or the end): a name
             {
                 LDA #tIdent
                 STA Tok
