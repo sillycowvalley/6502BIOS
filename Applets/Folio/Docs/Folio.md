@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (11,505 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,677 bytes).
 
 | File | What it is |
 |---|---|
@@ -202,6 +202,22 @@ reads it back for the other two. Mandelbrot is a little slower:
 [Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-several-languages) are a
 little higher for every program: that card holds all of `/usr`, and finding a program there takes
 longer.
+
+### Compile speed
+
+`load` of each sample (`FolioTests.LoadIsQuick`: from the Enter to the next prompt, the image
+saved once at the end):
+
+| Sample | Cycles | At 14.7456 MHz |
+|---|---:|---:|
+| `sieve.fol` | 428,169 | 29 ms |
+| `fibo.fol` | 258,629 | 18 ms |
+| `mandel.fol` | 556,289 | 38 ms |
+| `crunch.fol` | 385,239 | 26 ms |
+| `tasks.fol` | 456,379 | 31 ms |
+
+A name is looked up quickly: a keyword only among those with its first letter (lists made
+once, when `folio` starts), a variable or function by comparing from its first character.
 
 ## The image
 
