@@ -223,7 +223,7 @@ public class BenchmarkTests
         public const long CcHelloImages = 3_120_589;
         public const long RunHello = 66_715;
         public const long Vasm = 306_653;
-        public const long VasmSieve = 769_291;
+        public const long VasmSieve = 678_774;
         public const long Vm = 180_255;
         public const long Hvm = 389_582;
         public const long Math = 1_495_642;
