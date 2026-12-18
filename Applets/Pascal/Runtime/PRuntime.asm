@@ -369,6 +369,29 @@ unit PRuntime
         }
     }
 
+    // ACC bytes from [ZP.IDY] to [ZP.IDX] (an array's or a big record's copy). Munts: IDX, IDY, ACC
+    MoveN()
+    {
+        LDY #0
+        loop
+        {
+            LDA ZP.ACCH
+            if (Z) { break; }
+            loop
+            {
+                LDA [ZP.IDYL], Y
+                STA [ZP.IDXL], Y
+                INY
+                if (Z) { break; }
+            }
+            INC ZP.IDYH
+            INC ZP.IDXH
+            DEC ZP.ACCH
+        }
+        LDA ZP.ACCL
+        Move();
+    }
+
     // the BIOS call X
     bios()
     {

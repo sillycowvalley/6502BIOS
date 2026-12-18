@@ -6,7 +6,7 @@ unit Symbols
     // their length), for its calls. The standard names (INTEGER, TRUE, WRITELN ...) are the first
     // entries, so a program may declare its own.
 
-    friend Expr, Parse, Gen, Pas, Loops;
+    friend Expr, Parse, Gen, Pas, Loops, Types, Desig;
 
     const byte symSlots   = 0xA0;
     const byte SymBase    = symSlots+0;   // the table
@@ -19,6 +19,9 @@ unit Symbols
     const byte ScopeStart = symSlots+5;   // the current routine's first entry (its parameters)
     const byte SymIndex   = symSlots+6;   // SymPtr's entry number
     const byte symLen     = symSlots+7;
+    const byte[] symVars  = { 0, 0 };
+    const byte symOwner   = 0;            // (FindField's: as symVars+symOwner)
+    const byte symSpan    = 1;
 
     const byte maxSyms    = 160;
     const byte maxLen     = 15;           // the letters of a name that count
@@ -37,6 +40,9 @@ unit Symbols
     const byte eArgs      = 29;           // the bytes they take
     const byte eLocals    = 30;           // the bytes its locals take (with a function's result first)
     const byte eLevel     = 31;           // the routine's depth (1 for one in the program)
+    const byte eFull      = 30;           // a type's or a variable's type in the types' table (Types)
+    const byte eGen       = 31;           // a type: 1 if only Desig works on it (not the first pas's)
+    const byte eOwner     = 31;           // a field: its record type's entry
 
     // kinds
     const byte sConst     = 1;
@@ -58,6 +64,10 @@ unit Symbols
     const byte stString   = 5;            // a global string: its address (its length's byte) at eAddr (2 bytes), its n in eCount
     const byte stRecord   = 6;            // a global record: its address at eAddr (2 bytes), its type's entry in eArgs
     const byte stAbs      = 7;            // a global scalar in the data area: its address at eAddr (2 bytes)
+    // the variables Desig works on (eType their type in Types' table):
+    const byte stGen      = 8;            // a global in the data area: its address at eAddr (2 bytes)
+    const byte stGenFrame = 9;            // a routine's (a local or a value parameter): [FP] + eAddr
+    const byte stGenRef   = 10;           // a var parameter: its variable's address at [FP] + eAddr
     // (a type that is an array type has eStore = stArray, with eLo, eCount, eElem, and for an
     // array of records the element's size in eParams and its type's entry in eArgs)
 
@@ -141,6 +151,8 @@ unit Symbols
             INX
             LDA standard, X
             LDY #eType
+            STA [SymPtr], Y
+            LDY #eFull
             STA [SymPtr], Y
             INX
             LDA standard, X
@@ -270,52 +282,60 @@ unit Symbols
         }
     }
 
-    // The field in IdBuf of the record type at entry A: C set and SymPtr if found
+    // The field in IdBuf of the record type at entry A: C set and SymPtr if found. Its fields
+    // are the sField entries after it (eParams of them, nested records' among them) whose
+    // eOwner is it
     FindField()
     {
+        PHA                                 // the record type
         Symbols.At();
         LDY #eArgs
         LDA [SymPtr], Y                     // the type that declared the fields
-        PHA
+        STA symVars+symOwner
         Symbols.At();
         LDY #eParams
         LDA [SymPtr], Y
-        STA SymIndex                        // (as a count, a moment)
+        STA symVars+symSpan                         // the entries after it
         PLA
-        CLC
-        ADC SymIndex                        // the last field
-        PHA
-        LDA SymIndex
-        if (Z) { PLA CLC return; }
         nameLen();
+        LDA symVars+symOwner
         loop
         {
-            PLA
+            LDX symVars+symSpan
+            if (Z) { CLC return; }
+            DEC symVars+symSpan
+            INC A
             PHA
             At();
             LDY #eKind
             LDA [SymPtr], Y
             CMP #sField
-            if (NZ) { PLA CLC return; }     // past the first field
-            LDA [SymPtr]
-            AND #0x7F
-            CMP symLen
             if (Z)
             {
-                TAY
-                loop
+                LDY #eOwner
+                LDA [SymPtr], Y
+                CMP symVars+symOwner
+                if (Z)
                 {
-                    CPY #0
-                    if (Z) { PLA SEC return; }
-                    LDA [SymPtr], Y
-                    CMP Pas.IdBuf - 1, Y
-                    if (NZ) { break; }
-                    DEY
+                    LDA [SymPtr]
+                    AND #0x7F
+                    CMP symLen
+                    if (Z)
+                    {
+                        TAY
+                        loop
+                        {
+                            CPY #0
+                            if (Z) { PLA SEC return; }
+                            LDA [SymPtr], Y
+                            CMP Pas.IdBuf - 1, Y
+                            if (NZ) { break; }
+                            DEY
+                        }
+                    }
                 }
             }
             PLA
-            DEC A
-            PHA
         }
     }
 

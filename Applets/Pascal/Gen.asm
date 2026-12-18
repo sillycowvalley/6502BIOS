@@ -11,7 +11,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Symbols, Loops;
+    friend Expr, Parse, Pas, Symbols, Loops, Types, Desig;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;
@@ -133,9 +133,19 @@ unit Gen
         SEC
     }
 
-    // A = the width of type A
+    // A = the width of type A (a structured one's, a string's: 0; a pointer's 2). Munts: X
     Width()
     {
+        CMP #9
+        if (C)
+        {
+            Types.At();
+            LDA [Types.TypPtr]
+            CMP #Types.kPtr
+            if (Z) { LDA #2 return; }
+            LDA #0
+            return;
+        }
         TAX
         LDA widths, X
     }

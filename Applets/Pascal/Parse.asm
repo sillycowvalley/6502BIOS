@@ -6,7 +6,7 @@ unit Parse
     // taken when the program starts); a routine's parameters, locals and result are in a frame
     // (CRuntime: [FP] + offset), so routines may recurse.
 
-    friend Expr, Pas, Gen, Symbols, Loops;
+    friend Expr, Pas, Gen, Symbols, Loops, Desig, Types;
 
     const byte Level     = 0x62;          // the routine being compiled: 0 the program, 1 a routine in it ...
     const byte CurFunc   = 0x63;          // its entry (0xFF: none)
@@ -26,6 +26,8 @@ unit Parse
     const byte pDecimals = 0x79;          // and decimals (0xFF: none)
     const byte argOff    = 0x7A;          // a routine's parameters' bytes so far
     const byte tyRec     = 0xAC;          // parseType's record type (or an array's element's)
+    const byte tyFull    = 0x8F;          // parseType's type in Types' table
+    const byte tyGen     = 0xAF;          // 1 if only Desig works on it: not the first pas's kinds
     const byte tySize    = 0xAD;          // its size (an array's element's size)
     const byte pRef      = 0x5F;          // routine: the parameters being declared are var parameters
     const byte DirAddr   = 0x59;          // an assignment's zero page variable, for its last operation
@@ -41,6 +43,11 @@ unit Parse
     const byte maxListed = 32;            // and those as well as strings in the data area
     const byte[] arrList = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };  // what Hopper() sets up
+
+    const byte[] recVars = { 0, 0, 0 };   // recordDef's: the record's entry, its size so far, 1 while flat
+    const byte recOwner  = 0;
+    const byte recMax    = 1;
+    const byte recFlat   = 2;
 
     // ---- the program ------------------------------------------------
 
@@ -727,6 +734,21 @@ unit Parse
         LDA #Symbols.sVar
         LDY #Symbols.eKind
         STA [Symbols.SymPtr], Y
+        LDA tyFull
+        LDY #Symbols.eFull
+        STA [Symbols.SymPtr], Y
+        LDA tyGen
+        if (NZ) { generalVar(); return; }
+        LDA Level
+        if (NZ)
+        {
+            // a routine's array or record: Desig's
+            LDA tyArray
+            if (NZ) { generalVar(); return; }
+            LDA tyType
+            CMP #Gen.tRec
+            if (Z) { generalVar(); return; }
+        }
         LDA tyArray
         if (Z)
         {
@@ -883,6 +905,44 @@ unit Parse
         STA FrameNext
     }
 
+    // The variable at SymPtr is one Desig works on (of type tyFull): a global's place in the data
+    // area, a routine's in its frame
+    generalVar()
+    {
+        LDA tyFull
+        LDY #Symbols.eType
+        STA [Symbols.SymPtr], Y
+        LDA tyFull
+        Types.Size();
+        LDA Level
+        if (Z)
+        {
+            LDA #Symbols.stGen
+            LDY #Symbols.eStore
+            STA [Symbols.SymPtr], Y
+            STZ ZP.IDXL
+            STZ ZP.IDXH
+            data();
+            return;
+        }
+        LDA #Symbols.stGenFrame
+        LDY #Symbols.eStore
+        STA [Symbols.SymPtr], Y
+        LDA Level
+        LDY #Symbols.eLevel
+        STA [Symbols.SymPtr], Y
+        LDA FrameNext
+        LDY #Symbols.eAddr
+        STA [Symbols.SymPtr], Y
+        LDA ZP.ACCH
+        if (NZ) { Pas.ErrorTooMany(); }
+        LDA ZP.ACCL
+        CLC
+        ADC FrameNext
+        if (C) { Pas.ErrorTooMany(); }
+        STA FrameNext
+    }
+
     // An array, record or string at SymPtr: C set if it takes a pointer in zero page (its eAddr;
     // the memory from the heap when the program starts), else C clear: the data area. The
     // pointer while zero page lasts (less what is kept for hidden variables) and the list has
@@ -948,6 +1008,7 @@ unit Parse
     parseType()
     {
         STZ tyArray
+        STZ tyGen
         LDA Scanner.Tok
         CMP #Scanner.kRecord
         if (Z) { anonymousRecord(); return; }
@@ -957,63 +1018,187 @@ unit Parse
             Scanner.Next();
             LDA #Scanner.tLBrack
             Expect();
-            // the index: an ordinal type (lo..hi, a name, an enumeration) with its range
-            typeName();
-            LDA tyArray
-            if (NZ) { Pas.ErrorType(); }
-            LDA tyType
-            CMP #Gen.tLong
-            if (C) { Pas.ErrorType(); }
-            LDA tyCount
-            ORA tyCount+1
-            if (Z) { Pas.ErrorType(); }     // integer: too many
+            arrayRest();
+            return;
+        }
+        CMP #Scanner.tCaret
+        if (Z) { pointerType(); return; }
+        typeName();
+    }
+
+    // index {, index} ] of type (after '[' or ','): an array type, tyFull. One of the first pas's
+    // (tyArray 1, tyLo, tyCount, tyElem, tySize, tyRec) when its element is a scalar or a flat
+    // record; else tyGen 1. [a, b] is an array of arrays.
+    arrayRest()
+    {
+        // the index: an ordinal type (lo..hi, a name, an enumeration) with its range
+        typeName();
+        LDA tyArray
+        ORA tyGen
+        if (NZ) { Pas.ErrorType(); }
+        LDA tyType
+        CMP #Gen.tLong
+        if (C) { Pas.ErrorType(); }
+        LDA tyCount
+        ORA tyCount+1
+        if (Z) { Pas.ErrorType(); }         // integer: too many
+        LDA tyLo
+        PHA
+        LDA tyLo+1
+        PHA
+        LDA tyCount
+        PHA
+        LDA tyCount+1
+        PHA
+        LDA Scanner.Tok
+        CMP #Scanner.tComma
+        if (Z)
+        {
+            Scanner.Next();
+            arrayRest();                    // the element: an array of the rest
+        }
+        else
+        {
             LDA #Scanner.tRBrack
             Expect();
             LDA #Scanner.kOf
             Expect();
-            // the element's type (tyLo and tyCount kept)
-            LDA tyLo
-            PHA
-            LDA tyLo+1
-            PHA
-            LDA tyCount
-            PHA
-            LDA tyCount+1
-            PHA
-            LDA Scanner.Tok
-            CMP #Scanner.kRecord
-            if (Z)
-            {
-                anonymousRecord();          // of an unnamed record type
-            }
-            else
-            {
-                typeName();
-            }
-            PLA
-            STA tyCount+1
-            PLA
-            STA tyCount
-            PLA
-            STA tyLo+1
-            PLA
-            STA tyLo
-            LDA tyArray
-            if (NZ) { Pas.ErrorUnsupported(); } // arrays of arrays: not yet
-            LDA tyType
-            CMP #Gen.tStr
+            parseType();                    // the element
+        }
+        LDA tyType
+        CMP #Gen.tStr
+        if (Z)
+        {
+            LDA tyGen
             if (Z) { Pas.ErrorUnsupported(); }  // arrays of strings: not yet
-            STA tyElem
+        }
+        // its size: count * the element's
+        LDA tyFull
+        Types.Size();
+        LDA ZP.ACCL
+        STA ZP.TOP0
+        LDA ZP.ACCH
+        STA ZP.TOP1
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        PLA
+        STA ZP.NEXT1
+        STA tyCount+1
+        PLA
+        STA ZP.NEXT0
+        STA tyCount
+        PLA
+        STA tyLo+1
+        PLA
+        STA tyLo
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
+        Long.Mul();                         // NEXT = count * size
+        LDA ZP.NEXT2
+        ORA ZP.NEXT3
+        if (NZ) { Pas.ErrorTooMany(); }
+        LDA #Types.kArr
+        Types.New();
+        PHA
+        LDY #Types.ySize
+        LDA ZP.NEXT0
+        STA [Types.TypPtr], Y
+        INY
+        LDA ZP.NEXT1
+        STA [Types.TypPtr], Y
+        INY
+        LDA tyLo
+        STA [Types.TypPtr], Y
+        INY
+        LDA tyLo+1
+        STA [Types.TypPtr], Y
+        INY
+        LDA tyCount
+        STA [Types.TypPtr], Y
+        INY
+        LDA tyCount+1
+        STA [Types.TypPtr], Y
+        INY
+        LDA tyFull
+        STA [Types.TypPtr], Y               // the element
+        // one of the first pas's: of a scalar or a flat record, not of an array
+        LDA tyGen
+        ORA tyArray
+        if (Z)
+        {
+            LDA tyType
             CMP #Gen.tRec
             if (NZ)
             {
                 Gen.Width();
-                STA tySize                  // the element's size (a record's: typeName's)
+                if (Z) { INC tyGen }        // (a string)
             }
-            INC tyArray
+        }
+        else
+        {
+            LDA #1
+            STA tyGen
+        }
+        PLA
+        STA tyFull
+        LDA tyGen
+        if (NZ)
+        {
+            STZ tyArray
+            LDA tyFull
+            STA tyType
             return;
         }
-        typeName();
+        LDA tyType
+        STA tyElem
+        CMP #Gen.tRec
+        if (NZ)
+        {
+            Gen.Width();
+            STA tySize                      // the element's size (a record's: typeName's)
+        }
+        LDA #1
+        STA tyArray
+        LDA #Gen.tInt
+        STA tyType
+    }
+
+    // ^name: a pointer type (tyFull, tyType); name may be declared later in the type section
+    pointerType()
+    {
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tIdent
+        if (NZ) { Pas.ErrorExpected(); }
+        Symbols.Find();
+        if (C)
+        {
+            CMP #Symbols.sType
+            if (NZ) { Pas.ErrorType(); }
+        }
+        else
+        {
+            // not yet: a type entry with no type, which its declaration fills
+            Symbols.Add();
+            LDA #Symbols.sType
+            LDY #Symbols.eKind
+            STA [Symbols.SymPtr], Y
+        }
+        LDA Symbols.SymIndex
+        PHA
+        Scanner.Next();
+        LDA #Types.kPtr
+        Types.New();
+        STA tyFull
+        STA tyType
+        LDA #2
+        LDY #Types.ySize
+        STA [Types.TypPtr], Y
+        PLA
+        LDY #Types.yLink
+        STA [Types.TypPtr], Y
+        STZ tyArray
+        STZ tyGen
     }
 
     // record ... end with no name: a type entry with no name, then recordDef
@@ -1047,6 +1232,7 @@ unit Parse
     typeName()
     {
         STZ tyArray
+        STZ tyGen
         STZ tyCount
         STZ tyCount+1
         STZ tyLo
@@ -1076,6 +1262,7 @@ unit Parse
             // string (string[255]) or string[n]
             LDA #Gen.tStr
             STA tyType
+            STA tyFull
             LDA #255
             STA tyCount
             STZ tyCount+1
@@ -1092,6 +1279,7 @@ unit Parse
             STA tyCount
             LDA #Gen.tStr
             STA tyType
+            STA tyFull
             LDA #Scanner.tRBrack
             Expect();
             return;
@@ -1102,7 +1290,20 @@ unit Parse
         if (NC) { Pas.ErrorUnknown(); }
         CMP #Symbols.sType
         if (NZ) { Pas.ErrorType(); }
+        LDY #Symbols.eFull
+        LDA [Symbols.SymPtr], Y
+        if (Z) { Pas.ErrorUnknown(); }      // ^T's T, not declared yet
+        STA tyFull
         Scanner.Next();
+        LDY #Symbols.eGen
+        LDA [Symbols.SymPtr], Y
+        STA tyGen
+        if (NZ)
+        {
+            LDA tyFull
+            STA tyType
+            return;
+        }
         LDY #Symbols.eStore
         LDA [Symbols.SymPtr], Y
         CMP #Symbols.stArray
@@ -1192,6 +1393,7 @@ unit Parse
     {
         LDA #Gen.tEnum
         STA tyType
+        STA tyFull
         loop
         {
             Scanner.Next();
@@ -1227,6 +1429,7 @@ unit Parse
         CMP #Gen.tLong
         if (C) { Pas.ErrorType(); }
         STA tyType
+        STA tyFull
         LDA Gen.dVal0
         STA tyLo
         LDA Gen.dVal1
@@ -1256,7 +1459,26 @@ unit Parse
             LDA Scanner.Tok
             CMP #Scanner.tIdent
             if (NZ) { break; }
-            Symbols.Add();
+            // a name ^name used before it is declared has its entry (no type yet): this is it
+            Symbols.Find();
+            if (C)
+            {
+                CMP #Symbols.sType
+                if (NZ) { Symbols.Add(); }  // (a duplicate: said so)
+                LDA Symbols.SymIndex
+                CMP Symbols.ScopeStart
+                if (NC) { Symbols.Add(); }  // an outer one: this one hides it
+                else
+                {
+                    LDY #Symbols.eFull
+                    LDA [Symbols.SymPtr], Y
+                    if (NZ) { Symbols.Add(); }  // (a duplicate: said so)
+                }
+            }
+            else
+            {
+                Symbols.Add();
+            }
             LDA Symbols.SymIndex
             PHA
             Scanner.Next();
@@ -1279,6 +1501,12 @@ unit Parse
             Symbols.At();
             LDA #Symbols.sType
             LDY #Symbols.eKind
+            STA [Symbols.SymPtr], Y
+            LDA tyFull
+            LDY #Symbols.eFull
+            STA [Symbols.SymPtr], Y
+            LDA tyGen
+            LDY #Symbols.eGen
             STA [Symbols.SymPtr], Y
             LDA tyArray
             if (NZ)
@@ -1379,62 +1607,36 @@ unit Parse
         }
     }
 
-    // record field, ...: type; ... end: the record type at entry A (its fields after the
-    // entries now). tyType = tRec, tyRec, tySize
+    // record field, ...: type; ... [case [tag :] type of labels: (fields); ...] end: the record
+    // type at entry A (its fields in the entries after it, each with A as its eOwner). tyFull its
+    // entry in Types' table. A flat record (fields of integer, longint, real, boolean, char and
+    // enumerations only) is one of the first pas's: tyType tRec, tyRec, tySize; else tyGen 1.
     recordDef()
     {
         PHA                                 // the type's entry
+        // an outer record's state, if this is one of its fields' types
+        LDA recVars+recOwner
+        PHA
+        LDA recVars+recMax
+        PHA
+        LDA recVars+recFlat
+        PHA
+        LDA argOff
+        PHA
+        TSX
+        LDA 0x0105, X                       // the type
+        STA recVars+recOwner
+        STZ recVars+recMax
+        LDA #1
+        STA recVars+recFlat
+        STZ argOff                          // the offset
         Scanner.Next();
         LDA Symbols.ScopeStart
         PHA
         LDA Symbols.SymCount
         STA Symbols.ScopeStart              // the fields clash only with each other
         PHA                                 // the first field
-        STZ argOff                          // the offset
-        loop
-        {
-            LDA Scanner.Tok
-            CMP #Scanner.kEnd
-            if (Z) { break; }
-            names();
-            LDA #Scanner.tColon
-            Expect();
-            typeName();
-            LDA tyType
-            CMP #Gen.tStr
-            if (C) { Pas.ErrorUnsupported(); }  // strings, records in records: not yet
-            LDA tyArray
-            if (NZ) { Pas.ErrorUnsupported(); } // arrays in records: not yet
-            LDA pFirst
-            loop
-            {
-                PHA
-                Symbols.At();
-                LDA #Symbols.sField
-                LDY #Symbols.eKind
-                STA [Symbols.SymPtr], Y
-                LDA tyType
-                INY
-                STA [Symbols.SymPtr], Y
-                LDA argOff
-                LDY #Symbols.eAddr
-                STA [Symbols.SymPtr], Y
-                LDA tyType
-                Gen.Width();
-                CLC
-                ADC argOff
-                if (C) { Pas.ErrorTooMany(); }
-                STA argOff
-                PLA
-                INC A
-                DEC pCount
-                if (Z) { break; }
-            }
-            LDA Scanner.Tok
-            CMP #Scanner.tSemi
-            if (NZ) { break; }
-            Scanner.Next();
-        }
+        fieldList();
         LDA #Scanner.kEnd
         Expect();
         PLA                                 // the first field
@@ -1444,29 +1646,219 @@ unit Parse
         STA pTemp
         PLA
         STA Symbols.ScopeStart
-        PLA                                 // the type
+        // its entry in Types' table
+        LDA #Types.kRec
+        Types.New();
+        STA tyFull
+        LDA recVars+recMax
+        STA tySize
+        LDY #Types.ySize
+        STA [Types.TypPtr], Y
+        LDA recVars+recOwner
         STA tyRec
+        LDY #Types.yLink
+        STA [Types.TypPtr], Y
+        LDA recVars+recFlat
+        EOR #1
+        STA tyGen
+        // its name's entry
+        LDA tyRec
         Symbols.At();
         LDA #Symbols.sType
         LDY #Symbols.eKind
         STA [Symbols.SymPtr], Y
+        LDA tyFull
+        LDY #Symbols.eFull
+        STA [Symbols.SymPtr], Y
+        LDA tyGen
+        LDY #Symbols.eGen
+        STA [Symbols.SymPtr], Y
         LDA #Gen.tRec
-        INY
+        LDX tyGen
+        if (NZ) { LDA tyFull }
+        LDY #Symbols.eType
         STA [Symbols.SymPtr], Y
         STA tyType
-        LDA argOff
-        STA tySize
+        LDA tySize
         LDY #Symbols.eCount
         STA [Symbols.SymPtr], Y
         LDA Symbols.SymCount
-        SEC
-        SBC pTemp
+        CLC
+        SBC tyRec                           // the entries after it
         LDY #Symbols.eParams
         STA [Symbols.SymPtr], Y
         LDA tyRec
         LDY #Symbols.eArgs
         STA [Symbols.SymPtr], Y
         STZ tyArray
+        // the outer record's state back
+        PLA
+        STA argOff
+        PLA
+        STA recVars+recFlat
+        PLA
+        STA recVars+recMax
+        PLA
+        STA recVars+recOwner
+        PLA                                 // the type
+    }
+
+    // fields up to `end` or `)`: field, ...: type; ...; then a variant part
+    fieldList()
+    {
+        loop
+        {
+            LDA Scanner.Tok
+            CMP #Scanner.kEnd
+            if (Z) { return; }
+            CMP #Scanner.tRParen
+            if (Z) { return; }
+            CMP #Scanner.kCase
+            if (Z) { variants(); return; }
+            names();
+            LDA #Scanner.tColon
+            Expect();
+            LDA pFirst
+            PHA
+            LDA pCount
+            PHA
+            parseType();
+            PLA
+            STA pCount
+            PLA
+            STA pFirst
+            fields();
+            LDA Scanner.Tok
+            CMP #Scanner.tSemi
+            if (NZ) { return; }
+            Scanner.Next();
+        }
+    }
+
+    // pCount fields from pFirst, of the type parseType read, at argOff on
+    fields()
+    {
+        LDA tyType
+        CMP #Gen.tStr
+        if (Z)
+        {
+            LDA tyGen
+            if (Z) { Pas.ErrorUnsupported(); }  // strings in records: not yet
+        }
+        LDA tyFull
+        CMP #Gen.tStr
+        if (C) { STZ recVars+recFlat }      // not flat: a string, a record, an array, a pointer
+        LDA tyFull
+        Types.Size();
+        LDA ZP.ACCH
+        if (NZ) { Pas.ErrorTooMany(); }
+        LDA ZP.ACCL
+        STA pTemp                           // its size
+        LDA pFirst
+        loop
+        {
+            LDX pCount
+            if (Z) { break; }
+            PHA
+            Symbols.At();
+            LDA #Symbols.sField
+            LDY #Symbols.eKind
+            STA [Symbols.SymPtr], Y
+            LDA tyFull
+            INY
+            STA [Symbols.SymPtr], Y         // eType
+            LDA argOff
+            LDY #Symbols.eAddr
+            STA [Symbols.SymPtr], Y
+            LDA recVars+recOwner
+            LDY #Symbols.eOwner
+            STA [Symbols.SymPtr], Y
+            LDA pTemp
+            CLC
+            ADC argOff
+            if (C) { Pas.ErrorTooMany(); }
+            STA argOff
+            CMP recVars+recMax
+            if (C) { STA recVars+recMax }
+            PLA
+            INC A
+            DEC pCount
+        }
+    }
+
+    // case [tag :] type of labels : (fields); ...: each variant from the same offset; the record
+    // as long as its longest
+    variants()
+    {
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tIdent
+        if (NZ) { Pas.ErrorExpected(); }
+        Scanner.Mark();
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tColon
+        if (Z)
+        {
+            // a tag field
+            Scanner.Back();
+            names();
+            LDA #Scanner.tColon
+            Expect();
+            LDA pFirst
+            PHA
+            LDA pCount
+            PHA
+            typeName();
+            PLA
+            STA pCount
+            PLA
+            STA pFirst
+            fields();
+        }
+        else
+        {
+            Scanner.Back();
+            typeName();                     // no tag: its type only
+        }
+        LDA #Scanner.kOf
+        Expect();
+        LDA argOff
+        PHA                                 // where each variant starts
+        loop
+        {
+            LDA Scanner.Tok
+            CMP #Scanner.kEnd
+            if (Z) { break; }
+            CMP #Scanner.tRParen
+            if (Z) { break; }
+            // its labels: constants, not used
+            loop
+            {
+                LDA Scanner.Tok
+                CMP #Scanner.tColon
+                if (Z) { break; }
+                CMP #Scanner.tEof
+                if (Z) { Pas.ErrorExpected(); }
+                Scanner.Next();
+            }
+            Scanner.Next();
+            LDA #Scanner.tLParen
+            Expect();
+            PLA
+            PHA
+            STA argOff
+            fieldList();
+            LDA #Scanner.tRParen
+            Expect();
+            LDA Scanner.Tok
+            CMP #Scanner.tSemi
+            if (NZ) { break; }
+            Scanner.Next();
+        }
+        PLA
+        LDA recVars+recMax
+        STA argOff
     }
 
     const string tMethod   = "%m()|{|";
@@ -1560,14 +1952,32 @@ unit Parse
                 LDA #Scanner.tColon
                 Expect();
                 typeName();
-                LDA tyArray
-                if (NZ) { Pas.ErrorUnsupported(); }     // an array parameter: not yet
+                // Desig's: an array, a record by value, one of the new kinds
+                LDA tyGen
+                ORA tyArray
+                if (Z)
+                {
+                    LDA tyType
+                    CMP #Gen.tRec
+                    if (Z)
+                    {
+                        LDA pRef
+                        if (Z) { INC tyGen }
+                    }
+                }
+                else
+                {
+                    LDA #1
+                    STA tyGen
+                    LDA tyFull
+                    STA tyType
+                }
                 LDA tyType
                 CMP #Gen.tStr
-                if (C)
+                if (Z)
                 {
                     LDA pRef
-                    if (Z) { Pas.ErrorUnsupported(); }  // a string or record by value: not yet
+                    if (Z) { Pas.ErrorUnsupported(); }  // a string by value: not yet
                 }
                 LDA pFirst
                 loop
@@ -1578,12 +1988,27 @@ unit Parse
                     LDY #Symbols.eKind
                     STA [Symbols.SymPtr], Y
                     LDA tyType
+                    LDX tyGen
+                    if (NZ) { LDA tyFull }
                     INY
                     STA [Symbols.SymPtr], Y
-                    LDA #Symbols.stFrame
-                    LDX pRef
-                    if (NZ) { LDA #Symbols.stRef }
-                    INY
+                    LDA tyFull
+                    LDY #Symbols.eFull
+                    STA [Symbols.SymPtr], Y
+                    LDA tyGen
+                    if (Z)
+                    {
+                        LDA #Symbols.stFrame
+                        LDX pRef
+                        if (NZ) { LDA #Symbols.stRef }
+                    }
+                    else
+                    {
+                        LDA #Symbols.stGenFrame
+                        LDX pRef
+                        if (NZ) { LDA #Symbols.stGenRef }
+                    }
+                    LDY #Symbols.eStore
                     STA [Symbols.SymPtr], Y
                     LDA Level
                     INC A
@@ -1597,6 +2022,15 @@ unit Parse
                     STA [Symbols.SymPtr], Y     // a var record's type
                     LDA tyType
                     Gen.Width();
+                    LDX tyGen
+                    if (NZ)
+                    {
+                        LDA tyFull
+                        Types.Size();
+                        LDA ZP.ACCH
+                        if (NZ) { Pas.ErrorTooMany(); }
+                        LDA ZP.ACCL
+                    }
                     LDX pRef
                     if (NZ) { LDA #2 }      // an address
                     CLC
@@ -2071,6 +2505,8 @@ unit Parse
     // variable := expression (SymPtr: the variable)
     assignment()
     {
+        Desig.Takes();
+        if (C) { Desig.Assign(); return; }
         isRecord();
         if (C) { recordAssign(); return; }
         LDY #Symbols.eStore
