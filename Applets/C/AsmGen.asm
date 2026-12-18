@@ -2042,8 +2042,7 @@ unit AsmGen
             AST.PopIdx();
             if (C)
             {
-                // a function: its address (its method's label)
-                idName();
+                // a function: its address (its method's label; STR is its name)
                 LDA ZP.STRL
                 STA gNameL
                 LDA ZP.STRH
@@ -9154,7 +9153,7 @@ unit AsmGen
             DEY
             if (MI) { break; }
         }
-        CMP #0
+        TAX
         if (Z) { return; }          // none
         LDA fnCount
         reachRow();                 // rowA: the taken row
@@ -9787,7 +9786,9 @@ unit AsmGen
                         LDA #(tHigh % 256)
                         LDY #(tHigh / 256)
                         AsmOut.Text();
+                        PHX
                         next();
+                        PLX
                         INC gPtrL
                         if (Z) { INC gPtrH }
                         INC gPtrL
