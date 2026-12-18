@@ -1503,8 +1503,7 @@ unit Expr
 
     const string tIsBreak   = "PRuntime.IsBreak();|";
     const string tTrunc     = "PReal.Trunc();|";
-    const string tConsoleAddr = "LDA #(PFile.Console %% 256)|STA ZP.TOP0|LDA #(PFile.Console / 256)|STA ZP.TOP1|";
-    const string tInputBuf  = "PFile.FromConsole();|PFile.Buffer();|STA ZP.TOP0|STZ ZP.TOP1|";
+    const string tConsoleAddr = "PFile.ConsoleTop();|";
     const string tDirFolder = "PHA|PHY|";
     const string tDirEntry  = "PLY|PLA|LDX #%n|PRuntime.DirEntry();|PStr.Lit();|";
 
@@ -1875,12 +1874,13 @@ unit Expr
         {
             // input^: the console's buffer variable
             Scanner.Next();
-            LDA Scanner.Tok
-            CMP #Scanner.tCaret
-            if (NZ) { Fail.ErrorExpected(); }
-            Scanner.Next();
-            LDA #(tInputBuf % 256)
-            LDY #(tInputBuf / 256)
+            LDA #Scanner.tCaret
+            Parse.Expect();
+            LDA #(tConsoleAddr % 256)
+            LDY #(tConsoleAddr / 256)
+            Gen.FileCall();
+            LDA #(Desig.tBuffer % 256)
+            LDY #(Desig.tBuffer / 256)
             Gen.FileCall();
             topInt();
             LDA #Gen.tChar

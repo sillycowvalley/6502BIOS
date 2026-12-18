@@ -886,7 +886,7 @@ unit Desig
     const string tSetLoad  = "LDA #%n|PSet.Load();|";
     const string tSetStore = "LDA #%n|PSet.Store();|";
 
-    const string tBuffer = "PFile.From();|PFile.Buffer();|STA ZP.TOP0|STZ ZP.TOP1|";
+    const string tBuffer = "PFile.From();|PFile.Buffer();|";
     const string tSetBuf = "LDA ZP.TOP0|PFile.SetBuf();|";
 
     valueD()

@@ -43,7 +43,7 @@ unit PFile
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] Console = { 0, 0, 0, 0, 0, 0, 0, 0, mConsole, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    const byte[] console = { 0, 0, 0, 0, 0, 0, 0, 0, mConsole, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0 };   // input: the console's line
     const string noMemory = "out of memory\n";
@@ -703,9 +703,9 @@ unit PFile
     }
     FromConsole()
     {
-        LDA #(Console % 256)
+        LDA #(console % 256)
         STA fpL
-        LDA #(Console / 256)
+        LDA #(console / 256)
         STA fpH
     }
 
@@ -927,14 +927,25 @@ unit PFile
     Peek() { peek(); }
     Skip() { skip(); }
 
-    // f^ (a file's buffer variable; the file in fp, From): A = the character where reading is, a
+    // f^ (a file's buffer variable; the file in fp, From): TOP = the character where reading is, a
     // space at a line's or the file's end
     Buffer()
     {
         peek();
-        if (C) { LDA #' ' return; }
+        if (C) { LDA #' ' }
         CMP #0x0A
         if (Z) { LDA #' ' }
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    // input as a text argument: TOP = the console's file record
+    ConsoleTop()
+    {
+        LDA #(console % 256)
+        STA ZP.TOP0
+        LDA #(console / 256)
+        STA ZP.TOP1
     }
 
     // Get(f) (From): on one character
