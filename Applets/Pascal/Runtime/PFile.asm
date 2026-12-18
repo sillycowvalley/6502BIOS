@@ -927,6 +927,55 @@ unit PFile
     Peek() { peek(); }
     Skip() { skip(); }
 
+    // f^ (a file's buffer variable; the file in fp, From): TOP = the character where reading is, a
+    // space at a line's or the file's end
+    Buffer()
+    {
+        peek();
+        if (C) { LDA #' ' }
+        CMP #0x0A
+        if (Z) { LDA #' ' }
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    // input as a text argument: TOP = the console's file record
+    ConsoleTop()
+    {
+        LDA #(console % 256)
+        STA ZP.TOP0
+        LDA #(console / 256)
+        STA ZP.TOP1
+    }
+
+    // Get(f) (From): on one character
+    Get()
+    {
+        peek();
+        if (NC) { skip(); }
+    }
+
+    // f^ := c (A), Put(f) (TOP = f): written to f
+    const byte[] putChar = { 0 };
+    SetBuf()
+    {
+        STA putChar
+    }
+    Put()
+    {
+        LDA out
+        PHA
+        LDA out+1
+        PHA
+        To();
+        LDA putChar
+        Char();
+        PLA
+        STA out+1
+        PLA
+        STA out
+    }
+
     // Read(i): TOP = an integer (blanks and line ends before it skipped)
     ReadInt()
     {

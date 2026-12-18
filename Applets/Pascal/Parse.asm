@@ -475,6 +475,40 @@ unit Parse
         Scanner.Next();
     }
 
+    const string tGet = "PFile.From();|PFile.Get();|";
+    const string tPut = "PFile.Put();|";
+
+    // Get(f), Put(f) (A: which): the file's buffer variable f^ on; f^ written
+    getPut()
+    {
+        PHA
+        Scanner.Next();
+        LDA #Scanner.tLParen
+        Expect();
+        Expr.Address();
+        LDA Expr.exType
+        Types.Kind();
+        CMP #Types.kFile
+        if (NZ) { Fail.ErrorType(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        PLA
+        CMP #Symbols.bGet
+        if (Z)
+        {
+            LDA #(tGet % 256)
+            LDY #(tGet / 256)
+        }
+        else
+        {
+            LDA #(tPut % 256)
+            LDY #(tPut / 256)
+        }
+        Gen.FileCall();
+        Fail.ExpectRParen();
+    }
+
     // "}" and the method's strings
     endMethod()
     {
@@ -3093,6 +3127,10 @@ unit Parse
                     CMP #(Symbols.bHalt + 1)
                     if (NC) { wayOut(); return; }
                 }
+                CMP #Symbols.bGet
+                if (Z) { getPut(); return; }
+                CMP #Symbols.bPut
+                if (Z) { getPut(); return; }
                 CMP #Symbols.bAssign
                 if (C)
                 {
@@ -4749,13 +4787,100 @@ unit Parse
     const string tPrintChar  = "CPrint.Char();|";
     const string tPrintInt   = "CPrint.PrintInt();|";
     const string tPrintLong  = "CPrint.PrintLong();|";
-    const string tWriteInt   = "LDA #%n|PRuntime.WriteInt();|";
-    const string tWriteLong  = "LDA #%n|PRuntime.WriteLong();|";
-    const string tWriteBool  = "LDA #%n|PRuntime.WriteBool();|";
+    const string tWriteInt   = "LDA %v|PRuntime.WriteInt();|";
+    const string tWriteLong  = "LDA %v|PRuntime.WriteLong();|";
+    const string tWriteBool  = "LDA %v|PRuntime.WriteBool();|";
     const string tWriteReal  = "LDX #";
-    const string tWriteReal2 = "%n|LDA #";
-    const string tWriteReal3 = "%n|PReal.Write();|";
+    const string tWriteReal2 = "%n|LDA ";
+    const string tWriteReal3 = "%v|PReal.Write();|";
+    const string tPadOne     = "LDA %v|PRuntime.PadOne();|";
     const string tNewLine    = "LDA #0x0A|CPrint.Char();|";
+
+    // C set if the width (Tok) is a number or a constant's name, alone (a ',', ')' or ':' next)
+    widthConst()
+    {
+        Scanner.Mark();
+        LDA Scanner.Tok
+        CMP #Scanner.tNumber
+        if (NZ)
+        {
+            CMP #Scanner.tIdent
+            if (NZ) { Scanner.Back(); CLC return; }
+            Symbols.Find();
+            if (NC) { Scanner.Back(); CLC return; }
+            CMP #Symbols.sConst
+            if (NZ) { Scanner.Back(); CLC return; }
+        }
+        Scanner.Next();
+        LDA Scanner.Tok
+        PHA
+        Scanner.Back();
+        PLA
+        CMP #Scanner.tComma
+        if (Z) { SEC return; }
+        CMP #Scanner.tRParen
+        if (Z) { SEC return; }
+        CMP #Scanner.tColon
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    const string tPushTop4 = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|LDA ZP.TOP2|PHA|LDA ZP.TOP3|PHA|";
+    const string tPullTop4 = "PLA|STA ZP.TOP3|PLA|STA ZP.TOP2|PLA|STA ZP.TOP1|PLA|STA ZP.TOP0|";
+    const string tWidthAt  = "LDA ZP.TOP0|STA %n|";
+
+    // a width worked out when the program runs: into a zero page byte (Gen.widthAt), the value
+    // (pushed as a descriptor) kept across it. A = 1 (pWidth: not 0)
+    widthRuntime()
+    {
+        Gen.PullD();
+        LDA #0
+        PHA                                 // 1: the value waits on the 6502 stack
+        LDA Gen.dKind
+        CMP #Gen.kTop
+        if (NZ) { CMP #Gen.kInd }
+        if (Z)
+        {
+            LDX #Gen.D
+            LDA Gen.dType
+            Gen.LoadTop();
+            LDA #(tPushTop4 % 256)
+            LDY #(tPushTop4 / 256)
+            Gen.Fmt();
+            PLA
+            LDA #1
+            PHA
+        }
+        Gen.PushD();
+        Expr.Inner();
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA Gen.widthAt+1
+        if (Z)
+        {
+            LDA #1
+            Temp();
+            STA Gen.widthAt+1
+        }
+        STA Gen.FmtNumL
+        LDA #(tWidthAt % 256)
+        LDY #(tWidthAt / 256)
+        Gen.Fmt();
+        Gen.PullD();
+        PLA
+        if (NZ)
+        {
+            LDA #(tPullTop4 % 256)
+            LDY #(tPullTop4 / 256)
+            Gen.Fmt();
+            LDA #Gen.kTop
+            STA Gen.dKind
+        }
+        Gen.PushD();
+        LDA #1
+        STA Gen.widthAt
+    }
 
     // write[ln] [(value[:width[:decimals]] {, ...})]
     write()
@@ -4787,8 +4912,16 @@ unit Parse
                 if (Z)
                 {
                     Scanner.Next();
-                    Expr.Inner();
-                    constByte();
+                    widthConst();
+                    if (C)
+                    {
+                        Expr.Inner();
+                        constByte();
+                    }
+                    else
+                    {
+                        widthRuntime();
+                    }
                     STA pWidth
                     LDA Scanner.Tok
                     CMP #Scanner.tColon
@@ -4808,6 +4941,7 @@ unit Parse
                 LDA toFile
                 if (NZ) { fileValue(); }
                 else    { writeValue(); }
+                STZ Gen.widthAt
                 LDA Scanner.Tok
                 CMP #Scanner.tComma
                 if (NZ) { break; }
@@ -4850,13 +4984,13 @@ unit Parse
     const string tFTo      = "PFile.To();|";
     const string tFConsole = "PFile.ToConsole();|";
     const string tFNewLine = "PFile.NewLine();|";
-    const string tFText    = "LDX #%n|PFile.Text();|";
+    const string tFText    = "LDX %v|PFile.Text();|";
     const string tFAddr    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
-    const string tFCharW   = "LDX #%n|LDA ZP.TOP0|PFile.CharW();|";
-    const string tFInt     = "LDX #%n|PFile.Int();|";
-    const string tFChars   = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDX #%n|LDA #";
+    const string tFCharW   = "LDX %v|LDA ZP.TOP0|PFile.CharW();|";
+    const string tFInt     = "LDX %v|PFile.Int();|";
+    const string tFChars   = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDX %v|LDA #";
     const string tFChars2  = "%n|PFile.Chars();|";
-    const string tFStr     = "LDX #%n|PFile.Str();|";
+    const string tFStr     = "LDX %v|PFile.Str();|";
     const string tFTrue    = "LDA #(PFile.sTrue %% 256)|LDY #(PFile.sTrue / 256)|LDX ZP.TOP0|BNE +4|LDA #(PFile.sFalse %% 256)|LDY #(PFile.sFalse / 256)|";
 
     // after Write( or Read(: a text variable (or output, input) first is the file: its address
@@ -4899,6 +5033,14 @@ unit Parse
         Types.Kind();
         CMP #Types.kFile
         if (NZ) { PLA CLC return; }
+        Scanner.Mark();                     // f^ is a value, not the file
+        Scanner.Next();
+        LDA Scanner.Tok
+        PHA
+        Scanner.Back();
+        PLA
+        CMP #Scanner.tCaret
+        if (Z) { PLA CLC return; }
         Expr.Address();
         LDX #Gen.D
         LDA #Gen.tInt
@@ -5190,7 +5332,8 @@ unit Parse
         CMP #Gen.tReal
         if (Z)
         {
-            LDA #3
+            LDA Gen.fileUsed
+            ORA #3
             STA Gen.fileUsed                // (PFile's characters, and PRead)
             LDA #(tFReadReal % 256)
             LDY #(tFReadReal / 256)
@@ -5272,8 +5415,8 @@ unit Parse
         Gen.Call();
     }
 
-    const string tWriteStrVar = "LDX #%n|PStr.Write();|";
-    const string tWriteSb     = "LDX #%n|PStr.WriteSb();|";
+    const string tWriteStrVar = "LDX %v|PStr.Write();|";
+    const string tWriteSb     = "LDX %v|PStr.WriteSb();|";
 
     // writes D, with pWidth and pDecimals
     writeValue()
@@ -5309,6 +5452,8 @@ unit Parse
         CMP #Gen.kStr
         if (Z)
         {
+            LDA Gen.widthAt
+            if (NZ) { Fail.ErrorUnsupported(); }  // a literal in a width worked out when running: not yet
             LDA Gen.dVal2
             pad();
             LDA Gen.dVal0
@@ -5326,8 +5471,19 @@ unit Parse
         {
             case Gen.tChar:
             {
-                LDA #1
-                pad();
+                LDA Gen.widthAt
+                if (NZ)
+                {
+                    LDA #(tPadOne % 256)
+                    LDY #(tPadOne / 256)
+                    LDX #Gen.uPas
+                    Gen.Call();
+                }
+                else
+                {
+                    LDA #1
+                    pad();
+                }
                 LDA Gen.dKind
                 CMP #Gen.kConst
                 if (NZ)
