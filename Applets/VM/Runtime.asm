@@ -390,6 +390,12 @@ unit Runtime
     
     
     
+    // NATIVE's call into a function's inline 6502 code (at operand); it returns with RTS
+    runNative() noopt
+    {
+        JMP [operand]
+    }
+    
     Execute() noopt
     {
         TSX
@@ -1966,6 +1972,23 @@ BLELR:
             }
             INY
 
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+NATIVE:
+            // Run the 6502 code that follows: it starts at codePage + Y, and ends with RESUME
+            // (LDY #next, RTS)
+            CLC
+            TYA
+            ADC codePageL
+            STA operandL
+            LDA codePageH
+            ADC #0
+            STA operandH
+            runNative();
+            
             LDA [codePage], Y
             INY
             TAX

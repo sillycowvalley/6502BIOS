@@ -259,6 +259,18 @@ BLELR        0xD2  + char + char + byte // Branch reverse if local[a] <= local[b
 BGTLF        0xD4  + char + char + byte // Branch forward if local[a] > local[b] (unsigned words)
 ```
 
+### Inline 6502 Code (0xD6)
+```
+NATIVE       0xD6                   // JSR to the 6502 code that follows (at codePage + Y)
+BYTES        n, n, ...              // vasm: the line's bytes, as they are (the 6502 code)
+RESUME                              // vasm: LDY #(the offset after it), RTS: back to the VM
+```
+The code must not depend on where its page is loaded: relative branches, zero page, the stack
+page (`LDX BP`, then `LDA 0x0100+n, X` is local n), `JSR` to the BIOS; no `JMP`, `JSR` or data
+inside its own function. It may use A, X and Y; it ends with `RESUME`. A NATIVE block costs about
+38 cycles more than an instruction (the handler adds codePage and Y, `JSR`, `JMP [operand]`; then
+`LDY #`, `RTS`). `Samples/SieveNat.vma` and `SievePass.vma` use it.
+
 ### Branch Offset Handling
 
 All branch instructions use positive byte offsets (0-255):

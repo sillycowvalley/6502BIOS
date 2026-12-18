@@ -10,6 +10,8 @@ unit OpCodes
         CharByte,      // 5: a local, then a byte (WRITEBL)
         CharChar,      // 6: two locals (ADDLL)
         CharCharByte,  // 7: two locals, then a byte or a label (BLELR, BGTLF)
+        Raw,           // 8: BYTES: 6502 bytes, as many as the line has (in a NATIVE block)
+        Resume,        // 9: RESUME: LDY #(the next instruction), RTS (ends a NATIVE block)
     }
     
     enum OpCode
@@ -159,6 +161,9 @@ unit OpCodes
         ADDLL    = 0xD0,  // local[dst] += local[src] (words)
         BLELR    = 0xD2,  // Branch backward if local[a] <= local[b] (words, unsigned)
         BGTLF    = 0xD4,  // Branch forward if local[a] > local[b] (words, unsigned)
+        
+        // Inline 6502 code (0xD6)
+        NATIVE   = 0xD6,  // Run the 6502 code that follows (JSR to it); it ends with RESUME
     }
     
     const byte[] opCodes = {
@@ -307,6 +312,11 @@ unit OpCodes
         OpCode.MULI,     Arguments.None,         4, 'M','U','L','I',             // MULI
         OpCode.DIVI,     Arguments.None,         4, 'D','I','V','I',             // DIVI
         OpCode.MODI,     Arguments.None,         4, 'M','O','D','I',             // MODI
+        
+        // Inline 6502 code (0xD6) and its two pseudo-instructions
+        OpCode.NATIVE,   Arguments.None,         6, 'N','A','T','I','V','E', // NATIVE
+        0,               Arguments.Raw,          5, 'B','Y','T','E','S',     // BYTES 0xA9, 0x00 ...
+        0,               Arguments.Resume,       6, 'R','E','S','U','M','E', // RESUME
         
         // End marker
         0xFF

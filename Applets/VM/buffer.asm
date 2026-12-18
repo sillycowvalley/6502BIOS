@@ -75,6 +75,18 @@ unit Buffer
         SEC
     }
     
+    // The offset in the function (ID in TOP0) of the next byte emitted, in A
+    GetFunctionOffset()
+    {
+        LDY ZP.TOP0
+        LDA codeBufferH
+        STA ZP.IDXH
+        STZ ZP.IDXL
+        SEC
+        LDA codeOffsetL
+        SBC [ZP.IDX], Y
+    }
+    
     // function ID in TOP
     CheckFunctionSize()
     {

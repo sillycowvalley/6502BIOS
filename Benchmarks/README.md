@@ -181,6 +181,16 @@ and the compare-and-branch `BLELR` and `BGTLF`. Hopper's is Reggie's listing: th
 array of bytes, each element read and written through checked instructions (the index, and the
 array's holders before a write); see [Hopper.md](../Docs/Hopper.md#210-size-and-speed).
 
+The VM sieve with 6502 code inline (`NATIVE` ... `RESUME`,
+[VMOverview.md](../Applets/VM/Docs/VMOverview.md#inline-6502-code-0xd6)), built and run the same way
+(`SameWorkTests`):
+
+| Version | What is 6502 code | Bytes | Cycles | Against assembly |
+|---|---|---:|---:|---:|
+| `Sieve.vma` | Nothing | 201 | 81,785,649 | 7.7 x |
+| `SieveNat.vma` | The strike loop | 252 | 53,425,712 | 5.0 x |
+| `SievePass.vma` | Each pass: fill, scan and strike (function `Pass`) | 312 | 13,844,705 | 1.3 x |
+
 **Blink**: the LED on pin 0 (PA0), one second on and one off, until a key, Ctrl+C or the NMI
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
 `Stopped`.

@@ -726,6 +726,22 @@ fill:
     BLELR -4 -15 fill    ; while (p <= last)
 ```
 
+### Inline 6502 Code (0xD6)
+`NATIVE` runs the 6502 code that follows it in the function, written as bytes with `BYTES`
+(as many per line as you like, commas optional) and ended with `RESUME`, which vasm turns into
+`LDY #(the next instruction)` and `RTS`. The code may use A, X and Y, relative branches, zero
+page, the stack page (`LDX BP`, then `LDA 0x0100+n, X` reads local n; arguments are at n = 5 and
+up) and `JSR` to the BIOS; nothing absolute inside its own function, which can be loaded anywhere.
+```asm
+    NATIVE
+    BYTES 0xA6, 0x63                     ; LDX BP
+    BYTES 0xBD, 0xFE, 0x00, 0x85, 0x80   ; LDA local -2, X   STA 0x80
+    RESUME
+```
+A whole function of 6502 code: `.FUNC Pass`, `NATIVE`, the bytes, `RESUME`, `RET`, with no
+`ENTER`, so `BP` is still the caller's and the code works on the caller's locals
+(`Samples/SievePass.vma`).
+
 ### Zero Page Operations (0x54-0x62)
 ```asm
 PUSHZB   0x54 addr  ; Push byte from ZP[addr]

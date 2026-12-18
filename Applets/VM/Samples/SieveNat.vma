@@ -1,0 +1,160 @@
+; The BYTE sieve (Sieve.vma) with its strike loop as inline 6502 code: NATIVE runs the
+; bytes that follow, RESUME returns to the VM. The same work and output as Sieve.vma.
+; Time it with the shell's time: `time sieve`.
+;
+;     flags = malloc(size + 1);
+;     printf("10 iterations\n");
+;     for (iter = 1; iter <= 10; iter++) {
+;         count = 0;
+;         for (i = 0; i <= size; i++)
+;             flags[i] = 1;
+;         for (i = 0; i <= size; i++)
+;             if (flags[i]) {
+;                 prime = i + i + 3;
+;                 k = i + prime;
+;                 while (k <= size) {
+;                     flags[k] = 0;
+;                     k += prime;
+;                 }
+;                 count++;
+;             }
+;     }
+;     printf("\n%d primes\n", count);
+;     free(flags);
+;
+; As Sieve.asm does, it keeps addresses rather than indexes: p is &flags[i], kp is &flags[k],
+; and both are compared with last, &flags[size]. Locals are used directly: READBL and WRITEBL
+; read and write through a local pointer, ADDLL adds one local to another, and each loop tests
+; at its bottom with BLELR (local <= local; the fill and scan always run, and BGTLF skips the
+; strike loop if kp > last).
+.CONST
+    ZP.ACC          0x10
+    ZP.TOP0         0x12
+    ZP.IDX          0x1A
+    ZP.STR          0x1E
+    Mem.Allocate    0x00
+    Mem.Free        0x02
+    Print.String    0x22
+    Long.Print      0x3E
+
+.DATA
+    ITERATIONS "10 iterations\n"
+    PRIMES " primes\n"
+    NEWLINE "\n"
+    NOMEMORY "Not enough memory\n"
+
+.MAIN
+    ; locals (a word at n is BP+n and BP+n-1):
+    ; flags  0      &flags[0]
+    ; count  -2
+    ; p      -4     &flags[i]
+    ; kp     -6     &flags[k]
+    ; prime  -8
+    ; iter   -10    (byte)
+    ; last   -11    &flags[size]
+    ENTER 13
+
+    ; flags = malloc(size + 1)
+    PUSHW 8191
+    POPZW ZP.ACC
+    SYSCALL Mem.Allocate
+    PUSHC
+    BNZF allocated
+    PUSHD NOMEMORY
+    POPZW ZP.STR
+    SYSCALL Print.String
+    HALT
+allocated:
+    PUSHZW ZP.IDX
+    DUPW
+    POPLW 0
+    PUSHW 8190
+    ADDW
+    POPLW -11
+
+    PUSHD ITERATIONS
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    ; for (iter = 1; iter <= 10; iter++)
+    PUSHB1
+    POPLB -10
+iterLoop:
+    PUSHW0
+    POPLW -2            ; count = 0
+
+    ; for (i = 0; i <= size; i++) flags[i] = 1
+    PUSHLW 0
+    POPLW -4
+fillLoop:
+    WRITEBL -4 1        ; flags[i] = 1
+    INCLW -4
+    BLELR -4 -11 fillLoop
+
+    ; for (i = 0; i <= size; i++)
+    PUSHLW 0
+    POPLW -4
+scanLoop:
+    READBL -4           ; if (flags[i])
+    BZF nextI
+    PUSHLW -4           ; prime = i + i + 3, i = p - flags
+    PUSHLW 0
+    SUBW
+    DUPW
+    ADDW
+    PUSHW 3
+    ADDW
+    POPLW -8
+    PUSHLW -4           ; kp = p + prime
+    PUSHLW -8
+    ADDW
+    POPLW -6
+    ; while (k <= size) { flags[k] = 0; k += prime; } as inline 6502 code: kp, prime and
+    ; last copied from the frame (X = BP) to zero page 0x80-0x85, then Sieve.asm's loop
+    NATIVE
+    BYTES 0xA6, 0x63                     ; LDX BP
+    BYTES 0xBD, 0xFA, 0x00, 0x85, 0x80   ; LDA kp (BP-6), X   STA 0x80
+    BYTES 0xBD, 0xF9, 0x00, 0x85, 0x81   ; LDA kp+1 (BP-7), X STA 0x81
+    BYTES 0xBD, 0xF8, 0x00, 0x85, 0x82   ; prime (BP-8) to 0x82
+    BYTES 0xBD, 0xF7, 0x00, 0x85, 0x83
+    BYTES 0xBD, 0xF5, 0x00, 0x85, 0x84   ; last (BP-11) to 0x84
+    BYTES 0xBD, 0xF4, 0x00, 0x85, 0x85
+    BYTES 0xA5, 0x84, 0xC5, 0x80         ; loop: LDA lastL CMP kpL
+    BYTES 0xA5, 0x85, 0xE5, 0x81         ;       LDA lastH SBC kpH
+    BYTES 0x90, 0x13                     ;       BCC done (kp > last)
+    BYTES 0xA9, 0x00, 0x92, 0x80         ;       LDA #0  STA [kp]
+    BYTES 0x18, 0xA5, 0x80, 0x65, 0x82, 0x85, 0x80 ; CLC LDA kpL ADC primeL STA kpL
+    BYTES 0xA5, 0x81, 0x65, 0x83, 0x85, 0x81       ; LDA kpH ADC primeH STA kpH
+    BYTES 0x80, 0xE3                     ;       BRA loop
+    RESUME                               ; done: back to the VM
+    INCLW -2            ; count++
+nextI:
+    INCLW -4
+    BLELR -4 -11 scanLoop
+
+    INCLB -10
+    PUSHLB -10
+    PUSHB 10
+    LEB
+    BNZR iterLoop
+
+    ; printf("\n%d primes\n", count)
+    PUSHD NEWLINE
+    POPZW ZP.STR
+    SYSCALL Print.String
+    PUSHLW -2
+    PUSHW0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD PRIMES
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    ; free(flags)
+    PUSHLW 0
+    POPZW ZP.IDX
+    SYSCALL Mem.Free
+
+    DROPW DROPW DROPW DROPW DROPW DROPW DROPB
+    LEAVE
+    HALT
