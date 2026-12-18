@@ -88,6 +88,7 @@ unit Gen
     const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its entry: a global's),
                                           // smImage (val1: its entry), smRef (val1: its frame offset)
     const byte kSb       = 10;            // a string in PStr.Sb
+    const byte kSet      = 11;            // a set in PSet.Sa (on the stack: in PSet's)
 
     const byte smZp      = 1;
     const byte smImage   = 2;
@@ -509,7 +510,28 @@ unit Gen
         if (Z) { SEC return; }
         CMP #kSb
         if (Z) { SEC return; }
+        CMP #kSet
+        if (Z) { SEC return; }
         CLC
+    }
+
+    const byte[] setUsed = { 0 };         // not 0 once the program uses PSet
+    const byte[] fileUsed = { 0 };        // and PFile
+
+    // A, Y: a template that calls PFile
+    FileCall()
+    {
+        LDX #1
+        STX fileUsed
+        Fmt();
+    }
+
+    // A, Y: a template that calls PSet
+    SetCall()
+    {
+        LDX #1
+        STX setUsed
+        Fmt();
     }
 
     const string tLoadTop    = "LDA %x|STA ZP.TOP%k|";
@@ -888,6 +910,18 @@ unit Gen
     {
         STX fmtX
         LDA 0, X
+        CMP #kSet
+        if (Z)
+        {
+            // a set waits on PSet's stack
+            LDA #(tSetPush % 256)
+            LDY #(tSetPush / 256)
+            SetCall();
+            LDX fmtX
+            LDA #kStack
+            STA 0, X
+            return;
+        }
         CMP #kSb
         if (Z)
         {
@@ -1080,6 +1114,7 @@ unit Gen
     // ---- string values ----------------------------------------------
 
     const string tStrPush    = "PStr.Push();|";
+    const string tSetPush    = "PSet.Push();|";
     const string tAddrLit    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
     const string tAddrZp     = "LDA %d|LDY ";
     const string tAddrZp2    = "%d|";

@@ -54,6 +54,19 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `<>`; `New(p)` (`New(p, tag ...)` takes the whole record), `Dispose(p)`, `Mark(p)` and
   `Release(p)` (everything `New` took since the `Mark` given back). `New` stops the program with
   `out of memory` when the heap has no room.
+- Sets `set of T` (`T` an ordinal type of values 0-255: `set of char`, of an enumeration, of
+  `0..15`): `[a, b..c]`, `[]`, `+` (union), `-`, `*` (intersection), `in`, `=`, `<>`, `<=` and
+  `>=` (subsets); variables, fields, value parameters (any set expression passed).
+- A packed array of char (or any array of char) as a name: `:=` a string of its length (passed
+  by value too), and compared with another of its size or a string of its length (`= <> < <= >
+  >=`, byte by byte: `PRuntime.CompareN`).
+- Text files: `var f : text`, `Assign(f, name)` (a string or a string variable), `Reset(f)`,
+  `Rewrite(f)`, `Close(f)`; `Write(f, ...)` and `WriteLn(f, ...)` (chars, strings, arrays of
+  char, integers, booleans, with widths); `Read([f,] v, ...)` (chars and integers), `ReadLn`,
+  `Eof[(f)]`, `Eoln[(f)]`. Without a file (or with `input`, `output`) they are the console's: a
+  line typed (echoed, backspace) is read from. A file is read whole when it is reset and written
+  when it is closed (below).
+- `label 1, 2;`, `1: statement` and `goto 1`, inside one routine (or the program's statements).
 - `with r, ... do`: the records' fields are names in the statement (the innermost record's
   first). A record whose address is worked out when the program runs (`with p^ do`,
   `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
@@ -86,8 +99,8 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): sets, strings in routines (locals,
-value parameters, a string function), arrays of strings, strings in records, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
+Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
+value parameters, a string function), arrays of strings, strings in records, `file of`, `Read` of a longint, real or string, a `goto` out of its routine, overlays, real literals (`1.5`; an integer becomes
 a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
@@ -229,6 +242,24 @@ while the right side is worked out there. A literal is a C string (`const string
 cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
 equal), and a char constant compared with a string is a string of one character.
 
+## Sets
+
+A set of values 0 to hi is `hi div 8 + 1` bytes, a bit each (`set of Sym` of 8 names is a byte,
+`set of char` 32). A set expression is worked out in `PSet.Sa` (32 bytes): a variable is loaded
+into it (`PSet.Load`, the rest 0), a constructor is `Clear` then `Add` or `AddRange` for each
+element, and a left side waits on PSet's stack while the right side is worked out (`Push`, then
+`Union` ...). `x in s` is `x` in `TOP`, `s` in `Sa`, `PSet.In` and a branch on the carry.
+
+## Files
+
+The BIOS has one file open at a time, and a program may load overlays while its files are open,
+so `PFile` never keeps one open: `Reset` loads the file whole into the heap (`FileSize`,
+`FileLoad`), and `Rewrite` gathers what is written in a buffer in the heap (256 bytes, doubled
+when full) that `Close` saves (`FileStartSave` ...). A `text` variable is 48 bytes: the buffer,
+its length, where reading is, its size, the mode and the name. A line ends with LF (CR LF is
+read as one); `Read(c)` at the end of a line gives a space. A file that cannot be read or written
+stops the program (`cannot open name`).
+
 ## The runtime
 
 pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
@@ -238,13 +269,16 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
+| `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
+| `PFile` | Text files and the console's input: `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
 `PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
-way while a string is worked on). `PStr` is kept under 10,000 bytes, so Install /usr gives it no
+way while a string is worked on); `PSet` uses no unit and `M0`-`M1`; `PFile` uses no unit and
+`0x6E`-`0x6F`. `PStr` is kept under 10,000 bytes, so Install /usr gives it no
 pre-built image.
 
 ## How it works
@@ -264,7 +298,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 31.8 KB (32,593 bytes, 0x0B00-0x8A50); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 35.1 KB (35,897 bytes, 0x0B00-0x9738); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -292,10 +326,6 @@ need: P4 is the planned overlay showcase.
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
-| 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
-| 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
-| 12 | `goto` and `label` (inside a routine) | medium | small | yes |
 | 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
 | 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf`, `Mem[]` | medium | small | no |
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |

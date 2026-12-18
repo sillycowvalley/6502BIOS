@@ -53,6 +53,7 @@ unit Symbols
     const byte sBuiltin   = 6;
     const byte sField     = 7;            // a record's field (hidden): eType, eAddr = its offset
     const byte sWithField = 8;            // (Find's kind for a field of a with's record)
+    const byte sLabel     = 9;            // a label: eAddr its label in the method (2 bytes)
     // a record type: sType, eType = tRec, eCount = its size, eParams = its fields (the entries after
     // eArgs, the type that declared them)
 
@@ -90,6 +91,16 @@ unit Symbols
     const byte bDispose   = 15;
     const byte bMark      = 16;
     const byte bRelease   = 17;
+    const byte bAssign    = 18;           // the files' (Parse.fileStatement, Expr.fileFunction)
+    const byte bReset     = 19;
+    const byte bRewrite   = 20;
+    const byte bClose     = 21;
+    const byte bRead      = 22;
+    const byte bReadln    = 23;
+    const byte bEof       = 24;
+    const byte bEoln      = 25;
+    const byte bInput     = 26;
+    const byte bOutput    = 27;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -118,6 +129,17 @@ unit Symbols
         "DISPOSE", 0, sBuiltin, 0, bDispose, 0,
         "MARK", 0, sBuiltin, 0, bMark, 0,
         "RELEASE", 0, sBuiltin, 0, bRelease, 0,
+        "TEXT", 0, sType, Types.tText, 0, 0,
+        "ASSIGN", 0, sBuiltin, 0, bAssign, 0,
+        "RESET", 0, sBuiltin, 0, bReset, 0,
+        "REWRITE", 0, sBuiltin, 0, bRewrite, 0,
+        "CLOSE", 0, sBuiltin, 0, bClose, 0,
+        "READ", 0, sBuiltin, 0, bRead, 0,
+        "READLN", 0, sBuiltin, 0, bReadln, 0,
+        "EOF", 0, sBuiltin, 0, bEof, 0,
+        "EOLN", 0, sBuiltin, 0, bEoln, 0,
+        "INPUT", 0, sBuiltin, 0, bInput, 0,
+        "OUTPUT", 0, sBuiltin, 0, bOutput, 0,
         0 };
 
     // The table, with the standard names. Out: C set if there was room for it.
@@ -135,45 +157,64 @@ unit Symbols
         STA SymBaseH
         STZ SymCount
         STZ ScopeStart
-        LDX #0
+        LDA #(standard % 256)
+        STA ZP.IDXL
+        LDA #(standard / 256)
+        STA ZP.IDXH
         loop
         {
-            LDA standard, X
+            LDA [ZP.IDXL]
             if (Z) { break; }
             LDY #0
             loop
             {
-                LDA standard, X
+                stdByte();
                 STA Pas.IdBuf, Y
-                INX
                 CMP #0
                 if (Z) { break; }
                 INY
             }
             STY Scanner.IdLen
-            PHX
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
             Add();
-            PLX
-            LDA standard, X
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            stdByte();
             LDY #eKind
             STA [SymPtr], Y
-            INX
-            LDA standard, X
+            stdByte();
             LDY #eType
             STA [SymPtr], Y
             LDY #eFull
             STA [SymPtr], Y
-            INX
-            LDA standard, X
+            CMP #9
+            if (C)
+            {
+                LDA #1
+                LDY #eGen
+                STA [SymPtr], Y             // TEXT: Desig's
+            }
+            stdByte();
             LDY #eAddr
             STA [SymPtr], Y
-            INX
-            LDA standard, X
+            stdByte();
             INY
             STA [SymPtr], Y
-            INX
         }
         SEC
+    }
+
+    // A = the standard names' next byte (at IDX)
+    stdByte()
+    {
+        LDA [ZP.IDXL]
+        INC ZP.IDXL
+        if (Z) { INC ZP.IDXH }
     }
 
     // SymPtr = entry A (SymIndex = A). Munts: A

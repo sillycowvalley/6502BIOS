@@ -24,6 +24,9 @@ unit Types
     const byte kRec     = 9;
     const byte kArr     = 10;
     const byte kPtr     = 11;
+    const byte kSet     = 12;             // a set: its size, yLink its element type
+    const byte kFile    = 13;             // text: 48 bytes (PFile's)
+    const byte tText    = 9;              // the type TEXT: the first entry past the first ones
 
     // an entry
     const byte yKind    = 0;
@@ -49,7 +52,7 @@ unit Types
         STA state+sBase
         LDA ZP.IDXH
         STA state+sBase+1
-        LDA #9
+        LDA #10
         STA state+sCount
         LDA #1
         loop
@@ -67,6 +70,13 @@ unit Types
             CMP #9
             if (Z) { break; }
         }
+        LDA #tText
+        At();
+        LDA #kFile
+        STA [TypPtr]
+        LDA #48
+        LDY #ySize
+        STA [TypPtr], Y
         SEC
     }
 

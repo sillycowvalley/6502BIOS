@@ -519,6 +519,23 @@ unit PRuntime
         Move();
     }
 
+    // A bytes at [ZP.IDY] against A bytes at [ZP.IDX] (packed arrays of char): the flags as CMP
+    // leaves them, Z equal, C the left after or equal
+    CompareN()
+    {
+        STA prWidth
+        LDY #0
+        loop
+        {
+            CPY prWidth
+            if (Z) { LDA #0 CMP #0 return; }     // equal: Z and C
+            LDA [ZP.IDYL], Y
+            CMP [ZP.IDXL], Y
+            if (NZ) { return; }
+            INY
+        }
+    }
+
     // the BIOS call X
     bios()
     {

@@ -29,6 +29,8 @@ unit Desig
     const byte WithFound = 1;
 
     const byte[] dz   = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] arrVars = { 0 };         // the size of the array whose address an operand is (0: none)
+    const byte ArrSize = arrVars;
     const byte dMode  = 0;
     const byte dOffL  = 1;                // dOff (2 bytes)
     const byte dOffH  = 2;
@@ -59,6 +61,7 @@ unit Desig
     const string tIdxFrame  = "CLC|LDA CRuntime.FPL|ADC #%n|STA ZP.IDXL|LDA CRuntime.FPH|ADC #0x00|STA ZP.IDXH|";
     const string tMove      = "LDA #%n|PRuntime.Move();|";
     const string tPullIdx   = "PLA|STA ZP.IDXH|PLA|STA ZP.IDXL|";
+    const string tAYIdy     = "STA ZP.IDYL|STY ZP.IDYH|";
     const string tMoveN     = "LDA #%n|STA ZP.ACCL|LDA #";
     const string tMoveN2    = "%n|STA ZP.ACCH|PRuntime.MoveN();|";
 
@@ -835,12 +838,52 @@ unit Desig
     }
 
     // D = the scalar the designator read
+    const string tSetLoad  = "LDA #%n|PSet.Load();|";
+    const string tSetStore = "LDA #%n|PSet.Store();|";
+
     valueD()
     {
         LDA dz+dType
+        Types.Kind();
+        CMP #Types.kSet
+        if (Z)
+        {
+            // a set: into PSet.Sa
+            toIdy();
+            LDA dz+dType
+            Types.Size();
+            LDA ZP.ACCL
+            STA Gen.FmtNumL
+            LDA #(tSetLoad % 256)
+            LDY #(tSetLoad / 256)
+            Gen.SetCall();
+            LDA #Gen.kSet
+            STA Gen.dKind
+            LDA dz+dType
+            STA Gen.dType
+            return;
+        }
+        LDA dz+dType
         STA Gen.dType
         Gen.Width();
-        if (Z) { Pas.ErrorType(); }         // a whole array or record is not a value here
+        if (Z)
+        {
+            // an array (of char) in a comparison: its address in TOP, its size noted
+            LDA dz+dType
+            Types.Kind();
+            CMP #Types.kArr
+            if (NZ) { Pas.ErrorType(); }    // a whole record is not a value
+            LDA dz+dType
+            Types.Size();
+            LDA ZP.ACCH
+            if (NZ) { Pas.ErrorType(); }
+            LDA ZP.ACCL
+            STA ArrSize
+            addressD();
+            LDA #Gen.tInt
+            STA Gen.dType
+            return;
+        }
         PHA                                 // its width
         LDA dz+dMode
         switch (A)
@@ -997,6 +1040,7 @@ unit Desig
         STZ dz+dOffL
         STZ dz+dOffH
     }
+    const string tFrameIdyNow = "CLC|LDA CRuntime.FPL|ADC #%n|STA ZP.IDYL|LDA CRuntime.FPH|ADC #0x00|STA ZP.IDYH|";
     const string tAbsIdy  = "LDA #%n|STA ZP.IDYL|";
     const string tAbsIdy2 = "LDA #%n|STA ZP.IDYH|";
 
@@ -1020,6 +1064,10 @@ unit Desig
     {
         LDA #Scanner.tAssign
         Parse.Expect();
+        LDA dz+dType
+        Types.Kind();
+        CMP #Types.kSet
+        if (Z) { setAssign(); return; }
         LDA dz+dType
         Gen.Width();
         if (Z) { copy(); return; }
@@ -1087,6 +1135,37 @@ unit Desig
         }
     }
 
+    // a set := a set expression: the target's address waits on the 6502 stack
+    setAssign()
+    {
+        LDA dz+dType
+        PHA
+        toIdy();
+        LDA #(tPushIdy % 256)
+        LDY #(tPushIdy / 256)
+        Gen.Fmt();
+        Expr.Expression();
+        LDA Gen.dKind
+        CMP #Gen.kSet
+        if (NZ) { Pas.ErrorType(); }
+        LDA #(tPullIdy % 256)
+        LDY #(tPullIdy / 256)
+        Gen.Fmt();
+        PLA
+        storeSet();
+    }
+
+    // [IDY] = Sa, as a set of type A
+    storeSet()
+    {
+        Types.Size();
+        LDA ZP.ACCL
+        STA Gen.FmtNumL
+        LDA #(tSetStore % 256)
+        LDY #(tSetStore / 256)
+        Gen.SetCall();
+    }
+
     // a whole array or record := another of its type: a copy (the target's address waits on
     // the 6502 stack while the source's is worked out)
     copy()
@@ -1098,6 +1177,33 @@ unit Desig
         LDY #(tPushIdy / 256)
         Gen.Fmt();
         LDA Scanner.Tok
+        CMP #Scanner.tString
+        if (Z)
+        {
+            // a string of its length into an array of char
+            PLA
+            PHA
+            Types.Size();
+            LDA ZP.ACCH
+            if (NZ) { Pas.ErrorType(); }
+            LDA Scanner.StrLen
+            CMP ZP.ACCL
+            if (NZ) { Pas.ErrorType(); }
+            Gen.AddString();
+            Scanner.Next();
+            LDX #Gen.D
+            Gen.StrAddr();
+            LDA #(tAYIdy % 256)
+            LDY #(tAYIdy / 256)
+            Gen.Fmt();
+            LDA #(tPullIdx % 256)
+            LDY #(tPullIdx / 256)
+            Gen.Fmt();
+            PLA
+            Types.Size();
+            moveAcc();
+            return;
+        }
         CMP #Scanner.tIdent
         if (NZ) { Pas.ErrorType(); }
         Symbols.Find();
@@ -1276,18 +1382,62 @@ unit Desig
     {
         PHA
         PHX
+        TXA
+        Types.Kind();
+        CMP #Types.kSet
+        if (Z)
+        {
+            // a set: worked out in Sa, then stored there
+            Expr.Inner();
+            LDA Gen.dKind
+            CMP #Gen.kSet
+            if (NZ) { Pas.ErrorType(); }
+            PLX
+            PLA
+            PHX
+            STA Gen.FmtNumL
+            LDA #(tFrameIdyNow % 256)
+            LDY #(tFrameIdyNow / 256)
+            Gen.Fmt();
+            PLA
+            storeSet();
+            return;
+        }
         LDA Scanner.Tok
-        CMP #Scanner.tIdent
-        if (NZ) { Pas.ErrorArguments(); }
-        Symbols.Find();
-        if (NC) { Pas.ErrorUnknown(); }
-        variableKind();
-        readAny();
-        PLA
-        PHA
-        CMP dz+dType
-        if (NZ) { sameSize(); }
-        toIdy();
+        CMP #Scanner.tString
+        if (Z)
+        {
+            // a string of its length, for an array of char
+            PLA
+            PHA
+            Types.Size();
+            LDA ZP.ACCH
+            if (NZ) { Pas.ErrorType(); }
+            LDA Scanner.StrLen
+            CMP ZP.ACCL
+            if (NZ) { Pas.ErrorType(); }
+            Gen.AddString();
+            Scanner.Next();
+            LDX #Gen.D
+            Gen.StrAddr();
+            LDA #(tAYIdy % 256)
+            LDY #(tAYIdy / 256)
+            Gen.Fmt();
+        }
+        else
+        {
+            CMP #Scanner.tIdent
+            if (NZ) { Pas.ErrorArguments(); }
+            Symbols.Find();
+            if (NC) { Pas.ErrorUnknown(); }
+            variableKind();
+            readAny();
+            TSX
+            LDA 0x0101, X
+            CMP dz+dType
+            if (NZ) { sameSize(); }
+            toIdy();
+        }
         PLA
         Types.Size();
         PLA
