@@ -35,11 +35,14 @@ unit Compile
         STZ StepLen
         STZ StoreOn
         STZ Push2On
-        Lexer.Next();                 // def or task
+        Lexer.Next();                 // def, task or declare
         STZ IsTask
+        STZ declaring
         LDA TokKw
         CMP # Kw.Task
         if (Z) { INC IsTask }
+        CMP # Kw.Declare
+        if (Z) { INC declaring }
         Lexer.Next();
         Lexer.NameToken();
         Names.Lookup();
@@ -167,7 +170,18 @@ unit Compile
         STA [FRec], Y
         Lexer.ExpectEOL();
         LDA Restore
-        if (NZ) { argsChanged(); }    // a redefinition: its callers still fit it?
+        if (NZ) { redefinition(); }
+        LDY # Field.Declared
+        LDA declaring
+        STA [FRec], Y                 // a def gives it a body; a declare has none
+        if (NZ)
+        {
+            LDA # OpCode.HALT         // its code until its def: stops cleanly if it is called
+            EmitByte();
+            finish();
+            commit();
+            return;
+        }
         LDA TaskBase
         STA TaskNext
         LDA IsTask
@@ -216,6 +230,53 @@ unit Compile
         finish();
         commit();
     }
+
+    // A redefinition. Of a function only declared: its arguments and type must be the declared
+    // ones. A declare for a function with a body: refused. Else: argsChanged
+    redefinition()
+    {
+        LDY # Field.Declared
+        LDA Backup, Y
+        if (NZ)
+        {
+            SameSignature();
+            if (NC)
+            {
+                LDA #(msgDiffers % 256)
+                LDY #(msgDiffers / 256)
+                refuse();
+            }
+            return;
+        }
+        LDA declaring
+        if (NZ)
+        {
+            LDA #(msgDefined % 256)
+            LDY #(msgDefined / 256)
+            refuse();
+        }
+        argsChanged();
+    }
+
+    // "f" and the message at A (low), Y (high); the old record stays (Fail)
+    refuse()
+    {
+        PHA
+        PHY
+        LDA FRecL
+        LDY FRecH
+        Text();
+        PLY
+        PLA
+        Text();
+        Print.NewLine();
+        Fail();
+    }
+
+    const string msgDiffers  = ": arguments differ from its declare";
+    const string msgDefined  = ": already defined";
+    const string msgDeclared = ": declared\n";
+    const byte[] declaring   = { 0 };     // 1 while a declare is compiled
 
     // A redefinition with other arguments (their number or sizes) or another type is refused
     // while other functions or tasks still call it, and the old one stays: Files.ArgsCallers
@@ -503,6 +564,14 @@ unit Compile
         LDA FRecL
         LDY FRecH
         Text();
+        LDA declaring
+        if (NZ)
+        {
+            LDA #(msgDeclared % 256)
+            LDY #(msgDeclared / 256)
+            Text();
+            return;
+        }
         LDA #':'
         Print.Char();
         Print.Space();

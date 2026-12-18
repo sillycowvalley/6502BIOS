@@ -41,6 +41,17 @@ Folio prints
 when it is compiled.
 A function with the name of one already there replaces it.
 .TP
+.BI "declare " name ( "a : type, ..." ") : " type
+A function written later, so that others can call it first
+(two functions that call each other).
+Folio prints
+.IB name ": declared" .
+Its
+.B def
+must have the same arguments and type;
+.B run
+waits until every declared function has one.
+.TP
 .BI task " name"
 A task, typed as a function (no arguments, no type).
 .B start
@@ -204,6 +215,15 @@ line's start with its first variable and line 1):
 (a rename in EDIT),
 .IB f ": arguments changed; called by " "g, h"
 (a function still called elsewhere may not change its arguments or type; the old one stays),
+.IB f ": arguments differ from its declare" ,
+.IB f ": already defined"
+(a
+.B declare
+after its
+.BR def ),
+.BI "not defined: " "f, g"
+.RB ( run
+while they are only declared),
 .BI "wrong number of arguments for " f ,
 .BI "gives no value: " f
 (a function without a type in an expression),

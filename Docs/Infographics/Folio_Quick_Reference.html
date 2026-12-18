@@ -233,7 +233,7 @@ total 51!</pre>
         <ul class="rules" style="margin-top:6px">
           <li>Up to 8 arguments; a type to give a value; called as <code>f(a, b)</code>, or <code>f</code> alone.</li>
           <li><code>var p, k : ptr</code> anywhere in it: locals, to its end.</li>
-          <li>Defined before it is called; it may call itself (two cannot call each other).</li>
+          <li>Defined before it is called, or declared first: <code>declare f(n : word) : byte</code>, then two may call each other.</li>
           <li>Arguments or type changed while others call it: refused, <code>f: arguments changed; called by g</code>.</li>
         </ul>
       </section>
