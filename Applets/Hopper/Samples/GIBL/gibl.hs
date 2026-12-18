@@ -429,7 +429,8 @@ program GIBL
             uint target = w & codeMask;
             if ((w & testBit) != 0)
             {
-                // a string test: the string follows, its last character's top bit set
+                // a string test: the string follows, its last character's top bit set; a test that
+                // fails to another test goes straight on to it (the spaces are skipped already)
                 while (mem[cursor] == 32) { cursor++; }
                 uint p = pc;
                 uint m = cursor;
@@ -438,8 +439,13 @@ program GIBL
                     uint c = il[p];
                     if ((c & 0x7F) != mem[m])
                     {
-                        pc = target;        // failed
-                        break;
+                        p = target;         // failed
+                        w = il[p];
+                        if ((w < testBit) || (w >= jmpBit)) { pc = p; break; }
+                        p++;
+                        target = w & codeMask;
+                        m = cursor;
+                        continue;
                     }
                     p++;
                     m++;
