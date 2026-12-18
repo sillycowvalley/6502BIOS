@@ -40,8 +40,8 @@ compares what they print.
 
 ## Speed
 
-The Hopper VM runs his IL interpreter: Gordon's programs take about 23 times the native port's
-cycles (`sieve.bas` 3.4 G against 149 M, `nrl.bas` 1.5 G against 66 M, `prime.bas` 323 M
+The Hopper VM runs his IL interpreter: Gordon's programs take about 20 times the native port's
+cycles (`sieve.bas` 2.8 G against 149 M, `nrl.bas` 1.3 G against 66 M, `prime.bas` 276 M
 against 13 M). `Mandelbrot.bas` is in [Benchmarks/README.md](../../../../Benchmarks/README.md#gibl)
 beside the native row; it and `byte.bas` are opt-in tests (`HOPPER6502_GIBL_LONG`), too long
 for every build.
@@ -50,3 +50,5 @@ The program is checked Hopper: it wraps only where his 16-bit arithmetic wraps (
 `wNeg`), so the VM's fused forms for locals apply (`#define UNCHECKED` would compile every `+` to
 `ADDW`, which none of them take). The IL string test walks two locals, and a test that fails to
 another test goes straight on to it, as the statement and operator tables are chains of tests.
+Its pair census gave the VM `INCGU` and `DECGU` (`pc++`, `cursor++`), `AGETGG` (`il[pc]`, `mem[cursor]`)
+and `PANDI` (`c & 0x7F`), which the compiler makes wherever they fit.

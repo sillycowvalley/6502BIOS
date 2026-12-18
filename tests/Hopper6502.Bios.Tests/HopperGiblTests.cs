@@ -390,7 +390,7 @@ public sealed class GiblLongFactAttribute : FactAttribute
 /// </summary>
 public class HopperGiblLongTests
 {
-    public const long Recorded = 27_616_944_863;
+    public const long Recorded = 23_027_234_748;
     private readonly ITestOutputHelper log;
 
     public HopperGiblLongTests(ITestOutputHelper log) { this.log = log; }
