@@ -58,7 +58,167 @@ unit Runtime
         0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0
     };
     const string msgTaskStack = "A task paused with the stack in use\n";
-    
+
+#ifdef DEMAND
+    // A program too big for memory (vmd: Loader.demand): its functions are read from the file when called,
+    // one a page, into a cache of slots. Slot n starts at page CacheFirst + n, + 2; owners[n] is the ID
+    // of the function in it (0: none; bit 0 set: pinned, .MAIN's or a task's, never reused).
+    // SizesH and OffsetsH are pages of two bytes for each ID: its size and where it is in the file.
+    const byte MaxSlots = 64;
+    const byte[] demand = { 0, 0, 0, 0, 0, 0, 0 };
+    const uint CacheFirst = demand + 0;
+    const uint SlotCount  = demand + 1;
+    const uint victim     = demand + 2;
+    const uint SizesH     = demand + 3;
+    const uint OffsetsH   = demand + 4;
+    const uint NameH      = demand + 5;
+    const uint NameL      = demand + 6;
+    const byte[] owners = {
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0
+    };
+    const string msgReadError = "Cannot read the program\n";
+
+    // The program is read when called: CALL, RET and START become CALLD, RETD and STARTD, which
+    // keep a function's ID on the stack (not its page, which may be reused) and read it if it
+    // is not in the cache. A program that fits never comes here, so it runs as fast as ever.
+    Demand()
+    {
+        STZ codePageH                 // no function is running yet
+        LDA #2                        // .MAIN (task 0): read now, and pinned
+        Fetch();
+        if (NC) { return; }
+        LDA owners
+        ORA #1
+        STA owners
+        LDA opCodeJumps + OpCode.CALLD
+        STA opCodeJumps + OpCode.CALL
+        LDA opCodeJumps + OpCode.CALLD + 1
+        STA opCodeJumps + OpCode.CALL + 1
+        LDA opCodeJumps + OpCode.RETD
+        STA opCodeJumps + OpCode.RET
+        LDA opCodeJumps + OpCode.RETD + 1
+        STA opCodeJumps + OpCode.RET + 1
+        LDA opCodeJumps + OpCode.STARTD
+        STA opCodeJumps + OpCode.START
+        LDA opCodeJumps + OpCode.STARTD + 1
+        STA opCodeJumps + OpCode.START + 1
+        SEC
+    }
+
+    // A = a function's ID: A = its page, read from the file into a slot if it is not in one (the
+    // next slot in turn that is not pinned or the running function's). The BIOS's parameters
+    // (ACC to STR) are kept for the program. C clear if it could not be read (said). Uses X, Y,
+    // operand.
+    Fetch()
+    {
+        TAY
+        INY
+        LDA [functionTable], Y
+        if (NZ) { SEC return; }       // there
+        DEY
+        STY operandL
+        LDX #(ZP.STRH - ZP.ACCL)
+        loop
+        {
+            LDA ZP.ACCL, X
+            PHA
+            DEX
+            if (MI) { break; }
+        }
+        SEC                           // the running function's slot
+        LDA codePageH
+        SBC CacheFirst
+        STA operandH
+        LDX victim
+        loop
+        {
+            INX
+            CPX SlotCount
+            if (C) { LDX #0 }
+            CPX operandH
+            if (Z) { continue; }
+            LDA owners, X
+            LSR A
+            if (C) { continue; }      // pinned
+            break;
+        }
+        STX victim
+        LDA owners, X                 // the function there is not any more
+        if (NZ)
+        {
+            TAY
+            LDA #0
+            STA [functionTable], Y
+            INY
+            STA [functionTable], Y
+        }
+        LDA operandL
+        STA owners, X
+        TXA
+        CLC
+        ADC CacheFirst
+        STA operandH                  // its page
+        LDY operandL
+        LDA #2                        // a slot starts at its page + 2 (the cache block's size word
+        STA [functionTable], Y        // is at the first page + 0)
+        STA ZP.IDXL                   // FileReadAt: IDX the slot, STR the file, TOP where, ACC how much
+        INY
+        LDA operandH
+        STA [functionTable], Y
+        STA ZP.IDXH
+        LDA NameL
+        STA ZP.STRL
+        LDA NameH
+        STA ZP.STRH
+        STZ ZP.IDYL
+        LDA OffsetsH
+        STA ZP.IDYH
+        LDY operandL
+        LDA [ZP.IDY], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP1
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        LDA SizesH
+        STA ZP.IDYH
+        DEY
+        LDA [ZP.IDY], Y
+        STA ZP.ACCL
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.ACCH
+        LDA # FileType.Any
+        File.ReadAt();
+        LDA #0
+        ROL A
+        STA operandL                  // 1: read
+        LSR A
+        if (NC)
+        {
+            LDA #(msgReadError % 256)
+            STA ZP.STRL
+            LDA #(msgReadError / 256)
+            STA ZP.STRH
+            Print.String();
+        }
+        LDX #0
+        loop
+        {
+            PLA
+            STA ZP.ACCL, X
+            INX
+            CPX #(ZP.STRH - ZP.ACCL + 1)
+            if (Z) { break; }
+        }
+        LDA operandL
+        LSR A                         // C: read
+        LDA operandH
+    }
+#endif
+
     const string msgBadOpCode    = "Bad OpCode: 0x";
     
     const string msgBadOpCodeAt  = " at 0x";
@@ -2879,6 +3039,62 @@ nextTask:
             INY
             TAX
             JMP [opCodeJumps, X]
+
+#ifdef DEMAND
+            // The program too big for memory (Demand): its functions are read when called
+CALLD:
+            LDA [codePage], Y // the function's ID
+            INY
+            STA operand
+            PHY               // the return PC, as CALL
+            SEC               // then the caller's ID (its slot's owner) where CALL has the page
+            LDA codePageH
+            SBC CacheFirst
+            TAX
+            LDA owners, X
+            AND #0xFE
+            PHA
+            PHA
+            LDA operand
+            Fetch();
+            if (NC) { JMP HALT }
+            STA codePageH
+            LDA #2            // a slot starts after the heap's size word
+            STA codePageL
+            LDY #0
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+RETD:
+            PLA
+            PLA               // the caller's ID: read again if its page was reused
+            Fetch();
+            if (NC) { JMP HALT }
+            STA codePageH
+            LDA #2            // a slot starts after the heap's size word
+            STA codePageL
+            PLY
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+STARTD:
+            LDA [codePage], Y // the task's function: read, and its page pinned
+            PHY
+            Fetch();
+            if (NC) { JMP HALT }
+            SEC
+            SBC CacheFirst
+            TAX
+            LDA owners, X
+            ORA #1
+            STA owners, X
+            PLY
+            JMP START
+#endif
 
 HALT:         
             break;

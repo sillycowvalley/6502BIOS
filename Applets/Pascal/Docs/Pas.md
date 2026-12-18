@@ -95,7 +95,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `Pos`, `Concat`, `Write` with a width. A typed constant `string[n]` is a string variable too.
 - Builtins: `Write`, `WriteLn` (strings, chars, integers, longints, booleans as `TRUE`/`FALSE`,
   reals; a field width `x:w`, and decimals `r:w:d`), `Chr`, `Ord`, `Odd`, `Abs`, `Sqr`, `Succ`,
-  `Pred`, and the strings' above.
+  `Pred`, and the strings' above. `Mem[a]` reads a byte of memory as an integer and `Mem[a] := v`
+  writes the low byte of an integer, char, boolean or enumeration (an address is an integer, or a
+  constant such as `$C000`); `Millis` is the milliseconds since the board started, a longint.
 - Comments are `{ }` and `(* *)`. `{$S+}` makes the code that follows small, `{$S-}` fast again
   (the default; see [Small code](#small-code-s)); any other directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
@@ -270,7 +272,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PFile` | Text files and the console's input: `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
@@ -299,10 +301,27 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
+| `Fail` | The errors ("line N: message"), the names' and strings' buffers |
 
-pas is 36.7 KB (37,538 bytes, 0x0B00-0x9DA1); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` and `pas.002.asm`:
+
+| File | Holds | Bytes |
+|---|---|---:|
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,956 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,474 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,180 |
+
+The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
+loaded from beside `pas` as typed or from `/bin`: pas calls `pas.001` once, and the declarations
+call `pas.002` (through pas's stub `Compound`) for the statements of each routine and of the
+program, so each routine loads both once more (about 17 cycles a byte: 2-8% of a compile, with asm).
+`pas.asm`'s `Keep()`, never run, names what the overlays call and the data they change, so that
+`pas` has them. An overlay is loaded while the `.asm` is being written: that needs BIOS 1.10 (a
+`FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
+
+pas takes 33.0 KB (0x0B00-0x8CF6, its overlays' area included); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
-about 300 names fit beside a 4 KB source (P4 has about 550). A pointer loop is only made for
+about 440 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -352,13 +371,13 @@ need: P4 is the planned overlay showcase.
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
 | 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
-| 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf`, `Mem[]` | medium | small | no |
+| 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf` | medium | small | no |
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |
 | 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
 | 17 | The console: `KeyPressed`, `Read(Kbd, c)`, `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 300 beside a 4 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
 | 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 

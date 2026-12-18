@@ -285,9 +285,9 @@ public class ReceiveTests
         var bin = ReceiveInstall.Bin(programs, formatFirst: true)!;
         var (binCycles, binSent) = Drive(board, bin);
         Assert.True(bin.Done, bin.Error + "\n" + board.Terminal.ScreenText());
-        Assert.Equal(programs.Count - 1, bin.Installed);
+        Assert.Equal(programs.SelectMany(p => p.Files()).Count() - 1, bin.Installed);   // (pas.001 and pas.002 too)
         var card = Card(board);
-        Assert.All(programs, p => Assert.Equal(p.Result.Image, card.Read("bin/" + p.Name)));
+        Assert.All(programs.SelectMany(p => p.Files()), f => Assert.Equal(f.Data, card.Read(f.Path[1..])));
         Assert.All(programs, p => Assert.True(card.Files.Single(f => f.Name == "bin/" + p.Name).IsExecutable, p.Name));
 
         var leftOut = new List<string>();
