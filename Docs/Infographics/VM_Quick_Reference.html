@@ -144,7 +144,7 @@ sieve Created
         <table class="grp2 tight">
           <tr><td class="k"><b><code>.CONST</code></b></td><td><code>name value</code>: zero page names, BIOS call IDs, global offsets</td></tr>
           <tr><td class="k"><b><code>.DATA</code></b></td><td><code>name values</code>: strings and tables; before any function</td></tr>
-          <tr><td class="k"><b><code>.FUNC Fibo</code></b></td><td>a function, called with <code>CALL Fibo</code>; define it <b>before</b> its first <code>CALL</code></td></tr>
+          <tr><td class="k"><b><code>.FUNC Fibo</code></b></td><td>a function, called with <code>CALL Fibo</code>, before or after it in the file</td></tr>
           <tr><td class="k"><b><code>.MAIN</code></b></td><td>the entry point: required, once</td></tr>
           <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> alone on a line; local to its function; usable before it</td></tr>
           <tr><td class="k"><b>Comments</b></td><td><code>;</code> to the end of the line</td></tr>
