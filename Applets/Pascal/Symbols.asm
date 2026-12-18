@@ -118,6 +118,11 @@ unit Symbols
     const byte bOutput    = 27;
     const byte bMem       = 28;           // Mem[address]: a byte of memory (Expr.memRead, Parse.memWrite)
     const byte bMillis    = 29;           // Millis: milliseconds since the board started (a longint)
+    const byte bKbd       = 30;           // Read(Kbd, c): a key, not shown (Parse.fileFirst)
+    const byte bKeyPressed = 31;          // KeyPressed: a key is waiting
+    const byte bParamCount = 32;          // ParamCount, ParamStr(i): the command line's words
+    const byte bParamStr  = 33;
+    const byte bIOResult  = 34;           // IOResult: the first I/O error kept under {$I-}
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -159,6 +164,11 @@ unit Symbols
         "OUTPUT", 0, sBuiltin, 0, bOutput, 0,
         "MEM", 0, sBuiltin, 0, bMem, 0,
         "MILLIS", 0, sBuiltin, 0, bMillis, 0,
+        "KBD", 0, sBuiltin, 0, bKbd, 0,
+        "KEYPRESSED", 0, sBuiltin, 0, bKeyPressed, 0,
+        "PARAMCOUNT", 0, sBuiltin, 0, bParamCount, 0,
+        "PARAMSTR", 0, sBuiltin, 0, bParamStr, 0,
+        "IORESULT", 0, sBuiltin, 0, bIOResult, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count

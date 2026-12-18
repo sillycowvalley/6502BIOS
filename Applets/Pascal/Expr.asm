@@ -1672,6 +1672,10 @@ unit Expr
 
     const string tMemRead = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDA [ZP.IDYL]|STA ZP.TOP0|STZ ZP.TOP1|";
     const string tMillis  = "PRuntime.Millis();|";
+    const string tKeyPressed = "PRuntime.KeyPressed();|";
+    const string tParamCount = "PRuntime.ParamCount();|";
+    const string tIOResult = "PFile.IOResult();|";
+    const string tParamStr = "LDA ZP.TOP0|PRuntime.ParamPtr();|PStr.Lit();|";
 
     // Mem[address] (Tok is MEM): D = the byte there, an integer
     memRead()
@@ -1729,6 +1733,61 @@ unit Expr
             LDA #Gen.kTop
             STA Gen.dKind
             LDA #Gen.tLong
+            STA Gen.dType
+            return;
+        }
+        CMP #Symbols.bIOResult
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #(tIOResult % 256)
+            LDY #(tIOResult / 256)
+            Gen.FileCall();
+            topInt();
+            return;
+        }
+        CMP #Symbols.bParamCount
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #(tParamCount % 256)
+            LDY #(tParamCount / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            topInt();
+            return;
+        }
+        CMP #Symbols.bParamStr
+        if (Z)
+        {
+            argument();
+            LDA Gen.dType
+            CMP #Gen.tInt
+            if (NZ) { Fail.ErrorType(); }
+            LDX #Gen.D
+            LDA #Gen.tInt
+            Gen.LoadTop();
+            LDA #(tParamStr % 256)
+            LDY #(tParamStr / 256)
+            LDX #Gen.uStr
+            Gen.Call();
+            LDA #Gen.kSb
+            STA Gen.dKind
+            LDA #Gen.tStr
+            STA Gen.dType
+            return;
+        }
+        CMP #Symbols.bKeyPressed
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #(tKeyPressed % 256)
+            LDY #(tKeyPressed / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            LDA #Gen.tBool
             STA Gen.dType
             return;
         }

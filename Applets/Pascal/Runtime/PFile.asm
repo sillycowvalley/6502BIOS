@@ -141,7 +141,7 @@ unit PFile
         LDA #2                              // DirWalkAction.FindFile
         LDX #sysFileSize
         bios();
-        if (NC) { cannot(); }
+        if (NC) { cannot(); return; }
         LDA ZP.TOP0
         STA work
         LDA ZP.TOP1
@@ -181,7 +181,7 @@ unit PFile
         LDA #2
         LDX #sysFileLoad
         bios();
-        if (NC) { cannot(); }
+        if (NC) { cannot(); return; }
         LDA #mRead
         LDY #oMode
         STA [fp], Y
@@ -287,18 +287,47 @@ unit PFile
         STA [fp], Y
     }
 
-    // said so, and the program stops (as on Ctrl+C: PRuntime.Break's way out)
+    // {$I+} (IoCheck 1, the default): an I/O error is said, and the program stops (as on Ctrl+C:
+    // PRuntime.Break's way out). {$I-} (pas sets IoCheck 0 around the calls): its code is kept
+    // for IOResult (1 the file is not there, 2 it cannot be written) and the call returns
+    const byte[] IoCheck = { 1 };
+    const byte[] ioCode  = { 0 };
+
     cannot()
     {
+        LDA #1
+        unchecked();
+        if (C) { return; }
         LDA #(noFile % 256)
         LDY #(noFile / 256)
         named();
     }
     cannotWrite()
     {
+        LDA #2
+        unchecked();
+        if (C) { return; }
         LDA #(cannotSave % 256)
         LDY #(cannotSave / 256)
         named();
+    }
+    // C set (and the code A kept) under {$I-}
+    unchecked()
+    {
+        LDX IoCheck
+        if (NZ) { CLC return; }
+        LDX ioCode
+        if (Z) { STA ioCode }               // (the first error since IOResult)
+        SEC
+    }
+
+    // TOP = the code of the first I/O error since the last IOResult (0: none), which it clears
+    IOResult()
+    {
+        LDA ioCode
+        STA ZP.TOP0
+        STZ ZP.TOP1
+        STZ ioCode
     }
     named()
     {
