@@ -863,6 +863,60 @@ public class HopperTests
     }
 
     /// <summary>
+    /// The console units: Screen's VT100 sequences (only a changed colour sent), Keyboard's keys
+    /// from bytes and an arrow's sequence (with Releases, each key then its release), Sound's
+    /// silence, UInt.Random's xorshift from 1, and Diagnostics.SetError's exit status.
+    /// </summary>
+    [Fact]
+    public void TheConsoleUnits()
+    {
+        var result = Compile("""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "/Source/System/Screen"
+                uses "/Source/System/Keyboard"
+                uses "/Source/System/Sound"
+                uses "/Source/System/Colour"
+                Hopper()
+                {
+                    Screen.Clear();
+                    Screen.ShowCursor = false;
+                    Screen.DrawChar(2, 1, '#', Colour.Red, Colour.Black);
+                    Screen.Print("ab", Colour.Red, Colour.Black);
+                    Screen.SetCursor(0, 3);                    // nothing sent until something is written there
+                    Keyboard.Releases = true;
+                    uint up = uint(Keyboard.ReadKey());
+                    uint released = uint(Keyboard.ReadKey());
+                    uint q = uint(Keyboard.ReadKey());
+                    bool more = Keyboard.IsAvailable;          // q's release is waiting
+                    uint r1 = UInt.Random();
+                    uint r2 = UInt.Random();
+                    IO.WriteLn("|" + up.ToString() + " " + released.ToString() + " " + q.ToString() + " " + more.ToString()
+                        + " " + Sound.Busy(0).ToString() + " " + r1.ToString() + " " + r2.ToString() + " " + Screen.ShowCursor.ToString());
+                    Diagnostics.SetError(5);
+                }
+            }
+            """);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("prog", result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        m.Mark();
+        m.Type("hvm prog\r\u001b[A");
+        m.Run(20_000_000);
+        m.Type("q");
+        string text = m.WaitFor(m.Prompt, 400_000_000).Replace("\r", "");
+        log.WriteLine(text.Replace("\u001b", "ESC"));
+        Assert.Contains("\u001b[0m\u001b[2J\u001b[H\u001b[?25l", text);
+        Assert.Contains("\u001b[2;3H\u001b[91m\u001b[40m#\u001b[1;1Hab|", text);            // DrawChar, then Print back at (0, 0): the colours sent once
+
+        Assert.Contains("|57461 59509 113 true 0 385 24609 false\n", text);
+        Assert.Equal(5, m.Sbc.PeekRam(0x0642));                                                    // Address.ExitStatus
+    }
+
+    /// <summary>
     /// A constant array (const byte[] X = { ... }) is a byte array the entry fills before Hopper():
     /// read by index, counted, passed as a byte[]; a constant string can be
     /// written as its bytes.
