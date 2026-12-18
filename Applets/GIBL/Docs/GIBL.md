@@ -129,7 +129,6 @@ both.
 
 | Differs from `gibl` | Why |
 |---|---|
-| `DIR` lists nothing | The C runtime cannot list a folder |
 | `?` and `!` reach memory as in `gibl`, but the program is in the heap, and `!160` (the timer) writes no memory | Bytes 160-161 of zero page are C's own |
 
 Install /usr leaves `giblc.c` out: at 48K it is over the 32K a file sent there may be. The board

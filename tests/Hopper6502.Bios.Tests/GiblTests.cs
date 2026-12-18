@@ -22,8 +22,7 @@ public abstract class GiblSessions
     /// <summary>The board with this GIBL in /bin and the samples in the root folder.</summary>
     protected abstract BiosMachine NewMachine();
 
-    /// <summary>Whether DIR lists the folder (giblc's runtime cannot, so its DIR lists nothing).</summary>
-    protected virtual bool ListsFolders => true;
+
 
     /// <summary>A board, not booted, with the commands and the samples (Applets/GIBL/Samples) in the root folder.</summary>
     internal static BiosMachine SampleCard()
@@ -218,7 +217,7 @@ public abstract class GiblSessions
             "\n" +
             "SNTX ERROR\n" +
             ">DIR\n" +
-            (ListsFolders ? "bin/\nMandelbrot.bas\nbyte.bas\nnrl.bas\nprime.bas\nsieve.bas\nprog.bas\n" : "") +
+            "bin/\nMandelbrot.bas\nbyte.bas\nnrl.bas\nprime.bas\nsieve.bas\nprog.bas\n" +
             "\n" +
             ">/ $ ", text);
         Assert.Equal("10 PRINT \"HI\"\n300PRINT 300\n", Encoding.ASCII.GetString(m.Disk.Read("prog.bas")));
@@ -412,7 +411,6 @@ public class GiblCTests : GiblSessions
 
     protected override string Command => "giblc";
 
-    protected override bool ListsFolders => false;
 
     protected override BiosMachine NewMachine() => CMachine();
 

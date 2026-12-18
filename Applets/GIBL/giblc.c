@@ -10,7 +10,7 @@
 //   giblc          the > prompt
 //   giblc NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the shell
 //
-// Not in C: DIR (the runtime cannot list a folder) lists nothing.
+// Same output and errors as gibl, DIR and CALL included.
 
 // error codes (error.h)
 const int eSTMT = 0;
@@ -2073,8 +2073,18 @@ void doSv() {
     fclose(saveFile);
 }
 
-// DIR: the C runtime cannot list a folder
+// DIR: the current folder, one name a line (a folder's with '/')
 void doDir() {
+    char* s;
+    int n;
+    n = 0;
+    s = dirEntry("", n);
+    while (s != 0) {
+        putStr(s);
+        newLine();
+        n++;
+        s = dirEntry("", n);
+    }
 }
 
 // the handlers by number, as the IL names them: each one's address (2 bytes, low first)
