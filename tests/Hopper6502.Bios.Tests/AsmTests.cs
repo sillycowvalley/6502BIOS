@@ -321,6 +321,55 @@ public class AsmTests
         Assert.Equal(free, full.Disk.FreeBytes);
     }
 
+    /// <summary>
+    /// Big mode with a label of its own on every few lines, as pas writes them: the name entries a
+    /// line inside a body makes are given back after it, and those a body makes when it is read
+    /// back are given back with the method, so the labels take no room (kept, their 1,000 entries
+    /// of 28 bytes would not fit beside the rest). The program is the IDE's.
+    /// </summary>
+    [Fact]
+    public void GivesBackTheNamesInBodies()
+    {
+        var unit = new StringBuilder("unit U\n{\nFirst() { Second0(); }\n");
+        for (int i = 0; i < 100; i++)
+        {
+            unit.Append($"Second{i}()\n{{\n");
+            for (int j = 0; j < 10; j++)
+                unit.Append($"LabelWithALongName{i:D2}{j:D2}:\n    LDA 0x1234 if (Z) {{ BRA LabelWithALongName{i:D2}{j:D2} }}\n");
+            unit.Append(i < 99 ? $"    Second{i + 1}();\n}}\n" : "}\n");
+        }
+        unit.Append("}\n");
+        string program = Head + "uses \"u\"\nHopper()\n{\nU.First();\n}\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(3, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: big
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit.ToString() };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/.asm", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// In big mode a body read back must fit on its own: one that does not is "out of memory"
+    /// (once: asm does not start again), and no piece is left.
+    /// </summary>
+    [Fact]
+    public void ABodyTooBigToReadBack()
+    {
+        var unit = new StringBuilder("unit U\n{\nFirst()\n{\n");
+        for (int j = 0; j < 3000; j++) unit.Append("    LDA 0x1234 STA 0x1235 // a long body, read back whole\n");
+        unit.Append("}\n}\n");
+        string program = Head + "uses \"u\"\nHopper()\n{\nU.First();\n}\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.Null(output);
+        Assert.Contains("u.asm:3: out of memory", text);
+        Assert.Equal(3, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: big
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/.asm", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("Sieve", false)]
     [InlineData("Sieve", true)]

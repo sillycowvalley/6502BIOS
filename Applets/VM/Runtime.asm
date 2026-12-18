@@ -2450,6 +2450,8 @@ BLELR:
             DEX
             LDA 0x0100, X     // a MSB
             STA operandH
+bleTail:
+            // operand <= local[b]: branch back (NEXTLW and STEPLL come here with operand set)
             CLC
             LDA BP
             ADC [codePage], Y // b
@@ -3177,6 +3179,60 @@ BNEWF:
             TAX               // Z: the same
             if (NZ) { JMP BRAF }
             JMP bzNext
+
+NEXTLW:
+            // local[i]++, then branch back if local[i] <= local[n] (words): INCLW and BLELR in
+            // one; operands i, n, offset
+            CLC
+            LDA BP
+            ADC [codePage], Y // i
+            INY
+            TAX
+            LDA 0x0100, X     // i LSB + 1
+            INC A
+            STA 0x0100, X
+            STA operandL
+            if (Z)            // it wrapped: the MSB too (the stores keep Z)
+            {
+                DEX
+                INC 0x0100, X
+                INX
+            }
+            DEX
+            LDA 0x0100, X     // i MSB
+            STA operandH
+            JMP bleTail
+
+STEPLL:
+            // local[i] += local[s], then branch back if local[i] <= local[n] (words): ADDLL and
+            // BLELR in one; operands i, s, n, offset
+            CLC
+            LDA BP
+            ADC [codePage], Y // i
+            INY
+            STA operandL      // i LSB slot
+            CLC
+            LDA BP
+            ADC [codePage], Y // s
+            INY
+            TAX
+            LDA 0x0100, X     // s LSB
+            STA operandH
+            DEX
+            LDA 0x0100, X     // s MSB
+            PHA
+            LDX operandL
+            CLC
+            LDA 0x0100, X
+            ADC operandH
+            STA 0x0100, X
+            STA operandL      // the sum's LSB
+            DEX
+            PLA               // keeps C
+            ADC 0x0100, X
+            STA 0x0100, X
+            STA operandH
+            JMP bleTail
 
 #ifdef DEMAND
             // The program too big for memory (Demand): its functions are read when called

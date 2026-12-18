@@ -669,6 +669,23 @@ public class PasTests
     }
 
     /// <summary>
+    /// A statement over several includes: a while whose look-ahead (Loops' scan) reads on through
+    /// three files and comes back, and a case in the middle of them.
+    /// </summary>
+    [Fact]
+    public void StatementAcrossIncludes()
+    {
+        var m = Board(
+            ("usr/src/pas/across.pas", "program Across;\nvar i, n : integer;\nbegin\n  i := 0; n := 0;\n{$I w1.inc}\n{$I w2.inc}\n{$I w3.inc}\n  WriteLn(i, ' ', n)\nend.\n"),
+            ("usr/src/pas/w1.inc", "  while i < 5 do\n  begin\n    i := i + 1;\n"),
+            ("usr/src/pas/w2.inc", "    n := n + i;\n    case i of\n"),
+            ("usr/src/pas/w3.inc", "      1: n := n + 100\n    end\n  end;\n"));
+        string built = Compile(m, "across");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/across"), built);
+        Assert.Equal("5 115\n", m.Command("across", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// DirEntry(folder, n) lists a folder: the current one ('') and one named by a string
     /// variable, a folder's name with '/' after it, '' past the last; asked again from 0 it starts
     /// over. IsBreak is false while no Ctrl+C came.
@@ -720,8 +737,8 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 366 constants compile (the
-    /// limit since pas's start went into pas.003: 322 before); far too many say so.
+    /// The names that fit: 4 routines (both overlays loaded for each) and 364 constants compile (the
+    /// limit with pas's start in pas.003: 322 before); far too many say so.
     /// </summary>
     [Fact]
     public void NamesAtTheLimit()
@@ -735,7 +752,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(366)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(364)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));

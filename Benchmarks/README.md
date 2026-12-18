@@ -216,8 +216,8 @@ The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), 
 `folio` on the board and run by `vm` ([Folio.md](../Applets/Folio/Docs/Folio.md#speed)); `FolioTests` types
 them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
 program there takes about 0.26 M cycles less than on the full card the other columns use; on the
-same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 1.7% less for Crunch, and
-Mandelbrot's is 3.6% faster.
+same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 6.1% less for Crunch, and
+Mandelbrot's is 3.5% faster.
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
 run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,
@@ -232,17 +232,18 @@ one above:
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 5.53 | 7.36 |
-| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 81,538,063 | 108,576,552 |
-| Against assembly | 1 x | 0.93 x | 7.7 x | 7.6 x | 10.2 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 4.89 | 4.87 | 7.36 |
+| Cycles | 10,658,700 | 9,875,041 | 72,103,157 | 71,839,826 | 108,576,552 |
+| Against assembly | 1 x | 0.93 x | 6.8 x | 6.7 x | 10.2 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
 All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
 into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly and the VM
 keep addresses (`&flags[i]`, `&flags[k]`) and test each loop at its bottom; the VM version works
-on its locals directly: `READBL` and `WRITEBL` (through a local pointer), `ADDLL` (`k += prime`)
-and the compare-and-branch `BLELR` and `BGTLF`. Folio's compiler makes the same instructions from
+on its locals directly: `READBL` and `WRITEBL` (through a local pointer), `BGTLF` (skip a loop that
+would not run), and each loop's step and test in one instruction: `NEXTLW` (`p += 1` while `p <= last`)
+and `STEPLL` (`k += prime` while `k <= last`). Folio's compiler makes the same instructions from
 `for k in p + prime .. last by prime`, `[k] := 0`. Hopper's is Reggie's listing: the flags are an
 array of bytes, each element read and written through checked instructions (the index, and the
 array's holders before a write); see [Hopper.md](../Docs/Hopper.md#210-size-and-speed).
@@ -289,9 +290,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.54 | 4.60 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 66,977,412 | 67,866,072 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 2.3 x | 2.3 x | 2.5 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.23 | 4.49 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 62,344,843 | 66,140,108 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.1 x | 2.3 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW` (and its tests with

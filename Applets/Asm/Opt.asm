@@ -49,8 +49,10 @@ unit Opt
     {
         LDA AZ.symTopL
         STA base
+        STA Source.bgMark                     // (big: Done gives back to here)
         LDA AZ.symTopH
         STA base+1
+        STA Source.bgMark+1
         STZ last
         STZ raw
         STZ slow
@@ -63,12 +65,22 @@ unit Opt
         if (NZ) { STZ mode }
     }
 
-    // The method is written: the list's room is given back.
+    // The method is written: the list's room is given back. Big: and the names made when its
+    // body was read back (Source.BodyBack: between Source.bgMark and base), which it forgets.
     Done()
     {
-        LDA base
+#ifndef MKU
+        LDA AZ.fMode
+        CMP #3
+        if (Z)
+        {
+            Source.BigPop();
+            STZ Source.bgMethod+1             // (no method is in page 0)
+        }
+#endif
+        LDA Source.bgMark                     // base, or below it the names a body read back made
         STA AZ.symTopL
-        LDA base+1
+        LDA Source.bgMark+1
         STA AZ.symTopH
         STZ mode
     }

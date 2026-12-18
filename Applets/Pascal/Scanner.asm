@@ -257,16 +257,17 @@ unit Scanner
 
     // the name (".pas" added when it has no '.'), and the state
     const byte[] incName = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] incVars = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] incVars = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte incActive  = 0;            // not 0 while an include is read
     const byte incPending = 1;            // not 0 from {$I name} to its comment's end
     const byte incMark    = 2;            // incActive at Mark's token (for Back)
-    const byte incMarkCount = 3;          // and incCount
     const byte incBuf     = 4;            // the buffer (2)
     const byte incMax     = 6;            // its size less the 0 after (2)
     const byte incPos     = 8;            // the source: on from here (2)
     const byte incLine    = 10;           // and this line (2)
-    const byte incCount   = 12;           // includes read so far
+    const byte incCount   = 12;           // includes found (Includes)
+    const byte incDir     = 16;           // the include's {$I name} in the source: its '{' (2)
+    const byte markDir    = 18;           // and Mark's token's include's (2)
     const byte incMain    = 14;           // the source's name (2)
 
     // At {$I name}'s space: the name into incName, sPos at what follows it
@@ -322,6 +323,13 @@ unit Scanner
     {
         LDA incVars+incActive
         if (NZ) { Fail.ErrorUnsupported(); } // an include in an include
+        SEC                                 // its '{' (sPos is past "{$I")
+        LDA sPosL
+        SBC #3
+        STA incVars+incDir
+        LDA sPosH
+        SBC #0
+        STA incVars+incDir+1
         includeName();
         LDA #1
         STA incVars+incPending
@@ -405,7 +413,6 @@ unit Scanner
         STA sLineL
         STZ sLineH
         STA incVars+incActive
-        INC incVars+incCount
     }
 
     // the include's end: the source again, on from after the {$I name}
@@ -564,12 +571,15 @@ unit Scanner
         STA markLine+1
         LDA incVars+incActive               // (the token's: Mark comes right after Next)
         STA incVars+incMark
-        LDA incVars+incCount
-        STA incVars+incMarkCount
+        LDA incVars+incDir
+        STA incVars+markDir
+        LDA incVars+incDir+1
+        STA incVars+markDir+1
     }
 
     // Back to the token Mark kept: scans it again.
-    Back()
+    // sPos, sLine = Mark's
+    restoreMark()
     {
         LDA markPos
         STA sPosL
@@ -579,29 +589,48 @@ unit Scanner
         STA sLineL
         LDA markLine+1
         STA sLineH
+    }
+
+    Back()
+    {
+        restoreMark();
         LDA incVars+incMark
-        if (NZ)
+        if (Z)
         {
-            LDA incVars+incCount
-            CMP incVars+incMarkCount
-            if (NZ) { Fail.ErrorUnsupported(); }   // back into an include another replaced
-        }
-        LDA incVars+incMark
-        CMP incVars+incActive
-        if (NZ)
-        {
-            // back across an include's start or end: that file in the buffer again
-            STA incVars+incActive
-            LDA sPosL
-            PHA
-            LDA sPosH
-            PHA
             LDA incVars+incActive
-            if (Z) { loadMain(); } else { loadInclude(); }
-            PLA
-            STA sPosH
-            PLA
-            STA sPosL
+            if (NZ)                         // back from an include into the source
+            {
+                STZ incVars+incActive
+                loadMain();
+                restoreMark();
+            }
+        }
+        else
+        {
+            LDA incVars+incActive
+            if (NZ)
+            {
+                LDA incVars+incDir
+                CMP incVars+markDir
+                if (Z)
+                {
+                    LDA incVars+incDir+1
+                    CMP incVars+markDir+1
+                }
+            }
+            if (NZ)
+            {
+                // back into an include that is not in the buffer: the source, its {$I name} read
+                // again (the include loaded), and Mark's place in it
+                STZ incVars+incActive
+                loadMain();
+                LDA incVars+markDir
+                STA sPosL
+                LDA incVars+markDir+1
+                STA sPosH
+                skip();
+                restoreMark();
+            }
         }
         Next();
     }

@@ -271,6 +271,8 @@ WRITEBL      0xCE  + char + byte    // Write the byte to the address in local[a]
 ADDLL        0xD0  + char + char    // local[dst] += local[src] (words)
 BLELR        0xD2  + char + char + byte // Branch reverse if local[a] <= local[b] (unsigned words)
 BGTLF        0xD4  + char + char + byte // Branch forward if local[a] > local[b] (unsigned words)
+NEXTLW       0xF2  + char + char + byte // local[i]++, then branch reverse if local[i] <= local[n] (INCLW and BLELR in one)
+STEPLL       0xF4  + char + char + char + byte // local[i] += local[s], then branch reverse if local[i] <= local[n] (ADDLL and BLELR in one)
 ```
 
 ### Tasks (0xDA-0xE4)
@@ -295,7 +297,7 @@ typed and prints their count every 5 seconds, all at once.
 
 All branch instructions use positive byte offsets (0-255):
 - **Forward branches** (BRAF, BZF, BNZF, BGTWF, BGTLF, BEQWF, BNEWF): Add offset to PC of next instruction
-- **Reverse branches** (BRAR, BZR, BNZR, BLEWR, BLELR): Subtract offset from PC of next instruction
+- **Reverse branches** (BRAR, BZR, BNZR, BLEWR, BLELR, NEXTLW, STEPLL): Subtract offset from PC of next instruction
 - Branches are guaranteed to stay within the current 256-byte page
 - No page crossing checks needed
 
