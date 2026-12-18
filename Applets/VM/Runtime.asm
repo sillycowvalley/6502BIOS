@@ -587,126 +587,126 @@ unit Runtime
     divide16U()
     {
         LDA ZP.TOP1
-        if (Z)
+        if (NZ)
         {
-            // a divisor under 256: the high byte's passes if it is not under the divisor (else
-            // it starts the remainder), then the low byte's, the remainder in A
+            // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
+            // as the dividend's high byte. While the remainder is under 128, a pass cannot reach the
+            // divisor (the shift keeps it under 256): only the shift.
             LDA ZP.NEXT1
-            if (NZ)
+            STZ ZP.NEXT1
+            STZ ZP.ACCH
+            if (Z)
             {
-                CMP ZP.TOP0
-                if (C)
-                {
-                    LDA #0
-                    LDX #1
-                    dividePasses();
-                }
-                else
-                {
-                    STZ ZP.NEXT1
-                }
-            }
-            BIT ZP.TOP0
-            if (MI)
-            {
-                LDX #0
-                dividePasses();
+                // a dividend under 256: the quotient is 0
+                LDA ZP.NEXT0
                 STA ZP.ACCL
-                STZ ZP.ACCH
+                STZ ZP.NEXT0
                 return;
             }
-            // a divisor under 128: the low byte's passes unrolled (see dividePasses)
-            ROL ZP.NEXT0
-            ROL A
+            LDX #8
+            loop
+            {
+                CMP #0x80
+                if (C) { break; }
+                ASL ZP.NEXT0
+                ROL A
+                DEX
+                if (Z) { break; }
+            }
+            STA ZP.ACCL
+            CPX #0
+            if (NZ)
+            {
+                loop
+                {
+                    ASL ZP.NEXT0
+                    ROL ZP.ACCL
+                    ROL ZP.ACCH
+                    LDA ZP.ACCH
+                    CMP ZP.TOP1
+                    if (C)
+                    {
+                        // the high bytes do not rule it out
+                        LDA ZP.ACCL
+                        SBC ZP.TOP0             // (C set)
+                        TAY
+                        LDA ZP.ACCH
+                        SBC ZP.TOP1
+                        if (C)
+                        {
+                            STA ZP.ACCH
+                            STY ZP.ACCL
+                            INC ZP.NEXT0
+                        }
+                    }
+                    DEX
+                    if (Z) { break; }
+                }
+            }
+            return;
+        }
+        // a divisor under 256: the high byte's passes if it is not under the divisor (else
+        // it starts the remainder), then the low byte's, the remainder in A
+        LDA ZP.NEXT1
+        if (NZ)
+        {
             CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
-            ROL A
-            CMP ZP.TOP0
-            if (C) { SBC ZP.TOP0 }
-            ROL ZP.NEXT0
+            if (C)
+            {
+                LDA #0
+                LDX #1
+                dividePasses();
+            }
+            else
+            {
+                STZ ZP.NEXT1
+            }
+        }
+        BIT ZP.TOP0
+        if (MI)
+        {
+            LDX #0
+            dividePasses();
             STA ZP.ACCL
             STZ ZP.ACCH
             return;
         }
-        // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
-        // as the dividend's high byte. While the remainder is under 128, a pass cannot reach the
-        // divisor (the shift keeps it under 256): only the shift.
-        LDA ZP.NEXT1
-        STZ ZP.NEXT1
-        STZ ZP.ACCH
-        if (Z)
-        {
-            // a dividend under 256: the quotient is 0
-            LDA ZP.NEXT0
-            STA ZP.ACCL
-            STZ ZP.NEXT0
-            return;
-        }
-        LDX #8
-        loop
-        {
-            CMP #0x80
-            if (C) { break; }
-            ASL ZP.NEXT0
-            ROL A
-            DEX
-            if (Z) { break; }
-        }
+        // a divisor under 128: the low byte's passes unrolled (see dividePasses)
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
+        ROL A
+        CMP ZP.TOP0
+        if (C) { SBC ZP.TOP0 }
+        ROL ZP.NEXT0
         STA ZP.ACCL
-        CPX #0
-        if (NZ)
-        {
-            loop
-            {
-                ASL ZP.NEXT0
-                ROL ZP.ACCL
-                ROL ZP.ACCH
-                LDA ZP.ACCH
-                CMP ZP.TOP1
-                if (C)
-                {
-                    // the high bytes do not rule it out
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0             // (C set)
-                    TAY
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    if (C)
-                    {
-                        STA ZP.ACCH
-                        STY ZP.ACCL
-                        INC ZP.NEXT0
-                    }
-                }
-                DEX
-                if (Z) { break; }
-            }
-        }
+        STZ ZP.ACCH
     }
 
     // NEXT's byte X = itself / TOP0 (a divisor under 256), with the remainder A (under TOP0)
@@ -3283,6 +3283,31 @@ PUSH2LW:
             INY
             TAX
             JMP [opCodeJumps, X]
+
+SQRW:
+            // The word on top squared, the low 16 bits (the same signed or not): DUPW and MULI
+            // in one, with one sign to take off and none to put back
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            LDA ZP.TOP1
+            if (MI)
+            {
+                SEC           // TOP = -TOP
+                LDA #0
+                SBC ZP.TOP0
+                STA ZP.TOP0
+                LDA #0
+                SBC ZP.TOP1
+                STA ZP.TOP1
+            }
+            LDA ZP.TOP0
+            STA ZP.NEXT0
+            LDA ZP.TOP1
+            STA ZP.NEXT1
+            STZ operandH      // positive
+            JMP multiply
 
 #ifdef DEMAND
             // The program too big for memory (Demand): its functions are read when called

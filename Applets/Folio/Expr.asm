@@ -517,7 +517,8 @@ unit Expr
     }
 
     // The left (L*) Op the right (V*): constants are added and taken away here; a constant on
-    // one side is an instruction's operand where it can be (MULIB, DIVIB); * 2 is DUPW, ADDW
+    // one side is an instruction's operand where it can be (MULIB, DIVIB); * 2 is DUPW, ADDW; x * x
+    // (a local word) is SQRW
     combine()
     {
         LDA # Kw.Word                 // the result: int if either is signed, a ptr if either is
@@ -583,6 +584,13 @@ unit Expr
             rightConst();
             return;
         }
+        LDA Op                        // x * x: SQRW
+        CMP #'*'
+        if (Z)
+        {
+            square();
+            if (C) { result(); return; }
+        }
         LDX # Other                   // both: the right as wide as the left
         WidthX();
         PHA
@@ -602,6 +610,35 @@ unit Expr
         opFor();
         EmitByte();
         result();
+    }
+
+    // C set if the right (V*) is the local word whose PUSHLW the code has just ended with (the
+    // left): SQRW emitted, the right not pushed
+    square()
+    {
+        LDA VKind
+        CMP # Desc.Local
+        if (NZ) { CLC return; }
+        LDX # Other
+        WidthX();
+        CMP #2
+        if (NZ) { CLC return; }
+        LDA Push2On
+        if (Z) { CLC return; }
+        LDA Push2End
+        CMP CodeLenL
+        if (NZ) { CLC return; }
+        LDA CodeLenH
+        if (NZ) { CLC return; }
+        LDY Push2End
+        DEY
+        LDA [CodeBuf], Y              // the left's local
+        CMP VOff
+        if (NZ) { CLC return; }
+        LDA # OpCode.SQRW
+        EmitByte();
+        STZ Push2On
+        SEC
     }
 
     // ResType from the type at VKind + X

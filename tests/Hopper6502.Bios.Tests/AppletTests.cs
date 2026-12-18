@@ -149,6 +149,21 @@ public class AppletTests
         Assert.Contains("BA\n", RunVm(source, "push2"));
     }
 
+    [Fact]
+    public void VmSquare()
+    {
+        // SQRW: -3 squared is 9, 200 squared is 40000 (over 32767), 257 squared keeps its low 16
+        // bits (0x0201), 0 is 0; an x for a wrong one, and the D pushed first shows the stack
+        static string Case(string value, string square, string label) =>
+            $"    PUSHW {value}\n    SQRW\n    PUSHW {square}\n    BEQWF {label}\n    PUSHB 120\n    POPA\n    SYSCALL Print.Char\n{label}:\n";
+        string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.MAIN\n    PUSHB 68\n" +
+            Case("0xFFFD", "9", "s1") + Case("200", "40000", "s2") + Case("257", "0x0201", "s3") + Case("0", "0", "s4") +
+            "    POPA\n    SYSCALL Print.Char\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains("D\n", RunVm(source, "square"));
+        Assert.DoesNotContain("x", RunVm(source, "square"));
+    }
+
     /// <summary>Assembles a VM program with vasm on the board and returns what it prints.</summary>
     private string RunVm(string source, string name = "prog")
     {
