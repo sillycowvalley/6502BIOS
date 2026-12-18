@@ -838,11 +838,12 @@ unit Objects
     // ACC = an array's bytes: 6 + the length * the element's width (A); C if too big
     arraySize()
     {
-        CMP # elementWord
+        TAY                                 // the element type (the loads below change the flags)
         LDA Runtime.LENL
         STA ZP.ACCL
         LDA Runtime.LENH
         STA ZP.ACCH
+        CPY # elementWord
         if (Z)
         {
             ASL ZP.ACCL

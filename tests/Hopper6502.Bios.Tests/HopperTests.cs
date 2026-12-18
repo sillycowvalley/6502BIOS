@@ -755,6 +755,23 @@ public class HopperTests
             """, "    uint[4] gw;\n    int[4] gi;\n"));
     }
 
+    /// <summary>
+    /// A word array of 256 elements and more gets room for all of them (two bytes each): filling it
+    /// leaves the array made after it as it was.
+    /// </summary>
+    [Fact]
+    public void LongWordArraysHaveRoomForEveryElement()
+    {
+        Assert.Equal("299 44850 | 7 7 7 7\n", Run("""
+            for (uint i = 0; i < 4; i++) { after[i] = 7; }
+            for (uint i = 0; i < 300; i++) { big[i] = i; }
+            uint sum = 0;
+            for (uint i = 0; i < 300; i++) { sum = sum + big[i]; }
+            IO.WriteLn(big[299].ToString() + " " + sum.ToString() + " | " + after[0].ToString() + " " + after[1].ToString()
+                + " " + after[2].ToString() + " " + after[3].ToString());
+            """, "    uint[300] big;\n    uint[4] after;\n"));
+    }
+
     [Theory]
     [InlineData("byte[4] a;\n uint i = 4;\n a[i] = 1;")]
     [InlineData("byte[4] a;\n uint i = 4;\n byte b = a[i];")]
