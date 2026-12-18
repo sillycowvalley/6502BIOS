@@ -41,7 +41,9 @@ unit Desig
 
     const string tIdyAbs    = "LDA %w|STA ZP.IDYL|";
     const string tIdyAbs2   = "LDA %w|STA ZP.IDYH|";
-    const string tIdyFrame  = "LDY #%n|LDA [CRuntime.FP], Y|STA ZP.IDYL|INY|LDA [CRuntime.FP], Y|STA ZP.IDYH|";
+    const string tIdyFrame  = "LDY #%n|PFrame.FrameIdy();|";
+    const string tAddIdyA   = "LDA #%n|PFrame.AddIdy();|";
+    const string tLoadIdyW  = "LDY #%n|PFrame.IdyTop();|";
     const string tIdyIdy    = "LDY #%n|LDA [ZP.IDYL], Y|TAX|DEY|LDA [ZP.IDYL], Y|STA ZP.IDYL|STX ZP.IDYH|";
     const string tAddIdyL   = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|";
     const string tAddIdyH   = "LDA ZP.IDYH|ADC #%n|STA ZP.IDYH|";
@@ -310,7 +312,7 @@ unit Desig
                 STA Gen.FmtNumL
                 LDA #(tIdyFrame % 256)
                 LDY #(tIdyFrame / 256)
-                Gen.Fmt();
+                Gen.FrameFmt();
                 STZ dz+dOffL
                 STZ dz+dOffH
                 LDA #mIdy
@@ -552,7 +554,7 @@ unit Desig
                 STA Gen.FmtNumL
                 LDA #(tIdyFrame % 256)
                 LDY #(tIdyFrame / 256)
-                Gen.Fmt();
+                Gen.FrameFmt();
             }
             default:
             {
@@ -809,6 +811,15 @@ unit Desig
         if (Z) { return; }
         LDA dz+dOffL
         STA Gen.FmtNumL
+        LDA dz+dOffH
+        if (Z)
+        {
+            LDA #(tAddIdyA % 256)
+            LDY #(tAddIdyA / 256)
+            Gen.FrameFmt();
+            STZ dz+dOffL
+            return;
+        }
         LDA #(tAddIdyL % 256)
         LDY #(tAddIdyL / 256)
         Gen.Fmt();
@@ -927,6 +938,18 @@ unit Desig
                     }
                 }
                 STA Gen.genWidth
+                CMP #2
+                if (Z)
+                {
+                    LDA dz+dOffL
+                    STA Gen.FmtNumL
+                    LDA #(tLoadIdyW % 256)
+                    LDY #(tLoadIdyW / 256)
+                    Gen.FrameFmt();
+                    LDA #Gen.kTop
+                    STA Gen.dKind
+                    return;
+                }
                 STZ Gen.fmtK
                 loop
                 {

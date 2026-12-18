@@ -76,6 +76,7 @@ unit Parse
     const string tUsesStr  = "uses \"/usr/include/pas/pstr\"|";
     const string tUsesSet  = "uses \"/usr/include/pas/pset\"|";
     const string tUsesFile = "uses \"/usr/include/pas/pfile\"|";
+    const string tUsesFrame = "uses \"/usr/include/pas/pframe\"|";
 
     // program name; block.
     Program()
@@ -203,6 +204,15 @@ unit Parse
         {
             LDA #(tUsesSet % 256)
             LDY #(tUsesSet / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.Uses
+        AND #Gen.uRuntime
+        ORA Gen.frameUsed
+        if (NZ)
+        {
+            LDA #(tUsesFrame % 256)
+            LDY #(tUsesFrame / 256)
             Gen.Fmt();
         }
         LDA Gen.fileUsed
@@ -1961,7 +1971,7 @@ unit Parse
     }
 
     const string tMethod   = "%m()|{|";
-    const string tLeave    = "CLC|LDA CRuntime.FPL|ADC #%n|STA CRuntime.FPL|BCC +2|INC CRuntime.FPH|";
+    const string tLeave    = "LDA #%n|PFrame.Leave();|";
 
     // procedure name [(parameters)]; block;   function name [(parameters)] : type; block;
     routine()

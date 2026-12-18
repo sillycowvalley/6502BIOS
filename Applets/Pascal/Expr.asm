@@ -633,7 +633,7 @@ unit Expr
         STZ Gen.dVal0
     }
 
-    const string tRefIdy = "LDY #%n|LDA [CRuntime.FP], Y|STA ZP.IDYL|INY|LDA [CRuntime.FP], Y|STA ZP.IDYH|";
+    const string tRefIdy = "LDY #%n|PFrame.FrameIdy();|";
 
     // ZP.IDY = the address the var parameter at SymPtr holds
     RefToIdy()
@@ -646,7 +646,7 @@ unit Expr
         STA Gen.FmtNumL
         LDA #(tRefIdy % 256)
         LDY #(tRefIdy / 256)
-        Gen.Fmt();
+        Gen.FrameFmt();
     }
 
     // D = the value of type dType at ZP.IDY: [ZP.IDYL] for a byte, else loaded into TOP
@@ -663,6 +663,17 @@ unit Expr
             return;
         }
         STA Gen.genWidth
+        CMP #2
+        if (Z)
+        {
+            STZ Gen.FmtNumL
+            LDA #(tLoadElemW % 256)
+            LDY #(tLoadElemW / 256)
+            Gen.FrameFmt();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            return;
+        }
         STZ Gen.fmtK
         loop
         {
@@ -895,6 +906,7 @@ unit Expr
     const string tIdyVar0    = "CLC|LDA %d|ADC %b|STA ZP.IDYL|";
     const string tIdyVar1    = "LDA %d|ADC %b|STA ZP.IDYH|";
     const string tLoadElem   = "LDY #%n|LDA [ZP.IDYL], Y|STA ZP.TOP%k|";
+    const string tLoadElemW  = "LDY #%n|PFrame.IdyTop();|";
 
     // Tok is '[' after an array's or string's name (SymPtr): D = the element
     Element()
@@ -949,6 +961,17 @@ unit Expr
         }
         // a wider element goes into TOP
         STA Gen.genWidth
+        CMP #2
+        if (Z)
+        {
+            STZ Gen.FmtNumL
+            LDA #(tLoadElemW % 256)
+            LDY #(tLoadElemW / 256)
+            Gen.FrameFmt();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            return;
+        }
         STZ Gen.fmtK
         loop
         {
@@ -984,7 +1007,7 @@ unit Expr
 
     const string tPtrIdy  = "LDA %d|STA ZP.IDYL|";
     const string tPtrIdy2 = "LDA %d|STA ZP.IDYH|";
-    const string tAddIdy  = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|BCC +2|INC ZP.IDYH|";
+    const string tAddIdy  = "LDA #%n|PFrame.AddIdy();|";
 
     // Tok is a record's name (SymPtr: a record, a var record or an array of records): ZP.IDY =
     // its address, then a field's if `.field` follows. exType = the field's type, or tRec and
@@ -1082,7 +1105,7 @@ unit Expr
             STA Gen.FmtNumL
             LDA #(tAddIdy % 256)
             LDY #(tAddIdy / 256)
-            Gen.Fmt();
+            Gen.FrameFmt();
         }
         Scanner.Next();
         SEC
@@ -1243,7 +1266,7 @@ unit Expr
 
     // ---- calls and builtins ---------------------------------------
 
-    const string tEnter = "SEC|LDA CRuntime.FPL|SBC #%n|STA CRuntime.FPL|BCS +2|DEC CRuntime.FPH|";
+    const string tEnter = "LDA #%n|PFrame.Enter();|";
     const string tCall  = "%m();|";
 
     // A call of the routine at SymPtr (Tok is its name): its arguments go in the frame below
