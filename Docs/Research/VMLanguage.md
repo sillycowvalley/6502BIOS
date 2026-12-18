@@ -339,7 +339,8 @@ a page cache (least recently used out); the image file (names, IDs, pages).
 ### Shape 2: tasks that pause
 
 A program is a set of tasks, each one page. `yield`, `wait ms`, `wait pin` or `wait key` pause a
-task, and the VM runs the next. A paused task is 2 bytes (ID, `Y`), so a switch is about 30 cycles.
+task, and the VM runs the next. A paused task is its page and `Y`, so a switch is about 160 cycles
+(measured).
 Because the stack is shared, a task keeps its variables in its own record (in the globals page) and
 pauses only between statements, with nothing on the stack: the compiler enforces it.
 
@@ -543,15 +544,16 @@ The rules that make this cheap, and how the compiler enforces them:
 | Change | What it does | About |
 |---|---|---|
 | `START id` | Adds a task at the function's start | 40 bytes |
-| `YIELD` | Saves this task's `Y`, runs the next ready task (round robin) | 60 bytes; a switch is about 30 cycles |
+| `YIELD` | Saves this task's `Y`, runs the next ready task (round robin) | a switch is about 160 cycles (measured) |
 | `WAITMS`, `WAITKEY`, `WAITPIN` | Pauses until the time (the BIOS's millisecond counter `TICK0`-`TICK3`, in zero page), a key, or a pin level | 120 bytes |
-| Task end | A task's `RET` with nothing below it ends it; when none are left, `vm` exits | 30 bytes |
-| Task table | 8 tasks x (function, `Y`, state, wake time): 40 bytes | |
+| `STOP` | Ends the task; when none are left, `vm` exits (the compiler puts it at the end of every task and of `main`) | 30 bytes |
+| Task table | 8 tasks x 8 bytes (state, `Y`, page, wake time or pin): 64 bytes | |
 | Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 80 bytes |
 | Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
 | Later: pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image. Needs a new BIOS call to read from the middle of a file (there is no seek today). Only needed for programs over about 90 functions | 250 bytes, and the BIOS call |
 
-`vm` grows by about 400 bytes (4,971 to about 5,400), and keeps running every `.vma` program as before.
+`vm` grows by about 550 bytes in all (tasks, measured: 4,997 to 5,469), and keeps running every `.vma`
+program as before.
 
 ### The board compiler
 
@@ -572,7 +574,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 
 | PR | What | Size | Shows that it works |
 |---:|---|---|---|
-| 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, task end) and `vasm`'s names for them | vm +280 bytes | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
+| 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, `STOP`) and `vasm`'s names for them | vm +472 bytes (measured), vasm +72 | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
 | 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +80 bytes | `AppletTests` cases |
 | 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls | about 5 KB | Programs typed at the prompt on the emulated board, run, saved, reloaded |
 | 4 | `folio`: loops, `if`, pointers, the fused forms | +4 KB | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
