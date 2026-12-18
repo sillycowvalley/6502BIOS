@@ -1,10 +1,13 @@
 unit Symbols
 {
-    // pas's names (Applets/Pascal/Docs/Pas.md): a table of 32-byte entries in the heap, searched
-    // from the newest, so an inner name hides an outer one. A routine's parameters follow it in
-    // the table; when the routine ends its locals go and its parameters stay, hidden (bit 7 of
-    // their length), for its calls. The standard names (INTEGER, TRUE, WRITELN ...) are the first
-    // entries, so a program may declare its own.
+    // pas's names (Applets/Pascal/Docs/Pas.md): a table in the heap of 20-byte entries, each
+    // with its name in a pool at the table's other end, searched from the newest, so an inner
+    // name hides an outer one. An entry is known by its number, 16 bits (SymIndex, SymIndexH).
+    // A routine's parameters follow it in the table; when the routine ends its locals go and its
+    // parameters stay, hidden (bit 7 of their name's length), for its calls. The standard names
+    // (INTEGER, TRUE, WRITELN ...) are the first entries, so a program may declare its own. The
+    // table takes the heap left once the source and pas's other tables are in: entries grow up
+    // from its start, names down from its end.
 
     friend Expr, Parse, Gen, Pas, Loops, Types, Desig;
 
@@ -12,37 +15,49 @@ unit Symbols
     const byte SymBase    = symSlots+0;   // the table
     const byte SymBaseL   = symSlots+0;
     const byte SymBaseH   = symSlots+1;
-    const byte SymCount   = symSlots+2;   // entries in it
+    const byte SymCount   = symSlots+2;   // entries in it (low byte; SymCountH)
     const byte SymPtr     = symSlots+3;   // the entry found or added
     const byte SymPtrL    = symSlots+3;
     const byte SymPtrH    = symSlots+4;
-    const byte ScopeStart = symSlots+5;   // the current routine's first entry (its parameters)
-    const byte SymIndex   = symSlots+6;   // SymPtr's entry number
+    const byte ScopeStart = symSlots+5;   // the current routine's first entry (its parameters; ScopeStartH)
+    const byte SymIndex   = symSlots+6;   // SymPtr's entry number (low byte; SymIndexH)
     const byte symLen     = symSlots+7;
-    const byte[] symVars  = { 0, 0 };
-    const byte symOwner   = 0;            // (FindField's: as symVars+symOwner)
-    const byte symSpan    = 1;
+    const byte[] SymCountH   = { 0 };
+    const byte[] ScopeStartH = { 0 };
+    const byte[] SymIndexH   = { 0 };
+    const byte[] symVars  = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte symOwner   = 0;            // FindField's record (2)
+    const byte symSpan    = 2;            // its entries to look at
+    const byte symEnd     = 3;            // the next entry's address (2)
+    const byte symPool    = 5;            // the lowest name (2)
+    const byte symName    = 7;            // a name's address (2)
+    const byte symKeep    = 9;            // SymPtr kept while a name is read (2)
+    const byte[] markVars = { 0 };        // Mark's count
 
-    const byte maxSyms    = 160;
     const byte maxLen     = 15;           // the letters of a name that count
+    const byte entry      = 20;           // an entry's bytes
 
     // an entry
-    const byte eLen       = 0;            // the name's length (bit 7: hidden), then its letters
-    const byte eKind      = 16;
-    const byte eType      = 17;           // the type (a function's result's)
-    const byte eStore     = 18;           // a variable's place: stZp, stFrame, stArray, stImage
-    const byte eAddr      = 19;           // its address or frame offset; a constant's value (4 bytes to 22);
+    const byte eKind      = 0;
+    const byte eType      = 1;            // the type (a function's result's)
+    const byte eStore     = 2;            // a variable's place: stZp, stFrame, stArray, stImage
+    const byte eAddr      = 3;            // its address or frame offset; a constant's value (4 bytes to 6);
                                           // a builtin's id
-    const byte eLo        = 23;           // an array's low bound (2 bytes)
-    const byte eElem      = 25;           // an array's element type
-    const byte eCount     = 26;           // an array's or string's elements (2 bytes)
-    const byte eParams    = 28;           // a routine's parameters
-    const byte eArgs      = 29;           // the bytes they take
-    const byte eLocals    = 30;           // the bytes its locals take (with a function's result first)
-    const byte eLevel     = 31;           // the routine's depth (1 for one in the program)
-    const byte eFull      = 30;           // a type's or a variable's type in the types' table (Types)
-    const byte eGen       = 31;           // a type: 1 if only Desig works on it (not the first pas's)
-    const byte eOwner     = 31;           // a field: its record type's entry
+    const byte eLo        = 7;            // an array's low bound (2 bytes)
+    const byte eElem      = 9;            // an array's element type
+    const byte eCount     = 10;           // an array's or string's elements (2 bytes)
+    const byte eParams    = 12;           // a routine's parameters
+    const byte eArgs      = 13;           // the bytes they take
+    const byte eLocals    = 14;           // the bytes its locals take (with a function's result first)
+    const byte eLevel     = 15;           // the routine's depth (1 for one in the program)
+    const byte eFull      = 14;           // a type's or a variable's type in the types' table (Types)
+    const byte eGen       = 15;           // a type: 1 if only Desig works on it (not the first pas's)
+    const byte eRec       = 16;           // an entry (2 bytes): a record's type (a record variable's or
+                                          // an array of records' type; a record type's: the type that
+                                          // declared its fields)
+    const byte eOwner     = 16;           // a field's: its record type
+    const byte eName      = 18;           // its name in the pool (2 bytes): the length (bit 7: hidden),
+                                          // then the letters
 
     // kinds
     const byte sConst     = 1;
@@ -55,7 +70,7 @@ unit Symbols
     const byte sWithField = 8;            // (Find's kind for a field of a with's record)
     const byte sLabel     = 9;            // a label: eAddr its label in the method (2 bytes)
     // a record type: sType, eType = tRec, eCount = its size, eParams = its fields (the entries after
-    // eArgs, the type that declared them)
+    // eRec, the type that declared them)
 
     // a variable's place
     const byte stZp       = 0;            // a global in zero page at eAddr
@@ -64,14 +79,14 @@ unit Symbols
     const byte stImage    = 3;            // a typed constant in the program: gNAME
     const byte stRef      = 4;            // a var parameter: its variable's address at [FP] + eAddr
     const byte stString   = 5;            // a global string: its address (its length's byte) at eAddr (2 bytes), its n in eCount
-    const byte stRecord   = 6;            // a global record: its address at eAddr (2 bytes), its type's entry in eArgs
+    const byte stRecord   = 6;            // a global record: its address at eAddr (2 bytes), its type's entry in eRec
     const byte stAbs      = 7;            // a global scalar in the data area: its address at eAddr (2 bytes)
     // the variables Desig works on (eType their type in Types' table):
     const byte stGen      = 8;            // a global in the data area: its address at eAddr (2 bytes)
     const byte stGenFrame = 9;            // a routine's (a local or a value parameter): [FP] + eAddr
     const byte stGenRef   = 10;           // a var parameter: its variable's address at [FP] + eAddr
     // (a type that is an array type has eStore = stArray, with eLo, eCount, eElem, and for an
-    // array of records the element's size in eParams and its type's entry in eArgs)
+    // array of records the element's size in eParams and its type's entry in eRec)
 
     // the builtins' ids
     const byte bWrite     = 1;
@@ -142,21 +157,49 @@ unit Symbols
         "OUTPUT", 0, sBuiltin, 0, bOutput, 0,
         0 };
 
-    // The table, with the standard names. Out: C set if there was room for it.
+    const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count
+    const byte maxSaved  = 32;
+    const byte[] savedLo = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] savedHi = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] savedCount = { 0 };
+
+    // The table, with the standard names: the largest block of the heap but 576 bytes (AsmOut's
+    // buffers and a little more; call it once the other tables are made). Out: C set if there was room for it.
     Init()
     {
-        LDA #((maxSyms * 32) % 256)
+        Memory.Maximum();
+        SEC
+        LDA ZP.ACCL
+        SBC #(576 % 256)
         STA ZP.ACCL
-        LDA #((maxSyms * 32) / 256)
+        STA symVars+symName
+        LDA ZP.ACCH
+        SBC #(576 / 256)
         STA ZP.ACCH
+        STA symVars+symName+1
+        CMP #4                              // 1 KB at least
+        if (NC) { CLC return; }
+        if (MI) { CLC return; }
         Memory.AllocateRaw();
         if (NC) { return; }
         LDA ZP.IDXL
         STA SymBaseL
+        STA symVars+symEnd
+        CLC
+        ADC symVars+symName
+        STA symVars+symPool
         LDA ZP.IDXH
         STA SymBaseH
+        STA symVars+symEnd+1
+        ADC symVars+symName+1
+        STA symVars+symPool+1
         STZ SymCount
+        STZ SymCountH
         STZ ScopeStart
+        STZ ScopeStartH
+        STZ savedCount
         LDA #(standard % 256)
         STA ZP.IDXL
         LDA #(standard / 256)
@@ -217,27 +260,83 @@ unit Symbols
         if (Z) { INC ZP.IDXH }
     }
 
-    // SymPtr = entry A (SymIndex = A). Munts: A
+    // SymPtr = entry A (low), X (high); SymIndex, SymIndexH = it. Munts: A
     At()
     {
         STA SymIndex
-        STZ SymPtrH
-        ASL A
+        STX SymIndexH
+        STA SymPtrL
+        STX SymPtrH
+        ASL SymPtrL
         ROL SymPtrH
-        ASL A
+        ASL SymPtrL
+        ROL SymPtrH                         // x 4
+        LDA SymPtrH
+        PHA
+        LDA SymPtrL
+        ASL SymPtrL
         ROL SymPtrH
-        ASL A
-        ROL SymPtrH
-        ASL A
-        ROL SymPtrH
-        ASL A
-        ROL SymPtrH
+        ASL SymPtrL
+        ROL SymPtrH                         // x 16
         CLC
+        ADC SymPtrL
+        STA SymPtrL
+        PLA
+        ADC SymPtrH
+        STA SymPtrH                         // x 20
+        CLC
+        LDA SymPtrL
         ADC SymBaseL
         STA SymPtrL
         LDA SymPtrH
         ADC SymBaseH
         STA SymPtrH
+    }
+
+    // Keeps the entry SymIndex on Symbols' own stack (Pop gives it back)
+    Push()
+    {
+        LDX savedCount
+        CPX #maxSaved
+        if (C) { Pas.ErrorTooMany(); }
+        LDA SymIndex
+        STA savedLo, X
+        LDA SymIndexH
+        STA savedHi, X
+        INC savedCount
+    }
+
+    // SymPtr, SymIndex = the entry Push kept last. Munts: A, X
+    Pop()
+    {
+        DEC savedCount
+        LDX savedCount
+        LDA savedLo, X
+        PHA
+        LDA savedHi, X
+        TAX
+        PLA
+        At();
+    }
+
+    // A (low), X (high) = the entry Push kept last, kept
+    Top()
+    {
+        LDX savedCount
+        LDA savedLo - 1, X
+        PHA
+        LDA savedHi - 1, X
+        TAX
+        PLA
+    }
+
+    // C clear if SymIndex is before ScopeStart (an outer scope's entry)
+    InScope()
+    {
+        LDA SymIndex
+        CMP ScopeStart
+        LDA SymIndexH
+        SBC ScopeStartH
     }
 
     // symLen = the length of the name in IdBuf that counts
@@ -249,23 +348,60 @@ unit Symbols
         STA symLen
     }
 
-    // Z set if entry SymPtr is the name in IdBuf (symLen)
+    // SymPtr = the name of the entry at SymPtr (keep() first, back() after)
+    toName()
+    {
+        LDY #eName
+        LDA [SymPtr], Y
+        TAX
+        INY
+        LDA [SymPtr], Y
+        STA SymPtrH
+        STX SymPtrL
+    }
+
+    // keeps SymPtr
+    keep()
+    {
+        LDA SymPtrL
+        STA symVars+symKeep
+        LDA SymPtrH
+        STA symVars+symKeep+1
+    }
+
+    // SymPtr as keep() found it (the flags kept)
+    back()
+    {
+        PHP
+        LDA symVars+symKeep
+        STA SymPtrL
+        LDA symVars+symKeep+1
+        STA SymPtrH
+        PLP
+    }
+
+    // Z set if entry SymPtr is the name in IdBuf (symLen), its length's bits in symMask
     same()
     {
-        LDY #eLen
-        LDA [SymPtr], Y
+        keep();
+        toName();
+        LDA [SymPtr]
+        AND symMask
         CMP symLen
-        if (NZ) { return; }
-        TAY
-        loop
+        if (Z)
         {
-            CPY #0
-            if (Z) { return; }
-            LDA [SymPtr], Y
-            CMP Pas.IdBuf - 1, Y
-            if (NZ) { return; }
-            DEY
+            TAY
+            loop
+            {
+                CPY #0
+                if (Z) { break; }
+                LDA [SymPtr], Y
+                CMP Pas.IdBuf - 1, Y
+                if (NZ) { break; }
+                DEY
+            }
         }
+        back();
     }
 
     // Looks the name in IdBuf up, newest first; inside with, a field of its records first (kind
@@ -279,16 +415,25 @@ unit Symbols
             if (C) { return; }
         }
         nameLen();
-        LDX SymCount
+        LDA #0xFF
+        STA symMask
+        LDA SymCount
+        LDX SymCountH
         loop
         {
-            CPX #0
-            if (Z) { CLC return; }
-            DEX
-            TXA
+            CMP #0
+            if (Z)
+            {
+                CPX #0
+                if (Z) { CLC return; }
+                DEX
+            }
+            DEC A
             At();
             same();
             if (Z) { break; }
+            LDA SymIndex
+            LDX SymIndexH
         }
         LDY #eKind
         LDA [SymPtr], Y
@@ -300,25 +445,72 @@ unit Symbols
     Add()
     {
         nameLen();
-        LDX SymCount
-        loop
+        LDA #0xFF
+        STA symMask
+        LDA symLen
+        if (NZ)                             // (an anonymous record type: no name to clash)
         {
-            LDA symLen
-            if (Z) { break; }               // (an anonymous record type: no name to clash)
-            CPX ScopeStart
-            if (Z) { break; }
-            DEX
-            TXA
-            At();
-            same();
-            if (Z) { Pas.ErrorDuplicate(); }
+            LDA SymCount
+            LDX SymCountH
+            loop
+            {
+                CMP ScopeStart
+                if (Z)
+                {
+                    CPX ScopeStartH
+                    if (Z) { break; }
+                }
+                CMP #0
+                if (Z) { DEX }
+                DEC A
+                At();
+                same();
+                if (Z) { Pas.ErrorDuplicate(); }
+                LDA SymIndex
+                LDX SymIndexH
+            }
         }
+        // room for the entry and the name between them
+        LDA symVars+symEnd
+        SEC                                 // + entry + 1 + symLen
+        ADC #entry
+        STA symVars+symName
+        LDA symVars+symEnd+1
+        ADC #0
+        STA symVars+symName+1
+        LDA symVars+symName
+        CLC
+        ADC symLen
+        STA symVars+symName
+        LDA symVars+symName+1
+        ADC #0
+        STA symVars+symName+1
+        LDA symVars+symPool
+        CMP symVars+symName
+        LDA symVars+symPool+1
+        SBC symVars+symName+1
+        if (NC) { Pas.ErrorTooMany(); }
+        CLC                                 // the name: symLen + 1 bytes below the others
+        LDA symVars+symPool
+        SBC symLen
+        STA symVars+symPool
+        LDA symVars+symPool+1
+        SBC #0
+        STA symVars+symPool+1
+        CLC
+        LDA symVars+symEnd
+        ADC #entry
+        STA symVars+symEnd
+        LDA symVars+symEnd+1
+        ADC #0
+        STA symVars+symEnd+1
+        // the entry
         LDA SymCount
-        CMP #maxSyms
-        if (C) { Pas.ErrorTooMany(); }
+        LDX SymCountH
         At();
         INC SymCount
-        LDY #31
+        if (Z) { INC SymCountH }
+        LDY #(entry - 1)
         LDA #0
         loop
         {
@@ -326,6 +518,14 @@ unit Symbols
             DEY
             if (MI) { break; }
         }
+        LDY #eName
+        LDA symVars+symPool
+        STA [SymPtr], Y
+        INY
+        LDA symVars+symPool+1
+        STA [SymPtr], Y
+        keep();
+        toName();
         LDY symLen
         TYA
         STA [SymPtr]
@@ -337,32 +537,71 @@ unit Symbols
             STA [SymPtr], Y
             DEY
         }
+        back();
     }
 
-    // The field in IdBuf of the record type at entry A: C set and SymPtr if found. Its fields
-    // are the sField entries after it (eParams of them, nested records' among them) whose
-    // eOwner is it
+    // Once SymCount has come down: the entries and names past it are free again (SymPtr and
+    // SymIndex kept)
+    Cut()
+    {
+        LDA SymIndex
+        PHA
+        LDA SymIndexH
+        PHA
+        LDA SymCount
+        LDX SymCountH
+        At();                               // where the next entry goes
+        LDA SymPtrL
+        STA symVars+symEnd
+        LDA SymPtrH
+        STA symVars+symEnd+1
+        LDA SymCount
+        LDX SymCountH
+        CMP #0
+        if (Z) { DEX }
+        DEC A
+        At();                               // the last entry: its name is the lowest
+        LDY #eName
+        LDA [SymPtr], Y
+        STA symVars+symPool
+        INY
+        LDA [SymPtr], Y
+        STA symVars+symPool+1
+        PLX
+        PLA
+        At();
+    }
+
+    // The field in IdBuf of the record type at entry A (low), X (high): C set and SymPtr if
+    // found. Its fields are the sField entries after the type that declared them (its eRec),
+    // eParams of them (nested records' among them), whose eOwner is that type
     FindField()
     {
-        PHA                                 // the record type
-        Symbols.At();
-        LDY #eArgs
-        LDA [SymPtr], Y                     // the type that declared the fields
+        At();
+        LDY #eRec
+        LDA [SymPtr], Y
         STA symVars+symOwner
-        Symbols.At();
+        INY
+        LDA [SymPtr], Y
+        STA symVars+symOwner+1
+        TAX
+        LDA symVars+symOwner
+        At();
         LDY #eParams
         LDA [SymPtr], Y
-        STA symVars+symSpan                         // the entries after it
-        PLA
+        STA symVars+symSpan                 // the entries after it
         nameLen();
+        LDA #0x7F
+        STA symMask
         LDA symVars+symOwner
+        LDX symVars+symOwner+1
         loop
         {
-            LDX symVars+symSpan
+            LDY symVars+symSpan
             if (Z) { CLC return; }
             DEC symVars+symSpan
             INC A
-            PHA
+            if (Z) { INX }
             At();
             LDY #eKind
             LDA [SymPtr], Y
@@ -374,65 +613,93 @@ unit Symbols
                 CMP symVars+symOwner
                 if (Z)
                 {
-                    LDA [SymPtr]
-                    AND #0x7F
-                    CMP symLen
+                    INY
+                    LDA [SymPtr], Y
+                    CMP symVars+symOwner+1
                     if (Z)
                     {
-                        TAY
-                        loop
-                        {
-                            CPY #0
-                            if (Z) { PLA SEC return; }
-                            LDA [SymPtr], Y
-                            CMP Pas.IdBuf - 1, Y
-                            if (NZ) { break; }
-                            DEY
-                        }
+                        same();
+                        if (Z) { SEC return; }
                     }
                 }
             }
-            PLA
+            LDA SymIndex
+            LDX SymIndexH
         }
     }
 
-    // Hides the entries from A to the last (a routine's parameters, at its end)
+    // The entry at SymPtr hidden (A = 0x80) or seen (A = 0)
+    hidden()
+    {
+        PHA
+        keep();
+        toName();
+        LDA [SymPtr]
+        AND #0x7F
+        STA symVars+symName
+        PLA
+        ORA symVars+symName
+        STA [SymPtr]
+        back();
+    }
+
+    // Hides the entries from A (low), X (high) to the last (a routine's parameters, at its end)
     Hide()
     {
         loop
         {
-            CMP SymCount
+            CPX SymCountH
+            if (Z) { CMP SymCount }
             if (C) { break; }
-            PHA
             At();
-            LDA [SymPtr]
-            ORA #0x80
-            STA [SymPtr]
-            PLA
+            LDA #0x80
+            hidden();
+            LDA SymIndex
+            LDX SymIndexH
             INC A
+            if (Z) { INX }
         }
     }
 
-    // Hides (Y = 0x80) or shows (Y = 0) X entries from entry A (a forward routine's parameters)
+    // Hides (Y = 0x80) or shows (Y = 0) markVars entries from entry A (low), X (high) (a
+    // forward routine's parameters)
     Mark()
     {
         STY symLen
         loop
         {
+            LDY markVars
+            if (Z) { break; }
+            DEC markVars
+            At();
+            LDA symLen
+            hidden();
+            LDA SymIndex
+            LDX SymIndexH
+            INC A
+            if (Z) { INX }
+        }
+    }
+
+    // Writes SymPtr's name (AsmOut)
+    WriteName()
+    {
+        keep();
+        toName();
+        LDA [SymPtr]
+        AND #0x7F
+        TAX
+        LDY #1
+        loop
+        {
             CPX #0
             if (Z) { break; }
-            PHX
-            PHA
-            At();
-            LDA [SymPtr]
-            AND #0x7F
-            ORA symLen
-            STA [SymPtr]
-            PLA
-            INC A
-            PLX
+            LDA [SymPtr], Y
+            AsmOut.Char();
+            INY
             DEX
         }
+        back();
     }
 
     // A = field Y of SymPtr's entry

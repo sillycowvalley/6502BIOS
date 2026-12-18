@@ -8,9 +8,10 @@ unit Types
     //   1 its size (2 bytes)
     //   3 an array's index's low bound (2 bytes)
     //   5 an array's elements (2 bytes)
-    //   7 an array's element type; a record's entry among the names (its fields after it); a
-    //     pointer's type name's entry (its type is that entry's, worked out when it is used:
-    //     ^T may come before T)
+    //   3 a record's entry among the names (2 bytes; its fields after it); a pointer's type
+    //     name's entry (its type is that entry's, worked out when it is used: ^T may come
+    //     before T)
+    //   7 an array's or a set's element type
 
     friend Expr, Parse, Gen, Pas, Symbols, Loops, Desig;
 
@@ -34,6 +35,7 @@ unit Types
     const byte yLo      = 3;
     const byte yCount   = 5;
     const byte yLink    = 7;
+    const byte yEnt     = 3;              // a record's or a pointer's entry (2 bytes)
 
     const byte[] state  = { 0, 0, 0 };    // the table (2 bytes), the entries in it
     const byte sBase    = 0;
@@ -162,11 +164,21 @@ unit Types
         LDA [TypPtr], Y
     }
 
+    // A (low), X (high) = the entry of record or pointer type A (yEnt)
+    Ent()
+    {
+        At();
+        LDY #(yEnt + 1)
+        LDA [TypPtr], Y
+        TAX
+        DEY
+        LDA [TypPtr], Y
+    }
+
     // A = the type a pointer type A points at (its type name's type)
     Target()
     {
-        LDY #yLink
-        Get();
+        Ent();
         Symbols.At();
         LDY #Symbols.eKind
         LDA [Symbols.SymPtr], Y
