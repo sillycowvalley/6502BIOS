@@ -11,6 +11,7 @@ and modify for your own use; do not sell it).
 | `gibl.asm` | The port: his files as sections, in his Makefile's order, with his comments |
 | `giblv.vma` | GIBL in VM assembly: his IL and routines for `vm` ([below](#giblv-gibl-in-vm-assembly)) |
 | `giblc.c` | GIBL in C: his IL and routines for `cc` ([below](#giblc-gibl-in-c)) |
+| `giblp.pas`, `giblp1.inc` ... `giblp5.inc` | GIBL in Pascal: his IL and routines for `pas` ([below](#giblp-gibl-in-pascal)) |
 | `MANUAL.TXT`, `LICENSE` | His, unchanged |
 | `examples/*.tb` | His examples, unchanged |
 | `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
@@ -134,6 +135,30 @@ both.
 Install /usr leaves `giblc.c` out: at 48K it is over the 32K a file sent there may be. The board
 builds it in batches (cc and cc2) and asm's big mode.
 
+## giblp: GIBL in Pascal
+
+`giblp.pas` is the same GIBL in Pascal for the board's `pas`: his IL table (typed constants), run
+by an IL interpreter in Pascal, and each of his machine code routines as a procedure; an IL word
+names a handler by its number. GIBL's memory is one 16K array, `ram`: an address is an index in
+it. The routines are in `giblp1.inc` to `giblp5.inc` (`{$I name}`), each under 8K, since pas holds
+the file it reads whole. It prints what `gibl` prints, errors included, and the tests run the same
+sessions on both.
+
+| Typed at `/ $ ` | What happens |
+|---|---|
+| `pas giblp` (with the six files in the folder) | Builds `giblp` (pas, then asm's big mode: about 25 seconds) |
+| `giblp`, `giblp name` | As `gibl`, `gibl name` |
+
+| Differs from `gibl` | Why |
+|---|---|
+| `CALL` is `STMT ERROR` | pas cannot call machine code |
+| `?` and `!` reach giblp's own 16K array (the address taken modulo its size), not the board's memory | pas cannot take an array's address; `TOP` and `PAGE` are indices in the array |
+
+The program is 31.5K, near the most a BIOS file holds (32K): the routines that run seldom (errors,
+files, `DIR`, the line editor, `LIST`) are small code (`{$S+}`), and no method may be over about
+600 lines of pas's output, which asm's big mode reads back whole (`ml`, the dispatch, is in four).
+Install /usr leaves the files out: together they are 40K.
+
 ## Benchmarks
 
 The programs in `Samples/` run unchanged, but `byte.bas`: the Hopper repository's copy uses
@@ -142,5 +167,6 @@ Tigger BASIC's `@(F,I)` arrays, which GIBL release 4 does not have, so here it r
 Tigger BASIC's clock; on this one the figure is ten times the seconds. The cycles are in
 [Benchmarks/README.md](../../../Benchmarks/README.md#gibl). The tests are
 `tests/Hopper6502.Bios.Tests/GiblTests.cs`: `GiblTests` for `gibl`, `GiblVasmTests` for `giblv`
-(built by `vasm` on the board) and `GiblCTests` for `giblc` (built by `cc` on the board).
-`Mandelbrot.bas` on `giblv` and `giblc` is opt-in (`HOPPER6502_GIBL_LONG`).
+(built by `vasm` on the board), `GiblCTests` for `giblc` (built by `cc` on the board) and
+`GiblPascalTests` for `giblp` (built by `pas` on the board). `Mandelbrot.bas` on `giblv`, `giblc`
+and `giblp` is opt-in (`HOPPER6502_GIBL_LONG`).
