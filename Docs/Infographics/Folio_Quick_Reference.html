@@ -143,6 +143,7 @@ total 51!</pre>
           <tr><td class="k"><code>def f(a : type, …) : type</code></td><td>a function: its lines up to its <code>end</code>; arguments and type optional · <code>f: N bytes</code></td></tr>
           <tr><td class="k"><code>task t</code></td><td>a task: its lines up to its <code>end</code> (no arguments, no type)</td></tr>
           <tr><td class="k"><code>def</code> / <code>task</code> again</td><td>replaces only that one (a def stays a def); if it does not compile, the old one stays</td></tr>
+          <tr><td class="k"><code>forget f</code></td><td>takes away a global, function or task nothing uses (else <code>f: still used by g</code>)</td></tr>
           <tr><td class="k"><code>list</code> · <code>list f</code></td><td>every global and each function's first line · its source, as typed</td></tr>
           <tr><td class="k"><code>load file</code></td><td>compiles every <code>var</code> <code>def</code> <code>task</code> in a text file, says each (<code>f: N bytes</code>, <code>x: var</code> or its error), saves once</td></tr>
           <tr><td class="k"><code>edit f</code></td><td>its source in EDIT; folio comes back and takes it in</td></tr>

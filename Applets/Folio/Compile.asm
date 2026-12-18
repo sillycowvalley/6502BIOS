@@ -89,15 +89,7 @@ unit Compile
             LDA RecH
             STA FRecH
             INC HaveName              // errors name it from here on
-            LDY #31
-            loop
-            {
-                LDA [FRec], Y
-                STA Backup, Y
-                DEY
-                if (MI) { break; }
-            }
-            INC Restore
+            backup();
             PLX
             if (NZ)                   // renamed: the new name (an error puts the old one back)
             {
@@ -142,19 +134,35 @@ unit Compile
                 LDA GUsed
                 STA TaskBase
             }
-            LDA FCount
-            CMP # MaxFunctions
-            if (C) { Names.tooMany(); }
-            STA Slot
+            STZ Slot                  // the first hole (a function forgotten), else a new one
+            loop
+            {
+                LDA Slot
+                CMP FCount
+                if (Z)
+                {
+                    CMP # MaxFunctions
+                    if (C) { Names.tooMany(); }
+                    INC NewFn
+                    break;
+                }
+                LDX # FTab
+                Names.Point();
+                LDA [Rec]
+                if (Z) { break; }
+                INC Slot
+            }
+            LDA Slot
             LDX # FTab
             Names.Point();
             LDA RecL
             STA FRecL
             LDA RecH
             STA FRecH
+            LDA NewFn
+            if (Z) { backup(); }      // a hole: it stays one if this fails
             INC HaveName              // errors name it from here on
             Names.NameInto();
-            INC NewFn
         }
         arguments();
         // its type
@@ -274,8 +282,22 @@ unit Compile
         CLC
     }
 
+    // FRec into Backup, so an error puts it back
+    backup()
+    {
+        LDY #31
+        loop
+        {
+            LDA [FRec], Y
+            STA Backup, Y
+            DEY
+            if (MI) { break; }
+        }
+        INC Restore
+    }
+
     // The globals page: spans the byte after the last in use, without the function being
-    // redefined (Restore: Slot); C set when TaskBase .. TaskNext meets the bytes of another
+    // redefined (Restore: Slot), also in X; C set when TaskBase .. TaskNext meets the bytes of another
     // global or task
     const byte[] spans = { 0, 0, 0, 0 };   // the top, a clash, the span's first byte, a count
 
@@ -330,6 +352,7 @@ unit Compile
             }
             INC spans + 3
         }
+        LDX spans                     // X: the top
         LDA spans + 1
         CMP #1
     }
@@ -354,6 +377,8 @@ unit Compile
     // ones. A declare for a function with a body: refused. Else: argsChanged
     redefinition()
     {
+        LDA Backup                    // a hole taken: nothing to check
+        if (Z) { return; }
         LDY # Field.Declared
         LDA Backup, Y
         if (NZ)
@@ -632,9 +657,9 @@ unit Compile
         if (NZ)                       // a redefinition: the old blocks go
         {
             LDY # Field.Code
-            freeField();
+            FreeField();
             LDY # Field.Src
-            freeField();
+            FreeField();
         }
         LDY # Field.Code
         LDA LeftL
@@ -706,7 +731,7 @@ unit Compile
     }
 
     // Frees the block whose address is at field Y of FRec
-    freeField()
+    FreeField()
     {
         LDA [FRec], Y
         STA ZP.IDXL

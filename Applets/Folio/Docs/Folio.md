@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (12,703 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (13,081 bytes).
 
 | File | What it is |
 |---|---|
@@ -59,6 +59,7 @@ total 51!
 | `task name` | A task: its lines follow as for a `def`, up to its `end` |
 | `declare name(a : type, ...) : type` | A function that is not written yet, so others can call it before its `def` (two functions that call each other): `name: declared`. Its `def` must then have the same arguments and type. `run` waits until every declared function has its `def`; the image run by its name stops at a call to one |
 | `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays. Its arguments (their number or sizes) or its type may change only while no other function or task calls it: else `f: arguments changed; called by g, h`, and the old one stays |
+| `forget name` | Takes away a global, a function or a task that no other function's source uses: `name: forgotten`, and the image is saved. A function leaves its place (its ID) empty, and the next new `def` or `task` takes it; a global's bytes, or a task's, come back when they are the last in use. Also in a `load` file |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
 | `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each: `name: N bytes` for a `def` or `task`, `name: var` for each global, or the error (a `var` line's names its first variable and line 1; an error does not stop the rest). The image is saved once, at the end |
@@ -68,7 +69,7 @@ total 51!
 | Backspace or Delete | Takes back a character |
 | Ctrl+C | Abandons the line, or the function being typed |
 
-`run` starts `main`; with no `main`, the first function defined. The image has the VM flag, so
+`run` starts `main`; with no `main`, the first function defined (still there). The image has the VM flag, so
 the shell also runs it by its name.
 
 ## Files: load and edit
@@ -283,6 +284,7 @@ While a function is compiled, a message starts with its name and the line (its `
 | `no such name: x` | Not a local, an argument, a global or a function |
 | `f: arguments differ from its declare` | A `def` or `declare` of `f` with other arguments or type than its `declare`; the declare stays |
 | `f: already defined` | `declare` for a function that has its `def` |
+| `x: still used by g, h` | `forget x` while those functions' sources use it |
 | `not defined: f, g` | `run` while `f` and `g` are only declared |
 | `name taken: x` | A name used twice; a def and a task cannot replace each other |
 | `wrong number of arguments for f` | A call with more or fewer than `f` takes |
@@ -308,4 +310,3 @@ A function that does not compile is not kept.
 | Issue | Now |
 |---|---|
 | A redefined task that needs more bytes while other bytes of the globals page follow its own | It moves above them; its old bytes are not used again |
-| Removing a global or a function | Not possible yet |

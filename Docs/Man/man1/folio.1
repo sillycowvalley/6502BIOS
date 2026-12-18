@@ -58,6 +58,12 @@ A task, typed as a function (no arguments, no type).
 .I name
 starts it; it runs beside the others until it ends.
 .TP
+.BI forget " name"
+Takes away a global, a function or a task that no other function uses;
+Folio prints
+.IB name ": forgotten" .
+The next new function takes the place of a forgotten one.
+.TP
 .BI list " name"
 Its source.
 .B list
@@ -243,6 +249,8 @@ line's start with its first variable and line 1):
 .B declare
 after its
 .BR def ),
+.IB x ": still used by " "g, h"
+.RB ( forget ),
 .BI "not defined: " "f, g"
 .RB ( run
 while they are only declared),

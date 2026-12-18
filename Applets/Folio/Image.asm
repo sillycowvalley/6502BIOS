@@ -65,9 +65,13 @@ unit Image
                 LDA [Rec], Y
                 if (Z)
                 {
-                    LDA Tmp2
-                    entry();
-                    break;
+                    LDA [Rec]         // not a hole
+                    if (NZ)
+                    {
+                        LDA Tmp2
+                        entry();
+                        break;
+                    }
                 }
                 INC Tmp2
             }
