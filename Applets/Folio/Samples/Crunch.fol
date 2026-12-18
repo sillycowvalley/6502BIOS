@@ -1,0 +1,27 @@
+; The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500. The same work as
+; Applets/VM/Samples/Crunch.vma: prints "Starting:", 1 and the 168 primes to 997, then
+; "Finished.".
+def main
+  var n, k, l : word
+  var composite : byte
+  print "Starting:\n"
+  for n in 1 .. 1000
+    composite := 0
+    for k in 2 .. 500
+      l := n / k
+      if l = 0 then
+        break
+      end
+      if l <> 1 then
+        if l * k = n then
+          composite := 1
+          break
+        end
+      end
+    end
+    if composite = 0 then
+      print n, " "
+    end
+  end
+  print char 7, "\nFinished.\n"
+end

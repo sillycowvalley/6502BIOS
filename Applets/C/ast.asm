@@ -113,26 +113,32 @@ unit AST
         AfterLast           // see freeNode()
     }
     
+    // Values: what genBinOp works out itself (+ - << >> * / % & | ^) are under 16, as AsmGen's
+    // flags (opSame ...) go above them; comparisons, && and || (always 0 or 1) are 16 and up.
+    // << and >> are next to * / %: by a variable, cc2 calls the runtime for them as for those.
     enum BinOpType
     {
         None = 0,
         Add = 1,   // +
         Sub = 2,   // -
-        Mul = 3,   // *
-        Div = 4,   // /
-        Mod = 5,   // %
+        Shl = 3,   // <<
+        Shr = 4,   // >>
+        Mul = 5,   // *
+        Div = 6,   // /
+        Mod = 7,   // %
+        BitwiseOr  = 8,
+        BitwiseAnd = 9,
+        BitwiseXor = 10,
         
-        LT = 6,    // 
-        GT = 7,    // >
-        LE = 8,    // <=
-        GE = 9,    // >=
-        EQ = 10,   // ==
-        NE = 11,   // !=
+        LT = 16,   // <
+        GT = 17,   // >
+        LE = 18,   // <=
+        GE = 19,   // >=
+        EQ = 20,   // ==
+        NE = 21,   // !=
         
-        LogicalOr  = 12,
-        LogicalAnd = 13,
-        BitwiseOr  = 14,
-        BitwiseAnd = 15,
+        LogicalOr  = 22,
+        LogicalAnd = 23,
     }
     
     enum UnaryOpType

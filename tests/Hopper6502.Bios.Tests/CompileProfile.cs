@@ -294,13 +294,14 @@ public class CompileProfileTests
 /// <summary>
 /// The .asm cc writes for every C sample and C test program, saved for comparing two versions of
 /// cc (a change to cc's speed must not change a byte of it). Runs only when HOPPER6502_CC_OUTPUT
-/// names a folder: each NAME.asm is written there.
+/// names a folder: each NAME.asm, and the program as NAME.bin, is written there.
 /// </summary>
 public class CompileOutputTests
 {
     public static IEnumerable<object[]> Programs() =>
         Directory.GetFiles(TestPaths.Repo(Path.Combine("Applets", "C", "Samples")), "*.c")
             .Concat(Directory.GetFiles(TestPaths.Repo(Path.Combine("tests", "TestData", "C")), "*.c"))
+            .Concat(Directory.GetFiles(TestPaths.Repo(Path.Combine("Applets", "C", "Tools")), "*.c"))
             .OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
     [Theory]
@@ -317,5 +318,9 @@ public class CompileOutputTests
         try { asm = c.Disk.Read("c/" + name + ".asm"); }
         catch (Exception e) { asm = Encoding.ASCII.GetBytes("no .asm: " + e.Message); }
         File.WriteAllBytes(Path.Combine(folder, name + ".asm"), asm);
+        byte[] program;
+        try { program = c.Disk.Read("c/" + name); }
+        catch (Exception e) { program = Encoding.ASCII.GetBytes("no program: " + e.Message); }
+        File.WriteAllBytes(Path.Combine(folder, name + ".bin"), program);
     }
 }

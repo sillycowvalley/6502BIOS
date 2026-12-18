@@ -1,0 +1,36 @@
+; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
+; (50 = 1). The same work as Applets/VM/Samples/Mandel.vma: prints the picture.
+def main
+  var x, y, a, b, c, d, p, q, s, t : int
+  var n : byte
+  var glyphs : ptr
+  glyphs := ".,'~=+:;*%&$OXB#"
+  for y in -12 .. 12
+    for x in -49 .. 29
+      c := x * 229 / 100
+      d := y * 416 / 100
+      a := c
+      b := d
+      n := 0
+      while n < 16
+        q := b / 50
+        s := b - q * 50
+        t := (a * a - b * b) / 50 + c
+        b := 2 * (a * q + a * s / 50) + d
+        a := t
+        p := a / 50
+        q := b / 50
+        if p * p + q * q >= 5 then
+          break
+        end
+        n += 1
+      end
+      if n < 16 then
+        print char [glyphs + n]
+      else
+        print char ' '
+      end
+    end
+    print "\n"
+  end
+end

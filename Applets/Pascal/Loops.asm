@@ -78,6 +78,8 @@ unit Loops
             LDA trArr, X
             CMP Symbols.SymIndex
             if (NZ) { continue; }
+            LDA Symbols.SymIndexH
+            if (NZ) { continue; }
             LDA trY, X
             STA trackY
             LDA trPtr, X
@@ -374,6 +376,8 @@ unit Loops
         if (Z) { INC sc+scFail return; }
         CMP #Symbols.sFunc
         if (Z) { INC sc+scFail return; }
+        LDA Symbols.SymIndexH
+        if (NZ) { INC sc+scFail return; }   // (pointer loops: arrays among the first 256 entries)
         LDA Symbols.SymIndex
         STA sc+scCur
         LDY #Symbols.eKind
@@ -440,6 +444,7 @@ unit Loops
         LDA sc+scArr
         CMP #0xFF
         if (Z) { CLC return; }
+        LDX #0
         Symbols.At();
         LDY #Symbols.eStore
         LDA [Symbols.SymPtr], Y
@@ -583,6 +588,7 @@ unit Loops
         LDX trCount
         DEX
         LDA trArr, X
+        LDX #0
         Symbols.At();
         baseL();
         LDA #1
@@ -851,6 +857,7 @@ unit Loops
     {
         // p = a + v, e = a + b (worked out before the loop)
         LDA sc+scArr
+        LDX #0
         Symbols.At();
         LDA #2
         Parse.Temp();
@@ -874,6 +881,7 @@ unit Loops
         LDX #Gen.T
         intVar();
         LDA sc+scArr
+        LDX #0
         Symbols.At();
         baseL();
         LDA #0
@@ -956,6 +964,7 @@ unit Loops
         // v = p - a
         PLA                                 // e
         LDA sc+scArr
+        LDX #0
         Symbols.At();
         baseL();                            // the array's address (a constant) into D
         Gen.LToD();

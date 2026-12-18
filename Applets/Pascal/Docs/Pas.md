@@ -96,7 +96,8 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Builtins: `Write`, `WriteLn` (strings, chars, integers, longints, booleans as `TRUE`/`FALSE`,
   reals; a field width `x:w`, and decimals `r:w:d`), `Chr`, `Ord`, `Odd`, `Abs`, `Sqr`, `Succ`,
   `Pred`, and the strings' above.
-- Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
+- Comments are `{ }` and `(* *)`. `{$S+}` makes the code that follows small, `{$S-}` fast again
+  (the default; see [Small code](#small-code-s)); any other directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
@@ -274,11 +275,12 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PFile` | Text files and the console's input: `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
+| `PFrame` | Under `{$S+}`: a word in a frame or through `IDY` (`FrameTop`, `TopFrame`, `FrameIdy`, `IdyTop`, `TopIdy`), `IDY += A` (`AddIdy`), a frame made and dropped (`Enter`, `Leave`) | It has small code that needs them |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
 `PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
 way while a string is worked on); `PSet` uses no unit and `M0`-`M1`; `PFile` uses no unit and
-`0x6E`-`0x6F`. `PStr` is kept under 10,000 bytes, so Install /usr gives it no
+`0x6E`-`0x6F`; `PFrame` uses no unit and only `CRuntime`'s `FP` (`0x5A`-`0x5B`). `PStr` is kept under 10,000 bytes, so Install /usr gives it no
 pre-built image.
 
 ## How it works
@@ -290,7 +292,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | Unit | Does |
 |---|---|
 | `Scanner` | The tokens. `Mark` and `Back` look ahead and come back, which the parser uses to see whether an operand is simple, whether an `or` comes in a condition, and whether a bracket holds a condition or a value |
-| `Symbols` | The names: 160 entries of 32 bytes in the heap, searched newest first; the standard names are the first entries |
+| `Symbols` | The names: 20-byte entries known by a 16-bit number, each with its name in a pool at the table's other end, searched newest first; the standard names are the first entries. `Push` and `Pop` keep an entry while an expression is read; a routine's locals go at its end (`Cut`) |
 | `Gen` | The operands (a descriptor of 6 bytes: kind, type, value) and `Fmt`, which writes a template (`"LDA %a|ADC %b|STA ZP.TOP%k|"`) for each byte of them; the strings' pool |
 | `Expr` | Expressions, calls, builtins, comparisons and conditions |
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
@@ -298,9 +300,32 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 35.1 KB (35,897 bytes, 0x0B00-0x9738); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
-and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
+pas is 36.6 KB (37,519 bytes, 0x0B00-0x9D8E); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
+about 300 names fit beside a 4 KB source (P4 has about 550). A pointer loop is only made for
+arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
+
+## Small code: {$S+}
+
+`{$S+}` makes pas call `PFrame` where it would write the same few instructions again and again:
+a word loaded from or stored in a frame (`LDY #n` and a 3-byte call where there were 9 bytes), a
+pointer loaded from a frame, a word through `IDY`, `IDY` plus a constant, and a frame made and
+dropped. `{$S-}` (the default) writes them in place. It is for programs too big for memory, such
+as those in overlays; a program with no frames and no words through pointers is the same either
+way. Each call costs 12 cycles, so recursion is slower.
+
+| Program | Code | With `{$S+}` | Cycles | With `{$S+}` |
+|---|---:|---:|---:|---:|
+| `fibo.pas` | 418 | 369 | 802,317 | 1,147,085 (+43%) |
+| `sieve.pas`, `mandel.pas`, `nrl.pas`, `crunch.pas` | | the same | | the same |
+| `struct.pas` (tests) | 3,388 | 3,047 | 287,695 | 283,165 |
+| `records.pas` | 4,251 | 3,896 | 304,397 | 296,342 |
+| `nested.pas` | 3,102 | 2,527 | 303,562 | 298,179 |
+| `varcase.pas` | 1,885 | 1,501 | 200,552 | 192,472 |
+
+Over the 12 programs in `tests/TestData/Pascal` the code is about 9% smaller (1% to 20%).
+`PasTests.SmallCode` checks that `struct.pas` prints the same with it, in less code.
 
 ## Speed
 
@@ -333,7 +358,7 @@ need: P4 is the planned overlay showcase.
 | 17 | The console: `KeyPressed`, `Read(Kbd, c)`, `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: 160 names (P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 300 beside a 4 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
 | 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 

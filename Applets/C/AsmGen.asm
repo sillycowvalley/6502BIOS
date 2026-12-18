@@ -170,8 +170,10 @@ unit AsmGen
         Bmi = 78,
         Bpl = 81,
         Bra = 84,
+        Ror = 87,
+        Lsr = 90,
     }
-    const string mnemonics = "LDASTALDYINYCLCSECADCSBCCMPORAANDEORPHAPLASTZINCDECASLROLBNEBEQBCSBCCCPYJMPTYABMIBPLBRA";   // 3 letters each: Op
+    const string mnemonics = "LDASTALDYINYCLCSECADCSBCCMPORAANDEORPHAPLASTZINCDECASLROLBNEBEQBCSBCCCPYJMPTYABMIBPLBRARORLSR";   // 3 letters each: Op
 
     const byte[] widths   = { 0, 1, 2, 2, 4, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
@@ -203,17 +205,14 @@ unit AsmGen
     const string tStore16  = "CRuntime.Store16";
     const string tStore32  = "CRuntime.Store32";
     const string tWiden    = "LDA ZP.TOP1\nASL A\nLDA #0\nif (C) { LDA #0xFF }\nSTA ZP.TOP2\nSTA ZP.TOP3\n";
-    const string tMul16    = "CMath.Mul16";
-    const string tDiv16    = "CMath.Div16";
-    const string tMod16    = "CMath.Mod16";
+    const string tCMath    = "CMath";       // CMath.Mul16 ... CMath32.Mul ...: genBinOp's calls
+    const string tCShift   = "CShift";
+    const string tMathOps  = "ShlShrMulDivMod"; // their names, by BinOpType (from Shl)
     const byte opUnsigned  = 0x40;          // genBinOp: an int * / % cc marked (AST.iUnsigned)
     const byte opSame      = 0x10;          // genBinOp: x * x, the same variable on both sides
     const byte opInTop     = 0x20;          // genBinOp: an int / or % whose left side is worked out in TOP
     const byte opT         = 0x80;          // genBinOp: and its divisor is in A and Y (divArgs)
     const byte opMask      = 0x0F;          // genBinOp: the operator itself
-    const string tMul32    = "CMath32.Mul";
-    const string tDiv32    = "CMath32.Div";
-    const string tMod32    = "CMath32.Mod";
     const string tText     = "CPrint.Text";
     const string tPrintInt = "CPrint.PrintInt";
     const string tPrintLong= "CPrint.PrintLong";
@@ -356,7 +355,8 @@ unit AsmGen
         LDA #CType.Void
     }
 
-    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
+    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x01 };   // the last: in unitsMore
+    const byte[] unitsMore   = { 0 };       // more units the program calls: bit 0 CShift
     const byte unitFloat     = 0x40;
     // each Builtin's unit (in Builtin's order; None: none)
     const byte[] builtinUnits = {
@@ -365,10 +365,10 @@ unit AsmGen
         0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
         0x00 };
-    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0";
+    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0cshift\0";
     const string tUsesPrefix = "uses \"/usr/include/c/";
 
-    // Writes the uses lines for the runtime units the program called (unitsUsed).
+    // Writes the uses lines for the runtime units the program called (unitsUsed, unitsMore).
     writeUses()
     {
         LDA #(tUnitPaths % 256)
@@ -379,7 +379,8 @@ unit AsmGen
         loop
         {
             LDA unitBits, X
-            AND unitsUsed
+            CPX #8
+            if (C) { AND unitsMore } else { AND unitsUsed }
             if (NZ)
             {
                 PHX
@@ -404,7 +405,7 @@ unit AsmGen
                 if (Z) { break; }
             }
             INX
-            CPX #8
+            CPX #9
             if (Z) { break; }
         }
         AsmOut.NewLine();
@@ -1068,18 +1069,26 @@ unit AsmGen
                 LDY #AST.iBinOp
                 LDA [ZP.IDX], Y
                 CMP #AST.BinOpType.LT
-                if (C)
-                {
-                    CMP #AST.BinOpType.BitwiseOr
-                    if (NC) { LDA #CType.Int return; }  // a comparison, && or ||
-                }
+                if (C) { LDA #CType.Int return; }   // a comparison, && or ||
+                PHA                         // the operator
                 child();
                 typeOf();
-                PHA
-                next();
-                typeOf();
-                PLX
-                maxType();
+                PLY
+                PHA                         // the left side's type
+                TYA
+                SEC
+                SBC #AST.BinOpType.Shl
+                CMP #2
+                if (C)
+                {
+                    // not << or >> (their type is the left side's): the wider side's
+                    next();
+                    typeOf();
+                    PLX
+                    maxType();
+                    PHA
+                }
+                PLA
                 CMP #CType.Char
                 if (Z) { LDA #CType.Int }
             }
@@ -1414,16 +1423,10 @@ unit AsmGen
         if (Z) { CLC return; }
         LDY #AST.iBinOp
         LDA [ZP.IDX], Y
-        CMP #AST.BinOpType.Add
-        if (NC) { CLC return; }
-        CMP #(AST.BinOpType.Mod+1)
-        if (C)
-        {
-            CMP #AST.BinOpType.BitwiseOr
-            if (NC) { CLC return; }
-            CMP #(AST.BinOpType.BitwiseAnd+1)
-            if (C) { CLC return; }
-        }
+        CMP #AST.BinOpType.Shr
+        if (Z) { CLC return; }      // (its sign would need the type)
+        CMP #(AST.BinOpType.BitwiseXor+1)
+        if (C) { CLC return; }
         PHA                         // the operator
         pushChild();
         immediate();
@@ -1507,6 +1510,37 @@ unit AsmGen
                     STA ZP.NEXT0, X
                     DEX
                     if (MI) { break; }
+                }
+            }
+            case AST.BinOpType.BitwiseXor:
+            {
+                LDX #3
+                loop
+                {
+                    LDA ZP.NEXT0, X
+                    EOR ZP.TOP0, X
+                    STA ZP.NEXT0, X
+                    DEX
+                    if (MI) { break; }
+                }
+            }
+            case AST.BinOpType.Shl:
+            {
+                // by 0..255 (not a negative count)
+                LDA ZP.TOP1
+                ORA ZP.TOP2
+                ORA ZP.TOP3
+                if (NZ) { CLC return; }
+                LDX ZP.TOP0
+                loop
+                {
+                    CPX #0
+                    if (Z) { break; }
+                    ASL ZP.NEXT0
+                    ROL ZP.NEXT1
+                    ROL ZP.NEXT2
+                    ROL ZP.NEXT3
+                    DEX
                 }
             }
             default:
@@ -2121,13 +2155,9 @@ unit AsmGen
         CMP #AST.BinOpType.LT
         if (C)
         {
-            CMP #AST.BinOpType.BitwiseOr
-            if (NC)
-            {
-                // a comparison, && or ||: 0 or 1
-                genBool();
-                return;
-            }
+            // a comparison, && or ||: 0 or 1
+            genBool();
+            return;
         }
         PHA                         // the operator
         typeOf();
@@ -2159,10 +2189,30 @@ unit AsmGen
             LDA 0x0102, X
         }
         CMP #AST.BinOpType.Mul
+        if (NC)
+        {
+            CMP #AST.BinOpType.Shl
+            if (C)
+            {
+                // << or >> by a constant: shifts here
+                PLA
+                PHA
+                shiftBy();
+                if (C)
+                {
+                    PLA             // the type
+                    PLX
+                    return;
+                }
+                TSX
+                LDA 0x0102, X
+            }
+        }
+        CMP #AST.BinOpType.Shl
         if (NC) { LDX #0 } else { CMP #AST.BinOpType.Mod+1 if (C) { LDX #0 } else { LDX #1 } }
         if (Z)
         {
-            // + - & | on two simple operands: no need to load the left one first
+            // + - & | ^ on two simple operands: no need to load the left one first
             PLA
             PHA
             bothSimple();
@@ -2259,13 +2309,13 @@ unit AsmGen
         PHA
 
         AND #opMask
-        CMP #AST.BinOpType.Mul
+        CMP #AST.BinOpType.Shl
         if (C)
         {
             CMP #AST.BinOpType.Mod+1
             if (NC)
             {
-                // *, /, %: NEXT op TOP by the runtime
+                // << >> by a variable, *, /, %: NEXT op TOP by the runtime
                 LDA gT
                 simpleSource();
                 if (C)
@@ -2300,35 +2350,64 @@ unit AsmGen
                     width();
                     pullNext();
                 }
+                // CMath.Mul16 (Div16 ...), CMath32.Mul (Div ...), CShift.Shl16 (Shr16 ...), CShift.Shl (Shr)
                 PLA                     // the operator
                 PLX                     // the type
                 PHX
                 PHA
+                STX gTemp2
                 AND #opMask
-                CPX #CType.Long
-                if (Z)
+                SEC
+                SBC #AST.BinOpType.Shl
+                STA gTemp
+                ASL A
+                ADC gTemp
+                STA gTemp               // its name in tMathOps
+                LDA #(tCMath % 256)
+                LDY #(tCMath / 256)
+                LDX gTemp
+                CPX #6
+                if (NC)
                 {
-                    CMP #AST.BinOpType.Mul
-                    if (Z) { LDA #(tMul32 % 256) LDY #(tMul32 / 256) }
-                    else
-                    {
-                        CMP #AST.BinOpType.Div
-                        if (Z) { LDA #(tDiv32 % 256) LDY #(tDiv32 / 256) }
-                        else   { LDA #(tMod32 % 256) LDY #(tMod32 / 256) }
-                    }
-                }
-                else
-                {
-                    CMP #AST.BinOpType.Mul
-                    if (Z) { LDA #(tMul16 % 256) LDY #(tMul16 / 256) }
-                    else
-                    {
-                        CMP #AST.BinOpType.Div
-                        if (Z) { LDA #(tDiv16 % 256) LDY #(tDiv16 / 256) }
-                        else   { LDA #(tMod16 % 256) LDY #(tMod16 / 256) }
-                    }
+                    LDA #(tCShift % 256)    // << >>: CShift.Shl16 (int), CShift.Shl (long) ...
+                    LDY #(tCShift / 256)
                 }
                 AsmOut.Text();
+                LDA gTemp2
+                CMP #CType.Long
+                if (Z)
+                {
+                    LDX gTemp
+                    CPX #6
+                    if (C)
+                    {
+                        LDA #'3'
+                        AsmOut.Char();
+                        LDA #'2'
+                        AsmOut.Char();
+                    }
+                }
+                LDA #'.'
+                AsmOut.Char();
+                LDX gTemp
+                LDY #3
+                loop
+                {
+                    LDA tMathOps, X
+                    AsmOut.Char();
+                    INX
+                    DEY
+                    if (Z) { break; }
+                }
+                LDA gTemp2
+                CMP #CType.Long
+                if (NZ)
+                {
+                    LDA #'1'
+                    AsmOut.Char();
+                    LDA #'6'
+                    AsmOut.Char();
+                }
                 PLA
                 PHA
                 AND #opUnsigned
@@ -2382,7 +2461,7 @@ unit AsmGen
         PLA                         // the type
     }
 
-    // TOP = gLeft op gRight: A = the operator (+ - & |), X = the type
+    // TOP = gLeft op gRight: A = the operator (+ - & | ^), X = the type
     emitOp()
     {
         PHA
@@ -2405,6 +2484,10 @@ unit AsmGen
             case AST.BinOpType.BitwiseAnd:
             {
                 LDA #Op.And
+            }
+            case AST.BinOpType.BitwiseXor:
+            {
+                LDA #Op.Eor
             }
             default:
             {
@@ -3236,6 +3319,120 @@ unit AsmGen
         AST.PopIdx();
     }
 
+    // IDX = x << c or x >> c: C set if c is a constant 0..255 (srcValue0), which shiftBy makes
+    // inline; else the runtime does it (CShift.Shl16 ...). Munts: IDX
+    shiftCount()
+    {
+        child();
+        next();
+        LDA #CType.Int
+        STA gT
+        immediate();
+        if (NC) { return; }
+        LDA srcValue1
+        ORA srcValue2
+        ORA srcValue3
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // IDX = x << c or x >> c, A = the type (int or long, or a pointer): if c is a constant, TOP =
+    // x shifted, inline, a bit at a time, with its top byte in A: << is ASL, ROL; >> is CMP #0x80,
+    // ROR A (its sign) for an int or a long, LSR A for a pointer; then ROR the rest. A count over
+    // 31 (not defined in C) is taken as its low 5 bits. C set if written; else nothing written.
+    // Preserves: IDX
+    shiftBy()
+    {
+        PHA                         // the type
+        AST.PushIdx();
+        shiftCount();
+        if (C)
+        {
+            AST.PeekIdx();
+            LDY #AST.iBinOp
+            LDA [ZP.IDX], Y
+            PHA                     // the operator
+            LDA srcValue0
+            AND #0x1F
+            PHA                     // the count
+            child();
+            TSX
+            LDA 0x0105, X           // the type
+            genAs();
+            TSX
+            LDA 0x0105, X
+            STA bsType
+            widthW();
+            DEC A
+            STA gTemp2              // the top byte's index
+            ldaTop();
+            PLA
+            STA gTemp               // the count
+            PLA
+            CMP #AST.BinOpType.Shl
+            if (Z) { STZ bsType }   // 0: <<
+            loop
+            {
+                DEC gTemp
+                if (MI) { break; }
+                LDA bsType
+                if (Z)
+                {
+                    // ASL ZP.TOP0, ROL ZP.TOP1 .., ROL A
+                    STZ gK
+                    LDX #Op.Asl
+                    loop
+                    {
+                        LDA gK
+                        CMP gTemp2
+                        if (Z) { break; }
+                        opTopX();
+                        INC gK
+                        LDX #Op.Rol
+                    }
+                    opA();
+                    continue;
+                }
+                CMP #CType.Ptr
+                if (Z)
+                {
+                    LDX #Op.Lsr
+                }
+                else
+                {
+                    LDX #Op.Cmp
+                    LDA #0x80
+                    opImm();
+                    LDX #Op.Ror
+                }
+                opA();
+                LDA gTemp2
+                STA gK
+                loop
+                {
+                    DEC gK
+                    if (MI) { break; }
+                    LDX #Op.Ror
+                    LDA gK
+                    opTopX();
+                }
+            }
+            LDA gTemp2
+            staTop();
+            SEC
+        }
+        AST.PopIdx();
+        PLA
+    }
+
+    // Writes the instruction X with the operand A ("ROL A").
+    opA()
+    {
+        mnem();
+        LDA #'A'
+        charLine();
+    }
+
     // IDX = x * c or c * x, A = the type: C set if c is a constant shiftMul takes (mulConst),
     // and IDX = x
     mulSide()
@@ -3359,22 +3556,16 @@ unit AsmGen
         if (NZ) { CLC return; }
         LDY #AST.iBinOp
         LDA [ZP.IDX], Y
-        CMP #AST.BinOpType.Add
-        if (Z) { STA aOp }
-        else
+        CMP #(AST.BinOpType.Sub+1)
+        if (C)
         {
-            CMP #AST.BinOpType.Sub
-            if (NZ)
-            {
-                CMP #AST.BinOpType.BitwiseOr
-                if (NZ)
-                {
-                    CMP #AST.BinOpType.BitwiseAnd
-                    if (NZ) { CLC return; }
-                }
-            }
-            STA aOp
+            // & | ^
+            CMP #AST.BinOpType.BitwiseOr
+            if (NC) { CLC return; }
+            CMP #(AST.BinOpType.BitwiseXor+1)
+            if (C) { CLC return; }
         }
+        STA aOp
         LDA srcOffset
         STA dOffset
         LDA gT
@@ -6707,7 +6898,7 @@ unit AsmGen
         {
             LDY #AST.iBinOp
             LDA [ZP.IDX], Y
-            CMP #AST.BinOpType.Mul
+            CMP #AST.BinOpType.Shl
             if (C)
             {
                 CMP #AST.BinOpType.Mod+1
@@ -8359,6 +8550,7 @@ unit AsmGen
     {
         STZ genFailed
         STZ unitsUsed
+        STZ unitsMore
         LDA #Src.Top
         STA gDst
         STZ strNextL
@@ -9053,10 +9245,11 @@ unit AsmGen
             CMP #AST.NodeType.BinOp
             if (Z)
             {
-                // * / %: CMath (CMath32 for a long's), but not for a float's or a * shiftMul makes
+                // * / %: CMath (CMath32 for a long's), but not for a float's or a * shiftMul
+                // makes; << >> not made inline: CShift
                 LDY #AST.iBinOp
                 LDA [ZP.IDX], Y
-                CMP #AST.BinOpType.Mul
+                CMP #AST.BinOpType.Shl
                 if (C)
                 {
                     CMP #(AST.BinOpType.Mod+1)
@@ -9074,13 +9267,29 @@ unit AsmGen
                             if (Z)
                             {
                                 PHY
+                                TYA                 // the type
                                 mulSide();
                                 PLY
                                 AST.PeekIdx();
                             }
                             else
                             {
-                                CLC
+                                if (NC)
+                                {
+                                    // << >> not inline: CShift
+                                    shiftCount();
+                                    AST.PeekIdx();
+                                    if (NC)
+                                    {
+                                        LDA #0x01
+                                        TSB unitsMore
+                                    }
+                                    SEC
+                                }
+                                else
+                                {
+                                    CLC
+                                }
                             }
                         }
                         if (NC)

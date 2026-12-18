@@ -211,7 +211,7 @@ public class FolioTests
         var lines = new List<string> { "def main" };
         for (int i = 0; i < 12; i++) lines.Add("  print \"0123456789\", " + i);
         lines.Add("end");
-        Assert.Equal("main: 348 bytes, too big for a page\n", Define(m, lines.ToArray()));
+        Assert.Equal("main: 300 bytes, too big for a page\n", Define(m, lines.ToArray()));
         Assert.Equal("def main\n  print \"small\\n\"\nend\n", Line(m, "list main"));
         Assert.Equal("small\nfolio: big, 1 function\n", Line(m, "run", "> ", 2_000_000_000));
         Quit(m);
@@ -223,5 +223,283 @@ public class FolioTests
     {
         var m = Board();
         Assert.Equal("usage: folio name\n", m.Command("folio").Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// Types a sample (Applets/Folio/Samples) into folio line by line, as at the board: "> " at
+    /// the prompt, ". " in a def, "name: N bytes" after its end. Returns the sizes printed.
+    /// </summary>
+    private string TypeSample(BiosMachine m, string file)
+    {
+        var sizes = new System.Text.StringBuilder();
+        int depth = 0;
+        foreach (string raw in File.ReadAllLines(TestPaths.Repo("Applets/Folio/Samples/" + file)))
+        {
+            string line = raw.TrimEnd();
+            string first = line.TrimStart().Split(' ')[0];
+            bool closesDef = false;
+            if (depth == 0 && first is "def" or "task") depth = 1;
+            else if (depth > 0 && first is "if" or "for" or "while" or "repeat" or "forever") depth++;
+            else if (depth > 0 && first == "end") closesDef = --depth == 0;
+            string text = Line(m, line, depth > 0 ? ". " : "> ", 2_000_000_000);
+            if (closesDef)
+            {
+                Assert.Matches(@"^\w+: \d+ bytes\n$", text);
+                sizes.Append(text);
+            }
+            else Assert.Equal("", text);
+        }
+        return sizes.ToString();
+    }
+
+    /// <summary>
+    /// A benchmark in Folio: typed in, then run from the shell by its name (vm runs the image).
+    /// Its cycles, from the Enter to the next prompt as SameWorkTests measures them, must be
+    /// within 10% of the hand-written .vma version's.
+    /// </summary>
+    private string Benchmark(string file, string name, long vmRecorded, long asmRecorded)
+    {
+        var m = Board();
+        Start(m, name);
+        string sizes = TypeSample(m, file);
+        Quit(m);
+        m.Mark();
+        m.Type(name + "\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
+        long cycles = m.LastMatchCycle - start;
+        log.WriteLine(sizes);
+        log.WriteLine($"{name} (Folio): {cycles:N0} cycles, {(double)cycles / vmRecorded:F2} x the .vma, {(double)cycles / asmRecorded:F2} x asm");
+        Assert.True(cycles <= vmRecorded * 11 / 10, $"{name}: {cycles} cycles, the .vma {vmRecorded}");
+        m.Disk.Check();
+        return text;
+    }
+
+    [Fact]
+    public void SieveInFolio() =>
+        Assert.Equal("10 iterations\n\n1899 primes\n", Benchmark("Sieve.fol", "sieve", SameWorkTests.Recorded.SieveVm, SameWorkTests.Recorded.SieveAsm));
+
+    [Fact]
+    public void FiboInFolio() =>
+        Assert.Equal("Fibo (16) = 987\n", Benchmark("Fibo.fol", "fibo", SameWorkTests.Recorded.FiboVm, SameWorkTests.Recorded.FiboAsm));
+
+    [Fact]
+    public void MandelbrotInFolio() =>
+        Assert.Equal(RegularBenchmarkTests.MandelbrotPicture(), Benchmark("Mandel.fol", "mandel", SameWorkTests.Recorded.MandelbrotVm, SameWorkTests.Recorded.MandelbrotAsm));
+
+    [Fact]
+    public void InterfaceAgeInFolio() =>
+        Assert.Equal("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n",
+            Benchmark("Crunch.fol", "crunch", SameWorkTests.Recorded.CrunchVm, SameWorkTests.Recorded.CrunchAsm));
+
+    /// <summary>A for over local pointers is what Sieve.vma has by hand: BGTLF, WRITEBL, INCLW, BLELR.</summary>
+    [Fact]
+    public void LoopsUseTheFusedForms()
+    {
+        var m = Board();
+        Start(m, "fused");
+        Assert.Equal("zero: 22 bytes\n", Define(m,
+            "def zero(first : ptr, last : ptr)",
+            "  var p : ptr",
+            "  for p in first .. last",
+            "    [p] := 0",
+            "  end",
+            "end"));
+        Quit(m);
+        byte[] image = m.Disk.Read("fused");
+        Assert.Equal(new byte[]
+        {
+            0x90, 2,                    // ENTER 2       p
+            0x66, 8, 0x6C, 0,           // PUSHLW 8, POPLW 0              p := first
+            0xD4, 0, 6, 9,              // BGTLF 0 6 end                  none when p > last
+            0xCE, 0, 0,                 // WRITEBL 0 0                    [p] := 0
+            0x32, 0,                    // INCLW 0
+            0xD2, 0, 6, 9,              // BLELR 0 6 top
+            0x1C, 0x92, 0x8A,           // DROPW, LEAVE, RET
+        }, image[15..37]);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void ConditionsLoopsAndPointers()
+    {
+        var m = Board();
+        Start(m, "flow");
+        Assert.Equal("", Line(m, "var g : int"));
+        Assert.Equal("", Line(m, "var gp : ptr"));
+        Assert.Matches(@"^conds: \d+ bytes\n$", Define(m,
+            "def conds",
+            "  var i : int",
+            "  var b : byte",
+            "  var c : char",
+            "  var w : word",
+            "  i := -5",
+            "  w := 65535",
+            "  if i < 0 then",
+            "    print \"neg \"",
+            "  else",
+            "    print \"pos \"",
+            "  end",
+            "  if w > 1 and not i >= 0 then",
+            "    print \"big \"",
+            "  end",
+            "  if i = -5 or w = 0 then",
+            "    print \"or \"",
+            "  end",
+            "  c := -1",
+            "  if c < 0 then",
+            "    print c, \" \"",
+            "  end",
+            "  b := 200",
+            "  if b > 100 then",
+            "    print b, \" \"",
+            "  end",
+            "end"));
+        Assert.Matches(@"^loops: \d+ bytes\n$", Define(m,
+            "def loops",
+            "  var i, j : int",
+            "  var b : byte",
+            "  var w : word",
+            "  j := 0",
+            "  while j < 100",
+            "    j += 7",
+            "    if j > 30 then",
+            "      break",
+            "    end",
+            "  end",
+            "  print j, \" \"",
+            "  w := 0",
+            "  i := 3",
+            "  repeat i",
+            "    w += 2",
+            "  end",
+            "  print w, \" \"",
+            "  for i in 10 .. 1",
+            "    print \"never\"",
+            "  end",
+            "  for g in -2 .. 2",
+            "    print g",
+            "  end",
+            "  print \" \"",
+            "  for b in 250 .. 253 by 2",
+            "    print b, \",\"",
+            "  end",
+            "  print \"\\n\"",
+            "end"));
+        Assert.Matches(@"^nested: \d+ bytes\n$", Define(m,
+            "def nested",
+            "  var i, k : word",
+            "  i := 0",
+            "  forever",
+            "    i += 1",
+            "    for k in 1 .. 3",
+            "      if k = 2 then",
+            "        break",
+            "      end",
+            "    end",
+            "    if i = 3 then",
+            "      break",
+            "    end",
+            "  end",
+            "  print i, k, \"\\n\"",
+            "end"));
+        Assert.Matches(@"^ptrs: \d+ bytes\n$", Define(m,
+            "def ptrs",
+            "  var p, q : ptr",
+            "  var n : word",
+            "  p := alloc 10",
+            "  q := p",
+            "  for n in 0 .. 9",
+            "    [q] := 'a' + n",
+            "    q += 1",
+            "  end",
+            "  gp := p + 9",
+            "  [gp] := 'Z'",
+            "  q := p",
+            "  repeat 10",
+            "    print char [q]",
+            "    q += 1",
+            "  end",
+            "  print char [p + 1], \"\\n\"",
+            "  free p",
+            "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  conds()", "  loops()", "  nested()", "  ptrs()", "end"));
+        Assert.Equal("neg big or -1 200 35 6 -2-1012 250,252,\n32\nabcdefghiZb\nfolio: flow, 5 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Assert.Equal("line 2: syntax error\n", Define(m, "def bad", "  break", "end"));
+        Assert.Equal("line 4: syntax error\n", Define(m, "def bad", "  if 1 then", "  else", "  else", "  end", "end"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// Samples/Tasks.fol, three tasks at once, typed in and run: pin 0 on and off each half second,
+    /// every key echoed, the count every 5 seconds; Ctrl+C ends it and folio comes back.
+    /// </summary>
+    [Fact]
+    public void ThreeTasksAtOnce()
+    {
+        var m = Board();
+        Start(m, "tasks");
+        string sizes = TypeSample(m, "Tasks.fol");
+        log.WriteLine(sizes);
+        var port = m.Sbc.Via.A;
+        var levels = new List<(int Level, long Cycle)>();
+        port.Changed += () =>
+        {
+            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
+            if (level >= 0 && (levels.Count == 0 || levels[^1].Level != level)) levels.Add((level, m.Cycles));
+        };
+        m.Mark();
+        m.Type("run\r");
+        m.WaitFor("\n", 50_000_000);
+        m.Run(HopperSbcV2.FastClockHz);                 // a second
+        m.Type("ab");
+        Assert.Equal("ab\n2 keys\n", m.WaitFor(" keys\n", HopperSbcV2.FastClockHz * 5).Replace("\r", ""));
+        Assert.True(levels.Count >= 8, $"{levels.Count} changes of pin 0");
+        for (int i = 2; i < 8; i++)
+        {
+            double seconds = (levels[i].Cycle - levels[i - 1].Cycle) / (double)HopperSbcV2.FastClockHz;
+            Assert.InRange(seconds, 0.499, 0.502);
+        }
+        Assert.Equal(new[] { 0, 1, 0, 1 }, levels.Select(l => l.Level).Take(4).ToArray());
+        m.Type("\x03");                                 // Ctrl+C ends it, and folio comes back
+        Assert.EndsWith("folio: tasks, 4 functions\n", m.WaitFor("> ", 50_000_000).Replace("\r", "")[..^2]);
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void TasksFollowTheirRules()
+    {
+        var m = Board();
+        Start(m, "rules");
+        Assert.Equal("line 2: only in a task\n", Define(m, "def f", "  wait 10 ms", "end"));
+        Assert.Equal("line 2: only in a task\n", Define(m, "def f", "  yield", "end"));
+        Assert.Matches(@"^t1: \d+ bytes\n$", Define(m, "task t1", "  var c : byte", "  for c in 1 .. 3", "    yield", "  end", "end"));
+        Assert.Equal("line 2: a task, not a function: t1\n", Define(m, "def f", "  t1()", "end"));
+        Assert.Equal("line 2: a task, not a function: t1\n", Define(m, "def f", "  print t1", "end"));
+        Assert.Matches(@"^g: \d+ bytes\n$", Define(m, "def g", "end"));
+        Assert.Equal("line 2: not a task: g\n", Define(m, "def f", "  start g", "end"));
+        Assert.Equal("line 1: syntax error\n", Define(m, "task t2(a : byte)", "end"));
+        Assert.Equal("line 1: already defined: g\n", Define(m, "task g", "end"));
+        for (int i = 2; i <= 7; i++) Assert.Matches(@"^t\d: \d+ bytes\n$", Define(m, $"task t{i}", "  var c : word", "  repeat 2", "    yield", "  end", "end"));
+        Assert.Equal("line 1: too many tasks\n", Define(m, "task t8", "end"));
+        Quit(m);
+    }
+
+    /// <summary>Tasks keep their variables (and their loops' hidden ones) in the globals page, each its own.</summary>
+    [Fact]
+    public void TasksKeepTheirVariablesInTheGlobalsPage()
+    {
+        var m = Board();
+        Start(m, "vars");
+        Assert.Equal("", Line(m, "var done : byte"));
+        Assert.Matches(@"^a: \d+ bytes\n$", Define(m, "task a", "  var c : word", "  for c in 1 .. 3", "    print \"a\", c, \" \"", "    yield", "  end", "  done += 1", "end"));
+        Assert.Matches(@"^b: \d+ bytes\n$", Define(m, "task b", "  var c : word", "  c := 10", "  repeat 3", "    print \"b\", c, \" \"", "    c += 1", "    yield", "  end", "  done += 1", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  start a", "  start b", "end"));
+        Assert.Equal("a1 b10 a2 b11 a3 b12 folio: vars, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
     }
 }

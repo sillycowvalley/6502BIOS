@@ -6,15 +6,19 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (5,741 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (9,325 bytes).
 
 | File | What it is |
 |---|---|
 | `folio.asm` | The program: the prompt, its commands, the console, the error messages |
 | `Lexer.asm` | The tokens and the keywords |
 | `Names.asm` | The globals, the functions, a function's arguments and locals |
-| `Compile.asm` | One function: its statements and expressions into VM code |
+| `Compile.asm` | One function: its frame, its statements, its strings |
+| `Expr.asm` | Expressions: values held until they are used, then pushed |
+| `Flow.asm` | Conditions, branches, `if`, the loops, `break` |
+| `Tasks.asm` | `start`, `wait`, `yield`, `pin` |
 | `Image.asm` | The image file: saved, loaded |
+| `Samples/*.fol` | The benchmarks in Folio, as typed at the prompt |
 
 ## A session
 
@@ -51,7 +55,8 @@ total 51!
 |---|---|
 | `var a, b : type` | Globals, in the globals page (256 bytes). The image is saved |
 | `def name(a : type, ...) : type` | A function. Its lines follow at the `. ` prompt, up to its `end`. The arguments and the type are optional. It is compiled and the image saved: `name: N bytes` |
-| `def` with a name already there | Replaces only that function. If the new one does not compile, the old one stays |
+| `task name` | A task: its lines follow as for a `def`, up to its `end` |
+| `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
 | `run` | Saves, then the shell runs `vm name`, then `folio name` again (also after Ctrl+C) |
@@ -62,48 +67,112 @@ total 51!
 `run` starts `main`; with no `main`, the first function defined. The image has the VM flag, so
 the shell also runs it by its name.
 
-## The language so far
+## The language
 
 | Part | How it is written |
 |---|---|
-| Types | `byte`, `char` (8 bits, 0-255), `word`, `ptr` (16 bits, 0-65535), `int` (16 bits, signed) |
+| Types | `byte` (0-255), `char` (-128-127), `word` (0-65535), `int` (-32768-32767), `ptr` (an address, 0-65535) |
 | Globals | `var count : word` at the prompt |
-| Locals | `var p, k : word` anywhere in a function; they last to its end |
+| Locals | `var p, k : ptr` anywhere in a function; they last to its end |
 | Assignment | `x := e`, `x += e`, `x -= e` |
-| Output | `print "text", n, char c`: strings, numbers in decimal (signed for `int`), characters |
+| Memory | `[p]` is the byte at `p`; `[p] := e` writes it. `alloc n` is a new block of n bytes (0 if there is no room); `free p` gives it back |
+| Choices | `if c then` ... `else` ... `end` (`then` and `else` may be left out) |
+| Loops | `while c` ... `end`; `repeat n` ... `end`; `forever` ... `end`; `for v in a .. b` ... `end` (a to b inclusive, none when a > b), `for v in a .. b by s`; `break` leaves the loop it is in |
+| Conditions | `= <> < <= > >=`, `and`, `or`, `not`; an expression alone is true when it is not 0 |
+| Output | `print "text", n, char c`: strings, numbers in decimal (signed for `int` and `char`), characters |
 | Calls | `f(a, b)` as a statement, or in an expression when `f` has a type; `f` alone with no arguments |
+| Tasks | `start name` starts a task; in a task, `wait 500 ms`, `wait key`, `wait pin 3 = 1` and `yield` let the others run |
+| Keys and pins | `key` is the next character typed (it waits for one); `pin 0 out`, `pin 0 in` set a pin's direction, `pin 0 := 1` sets it |
 | Return | `return e` (a function with a type), `return` (one without) |
-| Expressions | `+ - * / %` with the usual precedence, `-e`, brackets |
+| Expressions | `+ - * / %` with the usual precedence, `-e`, brackets; a string is its address (a `ptr`) |
 | Numbers | `42`, `0x2A`, `'A'`, `'\n'` (also `\t`, `\0`) |
 | Comments | `;` to the end of the line |
 | Names | Up to 15 letters, digits and `_`, a letter first. Case matters |
+| Blocks | Each ends with `end`, alone on its line. A statement is one line |
 
-A value is a word. A `byte` or `char` is read as a word from 0 to 255, and stored as its low byte.
-`/` and `%` are signed when either side is an `int`, else unsigned. Every function ends with
-`end`, typed alone on its line.
+| Rule | Why |
+|---|---|
+| `/`, `%`, `<` and the others are signed when either side is `int` or `char`, else unsigned | `int` and `char` are the signed types |
+| `and` binds before `or`; `not` takes the comparison after it (`not i >= 0`). Conditions have no brackets | The condition compiler stays small |
+| A byte is read as a word from 0 to 255, a `char` from -128 to 127 (`CHARW`); into a byte goes the low byte | |
+| A sum or difference going into a byte is a byte sum (`ADDB`) | The low byte is the same |
+| `for` counts up: its step is positive. A loop that steps past 255 (a byte) or 65535 never ends | The test is `v <= b` after the step |
+
+## Tasks
+
+A task is written as a `def` with `task` in its place: no arguments and no type. `start name` adds
+it to the tasks vm runs (`START`); each runs until it waits, then the next one runs, in turn. Its
+body ends with `STOP`, and so does a `return` in it. When the program has tasks, `main`'s start ends
+with `STOP` too, so the tasks run on after `main` ends; the program ends when the last task does, or
+on Ctrl+C. A program with no tasks ends with `main`, as before.
+
+| Rule | How folio keeps it |
+|---|---|
+| `wait` and `yield` only in a task's own body | Anywhere else: `only in a task`. A task has no frame, and each statement leaves nothing on the stack, so it may wait between any two |
+| A task keeps nothing on the stack | Its `var`s are in its own bytes of the globals page (two tasks may each have a `c`), and so are the hidden counters and bounds of its `for` and `repeat` loops. `repeat` in a task is a `for` on its own hidden counter |
+| A task is started, not called | `t()` or `t` in an expression: `a task, not a function: t`; `start f` for a def: `not a task: f` |
+| At most 7 tasks | With `main`, the 8 vm runs at once. An 8th: `too many tasks` |
+| Functions a task calls | Run to their end without waiting, as any function |
+
+`wait N ms` takes N up to 32767. `wait pin P = L` takes numbers: the pin (0-15) and the level (0
+or 1).
+
+A sample of each: `Samples/Tasks.fol` (three tasks at once), and `Sieve.fol`, `Fibo.fol`, `Mandel.fol` and
+`Crunch.fol`, the benchmarks of
+[Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-several-languages).
 
 ## The code it makes
 
 The instructions are the ones a hand writer would pick ([VMOverview.md](../../VM/Docs/VMOverview.md)).
-A constant is held back until it is known how it is used.
+A constant, a local or a global is not pushed until it is known how it is used.
 
 | Folio | VM code |
 |---|---|
 | `t := b` (word locals) | `PUSHLW 6`, `POPLW 0` |
 | `t += 1`, `k += 1` (locals) | `INCLW 0`, `INCLB -2` |
-| `t += e` (a word local) | e, `ADDLW 0` |
-| `g := a * 3` | `PUSHLB 7`, `PUSHB0`, `MULIB 3`, `POPGW 0` |
+| `k += prime`, `t += e` (word locals) | `ADDLL k prime`; e, `ADDLW 0` |
+| `g := a * 3`, `x * 2` | `PUSHLB 7`, `PUSHB0`, `MULIB 3`, `POPGW 0`; `DUPW`, `ADDW` |
 | `n / 2` (`n` an `int`) | `PUSHGW 0`, `DIVIB 2` |
 | `2 + 3`, `10 - 2 - 3` | Worked out by folio: `PUSHW 5` |
-| `print "text"` | `PUSHZW 0x68` (vm's `codePage`), `PUSHB offset`, `PUSHB0`, `ADDW`, `POPZW STR`, `SYSCALL PrintString`; the text is after the function's code |
+| `fibo(n - 1)` (`n` a byte argument) | `PUSHLB 5`, `PUSHB1`, `SUBB`, `CALL fibo`, `DROPB` |
+| `[p] := 1`, `[p]` (`p` a local) | `WRITEBL p 1`; `READBL p` |
+| `if n <= 1 then` (`n` a byte) | `PUSHLB 5`, `PUSHB1`, `LEB`, `BZF` (past the body) |
+| `if [p] then`, `if l = 0 then` | `READBL p`, `BZF`; `PUSHLW l`, `ORB`, `BNZF` |
+| `for k in a .. last` (local words) ... `end` | k := a, `BGTLF k last` (none), the body, `INCLW k`, `BLELR k last` (back) |
+| `for k in 2 .. 500` (a local word) | 500 into a hidden local first, so the test is `BLELR` too |
+| `for y in -12 .. 12` (an `int`) | `INCLW y`, `PUSHLW y`, `PUSHW 12`, `LEI`, `BNZR` |
+| `while n < 16` ... `end` | `BRAF` to the test, the body, then the test: `PUSHLB n`, `PUSHB 16`, `LTB`, `BNZR` |
+| `repeat 10` ... `end` | A hidden byte from 1: the body, `INCLB c`, `PUSHLB c`, `PUSHB 10`, `LEB`, `BNZR` |
+| `print "text"` | `PUSHF offset` (the text is after the function's code), `POPZW STR`, `SYSCALL PrintString` |
 | `print " "`, `print "\n"` | `PUSHB ' '`, `POPA`, `SYSCALL PrintChar`; `SYSCALL PrintNewLine` |
 | `print n` | n, `PUSHW0` (or the sign for an `int`), `POPZQ TOP`, `SYSCALL LongPrint` |
 | `f(a, b)` | `PUSHW0` (its value, if it has a type), a, b, `CALL f`, the arguments dropped |
-| `return e` | e, `POPLW` (the word above the arguments), then to the end: locals dropped, `LEAVE`, `RET` |
+| `return e` | e, `POPLW` (the word above the arguments), `BRAF` to the end: locals dropped, `LEAVE`, `RET`. With no locals, `LEAVE`, `RET` in place |
 
-A function's frame: `ENTER` its locals' bytes; the locals from `BP+0` down; the arguments from
-`BP+5` up, the last one nearest; above them, for a function with a type, the word its value goes
-in. A function's code and strings fit one page: at most 255 bytes.
+A function's frame: `ENTER` its locals' bytes; the locals from `BP+0` down (with the hidden ones
+`for` and `repeat` use); the arguments from `BP+5` up, the last one nearest; above them, for a
+function with a type, the word its value goes in. A function's code and strings fit one page: at
+most 255 bytes, so every branch reaches.
+
+## Speed
+
+The benchmarks in Folio (`FolioTests`: typed in and run on the emulated board at 14.7456 MHz,
+cycles from the Enter to the next prompt), beside the same programs written in VM assembly by
+hand (`Applets/VM/Samples`), built with `vasm` and run on the same card:
+
+| | Folio | By hand (`.vma`) | Folio against it | Against assembly | Its code |
+|---|---:|---:|---:|---:|---:|
+| Sieve | 81,538,063 | 81,521,309 | 1.00 x | 7.6 x | 167 bytes |
+| Fibo | 1,828,237 | 1,819,535 | 1.00 x | 9.5 x | 35 + 40 bytes |
+| Mandelbrot | 72,737,728 | 70,198,097 | 1.04 x | 1.7 x | 221 bytes |
+| Crunch | 70,012,805 | 70,080,042 | 1.00 x | 2.4 x | 134 bytes |
+
+Sieve, Fibo and Crunch compile to what the hand versions have. Mandelbrot is a little slower:
+`Mandel.vma` keeps its variables in zero page (`PUSHZW`), Folio in the frame (`PUSHLW`), and its
+`>= 5` is a signed `LTI` where the hand version knew the sum was never negative. The figures in
+[Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-several-languages) are a
+little higher for every program: that card holds all of `/usr`, and finding a program there takes
+longer.
 
 ## The image
 
@@ -114,7 +183,7 @@ at the end of the code.
 |---|---|
 | `VMB`, the functions + 1, the data size (0) | 6 |
 | Each function's size | 2 each |
-| Function 0, the start: `ENTER n`, `CALL main`, `HALT` (`n`: main's value and arguments, as zeros); `HALT` alone with no functions | 5 |
+| Function 0, the start: `ENTER n`, `CALL main`, `HALT` (`n`: main's value and arguments, as zeros); with tasks, the zeros dropped, `LEAVE` and `STOP` in place of `HALT`; `HALT` alone with no def | 5 or more |
 | Each function's code, in order | |
 | `FOL`, 1 (the version), the globals, the bytes of the globals page in use, the functions | 7 |
 | Each global's record | 32 each |
@@ -134,6 +203,8 @@ A record (`Names.asm`):
 | 20-24 | | Where its code and source are while `folio` runs (no meaning in the file), its code's size |
 | 25-26 | | Its source's length |
 | 27 | | Its arguments' bytes on the stack |
+| 28 | | 1: a task |
+| 29-30 | | A task's first byte in the globals page, and how many it has |
 
 ## Limits
 
@@ -142,8 +213,11 @@ A record (`Names.asm`):
 | Functions | 100 |
 | Globals | 64, in 255 bytes |
 | A function's arguments | 8 |
-| A function's arguments and locals | 32, in 120 bytes |
+| A function's arguments and locals | 32 names, in 120 bytes (with the hidden ones) |
 | A function's code and strings | 255 bytes |
+| A function's strings, returns, breaks | 32 each |
+| Loops inside each other | 8 |
+| Tasks | 7, and `main` |
 | A function's source | about 1,800 characters |
 | A line | 127 characters |
 
@@ -151,9 +225,13 @@ A record (`Names.asm`):
 
 | Message | Means |
 |---|---|
-| `line N: syntax error` | Line N of the function (its `def` is line 1). At the prompt, no line |
+| `line N: syntax error` | Line N of the function (its `def` is line 1). At the prompt, no line. Also `break` outside a loop |
 | `unknown name x` | Not a local, an argument, a global or a function |
 | `already defined: x` | A name used twice |
+| `only in a task` | `wait` or `yield` outside a task |
+| `a task, not a function: t` | A task called |
+| `not a task: f` | `start` for a def |
+| `too many tasks` | An 8th task |
 | `wrong number of arguments` | A call with more or fewer than the function takes |
 | `no value: f` | A function without a type, used in an expression |
 | `too many names` | Over a limit above |
@@ -169,10 +247,11 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| Loops, `if`, comparisons, pointers, `alloc` | Not yet (step 4) |
-| Tasks: `task`, `start`, `wait`, `yield` | Not yet (step 5) |
 | `edit name` in EDIT | Not yet (step 6) |
 | A function is called only once it is defined | It may call itself; two functions cannot call each other |
 | Changing a function's arguments or type | Its callers are not compiled again: redefine them too |
-| `char` | Read as 0-255, not signed |
+| Brackets around conditions, `else if` | Not yet: nest an `if` in the `else` |
+| Words through a pointer | Only bytes: `[p]` |
+| Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
+| Reading a pin | Not yet: `wait pin` waits for a level |
 | Removing a global or a function | Not possible yet |

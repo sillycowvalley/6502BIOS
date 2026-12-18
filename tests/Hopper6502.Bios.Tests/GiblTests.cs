@@ -4,25 +4,30 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// gibl, Gordon Henderson's GIBL release 4 ported to the BIOS (Applets/GIBL), on the emulated v2 board,
-/// driven through its console: lines typed end with a carriage return, the board's lines end with a
-/// line feed, and the shell's prompt is "/ $ ". His programs (Applets/GIBL/Samples) run unchanged.
+/// Gordon Henderson's GIBL release 4 on the emulated v2 board, driven through its console: lines typed
+/// end with a carriage return, the board's lines end with a line feed, and the shell's prompt is
+/// "/ $ ". His programs (Applets/GIBL/Samples) run unchanged. Every GIBL here runs these sessions
+/// and must print the same: gibl (gibl.asm, GiblTests) and giblv (giblv.vma under vm, GiblVasmTests).
 /// </summary>
-public class GiblTests
+public abstract class GiblSessions
 {
     internal const double Hz = HopperSbcV2.FastClockHz;
-    private readonly ITestOutputHelper log;
+    protected readonly ITestOutputHelper log;
 
-    public GiblTests(ITestOutputHelper log) { this.log = log; }
+    protected GiblSessions(ITestOutputHelper log) { this.log = log; }
 
-    /// <summary>The board with /bin/gibl and the samples (Applets/GIBL/Samples) in the root folder.</summary>
-    internal static BiosMachine Machine()
+    /// <summary>The command that starts this GIBL.</summary>
+    protected abstract string Command { get; }
+
+    /// <summary>The board with this GIBL in /bin and the samples in the root folder.</summary>
+    protected abstract BiosMachine NewMachine();
+
+    /// <summary>A board, not booted, with the commands and the samples (Applets/GIBL/Samples) in the root folder.</summary>
+    internal static BiosMachine SampleCard()
     {
         var m = new BiosMachine(boot: false).WithCommands();
-        m.Disk.Write("bin/gibl", Builds.Applet("GIBL/gibl.asm").Image, true);
         foreach (string path in Directory.GetFiles(TestPaths.Repo("Applets/GIBL/Samples"), "*.bas").OrderBy(p => p, StringComparer.Ordinal))
             m.Disk.Write(Path.GetFileName(path), File.ReadAllBytes(path), false);
-        m.Boot();
         return m;
     }
 
@@ -45,16 +50,16 @@ public class GiblTests
     }
 
     /// <summary>
-    /// Runs "gibl NAME" (with what INPUT will read typed ahead) and returns its output, without the
-    /// command line, and its cycles from the Enter to the shell's prompt, loading included.
+    /// Runs "COMMAND NAME" (with what INPUT will read typed ahead) and returns its output, without
+    /// the command line, and its cycles from the Enter to the shell's prompt, loading included.
     /// </summary>
-    internal static (string Text, long Cycles) RunFile(BiosMachine m, string name, string input = "")
+    internal static (string Text, long Cycles) RunFile(BiosMachine m, string command, string name, string input = "")
     {
         m.Mark();
-        m.Type("gibl " + name + "\r" + input);
+        m.Type(command + " " + name + "\r" + input);
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
-        string text = m.WaitFor("/ $ ", 20_000_000_000);
+        string text = m.WaitFor("/ $ ", 40_000_000_000);
         long cycles = m.LastMatchCycle - start;
         return (BoardConsole.BeforePrompt(text), cycles);
     }
@@ -65,9 +70,9 @@ public class GiblTests
         // His LIST shows the number in five columns, a space and the line as typed after the
         // number (so "20 PRINT" lists with two spaces). After a command the > prompt comes after a
         // blank line (ilStart: newLine). Ctrl-D on an empty line goes back to the shell.
-        var m = Machine();
+        var m = NewMachine();
         string text = Session(m,
-            ("gibl\r", "\n>"),
+            (Command + "\r", "\n>"),
             ("20 PRINT \"TWO\"\r", ">"),
             ("10PRINT \"ONE\";\r", ">"),
             ("30 PRINT 6*7, \" \", -5/2, \" \", 7%3, \" \", ~255, \" \", &FF\r", ">"),
@@ -77,7 +82,7 @@ public class GiblTests
             ("LIST\r", "\n>"),
             ("\x04", "$ "));
         Assert.Equal(
-            "gibl\n" +
+            Command + "\n" +
             "GIBL: [v04]\n" +
             "\n" +
             ">20 PRINT \"TWO\"\n" +
@@ -105,9 +110,9 @@ public class GiblTests
     {
         // At the prompt "<name> ERROR"; in a program " AT <line>" follows. Ctrl-C stops a running
         // program: BRK, without ERROR. FOR is for programs only (STMT).
-        var m = Machine();
+        var m = NewMachine();
         string text = Session(m,
-            ("gibl\r", "\n>"),
+            (Command + "\r", "\n>"),
             ("PRINT 1/0\r", "\n>"),
             ("PRINT (1\r", "\n>"),
             ("FOR I=1 TO 2\r", "\n>"),
@@ -121,7 +126,7 @@ public class GiblTests
             ("20 GOTO 20\r", ">"),
             ("RUN\r", "RUN\n"));
         Assert.Equal(
-            "gibl\n" +
+            Command + "\n" +
             "GIBL: [v04]\n" +
             "\n" +
             ">PRINT 1/0\n" +
@@ -162,9 +167,9 @@ public class GiblTests
         // SV writes the program as text, each line its number and the line as stored; LD types a
         // file in (no echo), CH types it in and then RUN. ".bas" is added to a name with no dot.
         // DIR lists the folder. A file that is not there: FILE ERROR; no name: SNTX.
-        var m = Machine();
+        var m = NewMachine();
         string text = Session(m,
-            ("gibl\r", "\n>"),
+            (Command + "\r", "\n>"),
             ("10 PRINT \"HI\"\r", ">"),
             ("300PRINT 300\r", ">"),
             ("SV prog\r", "\n>"),
@@ -179,7 +184,7 @@ public class GiblTests
             ("DIR\r", "\n>"),
             ("\x04", "$ "));
         Assert.Equal(
-            "gibl\n" +
+            Command + "\n" +
             "GIBL: [v04]\n" +
             "\n" +
             ">10 PRINT \"HI\"\n" +
@@ -229,9 +234,9 @@ public class GiblTests
         // LD) set the first line's high byte to 0 (NEW sets it to 0xFF), so line 300 comes back as
         // 44; at the prompt a colon ends the line (stmtNext goes back to the prompt when not
         // running); LIST leaves @, the print width, at 4.
-        var m = Machine();
+        var m = NewMachine();
         string text = Session(m,
-            ("gibl\r", "\n>"),
+            (Command + "\r", "\n>"),
             ("PRINT 256 AND 0, \" \", 3 AND 5, \" \", 256 OR 1, \" \", 6 EOR 3\r", "\n>"),
             ("300 PRINT 1\r", ">"),
             ("NEW\r", "\n>"),
@@ -239,7 +244,7 @@ public class GiblTests
             ("LIST\r", "\n>"),
             ("PRINT 7:PRINT 8\r", "\n>"));
         Assert.Equal(
-            "gibl\n" +
+            Command + "\n" +
             "GIBL: [v04]\n" +
             "\n" +
             ">PRINT 256 AND 0, \" \", 3 AND 5, \" \", 256 OR 1, \" \", 6 EOR 3\n" +
@@ -263,9 +268,9 @@ public class GiblTests
     public void TheTimerCountsHundredths()
     {
         // !160 = 0 starts it; !160 reads the BIOS's milliseconds / 10 since then
-        var m = Machine();
+        var m = NewMachine();
         string text = Session(m,
-            ("gibl\r", "\n>"),
+            (Command + "\r", "\n>"),
             ("10 !160=0:A=?36:B=?37\r", ">"),
             ("20 FOR I=1 TO 3000:NEXT I\r", ">"),
             ("30 T=!160:C=?36:D=?37\r", ">"),
@@ -273,7 +278,7 @@ public class GiblTests
             ("RUN\r", "\n>"));
         string[] numbers = text.Split('\n')[^3].Split(' ');
         int t = int.Parse(numbers[0]), ms10 = int.Parse(numbers[1]);
-        Assert.InRange(t, 30, 60);
+        Assert.InRange(t, 20, 2000);
         Assert.InRange(t - ms10, -1, 1);
     }
 
@@ -281,8 +286,8 @@ public class GiblTests
     public void Sieve()
     {
         // sieve.bas: the primes below 78 * 29 as a screen of dots and stars
-        var m = Machine();
-        var (text, cycles) = RunFile(m, "sieve");                   // ".bas" is added
+        var m = NewMachine();
+        var (text, cycles) = RunFile(m, Command, "sieve");                   // ".bas" is added
         log.WriteLine(text);
         log.WriteLine($"sieve.bas: {cycles:N0} cycles, {cycles / Hz:F3} s at 14.7456 MHz");
         // the program's own sieve: flags 0 to L, primes from 2 to its integer square root (Heron's
@@ -309,9 +314,9 @@ public class GiblTests
     [Fact]
     public void Nrl()
     {
-        // nrl.bas: ten dots, 10000 and its time (here !160 / 10 seconds, as the file prints it)
-        var m = Machine();
-        var (text, cycles) = RunFile(m, "nrl.bas");
+        // nrl.bas: ten dots, 10000 and its time (!160 / 10 "seconds", as the file prints it)
+        var m = NewMachine();
+        var (text, cycles) = RunFile(m, Command, "nrl.bas");
         log.WriteLine(text);
         log.WriteLine($"nrl.bas: {cycles:N0} cycles, {cycles / Hz:F3} s at 14.7456 MHz");
         Assert.Matches("^\n\nS\n\\.\\.\\.\\.\\.\\.\\.\\.\\.\\.10000\nE\nTime: [0-9]+\\.[0-9] seconds\n\n$", text);
@@ -321,8 +326,8 @@ public class GiblTests
     public void Prime()
     {
         // prime.bas: INPUT the upper limit (typed ahead), then the primes in fields of 5, ten a line
-        var m = Machine();
-        var (text, cycles) = RunFile(m, "prime.bas", "100\r");
+        var m = NewMachine();
+        var (text, cycles) = RunFile(m, Command, "prime.bas", "100\r");
         log.WriteLine(text);
         log.WriteLine($"prime.bas: {cycles:N0} cycles, {cycles / Hz:F3} s at 14.7456 MHz");
         Assert.Equal(
@@ -336,10 +341,90 @@ public class GiblTests
     }
 }
 
+/// <summary>gibl: gibl.asm, his ca65 source in Hopper Assembly, as a BIOS applet in /bin.</summary>
+public class GiblTests : GiblSessions
+{
+    public GiblTests(ITestOutputHelper log) : base(log) { }
+
+    protected override string Command => "gibl";
+
+    protected override BiosMachine NewMachine() => AsmMachine();
+
+    /// <summary>The board with /bin/gibl and the samples.</summary>
+    internal static BiosMachine AsmMachine()
+    {
+        var m = SampleCard();
+        m.Disk.Write("bin/gibl", Builds.Applet("GIBL/gibl.asm").Image, true);
+        m.Boot();
+        return m;
+    }
+}
+
 /// <summary>
-/// Gordon's Mandelbrot.bas on gibl: the reference row for the GIBLs in Benchmarks/README.md (its
-/// own class, so that it runs beside the others). Fails if it gets more than 10% slower.
+/// giblv: giblv.vma, the IL in VM assembly, built on the board by vasm (once per test run) and run by
+/// vm from /bin. CALL is STMT ERROR here: vm cannot run machine code.
 /// </summary>
+public class GiblVasmTests : GiblSessions
+{
+    public GiblVasmTests(ITestOutputHelper log) : base(log) { }
+
+    protected override string Command => "giblv";
+
+    protected override BiosMachine NewMachine() => VasmMachine();
+
+    private static readonly Lazy<byte[]> program = new(() =>
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
+        m.Disk.Write("giblv.vma", File.ReadAllBytes(TestPaths.Repo("Applets/GIBL/giblv.vma")), false);
+        m.Boot();
+        string text = m.Command("vasm giblv", 8_000_000_000);
+        if (!text.Contains("giblv Created")) throw new InvalidOperationException("vasm giblv:\n" + text);
+        return m.Disk.Read("giblv");
+    });
+
+    /// <summary>The board with /bin/vm, /bin/giblv (a VM program) and the samples.</summary>
+    internal static BiosMachine VasmMachine()
+    {
+        var m = SampleCard();
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/giblv", program.Value, (byte)0x20);
+        m.Boot();
+        return m;
+    }
+
+    [Fact]
+    public void CallIsAnError()
+    {
+        var m = NewMachine();
+        m.Mark();
+        m.Type("giblv\rCALL 0\r\x04");
+        string text = m.WaitFor("$ ", 200_000_000);
+        log.WriteLine(text);
+        Assert.Equal("giblv\nGIBL: [v04]\n\n>CALL 0\n\nSTMT ERROR\n>/ $ ", text);
+    }
+}
+
+/// <summary>
+/// Gordon's Mandelbrot.bas, the reference for the GIBLs in Benchmarks/README.md, each in its own
+/// class so that they run beside the others. Each fails if it gets more than 10% slower.
+/// </summary>
+public static class GiblMandelbrot
+{
+    /// <summary>Runs it; a run of more than 327 seconds overruns the 16-bit timer, so its "Time:" is not checked.</summary>
+    public static void Check(ITestOutputHelper log, BiosMachine m, string command, long recorded)
+    {
+        var (text, cycles) = GiblSessions.RunFile(m, command, "Mandelbrot.bas");
+        log.WriteLine(text);
+        log.WriteLine($"{command} Mandelbrot.bas: {cycles:N0} cycles, {cycles / GiblSessions.Hz:F3} s at 14.7456 MHz");
+        string head = "\n\n\fMandelbrot - Gordon's TinyBasic - Integers\nStart\n";
+        Assert.StartsWith(head + RegularBenchmarkTests.MandelbrotPicture() + "Finished\nTime: ", text);
+        if (cycles < 327 * GiblSessions.Hz) Assert.Matches("Time: [0-9]+\\.[0-9] seconds\n\n$", text);
+        Assert.True(cycles <= recorded * 11 / 10, $"{command} Mandelbrot.bas: {cycles} cycles, recorded {recorded}");
+    }
+}
+
+/// <summary>Mandelbrot.bas on gibl (gibl.asm): the reference row.</summary>
 public class GiblMandelbrotTests
 {
     public const long Recorded = 1_275_732_287;
@@ -348,21 +433,23 @@ public class GiblMandelbrotTests
     public GiblMandelbrotTests(ITestOutputHelper log) { this.log = log; }
 
     [Fact]
-    public void Mandelbrot()
-    {
-        var m = GiblTests.Machine();
-        var (text, cycles) = GiblTests.RunFile(m, "Mandelbrot.bas");
-        log.WriteLine(text);
-        log.WriteLine($"Mandelbrot.bas: {cycles:N0} cycles, {cycles / GiblTests.Hz:F3} s at 14.7456 MHz");
-        string head = "\n\n\fMandelbrot - Gordon's TinyBasic - Integers\nStart\n";
-        Assert.StartsWith(head + RegularBenchmarkTests.MandelbrotPicture() + "Finished\nTime: ", text);
-        Assert.Matches("Time: [0-9]+\\.[0-9] seconds\n\n$", text);
-        Assert.True(cycles <= Recorded * 11 / 10, $"Mandelbrot.bas: {cycles} cycles, recorded {Recorded}");
-    }
+    public void Mandelbrot() => GiblMandelbrot.Check(log, GiblTests.AsmMachine(), "gibl", Recorded);
+}
+
+/// <summary>Mandelbrot.bas on giblv (VM): 18.4 billion cycles (seven minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
+public class GiblVasmMandelbrotTests
+{
+    public const long Recorded = 18_375_379_673;
+    private readonly ITestOutputHelper log;
+
+    public GiblVasmMandelbrotTests(ITestOutputHelper log) { this.log = log; }
+
+    [GiblLongFact]
+    public void Mandelbrot() => GiblMandelbrot.Check(log, GiblVasmTests.VasmMachine(), "giblv", Recorded);
 }
 
 /// <summary>
-/// byte.bas, the BYTE sieve in GIBL: 6.1 billion cycles (about two and a half minutes of
+/// byte.bas, the BYTE sieve in GIBL: 6.1 billion cycles on gibl (about two and a half minutes of
 /// emulation in a Release build), in its own class so that it runs beside the others. The Hopper
 /// repository's copy uses Tigger BASIC's @(F,I) arrays, which GIBL release 4 does not have;
 /// Applets/GIBL/Samples/byte.bas reads ?(F+I) instead. Its 16-bit timer runs over: "Time:" is
@@ -377,10 +464,10 @@ public class GiblByteTests
     [Fact]
     public void ByteSieve()
     {
-        var m = GiblTests.Machine();
-        var (text, cycles) = GiblTests.RunFile(m, "byte.bas");
+        var m = GiblTests.AsmMachine();
+        var (text, cycles) = GiblSessions.RunFile(m, "gibl", "byte.bas");
         log.WriteLine(text);
-        log.WriteLine($"byte.bas: {cycles:N0} cycles, {cycles / GiblTests.Hz:F3} s at 14.7456 MHz");
+        log.WriteLine($"byte.bas: {cycles:N0} cycles, {cycles / GiblSessions.Hz:F3} s at 14.7456 MHz");
         Assert.StartsWith("\n\n\f1983 BYTE Magazine Sieve Benchmark (in GIBL)\n10 iterations\n..........1899Primes\nTime: ", text);
     }
 }

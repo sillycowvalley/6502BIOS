@@ -265,6 +265,73 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/bits.c: ^ ~ << >> on char, int and long (a char's is an int), by
+    /// constants (inline) and by variables (CShift.Shl16 ...), >> arithmetic on a negative value and
+    /// logical on a char*, <<= and >>=, constants folded, and C's precedence for them.
+    /// </summary>
+    [Fact]
+    public void BitsAndShifts()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "bits.c")));
+        Build(m, "bits");
+        string text = Run(m, "/c/bits");
+        log.WriteLine(text);
+        Assert.Equal(
+            "xor 1DC4 12CB FF\n" +
+            "cxor 55 374\n" +
+            "lxor 1D3B5977 12345679\n" +
+            "xorv 1DC4 0F0F\n" +
+            "not -4661 -1 0 -1\n" +
+            "cnot -91\n" +
+            "lnot -305419897 F0F0F0F0\n" +
+            "shl 2468 2340 3400 0 0\n" +
+            "sshr -50 -13 -1 -1 -400\n" +
+            "shr 0123 09\n" +
+            "cshift 100 400 -14336 1\n" +
+            "lshl 23456780 45678000 0\n" +
+            "lshr 123456 -12500 -1 -1 -800000\n" +
+            "fold 1024 9 16 1048576\n" +
+            "vshl 1234 2468 1A00 3400 4000\n" +
+            "vshr -50 -13 -1 -1 58\n" +
+            "vlshl 2468ACF0 34567800 67800000\n" +
+            "vlshr -50000 -391 -1 012345\n" +
+            "vchar 50 1600 1024\n" +
+            "assign 40 -16 24 -16 64\n" +
+            "prec 24 4 1 4 5\n" +
+            "bits 8\n" +
+            "ptr 0C00 1800\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/C/switch.c: switch as cc makes it (an if chain in a loop that runs once):
+    /// cases, a default last, first and in the middle, fall-through, break (in an if in a case
+    /// too), return, on a char, an int, a long, an expression and a call, in loops (break leaves
+    /// the switch, continue goes to the loop, from a switch in a switch too), a loop in a switch
+    /// and a switch in a loop cc keeps a pointer for.
+    /// </summary>
+    [Fact]
+    public void Switch()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "switch.c")));
+        Build(m, "switch");
+        string text = Run(m, "/c/switch");
+        log.WriteLine(text);
+        Assert.Equal(
+            "classify 10 23 23 -4 0\n" +
+            "kind 111 100 5 110\n" +
+            "first 1 7\n" +
+            "fall 3 2 1 50 0\n" +
+            "sum 1 2 3\n" +
+            "long 1 2 3 4\n" +
+            "call 1 2 0\n" +
+            "for 7223\n" +
+            "while 15\n" +
+            "nested 3211\n" +
+            "loop 13\n" +
+            "chars 2 3\n", text);
+    }
+
+    /// <summary>
     /// tests/TestData/C/loops.c: loops cc keeps a pointer for (up and down, steps of 1, of a
     /// constant and of a variable, <, <=, >, >= and !=, a while, the variable read in the loop and
     /// after it, continue, break, return, one in another, loops that never run, an end past 0xFFFF)
@@ -595,15 +662,15 @@ public class CcTests
     }
 
     /// <summary>
-    /// fmandel.c with 59 more functions of 8 lines each (about 650 lines): cc's tree and cc2's
-    /// tables fit (Docs/CC.md, "Two programs": 60 fit, 61 do not; one program took 40).
+    /// fmandel.c with 57 more functions of 8 lines each (about 630 lines): cc's tree and cc2's
+    /// tables fit (Docs/CC.md, "Two programs": 57 fit, 58 do not; one program took 40).
     /// </summary>
     [Fact]
     public void ALargeProgramFits()
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 58; i++)
+        for (int i = 0; i < 57; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));

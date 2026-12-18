@@ -22,9 +22,12 @@ program Folio
     uses "Lexer"
     uses "Names"
     uses "Image"
+    uses "Expr"
+    uses "Flow"
+    uses "Tasks"
     uses "Compile"
 
-    // ---- Zero page (0x60-0x9F) -----------------------------------------------------------------
+    // ---- Zero page (0x60-0xC6) -----------------------------------------------------------------
 
     // The heap blocks (setUp): seven pointers in this order
     const byte SrcBuf    = 0x60;   // a line typed, or a function's source (SrcMax bytes)
@@ -36,7 +39,7 @@ program Folio
     const byte StrBuf    = 0x64;   // its strings, placed after its code at the end (256 bytes)
     const byte StrBufL   = 0x64;
     const byte StrBufH   = 0x65;
-    const byte FixBuf    = 0x66;   // where in its code each string's offset goes (32), then each return's branch (32)
+    const byte FixBuf    = 0x66;   // the places to fill in: strings (32), returns (32), breaks (32); then LoopBuf
     const byte FixBufL   = 0x66;
     const byte FixBufH   = 0x67;
     const byte GTab      = 0x68;   // the globals' records (MaxGlobals x 32 bytes)
@@ -69,8 +72,6 @@ program Folio
     const byte CodeLenH  = 0x7B;
     const byte StrLenL   = 0x7C;   // bytes of strings so far
     const byte StrLenH   = 0x7D;
-    const byte ConstL    = 0x7E;   // a constant not emitted yet (ValFlags.Const)
-    const byte ConstH    = 0x7F;
     const byte CntL      = 0x80;   // scratch count
     const byte CntH      = 0x81;
     const byte ReadL     = 0x82;   // the load's place in FileDataBuffer
@@ -83,7 +84,6 @@ program Folio
     const byte TokKw     = 0x89;   // Kw: the keyword a name is, or 0
     const byte LineNo    = 0x8A;   // the line of the function's source (0 at the prompt)
     const byte SavedSP   = 0x8B;   // the stack at the start of a command: an error goes back to it
-    const byte ValFlags  = 0x8C;   // the value just compiled: Val.Const, Val.Signed
     const byte NextLocal = 0x8D;   // the offset of the next local (0, then down)
     const byte FixCount  = 0x8E;
     const byte Slot      = 0x8F;   // the function being compiled
@@ -97,10 +97,6 @@ program Folio
     const byte LineLen   = 0x97;
     const byte Depth     = 0x98;
     const byte EndedRet  = 0x99;   // the last statement was a return
-    const byte LeftFlags = 0x9A;   // the left of a binary operator
-    const byte Left      = 0x9B;
-    const byte LeftL     = 0x9B;
-    const byte LeftH     = 0x9C;
     const byte Op        = 0x9D;
     const byte AsgType   = 0x9E;   // the variable an assignment stores to
     const byte AsgOff    = 0x9F;
@@ -114,6 +110,39 @@ program Folio
     const byte RetCount  = 0xA9;   // returns that branch to the epilogue (their operands at FixBuf + 32)
     const byte NewCount  = 0xAA;   // globals being declared (Names.Globals)
 
+    // A value (Expr.asm): its Desc, its type (Kw.Byte ... Kw.Ptr), its offset (a variable) or the
+    // constant. The left of an operator, or of a comparison, the same way in LKind ... LeftH.
+    const byte VKind     = 0xAB;
+    const byte VType     = 0xAC;
+    const byte VOff      = 0xAD;
+    const byte ConstL    = 0xAE;
+    const byte ConstH    = 0xAF;
+    const byte LKind     = 0xB0;
+    const byte LType     = 0xB1;
+    const byte LOff      = 0xB2;
+    const byte Left      = 0xB3;
+    const byte LeftL     = 0xB3;
+    const byte LeftH     = 0xB4;
+    const byte Ctx       = 0xB5;   // 1: the value goes into a byte (+ and - can be byte sums), 2: a word
+    const byte CmpOp     = 0xB6;   // a comparison (Flow.asm): Cmp, CmpNeg 1 for its opposite,
+    const byte CmpNeg    = 0xB7;
+    const byte CmpKind   = 0xB8;   // 1 while it is still to be made (L* and V*), 0: a 0 or 1 on the stack
+    const byte BreakCount = 0xB9;
+    const byte LoopDepth = 0xBA;   // the loops the statement is in (their state in LoopBuf)
+    const byte Dir       = 0xBB;   // a branch: 0 forward (filled in later), 1 back to Target
+    const byte Target    = 0xBC;
+    const byte When      = 0xBD;   // a conditional branch is taken when the condition is this (1 true)
+    const byte LoopBuf   = 0xBE;   // FixBuf + 96: 8 loops x 32 bytes
+    const byte LoopBufL  = 0xBE;
+    const byte LoopBufH  = 0xBF;
+    const byte Want      = 0xC0;
+    const byte ResType   = 0xC1;
+    const byte Tmp3      = 0xC2;
+    const byte IsTask    = 0xC3;   // 1 while a task is compiled
+    const byte TaskBase  = 0xC4;   // its variables' first byte in the globals page
+    const byte TaskNext  = 0xC5;   // and the next free one
+    const byte HidKind   = 0xC6;   // Desc.Local, or Desc.Global in a task: where AllocLocal put it
+
     // ---- Limits --------------------------------------------------------------------------------
 
     const uint SrcMax       = 2048;   // a function's source
@@ -122,7 +151,7 @@ program Folio
     const byte MaxLocals    = 32;
     const byte MaxArgs      = 8;
 
-    const byte[] blockSizes = { SrcMax % 256, SrcMax / 256, 0, 1, 0, 1, 64, 0,
+    const byte[] blockSizes = { SrcMax % 256, SrcMax / 256, 0, 1, 0, 1, 0x60, 1,
                                 (MaxGlobals * 32) % 256, (MaxGlobals * 32) / 256,
                                 (MaxFunctions * 32) % 256, (MaxFunctions * 32) / 256,
                                 (MaxLocals * 32) % 256, (MaxLocals * 32) / 256 };
@@ -164,6 +193,10 @@ program Folio
     const string MsgNoSave    = "cannot save ";
     const string MsgNotImage  = "not a Folio image: ";
     const string MsgRun       = "cannot run ";
+    const string MsgTaskOnly  = "only in a task";
+    const string MsgNotTask   = "not a task: ";
+    const string MsgIsTask    = "a task, not a function: ";
+    const string MsgTasks     = "too many tasks";
 
     Hopper()
     {
@@ -220,6 +253,13 @@ program Folio
             CPX #14
             if (Z) { break; }
         }
+        CLC                           // LoopBuf: after FixBuf's 96 bytes
+        LDA FixBufL
+        ADC #96
+        STA LoopBufL
+        LDA FixBufH
+        ADC #0
+        STA LoopBufH
         STZ GCount
         STZ GUsed
         STZ FCount
@@ -291,6 +331,7 @@ program Folio
         STZ NewFn
         STZ LCount
         STZ TokType
+        STZ IsTask
         LDA #(msgPrompt % 256)
         LDY #(msgPrompt / 256)
         text();
@@ -321,6 +362,7 @@ program Folio
                 Image.Save();
             }
             case Kw.Def:
+            case Kw.Task:
             {
                 define();
             }
