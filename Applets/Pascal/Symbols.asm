@@ -269,6 +269,8 @@ unit Symbols
             INY
             STA [SymPtr], Y
         }
+        LDA SymCount                        // the program's names may be standard ones (Mem): an outer scope
+        STA ScopeStart
         SEC
     }
 
