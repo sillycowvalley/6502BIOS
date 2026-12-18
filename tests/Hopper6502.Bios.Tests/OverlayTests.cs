@@ -83,6 +83,7 @@ public class OverlayTests
             });
             Assert.True(ov.Success, string.Join("\n", ov.Messages));
             Assert.True(ov.IsAt);
+            Assert.DoesNotContain(ov.Methods, s => s.Name == "Print.Char");   // demo's, called there
             Assert.Equal(ov.Image, m.Disk.Read(Folder + "/" + image));
         }
         m.Disk.Check();
