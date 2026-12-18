@@ -3,9 +3,9 @@
 The five regular benchmarks the maintainer runs on every machine, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of four of them
 are samples for the board's own C compiler: `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`
-and `Fibo.c`. Three
-are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`
-([below](#the-same-work-in-three-languages)), and the same four in Hopper's bytecode:
+and `Fibo.c`. The same four
+are in VM assembly (`Applets/VM/Samples/Sieve.vma`, `Fibo.vma`, `Mandel.vma`, `Crunch.vma`), in Folio
+(`Applets/Folio/Samples/*.fol`, [below](#the-same-work-in-several-languages)), and in Hopper's bytecode:
 `Applets/Hopper/VM/Samples/Sieve.hsa`, `Fibo.hsa`, `Mandel.hsa` and `Crunch.hsa`.
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
@@ -131,7 +131,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
 the sum in two integers, 615,773 cycles (0.04 s), and `nrlr.pas`, the sum a real,
 10,868,793 cycles (0.74 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
-and [below](#the-same-work-in-three-languages). The assembly is the IDE's optimised build; `pas`'s programs are
+and [below](#the-same-work-in-several-languages). The assembly is the IDE's optimised build; `pas`'s programs are
 built by the board's `asm`, which optimises each method on its own and copies none into another
 ([Asm.md](../Docs/Asm.md#optimiser)).
 Each program stops on Ctrl+C or the NMI button wherever it is, with no check in its loops: it
@@ -172,7 +172,7 @@ routines in Hopper, run by `hvm gibl`; the other programs take it 4,032,415,423 
 Its tests are `tests/Hopper6502.Bios.Tests/HopperGiblTests.cs`; `Mandelbrot.bas` and `byte.bas` are
 opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
 
-## The same work in three languages
+## The same work in several languages
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
 `Sieve.asm`, `Fibo.asm`, `Mandelbrot.asm`, `Crunch.asm` here), in C (`Applets/C/Samples/blink.c`,
@@ -188,6 +188,13 @@ the same work. Install /usr puts them on the board in
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
 | Hopper | Built in the IDE (F7) from `Benchmarks/Sieve.hs`, or from `Applets/Hopper/VM/Samples/Sieve.hsa` (Hopper bytecode); Hopper is not built on the board | `hvm sieve` |
 
+The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), typed into
+`folio` on the board and run by `vm` ([Folio.md](../Applets/Folio/Docs/Folio.md#speed)); `FolioTests` types
+them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
+program there takes about 0.26 M cycles less than on the full card the other columns use; on the
+same card the hand-written VM versions take within 0.5% of Folio's for Sieve, Fibo and Crunch, and
+Mandelbrot's is 3.6% faster.
+
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
 run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,
 and their output is checked; their figures are in
@@ -199,11 +206,11 @@ the prompt). These tables but the Hopper column are `SameWorkTests`: a card fill
 fills it, each built and run in its `/usr/src` folder, so a C figure here is a little more than the
 one above:
 
-| | Assembly | C | VM | Hopper |
-|---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 7.44 |
-| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 109,766,946 |
-| Against assembly | 1 x | 0.93 x | 7.7 x | 10.3 x |
+| | Assembly | C | VM | Folio | Hopper |
+|---|---:|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 5.53 | 7.44 |
+| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 81,538,063 | 109,766,946 |
+| Against assembly | 1 x | 0.93 x | 7.7 x | 7.6 x | 10.3 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -211,7 +218,8 @@ All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turn
 into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly and the VM
 keep addresses (`&flags[i]`, `&flags[k]`) and test each loop at its bottom; the VM version works
 on its locals directly: `READBL` and `WRITEBL` (through a local pointer), `ADDLL` (`k += prime`)
-and the compare-and-branch `BLELR` and `BGTLF`. Hopper's is Reggie's listing: the flags are an
+and the compare-and-branch `BLELR` and `BGTLF`. Folio's compiler makes the same instructions from
+`for k in p + prime .. last by prime`, `[k] := 0`. Hopper's is Reggie's listing: the flags are an
 array of bytes, each element read and written through checked instructions (the index, and the
 array's holders before a write); see [Hopper.md](../Docs/Hopper.md#210-size-and-speed).
 
@@ -224,11 +232,11 @@ button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes t
 back to `fibo`'s start ([CC.md](../Applets/C/Docs/CC.md#speed)): 1596 calls. Each leaf adds its n
 to one sum. Prints `Fibo (16) = 987`.
 
-| | Assembly | C | VM | Hopper |
-|---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 | 0.13 |
-| Cycles | 192,541 | 300,526 | 2,076,257 | 1,913,219 |
-| Against assembly | 1 x | 1.56 x | 10.8 x | 9.9 x |
+| | Assembly | C | VM | Folio | Hopper |
+|---|---:|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 | 0.12 | 0.13 |
+| Cycles | 192,541 | 300,526 | 2,076,257 | 1,828,237 | 1,913,219 |
+| Against assembly | 1 x | 1.56 x | 10.8 x | 9.5 x | 9.9 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -236,11 +244,11 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
-| | Assembly | C | VM | Hopper |
-|---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 85,504,472 |
-| Against assembly | 1 x | 0.84 x | 1.6 x | 2.0 x |
+| | Assembly | C | VM | Folio | Hopper |
+|---|---:|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 4.93 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 72,737,728 | 85,504,472 |
+| Against assembly | 1 x | 0.84 x | 1.6 x | 1.7 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero), or `MULIB` and `DIVIB` where
@@ -255,11 +263,11 @@ under 128 takes 8 unrolled passes when the dividend's high byte is under it.
 whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
 `Finished.`
 
-| | Assembly | C | VM | Hopper |
-|---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.77 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 70,373,077 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 2.4 x | 2.5 x |
+| | Assembly | C | VM | Folio | Hopper |
+|---|---:|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.77 | 4.75 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 70,373,077 | 70,012,805 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.4 x | 2.4 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with

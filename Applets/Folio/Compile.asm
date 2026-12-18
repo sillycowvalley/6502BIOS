@@ -1,19 +1,10 @@
 unit Compile
 {
     // Compiles one function, the source in SrcBuf ("def ..." to its "end"), into CodeBuf: the
-    // VM's instructions (Applets/VM/Docs/VMOverview.md), then its strings. A value is a word on
-    // the VM's stack; a constant is held back (ValFlags.IsConst, ConstL/H) until it is known
-    // how it is used, so "x += 1" is INCLW and "n * 3" is MULIB 3. The function's frame: its
-    // arguments from BP+5 up (the last one nearest), its locals from BP+0 down, and above its
-    // arguments a word for its value when it has a type (the caller pushes it).
-
-    flags Value
-    {
-        IsConst  = 0x80,
-        IsSigned = 0x40,
-    }
-
-    const byte vmCodePage = 0x68;     // vm's codePage: the running function's address (VMOverview.md)
+    // VM's instructions (Applets/VM/Docs/VMOverview.md), then its strings (PUSHF finds them).
+    // The function's frame: its arguments from BP+5 up (the last one nearest), its locals from
+    // BP+0 down, and above its arguments a word for its value when it has a type (the caller
+    // pushes it). Expressions are in Expr.asm, branches and loops in Flow.asm.
 
     const byte MarkL = 0xA7;          // CodeLen before an instruction that may be taken back
     const byte MarkH = 0xA8;
@@ -38,6 +29,8 @@ unit Compile
         STZ NextLocal
         STZ EndedRet
         STZ RetCount
+        STZ LoopDepth
+        STZ BreakCount
         Lexer.Next();                 // def
         Lexer.Next();
         Lexer.NameToken();
@@ -101,22 +94,9 @@ unit Compile
         LDA # OpCode.ENTER            // its locals: the size is filled in at the end
         LDX #0
         Emit2();
-        loop
-        {
-            Lexer.Next();
-            LDA TokType
-            CMP # Token.EOL
-            if (Z) { continue; }
-            CMP # Token.Name
-            if (Z)
-            {
-                LDA TokKw
-                CMP # Kw.End
-                if (Z) { break; }
-            }
-            statement();
-            Lexer.ExpectEOL();
-        }
+        Block();
+        CMP # Kw.End
+        if (NZ) { ErrorSyntax(); }
         Lexer.Next();
         Lexer.ExpectEOL();
         LDA #0
@@ -423,10 +403,41 @@ unit Compile
 
     // ---- Statements: each starts at its first token and ends at the end of its line ------------
 
+    // Statements up to "end" or "else": A = which (Kw.End, Kw.Else)
+    Block()
+    {
+        loop
+        {
+            Lexer.Next();
+            LDA TokType
+            CMP # Token.EOL
+            if (Z) { continue; }
+            CMP # Token.Name
+            if (Z)
+            {
+                LDA TokKw
+                CMP # Kw.End
+                if (Z) { return; }
+                CMP # Kw.Else
+                if (Z) { return; }
+            }
+            statement();
+            Lexer.ExpectEOL();
+        }
+    }
+
     statement()
     {
         STZ EndedRet
+        LDA #2
+        STA Ctx
         LDA TokType
+        CMP #'['
+        if (Z)
+        {
+            pointerAssignment();
+            return;
+        }
         CMP # Token.Name
         if (NZ) { ErrorSyntax(); }
         LDA TokKw
@@ -444,15 +455,52 @@ unit Compile
             {
                 returnStatement();
             }
+            case Kw.If:
+            {
+                Flow.If();
+            }
+            case Kw.While:
+            {
+                Flow.While();
+            }
+            case Kw.Repeat:
+            {
+                Flow.Repeat();
+            }
+            case Kw.Forever:
+            {
+                Flow.Forever();
+            }
+            case Kw.For:
+            {
+                Flow.For();
+            }
+            case Kw.Break:
+            {
+                Flow.Break();
+            }
+            case Kw.Free:
+            {
+                Lexer.Next();
+                Expression();
+                LDA #2
+                Push();
+                LDA # OpCode.POPZW
+                LDX # ZP.IDX
+                Emit2();
+                LDA # OpCode.SYSCALL
+                LDX # SysCall.MemFree
+                Emit2();
+            }
             case 0:
             {
                 Names.Lookup();
-                if (NC) { unknown(); }
+                if (NC) { Unknown(); }
                 LDA Kind
                 CMP # Found.Function
                 if (Z)
                 {
-                    callExpr();
+                    Call();
                     LDA CRet
                     if (NZ)
                     {
@@ -470,7 +518,7 @@ unit Compile
         }
     }
 
-    unknown()
+    Unknown()
     {
         LDA #(MsgUnknown % 256)
         LDY #(MsgUnknown / 256)
@@ -488,6 +536,9 @@ unit Compile
         STA AsgOff
         LDA Kind
         STA AsgKind
+        LDA AsgType
+        Names.Size();
+        STA Ctx                       // the value goes into a byte or a word
         Lexer.Next();
         LDA TokType
         STA AsgOp
@@ -510,7 +561,7 @@ unit Compile
             store();
             return;
         }
-        // a local word += e: ADDLW, or INCLW for 1
+        // a local word += e: INCLW for 1, ADDLL for a local word, else ADDLW
         LDA AsgKind
         CMP # Found.Local
         if (Z)
@@ -519,22 +570,38 @@ unit Compile
             CMP # Token.AddTo
             if (Z)
             {
-                LDA AsgType
-                Names.Size();
+                LDA Ctx
                 CMP #2
                 if (Z)
                 {
                     Expression();
-                    isOne();
+                    IsOne();
                     if (C)
                     {
                         LDA # OpCode.INCLW
+                        LDX AsgOff
+                        Emit2();
+                        return;
                     }
-                    else
+                    LDA VKind
+                    CMP # Desc.Local
+                    if (Z)
                     {
-                        materialize();
-                        LDA # OpCode.ADDLW
+                        LDA VType
+                        CMP # Kw.Word
+                        if (C)
+                        {
+                            LDA # OpCode.ADDLL
+                            LDX AsgOff
+                            Emit2();
+                            LDA VOff
+                            EmitByte();
+                            return;
+                        }
                     }
+                    LDA #2
+                    Push();
+                    LDA # OpCode.ADDLW
                     LDX AsgOff
                     Emit2();
                     return;
@@ -545,10 +612,15 @@ unit Compile
         STA MarkL
         LDA CodeLenH
         STA MarkH
+        LDA AsgKind                   // x, e, ADDB or ADDW (SUBB, SUBW), x
+        INC A
+        STA VKind
         LDA AsgType
-        LDX AsgOff
-        LDY AsgKind
-        loadVar();
+        STA VType
+        LDA AsgOff
+        STA VOff
+        LDA Ctx
+        Push();
         Expression();
         LDA AsgKind                   // a local byte += 1: INCLB
         CMP # Found.Local
@@ -558,7 +630,7 @@ unit Compile
             CMP # Token.AddTo
             if (Z)
             {
-                isOne();
+                IsOne();
                 if (C)
                 {
                     LDA MarkL
@@ -572,73 +644,83 @@ unit Compile
                 }
             }
         }
-        materialize();
+        LDA Ctx
+        Push();
         LDA AsgOp
         CMP # Token.AddTo
-        if (Z)
-        {
-            LDA # OpCode.ADDW
-        }
-        else
-        {
-            LDA # OpCode.SUBW
-        }
+        if (Z) { LDA # OpCode.ADDB } else { LDA # OpCode.SUBB }
+        LDX Ctx
+        CPX #2
+        if (Z) { CLC ADC #(OpCode.ADDW - OpCode.ADDB) }   // ADDW, SUBW
         EmitByte();
         store();
     }
 
-    // The value into the variable AsgType, AsgOff, AsgKind
+    // The value into the variable AsgType, AsgOff, AsgKind (Ctx: its bytes)
     store()
     {
-        LDA AsgType
-        Names.Size();
-        CMP #1
-        if (Z)
-        {
-            byteValue();
-            LDA AsgKind
-            CMP # Found.Local
-            if (Z) { LDA # OpCode.POPLB } else { LDA # OpCode.POPGB }
-        }
-        else
-        {
-            materialize();
-            LDA AsgKind
-            CMP # Found.Local
-            if (Z) { LDA # OpCode.POPLW } else { LDA # OpCode.POPGW }
-        }
+        LDA Ctx
+        Push();
+        LDA # OpCode.POPLB
+        LDX Ctx
+        CPX #2
+        if (Z) { LDA # OpCode.POPLW }
+        LDX AsgKind
+        CPX # Found.Global
+        if (Z) { CLC ADC #(OpCode.POPGB - OpCode.POPLB) }
         LDX AsgOff
         Emit2();
     }
 
-    // Pushes the variable of type A at offset X, Y = Found.Local or Found.Global, as a word
-    loadVar()
+    // "[a] := e": the byte at a. WRITEBL for a local word and a constant, else WRITEB.
+    pointerAssignment()
     {
+        Lexer.Next();
+        Expression();
+        LDA VOff
         PHA
-        Names.Size();
-        CMP #1
-        if (Z)
-        {
-            CPY # Found.Local
-            if (Z) { LDA # OpCode.PUSHLB } else { LDA # OpCode.PUSHGB }
-            Emit2();
-            LDA # OpCode.PUSHB0
-            EmitByte();
-        }
-        else
-        {
-            CPY # Found.Local
-            if (Z) { LDA # OpCode.PUSHLW } else { LDA # OpCode.PUSHGW }
-            Emit2();
-        }
-        STZ ValFlags
+        LDA VKind                     // a local word: WRITEBL can write through it
+        LDX VType
+        CPX # Kw.Word
+        if (NC) { LDA #0 }
+        PHA
+        LDA CodeLenL
+        STA MarkL
+        LDA CodeLenH
+        STA MarkH
+        LDA #2
+        Push();
+        LDA #']'
+        Lexer.Expect();
+        LDA # Token.Assign
+        Lexer.Expect();
+        LDA #1
+        STA Ctx
+        Expression();
         PLA
-        CMP # Kw.Int
+        PLX
+        CMP # Desc.Local
         if (Z)
         {
-            LDA # Value.IsSigned
-            STA ValFlags
+            LDA VKind
+            CMP # Desc.Const
+            if (Z)
+            {
+                LDA MarkL             // the address was not needed on the stack
+                STA CodeLenL
+                LDA MarkH
+                STA CodeLenH
+                LDA # OpCode.WRITEBL
+                Emit2();
+                LDA ConstL
+                EmitByte();
+                return;
+            }
         }
+        LDA #1
+        Push();
+        LDA # OpCode.WRITEB
+        EmitByte();
     }
 
     // "print a, b ...": a string, "char e" (the character), or e (in decimal)
@@ -664,8 +746,11 @@ unit Compile
                 if (Z)
                 {
                     Lexer.Next();
+                    LDA #1
+                    STA Ctx
                     Expression();
-                    byteValue();
+                    LDA #1
+                    Push();
                     LDA # OpCode.POPA
                     EmitByte();
                     LDA # OpCode.SYSCALL
@@ -674,11 +759,14 @@ unit Compile
                 }
                 else
                 {
+                    LDA #2
+                    STA Ctx
                     Expression();
-                    materialize();
-                    LDA ValFlags
-                    AND # Value.IsSigned
-                    if (NZ)
+                    LDA #2
+                    Push();
+                    LDX #0
+                    SignedX();
+                    if (C)
                     {
                         LDA # OpCode.DUPW         // the high word: 0 or 0xFFFF
                         EmitByte();
@@ -708,8 +796,8 @@ unit Compile
         }
     }
 
-    // The string token: its characters go after the code (finish), its address is the
-    // function's (vm's codePage) plus its offset there
+    // A string: PrintChar for one character, PrintNewLine for "\n", else its address and
+    // PrintString
     printString()
     {
         LDA TokValL
@@ -724,7 +812,7 @@ unit Compile
         if (Z) { INY }
         LDA [Ptr], Y
         CMP #'"'
-        if (Z)                        // one character: PrintChar, or PrintNewLine for "\n"
+        if (Z)                        // one character
         {
             LDA [Ptr]
             CMP #0x5C
@@ -742,9 +830,7 @@ unit Compile
                 Emit2();
                 return;
             }
-            TAX
-            LDA # OpCode.PUSHB
-            Emit2();
+            EmitByteConst();
             LDA # OpCode.POPA
             EmitByte();
             LDA # OpCode.SYSCALL
@@ -752,61 +838,16 @@ unit Compile
             Emit2();
             return;
         }
-        LDA # OpCode.PUSHZW
-        LDX # vmCodePage
-        Emit2();
-        LDY FixCount
-        CPY #32
-        if (NC)
-        {
-            LDA CodeLenL
-            INC A
-            STA [FixBuf], Y
-            INC FixCount
-        }
-        LDA # OpCode.PUSHB
-        LDX StrLenL
-        Emit2();
-        LDA # OpCode.PUSHB0
-        EmitByte();
-        LDA # OpCode.ADDW
-        EmitByte();
+        StringAddress();
         LDA # OpCode.POPZW
         LDX # ZP.STR
         Emit2();
         LDA # OpCode.SYSCALL
         LDX # SysCall.PrintString
         Emit2();
-        LDA TokValL
-        STA PtrL
-        LDA TokValH
-        STA PtrH
-        loop
-        {
-            LDA [Ptr]
-            incPtr();
-            CMP #'"'
-            if (Z) { break; }
-            CMP #0x5C
-            if (Z)
-            {
-                LDA [Ptr]
-                incPtr();
-                Lexer.Escape();
-            }
-            StrByte();
-        }
-        LDA #0
-        StrByte();
     }
 
-    incPtr()
-    {
-        INC PtrL
-        if (Z) { INC PtrH }
-    }
-
-    // "return" or "return e"
+    // "return" or "return e": its value into the word above the arguments, then to the end
     returnStatement()
     {
         Lexer.Next();
@@ -814,21 +855,11 @@ unit Compile
         LDA [FRec], Y
         if (NZ)
         {
-            PHA
-            Expression();
-            PLA
             Names.Size();
-            CMP #1
-            if (Z)
-            {
-                byteValue();          // a byte: its value is 0-255
-                LDA # OpCode.PUSHB0
-                EmitByte();
-            }
-            else
-            {
-                materialize();
-            }
+            STA Ctx
+            Expression();
+            LDA #2
+            Push();
             LDY # Field.ArgBytes
             LDA [FRec], Y
             CLC
@@ -837,7 +868,7 @@ unit Compile
             LDA # OpCode.POPLW
             Emit2();
         }
-        LDY RetCount              // to the epilogue (Function)
+        LDY RetCount                  // to the epilogue
         CPY #32
         if (C) { Names.tooMany(); }
         TYA
@@ -856,7 +887,7 @@ unit Compile
     }
 
     // The end of the function, where every return goes: its locals dropped, LEAVE, RET. A
-    // return just before it falls through.
+    // return just before it falls through; with no locals, each return is LEAVE, RET itself.
     epilogue()
     {
         LDA EndedRet
@@ -897,6 +928,8 @@ unit Compile
         EmitByte();
         LDA # OpCode.RET
         EmitByte();
+        LDA CodeLenH
+        if (NZ) { return; }           // too big: refused in finish
         loop
         {
             LDA RetCount
@@ -908,601 +941,20 @@ unit Compile
             LDA [FixBuf], Y
             TAY
             STA Tmp
+            LDA NextLocal
+            if (Z)                    // no locals: LEAVE, RET in place of BRAF
+            {
+                LDA # OpCode.RET
+                STA [CodeBuf], Y
+                DEY
+                LDA # OpCode.LEAVE
+                STA [CodeBuf], Y
+                continue;
+            }
             CLC                       // the offset: from the byte after the operand
             LDA Tmp2
             SBC Tmp
             STA [CodeBuf], Y
         }
-    }
-
-    // ---- Expressions ---------------------------------------------------------------------------
-
-    // e: t { (+ | -) t }
-    Expression()
-    {
-        term();
-        loop
-        {
-            LDA TokType
-            CMP #'+'
-            if (NZ)
-            {
-                CMP #'-'
-                if (NZ) { break; }
-            }
-            PHA
-            LDA ValFlags
-            PHA
-            LDA ConstL
-            PHA
-            LDA ConstH
-            PHA
-            Lexer.Next();
-            term();
-            PLA
-            STA LeftH
-            PLA
-            STA LeftL
-            PLA
-            STA LeftFlags
-            PLA
-            STA Op
-            combine();
-        }
-    }
-
-    // t: u { (* | / | %) u }
-    term()
-    {
-        unary();
-        loop
-        {
-            LDA TokType
-            CMP #'*'
-            if (NZ)
-            {
-                CMP #'/'
-                if (NZ)
-                {
-                    CMP #'%'
-                    if (NZ) { break; }
-                }
-            }
-            PHA
-            LDA ValFlags
-            PHA
-            LDA ConstL
-            PHA
-            LDA ConstH
-            PHA
-            Lexer.Next();
-            unary();
-            PLA
-            STA LeftH
-            PLA
-            STA LeftL
-            PLA
-            STA LeftFlags
-            PLA
-            STA Op
-            combine();
-        }
-    }
-
-    // u: - u | p
-    unary()
-    {
-        LDA TokType
-        CMP #'-'
-        if (Z)
-        {
-            Lexer.Next();
-            unary();
-            LDA ValFlags
-            if (MI)
-            {
-                SEC
-                LDA #0
-                SBC ConstL
-                STA ConstL
-                LDA #0
-                SBC ConstH
-                STA ConstH
-                LDA ValFlags
-                ORA # Value.IsSigned
-                STA ValFlags
-                return;
-            }
-            LDA # OpCode.NEGW
-            EmitByte();
-            return;
-        }
-        primary();
-    }
-
-    // p: a number | ( e ) | a variable | a call
-    primary()
-    {
-        LDA TokType
-        CMP # Token.Number
-        if (Z)
-        {
-            LDA # Value.IsConst
-            STA ValFlags
-            LDA TokValL
-            STA ConstL
-            LDA TokValH
-            STA ConstH
-            Lexer.Next();
-            return;
-        }
-        CMP #'('
-        if (Z)
-        {
-            Lexer.Next();
-            Expression();
-            LDA #')'
-            Lexer.Expect();
-            return;
-        }
-        Lexer.NameToken();
-        Names.Lookup();
-        if (NC) { unknown(); }
-        LDA Kind
-        CMP # Found.Function
-        if (Z)
-        {
-            LDY # Field.Type
-            LDA [Rec], Y
-            if (Z)
-            {
-                LDA #(MsgNoValue % 256)
-                LDY #(MsgNoValue / 256)
-                ErrorName();
-            }
-            callExpr();
-            return;
-        }
-        LDY # Field.Offset
-        LDA [Rec], Y
-        TAX
-        LDY # Field.Type
-        LDA [Rec], Y
-        LDY Kind
-        loadVar();
-        Lexer.Next();
-    }
-
-    // The left (LeftFlags, LeftL/H) Op the right (ValFlags, ConstL/H): constants are added and
-    // taken away here; a constant on one side is used as an operand where an instruction takes
-    // one (MULIB, DIVIB)
-    combine()
-    {
-        LDA LeftFlags
-        ORA ValFlags
-        AND # Value.IsSigned
-        STA Tmp                       // the result is signed if either side is
-        LDA LeftFlags
-        if (MI)
-        {
-            LDA ValFlags
-            if (MI)                   // both constants
-            {
-                LDA Op
-                CMP #'+'
-                if (Z)
-                {
-                    CLC
-                    LDA LeftL
-                    ADC ConstL
-                    STA ConstL
-                    LDA LeftH
-                    ADC ConstH
-                    STA ConstH
-                    constResult();
-                    return;
-                }
-                CMP #'-'
-                if (Z)
-                {
-                    SEC
-                    LDA LeftL
-                    SBC ConstL
-                    STA ConstL
-                    LDA LeftH
-                    SBC ConstH
-                    STA ConstH
-                    constResult();
-                    return;
-                }
-                LDA LeftL
-                LDX LeftH
-                emitConst();
-                rightConst();
-                return;
-            }
-            leftConst();
-            return;
-        }
-        LDA ValFlags
-        if (MI)
-        {
-            rightConst();
-            return;
-        }
-        LDA Op
-        opFor();
-        EmitByte();
-        LDA Tmp
-        STA ValFlags
-    }
-
-    constResult()
-    {
-        LDA Tmp
-        ORA # Value.IsConst
-        STA ValFlags
-    }
-
-    // The left is on the stack, the right a constant
-    rightConst()
-    {
-        LDA Op
-        CMP #'*'
-        if (Z)
-        {
-            LDA ConstH
-            if (Z)
-            {
-                LDA ConstL
-                CMP #1
-                if (Z) { notConst(); return; }       // x * 1
-                LDA # OpCode.MULIB
-                LDX ConstL
-                Emit2();
-                notConst();
-                return;
-            }
-        }
-        LDA Op
-        CMP #'/'
-        if (Z)
-        {
-            LDA ConstH
-            if (Z)
-            {
-                LDA ConstL
-                CMP #1
-                if (Z) { notConst(); return; }       // x / 1
-                CMP #0
-                if (NZ)
-                {
-                    LDA Tmp
-                    if (NZ)                         // signed by a byte: DIVIB
-                    {
-                        LDA # OpCode.DIVIB
-                        LDX ConstL
-                        Emit2();
-                        notConst();
-                        return;
-                    }
-                }
-            }
-        }
-        LDA Op
-        CMP #'*'
-        if (NZ)
-        {
-            CMP #'/'
-            if (NZ)
-            {
-                CMP #'%'
-                if (NZ)                           // + or -
-                {
-                    LDA ConstL
-                    ORA ConstH
-                    if (Z) { notConst(); return; }   // x + 0, x - 0
-                }
-            }
-        }
-        LDA ConstL
-        LDX ConstH
-        emitConst();
-        LDA Op
-        opFor();
-        EmitByte();
-        notConst();
-    }
-
-    // The left a constant, the right on the stack
-    leftConst()
-    {
-        LDA Op
-        CMP #'-'
-        if (Z)
-        {
-            LDA # OpCode.NEGW         // c - x: -x + c
-            EmitByte();
-            LDA #'+'
-            STA Op
-        }
-        CMP #'*'
-        if (Z)
-        {
-            LDA LeftH
-            if (Z)
-            {
-                LDA # OpCode.MULIB
-                LDX LeftL
-                Emit2();
-                notConst();
-                return;
-            }
-        }
-        LDA LeftL
-        LDX LeftH
-        emitConst();
-        LDA Op
-        CMP #'/'
-        if (Z) { swap(); }
-        CMP #'%'
-        if (Z) { swap(); }
-        LDA Op
-        opFor();
-        EmitByte();
-        notConst();
-    }
-
-    swap()
-    {
-        LDA # OpCode.SWAPW
-        EmitByte();
-    }
-
-    notConst()
-    {
-        LDA Tmp
-        STA ValFlags
-    }
-
-    // A = the instruction for Op with both sides on the stack (Tmp: signed)
-    opFor()
-    {
-        CMP #'+'
-        if (Z) { LDA # OpCode.ADDW return; }
-        CMP #'-'
-        if (Z) { LDA # OpCode.SUBW return; }
-        CMP #'*'
-        if (Z) { LDA # OpCode.MULW return; }
-        LDX Tmp
-        CMP #'/'
-        if (Z)
-        {
-            LDA # OpCode.DIVW
-            CPX #0
-            if (NZ) { LDA # OpCode.DIVI }
-            return;
-        }
-        LDA # OpCode.MODW
-        CPX #0
-        if (NZ) { LDA # OpCode.MODI }
-    }
-
-    // A call (Rec: the function's record, FnIdx: its number): a word for its value if it has a
-    // type, the arguments, CALL, and the arguments dropped. CRet: its type.
-    callExpr()
-    {
-        LDA FnIdx
-        ASL A
-        CLC
-        ADC #4                        // its ID: function 0 of the image is the start (Image.asm)
-        STA CId
-        LDY # Field.Type
-        LDA [Rec], Y
-        STA CRet
-        INY
-        INY                           // Field.Args
-        LDA [Rec], Y
-        STA CLeft
-        INY
-        LDA [Rec], Y
-        STA CMask
-        LDY # Field.ArgBytes
-        LDA [Rec], Y
-        STA CBytes
-        LDA CRet
-        if (NZ)
-        {
-            LDA # OpCode.PUSHW0
-            EmitByte();
-        }
-        Lexer.Next();
-        LDA TokType
-        CMP #'('
-        if (Z)
-        {
-            Lexer.Next();
-            LDA TokType
-            CMP #')'
-            if (NZ)
-            {
-                loop
-                {
-                    LDA CLeft
-                    if (Z) { wrongArgs(); }
-                    LDA CId
-                    PHA
-                    LDA CRet
-                    PHA
-                    LDA CBytes
-                    PHA
-                    LDA CMask
-                    PHA
-                    LDA CLeft
-                    PHA
-                    Expression();
-                    PLA
-                    STA CLeft
-                    PLA
-                    STA CMask
-                    PLA
-                    STA CBytes
-                    PLA
-                    STA CRet
-                    PLA
-                    STA CId
-                    LSR CMask
-                    if (C) { byteValue(); } else { materialize(); }
-                    DEC CLeft
-                    LDA TokType
-                    CMP #','
-                    if (NZ) { break; }
-                    Lexer.Next();
-                }
-            }
-            LDA #')'
-            Lexer.Expect();
-        }
-        LDA CLeft
-        if (NZ) { wrongArgs(); }
-        LDA # OpCode.CALL
-        LDX CId
-        Emit2();
-        loop
-        {
-            LDA CBytes
-            CMP #2
-            if (NC) { break; }
-            LDA # OpCode.DROPW
-            EmitByte();
-            DEC CBytes
-            DEC CBytes
-        }
-        LDA CBytes
-        if (NZ)
-        {
-            LDA # OpCode.DROPB
-            EmitByte();
-        }
-        STZ ValFlags
-        LDA CRet
-        CMP # Kw.Int
-        if (Z)
-        {
-            LDA # Value.IsSigned
-            STA ValFlags
-        }
-    }
-
-    wrongArgs()
-    {
-        LDA #(MsgArgs % 256)
-        LDY #(MsgArgs / 256)
-        Error();
-    }
-
-    // C set if the value is the constant 1
-    isOne()
-    {
-        LDA ValFlags
-        if (PL) { CLC return; }
-        LDA ConstH
-        if (NZ) { CLC return; }
-        LDA ConstL
-        CMP #1
-        if (NZ) { CLC return; }
-        SEC
-    }
-
-    // A constant held back is pushed now (a word)
-    materialize()
-    {
-        LDA ValFlags
-        if (PL) { return; }
-        AND #(~Value.IsConst & 0xFF)
-        STA ValFlags
-        LDA ConstL
-        LDX ConstH
-        emitConst();
-    }
-
-    // The value as a byte: a constant pushed as one, else the high byte dropped
-    byteValue()
-    {
-        LDA ValFlags
-        if (MI)
-        {
-            AND #(~Value.IsConst & 0xFF)
-            STA ValFlags
-            LDA ConstL
-            if (Z) { LDA # OpCode.PUSHB0 EmitByte(); return; }
-            CMP #1
-            if (Z) { LDA # OpCode.PUSHB1 EmitByte(); return; }
-            LDA # OpCode.PUSHB
-            LDX ConstL
-            Emit2();
-            return;
-        }
-        LDA # OpCode.DROPB
-        EmitByte();
-    }
-
-    // Pushes the word A (low), X (high)
-    emitConst()
-    {
-        CPX #0
-        if (Z)
-        {
-            CMP #0
-            if (Z) { LDA # OpCode.PUSHW0 EmitByte(); return; }
-            CMP #1
-            if (Z) { LDA # OpCode.PUSHW1 EmitByte(); return; }
-        }
-        PHX
-        TAX
-        LDA # OpCode.PUSHW
-        Emit2();
-        PLA
-        EmitByte();
-    }
-
-    // ---- Code ----------------------------------------------------------------------------------
-
-    // A into the code (counted, but not kept, past 255 bytes). Preserves X, Y.
-    EmitByte()
-    {
-        PHY
-        LDY CodeLenH
-        if (Z)
-        {
-            LDY CodeLenL
-            STA [CodeBuf], Y
-        }
-        INC CodeLenL
-        if (Z) { INC CodeLenH }
-        PLY
-    }
-
-    // The instruction A with the operand X. Preserves X, Y.
-    Emit2()
-    {
-        EmitByte();
-        TXA
-        EmitByte();
-    }
-
-    // A into the strings. Preserves X, Y.
-    StrByte()
-    {
-        PHY
-        LDY StrLenH
-        if (Z)
-        {
-            LDY StrLenL
-            STA [StrBuf], Y
-        }
-        INC StrLenL
-        if (Z) { INC StrLenH }
-        PLY
     }
 }

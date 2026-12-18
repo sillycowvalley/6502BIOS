@@ -73,6 +73,40 @@ for a character, separated by commas,
 .IB f "(a, b)"
 as a statement or in an expression, and
 .BI return " e" .
+.PP
+Blocks, each ended by
+.BR end :
+.BI if " c " then
+.RB ... " else " ... ,
+.BI while " c" ,
+.BI repeat " n" ,
+.BR forever ,
+.BI for " v " in " a " .. " b"
+(a to b inclusive, none when a > b) with an optional
+.BI by " s" ;
+.B break
+leaves a loop.
+Conditions compare with
+.BR "= <> < <= > >=" ,
+signed for
+.B int
+and
+.BR char ,
+and join with
+.BR and ,
+.B or
+and
+.BR not .
+.BI [ p ]
+is the byte at
+.IR p ;
+.BI [ p "] := " e
+writes it;
+.BI alloc " n"
+and
+.BI free " p"
+take and give back memory.
+.PP
 Expressions have
 .BR + ,
 .BR - ,
@@ -82,7 +116,7 @@ and
 .B %
 with the usual precedence, brackets, numbers (decimal, or hexadecimal after
 .BR 0x ),
-characters in single quotes, variables and calls.
+characters in single quotes, strings (their address), variables and calls.
 A
 .B ;
 starts a comment.

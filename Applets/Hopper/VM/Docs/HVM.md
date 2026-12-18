@@ -495,7 +495,7 @@ The samples (`Applets/Hopper/VM/Samples`, built by the IDE), from the Enter to t
 The samples use only the plain instructions; the compiler's code uses the fused ones, and runs
 Reggie's listings faster ([Docs/Hopper.md](../../../../Docs/Hopper.md#210-size-and-speed)).
 
-[Benchmarks/README.md](../../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
+[Benchmarks/README.md](../../../../Benchmarks/README.md#the-same-work-in-several-languages) sets them
 beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/HvmTests.cs` (every instruction and
 service, the faults, Ctrl+C), `tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Hasm).
 

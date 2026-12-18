@@ -806,6 +806,7 @@ DUMP     0x94       ; Diagnostic stack dump
 ```asm
 PUSHD    0x98 byte  ; Push data address (DATA_START + byte offset)
 PUSHD2   0x9A word  ; Push data address (DATA_START + word offset)
+PUSHF    0xEC byte  ; Push the running function's address + byte offset (data kept in its own page)
 STRC     0x9C       ; Pop index, pop string, push char
 STRCMP   0x9E       ; Pop 2 strings, push 0xFF/0/1: first <, =, > second (unsigned bytes)
 

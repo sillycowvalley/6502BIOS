@@ -1,0 +1,18 @@
+; Fibonacci by its recursion, the same work as Applets/VM/Samples/Fibo.vma: Fibo(16) = 987 in
+; 3193 calls. Each leaf adds its n to sum. Prints "Fibo (16) = 987".
+var sum : word
+
+def fibo(n : byte)
+  if n <= 1 then
+    sum += n
+    return
+  end
+  fibo(n - 1)
+  fibo(n - 2)
+end
+
+def main
+  sum := 0
+  fibo(16)
+  print "Fibo (16) = ", sum, "\n"
+end
