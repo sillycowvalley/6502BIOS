@@ -635,11 +635,11 @@ unit Gen
         STZ AZ.pcH
         prebuilt();
         if (NZ) { emitBody(); return; }
-        Opt.Begin();
         Expr.Enter();
 #ifndef MKU
         Source.BodyBack();                    // big: the body read back from its file
 #endif
+        Opt.Begin();                          // (after BodyBack: it can move Opt.base)
         STZ AZ.nLabels
         STZ AZ.nBranch
         STZ AZ.depth

@@ -154,7 +154,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 17,036 bytes, from 0x0B00 to 0x4D8C. Its arena (the source's tokens, names and
+asm's code is 17,150 bytes, from 0x0B00 to 0x4DFE (2 bytes short of the next page). Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -183,18 +183,23 @@ emits only the methods used, and every one of them is among those reached.
 
 If the two passes do not fit either, asm starts a third time ("big", `AZ.fMode` 3) and keeps
 no method's body (but an inline method's). It does not try what cannot work: when one pass ran
-out and the program file is over 64 KB or twice the arena, it goes from one pass straight to
-big (`Driver.bigBySize`); after pass 1, if what pass 1 kept and 4 bytes for each line of the
+out and the program file (as it was opened, with or without the `.asm` its name was given) is
+over 64 KB or twice the arena, it goes from one pass straight to big (`Driver.bigBySize`); after pass 1, if what pass 1 kept and 4 bytes for each line of the
 reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). Big mode:
 
 1. It reads every file once; after each body's `{` a `Body` token says where the line with the
    `{` starts in its file, and on what line (`Source.inject`). Declarations, constants, arrays
    and strings are kept as in one pass. The names and declarations start below two buffers
-   (0xBF00-0xCFFF).
+   (0xB700-0xCEFF). A line inside a body makes name entries for nothing that is kept, so they
+   are given back after it (`Source.bigRelease`: they are the newest, at the heads of their hash
+   buckets): a program's labels take no room (pas writes hundreds). A line that makes a
+   mnemonic's entry keeps its names, so that each mnemonic is made once.
 2. As Gen sizes a method, and again as it writes it, `Source.BodyBack` reads its lines back
    with `FileReadAt` (2 KB at a time, into `readBuf`: each read walks the file's chain from its
    start, so fewer and larger reads are faster) and tokenises them after the token store; Gen
-   reads the body there. The method's room is taken back by the next.
+   reads the body there. The names the body makes (its labels) go above the optimiser's list and
+   are given back with it when the method is written (`Opt.Done`). The method's room is taken
+   back by the next.
 3. The program cannot be written while files are read (one file open at a time), so it goes
    into 4 KB pieces, each written whole as a temporary file (`/.asm0`, `/.asm1` ...); at the end
    asm opens the program and copies each piece in with `FileLoad` (which BIOS 1.10 allows while a
@@ -204,9 +209,14 @@ The program is the IDE's, byte for byte (`AsmTests.ReadsBodiesBack`; every C sam
 assembles to the same program with asm started in big mode). Each body is read back from the
 card twice (or more while a method's branches are being sized: the body stays after the store
 until another is read), so it is slower: about twice the one pass for the C samples. GIBL in C
-(`giblc.c`, 2,169 lines; a 171.9 KB `.asm` of 9,287 lines) builds on the board in 412.5 M cycles
-(28.0 s): `cc` and `cc2` 148.8 M (10 batches of its tree), asm 263.6 M, of which the one pass that
+(`giblc.c`, 2,169 lines; a 171.9 KB `.asm` of 9,287 lines) builds on the board in 417.1 M cycles
+(28.3 s): `cc` and `cc2` 148.8 M (10 batches of its tree), asm 268.3 M, of which the one pass that
 runs out first is 17 M; the program is 17,899 bytes, the IDE's byte for byte.
+
+A method's body read back must fit, with the optimiser's list, between the token store and the
+names: about 6.6 bytes of tokens a line of asm. GIBL in Pascal (`giblp`, pas's 308 KB `.asm`,
+about 16,000 lines and 550 labels) leaves about 4.5 KB, so its methods must stay under about 600
+lines; a longer body is "out of memory" at its first line (`AsmTests.ABodyTooBigToReadBack`).
 
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
 free in one pass, with and without pre-built units ([AsmUnits.md](AsmUnits.md)); it fails if a
@@ -248,7 +258,9 @@ expression at most 32 values waiting.
 - Big mode: a body is read back with the `#define`s as they are at the end of the program, not
   where the body is (a `#define` or `#undef` after a method that tests it inside its body would
   change it; no unit does). A line holds at most 255 bytes of tokens after a body's `{`. Its code
-  (1.2 KB: reading bodies back, the pieces) costs every program's arena five pages.
+  (1.4 KB: reading bodies back, the pieces, giving names back) costs every program's arena five
+  pages. A method's body must fit on its own (about 600 lines of asm for a program of giblp's
+  size): a longer one has to be split by hand.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
   /usr/include/interface/zeropage.asm`.
