@@ -524,7 +524,7 @@ public class FolioTests
     [Theory]
     [InlineData("sieve", "main: 167 bytes\n", "10 iterations\n\n1899 primes\n")]
     [InlineData("fibo", "sum: var\nfibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
-    [InlineData("crunch", "main: 134 bytes\n", null)]
+    [InlineData("crunch", "main: 132 bytes\n", null)]
     [InlineData("mandel", "main: 221 bytes\n", null)]
     public void LoadCompilesASample(string name, string sizes, string? output)
     {

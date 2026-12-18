@@ -4,7 +4,8 @@ unit Flow
     // break. A function is one page, so every branch reaches (a function too big for its page
     // is refused as a whole). A comparison is held (CmpKind 1: L* CmpOp V*, CmpNeg for its
     // opposite) until the branch is known, so it can be one instruction: BGTLF or BLELR on two
-    // local words, BGTWF or BLEWR on two words, BZF or BNZF against 0. Loops test at the bottom.
+    // local words, BGTWF or BLEWR on two words, BEQWF or BNEWF for = and <> on two words forward,
+    // BZF or BNZF against 0. Loops test at the bottom.
 
     enum Cmp
     {
@@ -380,6 +381,23 @@ unit Flow
                     LDA Tmp3
                     EOR #1
                     branchZ();
+                    return;
+                }
+            }
+            LDA Dir
+            if (Z)                    // forward on two words: BEQWF or BNEWF
+            {
+                mode();
+                CMP #2
+                if (C)
+                {
+                    LDA #2
+                    loadBoth();
+                    LDA # OpCode.BNEWF
+                    LDX Tmp3
+                    if (NZ) { LDA # OpCode.BEQWF }
+                    EmitByte();
+                    offset();
                     return;
                 }
             }
