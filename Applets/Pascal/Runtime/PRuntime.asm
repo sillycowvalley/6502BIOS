@@ -369,6 +369,133 @@ unit PRuntime
         }
     }
 
+    // New's blocks: each is the next one's address (2 bytes), then the variable; the newest first
+    const byte[] heapList = { 0, 0 };
+
+    // New(p): ACC bytes for p^ (cleared), its address into p (at the address in TOP). Out of
+    // memory: said so, and the program stops
+    New()
+    {
+        CLC
+        LDA ZP.ACCL
+        ADC #2
+        STA ZP.ACCL
+        if (C) { INC ZP.ACCH }
+        LDX #sysMemAllocate
+        bios();
+        if (NC)
+        {
+            noRoom();
+            LDX prBreakSP
+            TXS
+            RTS                             // out of Hopper(): the program ends
+        }
+        LDA heapList
+        STA [ZP.IDXL]
+        LDY #1
+        LDA heapList+1
+        STA [ZP.IDXL], Y
+        LDA ZP.IDXL
+        STA heapList
+        LDA ZP.IDXH
+        STA heapList+1
+        CLC
+        LDA ZP.IDXL
+        ADC #2
+        STA [ZP.TOP0]
+        LDA ZP.IDXH
+        ADC #0
+        STA [ZP.TOP0], Y
+    }
+
+    // Mark(p): the heap as it is now into p (at the address in TOP)
+    Mark()
+    {
+        LDA heapList
+        STA [ZP.TOP0]
+        LDY #1
+        LDA heapList+1
+        STA [ZP.TOP0], Y
+    }
+
+    // Release(p): the blocks New took since Mark(p) gave back (p's value in TOP)
+    Release()
+    {
+        loop
+        {
+            LDA heapList
+            CMP ZP.TOP0
+            if (Z)
+            {
+                LDA heapList+1
+                CMP ZP.TOP1
+                if (Z) { return; }
+            }
+            LDA heapList
+            ORA heapList+1
+            if (Z) { return; }
+            LDA heapList
+            STA ZP.IDXL
+            LDA heapList+1
+            STA ZP.IDXH
+            LDA [ZP.IDXL]
+            STA heapList
+            LDY #1
+            LDA [ZP.IDXL], Y
+            STA heapList+1
+            LDX #sysMemFree
+            bios();
+        }
+    }
+
+    // Dispose(p): p^ given back (p's value in TOP): its block out of the list
+    Dispose()
+    {
+        SEC
+        LDA ZP.TOP0
+        SBC #2
+        STA ZP.TOP0
+        LDA ZP.TOP1
+        SBC #0
+        STA ZP.TOP1                         // its block
+        LDA #(heapList % 256)
+        STA ZP.IDXL
+        LDA #(heapList / 256)
+        STA ZP.IDXH                         // what points at it
+        loop
+        {
+            LDA [ZP.IDXL]
+            CMP ZP.TOP0
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.IDXL], Y
+                CMP ZP.TOP1
+                if (Z) { break; }
+            }
+            LDY #1
+            LDA [ZP.IDXL], Y
+            TAX
+            LDA [ZP.IDXL]
+            STA ZP.IDXL
+            STX ZP.IDXH
+            ORA ZP.IDXH
+            if (Z) { return; }              // not New's
+        }
+        // IDX's link = the block's
+        LDA [ZP.TOP0]
+        STA [ZP.IDXL]
+        LDY #1
+        LDA [ZP.TOP0], Y
+        STA [ZP.IDXL], Y
+        LDA ZP.TOP0
+        STA ZP.IDXL
+        LDA ZP.TOP1
+        STA ZP.IDXH
+        LDX #sysMemFree
+        bios();
+    }
+
     // ACC bytes from [ZP.IDY] to [ZP.IDX] (an array's or a big record's copy). Munts: IDX, IDY, ACC
     MoveN()
     {

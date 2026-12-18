@@ -50,8 +50,14 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Records: `record field, ...: type; ... end` with fields of any type but a string, and a
   variant part last (`case [tag :] type of 1: (fields); 2: (fields) end`: each variant from the
   same offset, the record as long as the longest); up to 255 bytes.
-- Pointers `^T` (`T` may be declared later in the same type section) and `p^`; there is no
-  `New` or `nil` yet, so a pointer gets its value only from another.
+- Pointers `^T` (`T` may be declared later in the same type section), `p^`, `nil`, `=` and
+  `<>`; `New(p)` (`New(p, tag ...)` takes the whole record), `Dispose(p)`, `Mark(p)` and
+  `Release(p)` (everything `New` took since the `Mark` given back). `New` stops the program with
+  `out of memory` when the heap has no room.
+- `with r, ... do`: the records' fields are names in the statement (the innermost record's
+  first). A record whose address is worked out when the program runs (`with p^ do`,
+  `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
+  before the routine's statements), in zero page in the program's.
 - Variables of any of these, the program's and a routine's own; parameters of any of them, by
   value (a copy) or `var`; `x.f`, `x[i]`, `p^` in any order (`t[2].inn.b`, `a[i]^.next`),
   read, written and passed as `var`; a whole array or record copied (`a := b`, of one size).
@@ -80,9 +86,8 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): sets, `New`, `nil`, strings in
-routines (locals, value parameters, a string function), arrays of strings, strings in records,
-`with`, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
+Not taken yet (pas says `not taken yet` or `syntax error`): sets, strings in routines (locals,
+value parameters, a string function), arrays of strings, strings in records, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
 a real), a routine's use of an outer routine's variables, a `for` variable that is not a global
 in zero page.
 
@@ -196,6 +201,14 @@ address). A constant index and a field are only an offset. The end is a scalar's
 record, copied with `PRuntime.Move` (or `MoveN` past 255 bytes); an array or record by value is
 copied into the callee's frame the same way.
 
+Inside `with`, `Symbols.Find` looks a name up among the with records' fields first (Desig's
+table of them, innermost last) and says `sWithField`; Desig starts such a designator at the
+record: its fixed address or frame offset, or `ZP.IDY` loaded from where its address was kept.
+
+`New` takes a block of the BIOS heap 2 bytes longer than the variable: the first 2 link it to the
+block `New` took before it (`PRuntime.heapList`, the newest first), so `Release` gives back the
+blocks up to the one `Mark` saw, and `Dispose` takes its block out of the list.
+
 ## Strings
 
 A string variable is its length, then its characters, with its n (`string[n]`) in the byte
@@ -217,7 +230,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
@@ -241,9 +254,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 | `Types` | The types' table |
-| `Desig` | Designators of any type: `.f`, `[i]`, `^` |
+| `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 29.9 KB (30,660 bytes, 0x0B00-0x82C3); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 30.9 KB (31,691 bytes, 0x0B00-0x86CA); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -270,10 +283,8 @@ need: P4 is the planned overlay showcase.
 
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
-| 3 | `with` | high | small | yes |
 | 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 8 | Pointers: `nil`, `New`, `Dispose`, `Mark`, `Release` | high | small | yes |
 | 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
 | 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
 | 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |

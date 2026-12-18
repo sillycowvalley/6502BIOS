@@ -16,6 +16,17 @@ unit Desig
     const byte mAbs   = 0;
     const byte mFrame = 1;
     const byte mIdy   = 2;
+    // a with's record: where it is (mAbs, mFrame), or where its address was kept
+    const byte mPtrAbs   = 3;             // in zero page at the offset
+    const byte mPtrFrame = 4;             // at [CRuntime.FP] + the offset
+
+    // the with statements being compiled, innermost last: mode, offset (2), type
+    const byte maxWith  = 8;
+    const byte[] withs  = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] withState = { 0, 0 };    // the records in with (WithDepth), the one a field was found in
+    const byte WithDepth = 0;
+    const byte WithFound = 1;
 
     const byte[] dz   = { 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte dMode  = 0;
@@ -144,8 +155,192 @@ unit Desig
             default: { Pas.ErrorType(); }
         }
         STA dz+dMode
+        // a first pas's record (a var record parameter): its entry in the table
+        LDA dz+dType
+        CMP #Gen.tRec
+        if (Z)
+        {
+            LDY #Symbols.eFull
+            LDA [Symbols.SymPtr], Y
+            STA dz+dType
+        }
         Scanner.Next();
         selectors();
+    }
+
+    // ---- with --------------------------------------------------------
+
+    // C set and Symbols.SymPtr = the field if the name in IdBuf is a field of a with's record
+    // (the innermost first): withState+WithFound is that with
+    FindWith()
+    {
+        LDX withState+WithDepth
+        loop
+        {
+            CPX #0
+            if (Z) { CLC return; }
+            DEX
+            PHX
+            TXA
+            ASL A
+            ASL A
+            TAX
+            LDA withs+3, X                  // its type
+            LDY #Types.yLink
+            Types.Get();                    // the record's entry
+            Symbols.FindField();
+            PLX
+            if (C)
+            {
+                STX withState+WithFound
+                LDA #Symbols.sWithField
+                SEC
+                return;
+            }
+        }
+    }
+
+    // Starts a designator at the with field SymPtr (Tok its name), as Read does a variable
+    readWith()
+    {
+        STZ dz+dPushed
+        LDY #Symbols.eType
+        LDA [Symbols.SymPtr], Y
+        STA dz+dType
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        PHA                                 // the field's offset
+        LDA withState+WithFound
+        ASL A
+        ASL A
+        TAX
+        LDA withs+1, X
+        STA dz+dOffL
+        LDA withs+2, X
+        STA dz+dOffH
+        LDA withs, X
+        CMP #mPtrAbs
+        if (Z)
+        {
+            // its address kept in zero page
+            LDA dz+dOffL
+            STA Gen.FmtNumL
+            STZ Gen.FmtNumH
+            LDA #(tIdyAbs % 256)
+            LDY #(tIdyAbs / 256)
+            Gen.Fmt();
+            INC Gen.FmtNumL
+            LDA #(tIdyAbs2 % 256)
+            LDY #(tIdyAbs2 / 256)
+            Gen.Fmt();
+            STZ dz+dOffL
+            STZ dz+dOffH
+            LDA #mIdy
+        }
+        else
+        {
+            CMP #mPtrFrame
+            if (Z)
+            {
+                // its address kept in the frame
+                LDA dz+dOffL
+                CLC
+                ADC Gen.FpShift
+                STA Gen.FmtNumL
+                LDA #(tIdyFrame % 256)
+                LDY #(tIdyFrame / 256)
+                Gen.Fmt();
+                STZ dz+dOffL
+                STZ dz+dOffH
+                LDA #mIdy
+            }
+        }
+        STA dz+dMode
+        PLA
+        CLC
+        ADC dz+dOffL
+        STA dz+dOffL
+        if (C) { INC dz+dOffH }
+        Scanner.Next();
+        selectors();
+    }
+
+    // Read, or readWith for a with's field (Symbols.Find's kind in A)
+    readAny()
+    {
+        CMP #Symbols.sWithField
+        if (Z) { readWith(); return; }
+        Read();
+    }
+
+    const string tStoreSlotAbs   = "LDA ZP.IDYL|STA %w|LDA ZP.IDYH|STA ";
+    const string tStoreSlotAbs2  = "%w|";
+    const string tStoreSlotFrame = "LDY #%n|LDA ZP.IDYL|STA [CRuntime.FP], Y|INY|LDA ZP.IDYH|STA [CRuntime.FP], Y|";
+
+    // with r, ... do: one record (Tok its first name; A its kind from Symbols.Find), entered in
+    // the with table. A record whose address is worked out at run time keeps it in the slot A:
+    // Parse.WithSlot gives one (zero page, or the frame's)
+    WithRecord()
+    {
+        readAny();
+        LDA dz+dType
+        Types.Kind();
+        CMP #Types.kRec
+        if (NZ) { Pas.ErrorType(); }
+        LDA withState+WithDepth
+        CMP #maxWith
+        if (C) { Pas.ErrorTooMany(); }
+        ASL A
+        ASL A
+        TAX
+        LDA dz+dType
+        STA withs+3, X
+        LDA dz+dMode
+        CMP #mIdy
+        if (NZ)
+        {
+            STA withs, X
+            LDA dz+dOffL
+            STA withs+1, X
+            LDA dz+dOffH
+            STA withs+2, X
+            INC withState+WithDepth
+            return;
+        }
+        PHX
+        foldIdy();
+        Parse.WithSlot();                   // A = its offset, C set: in the frame
+        PLX
+        STA withs+1, X
+        STZ withs+2, X
+        if (C)
+        {
+            PHA
+            LDA #mPtrFrame
+            STA withs, X
+            PLA
+            CLC
+            ADC Gen.FpShift
+            STA Gen.FmtNumL
+            LDA #(tStoreSlotFrame % 256)
+            LDY #(tStoreSlotFrame / 256)
+            Gen.Fmt();
+        }
+        else
+        {
+            STA Gen.FmtNumL
+            STZ Gen.FmtNumH
+            LDA #mPtrAbs
+            STA withs, X
+            LDA #(tStoreSlotAbs % 256)
+            LDY #(tStoreSlotAbs / 256)
+            Gen.Fmt();
+            INC Gen.FmtNumL
+            LDA #(tStoreSlotAbs2 % 256)
+            LDY #(tStoreSlotAbs2 / 256)
+            Gen.Fmt();
+        }
+        INC withState+WithDepth
     }
 
     // a first pas's array or record (SymPtr): its type in Types' table; its address a pointer in
@@ -574,6 +769,13 @@ unit Desig
         valueD();
     }
 
+    // D = the value of the with's field SymPtr and what follows it
+    WithValue()
+    {
+        readWith();
+        valueD();
+    }
+
     // D = the scalar the designator read
     valueD()
     {
@@ -650,6 +852,18 @@ unit Desig
     Address()
     {
         Read();
+        addressD();
+    }
+
+    // Address for a with's field
+    WithAddress()
+    {
+        readWith();
+        addressD();
+    }
+
+    addressD()
+    {
         LDA dz+dType
         STA Expr.exType
         LDA dz+dMode
@@ -734,6 +948,18 @@ unit Desig
     Assign()
     {
         Read();
+        assignD();
+    }
+
+    // Assign to a with's field
+    WithAssign()
+    {
+        readWith();
+        assignD();
+    }
+
+    assignD()
+    {
         LDA #Scanner.tAssign
         Parse.Expect();
         LDA dz+dType
@@ -818,9 +1044,8 @@ unit Desig
         if (NZ) { Pas.ErrorType(); }
         Symbols.Find();
         if (NC) { Pas.ErrorUnknown(); }
-        CMP #Symbols.sVar
-        if (NZ) { Pas.ErrorType(); }
-        Read();
+        variableKind();
+        readAny();
         PLA
         PHA
         CMP dz+dType
@@ -850,6 +1075,104 @@ unit Desig
         PLA
         CMP ZP.ACCL
         if (NZ) { Pas.ErrorType(); }
+    }
+
+    // A (a kind from Symbols.Find) is a variable's or a with field's, or a type error
+    variableKind()
+    {
+        CMP #Symbols.sVar
+        if (Z) { return; }
+        CMP #Symbols.sWithField
+        if (Z) { return; }
+        Pas.ErrorType();
+    }
+
+    const string tNew     = "LDA #%n|STA ZP.ACCL|LDA #";
+    const string tNew2    = "%n|STA ZP.ACCH|PRuntime.New();|";
+    const string tDispose = "PRuntime.Dispose();|";
+    const string tMark    = "PRuntime.Mark();|";
+    const string tRelease = "PRuntime.Release();|";
+
+    // New(p) (Tok: New): p's place's address in TOP, its type's size in ACC, PRuntime.New;
+    // New(p, tag, ...): the tags are read and not used (the whole record is taken)
+    New()
+    {
+        Scanner.Next();
+        LDA #Scanner.tLParen
+        Parse.Expect();
+        Expr.Address();
+        LDA Expr.exType
+        Types.Kind();
+        CMP #Types.kPtr
+        if (NZ) { Pas.ErrorType(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA Expr.exType
+        Types.Target();
+        Types.Size();
+        LDA ZP.ACCL
+        STA Gen.FmtNumL
+        LDA #(tNew % 256)
+        LDY #(tNew / 256)
+        LDX #Gen.uPas
+        Gen.Call();
+        LDA ZP.ACCH
+        STA Gen.FmtNumL
+        LDA #(tNew2 % 256)
+        LDY #(tNew2 / 256)
+        Gen.Fmt();
+        // the tags
+        loop
+        {
+            LDA Scanner.Tok
+            CMP #Scanner.tComma
+            if (NZ) { break; }
+            Scanner.Next();
+            Expr.Inner();
+        }
+        Pas.ExpectRParen();
+    }
+
+    // Dispose(p), Release(p): p's value in TOP; Mark(p): p's place's address (A: the builtin)
+    Heap()
+    {
+        PHA
+        Scanner.Next();
+        LDA #Scanner.tLParen
+        Parse.Expect();
+        PLA
+        PHA
+        CMP #Symbols.bMark
+        if (Z) { Expr.Address(); }
+        else   { Expr.Inner(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        PLA
+        CMP #Symbols.bMark
+        if (Z)
+        {
+            LDA #(tMark % 256)
+            LDY #(tMark / 256)
+        }
+        else
+        {
+            CMP #Symbols.bRelease
+            if (Z)
+            {
+                LDA #(tRelease % 256)
+                LDY #(tRelease / 256)
+            }
+            else
+            {
+                LDA #(tDispose % 256)
+                LDY #(tDispose / 256)
+            }
+        }
+        LDX #Gen.uPas
+        Gen.Call();
+        Pas.ExpectRParen();
     }
 
     // the types A and Expr.exType have the same size, or a type error
@@ -900,9 +1223,8 @@ unit Desig
         if (NZ) { Pas.ErrorArguments(); }
         Symbols.Find();
         if (NC) { Pas.ErrorUnknown(); }
-        CMP #Symbols.sVar
-        if (NZ) { Pas.ErrorArguments(); }
-        Read();
+        variableKind();
+        readAny();
         PLA
         PHA
         CMP dz+dType

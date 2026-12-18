@@ -434,6 +434,28 @@ public class PasTests
             "4 16 25 20\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/pointers.pas: a pointer type before its record (^Node), New, nil, a
+    /// linked list built in a routine and walked (p^.next^.val), Dispose of a node in its
+    /// middle, Mark and Release, a pointer to an integer, and with: on p^ in a routine (its
+    /// address kept in the frame), on a record, and on p^ in the program's statements.
+    /// </summary>
+    [Fact]
+    public void PointersAndWith()
+    {
+        var m = Board(("usr/src/pas/pointers.pas", File.ReadAllText(TestPaths.TestData("Pascal/pointers.pas")).Replace("\r", "")));
+        string built = Compile(m, "pointers");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/pointers"), built);
+        string text = m.Command("pointers", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "15 5 4 fxe\n" +
+            "11\n" +
+            "15\n" +
+            "1235\n" +
+            "11 TRUE TRUE\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

@@ -52,6 +52,7 @@ unit Symbols
     const byte sProc      = 5;
     const byte sBuiltin   = 6;
     const byte sField     = 7;            // a record's field (hidden): eType, eAddr = its offset
+    const byte sWithField = 8;            // (Find's kind for a field of a with's record)
     // a record type: sType, eType = tRec, eCount = its size, eParams = its fields (the entries after
     // eArgs, the type that declared them)
 
@@ -85,6 +86,10 @@ unit Symbols
     const byte bCopy      = 11;
     const byte bPos       = 12;
     const byte bConcat    = 13;
+    const byte bNew       = 14;
+    const byte bDispose   = 15;
+    const byte bMark      = 16;
+    const byte bRelease   = 17;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -109,6 +114,10 @@ unit Symbols
         "COPY", 0, sBuiltin, 0, bCopy, 0,
         "POS", 0, sBuiltin, 0, bPos, 0,
         "CONCAT", 0, sBuiltin, 0, bConcat, 0,
+        "NEW", 0, sBuiltin, 0, bNew, 0,
+        "DISPOSE", 0, sBuiltin, 0, bDispose, 0,
+        "MARK", 0, sBuiltin, 0, bMark, 0,
+        "RELEASE", 0, sBuiltin, 0, bRelease, 0,
         0 };
 
     // The table, with the standard names. Out: C set if there was room for it.
@@ -218,9 +227,16 @@ unit Symbols
         }
     }
 
-    // Looks the name in IdBuf up, newest first. Out: C set if found: SymPtr, SymIndex, A = its kind
+    // Looks the name in IdBuf up, newest first; inside with, a field of its records first (kind
+    // sWithField). Out: C set if found: SymPtr, SymIndex, A = its kind
     Find()
     {
+        LDA Desig.withState+Desig.WithDepth
+        if (NZ)
+        {
+            Desig.FindWith();
+            if (C) { return; }
+        }
         nameLen();
         LDX SymCount
         loop
