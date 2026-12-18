@@ -73,6 +73,7 @@ public class PasTests
         m.Command("cd /usr/src/pas");
         string text = (m.Command("pas " + name, 8_000_000_000) + m.FollowChain()).Replace("\r", "");
         log.WriteLine($"$ pas {name}\n{text}");
+        if (text.Contains("Wrote ")) Assert.DoesNotMatch("(?m)^file not found\\s*$", text);   // pas.001 not beside pas as typed is no error
         return text;
     }
 

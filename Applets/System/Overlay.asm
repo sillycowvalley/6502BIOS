@@ -27,6 +27,7 @@ unit Overlay
     const byte zIDY  = 0x1C;
     const byte zSTR  = 0x1E;
     const byte zBIOS = 0x22;
+    const byte zLastError = 0x01;
 
     // its state (in the program, resident)
     const byte[] st = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -90,6 +91,7 @@ unit Overlay
         if (NC)
         {
             // in /bin, then
+            STZ zLastError                  // (not there as typed is no error: the shell would say it at the end)
             LDY st+sDigit
             loop
             {
