@@ -36,13 +36,13 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 12.3 KB (12,600 bytes), `cc2` 21.5 KB (21,969).
+`.asm` it writes can be read and changed. `cc` is 12.3 KB (12,600 bytes), `cc2` 21.2 KB (21,693).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x6100).
+(`Applets/C/Tree.asm`), 0x6100: `cc2`, the larger, ends at 0x5FBD, so it has 323 bytes to grow.
 
 **The tree's memory.** `cc` takes one block from `treePage * 256` to the top of RAM (0xE000), and
 gives the pages below `treePage` back to the heap for the lexer's and the parser's buffers. In
@@ -91,8 +91,8 @@ done, whether it wrote the `.asm` or not.
 GIBL in C (`giblc.c`, 109 functions, 2,400 lines) is 10 batches: about 9 KB of persistent part and
 bodies of up to 5 KB.
 
-`CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. `CcTests.Batches` makes cc's room for cc2 21,000 bytes (in cc's image), so that
+`CcTests.TreePage` checks that both programs end below `treePage` and that it is at most a page
+higher than it needs to be. `CcTests.Batches` makes cc's room for cc2 21,000 bytes (in cc's image), so that
 samples take the Measure and Batch passes, and checks that the `.asm` and the program are byte for
 byte those of the Keep pass. The largest program is limited by cc2's 126 functions
 (`AsmGen.maxFunctions`) and by asm (`CcTests.ALargeProgramFits`: `fmandel.c` with 120 more functions
@@ -665,7 +665,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   samples' output 5 in `fmandel.c` (all in its inner loop: about 3% of its time, 80 bytes), 2 each
   in `snake.c` and `pong.c` (their `random()`: 32 bytes), none in `sieve.c`, `mandel.c`, `crunch.c`
   or `Fibo.c`. Loading the left side straight into `ZP.NEXT` takes about 40 bytes of `cc2` (it has
-  168 to spare below `Tree.treePage`).
+  323 to spare below `Tree.treePage`).
 - `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time (13 bytes,
   20 cycles, then `LDA [ZP.TOP]`; with the high byte added and `Y` = the low byte it is no
   shorter). The samples, tools and tests have 16: `snake.c` 9, `HexDump.c` 4, `recursion.c` 2 and

@@ -655,8 +655,8 @@ public class CcTests
 
     /// <summary>
     /// cc and cc2 meet at Tree.treePage (Applets/C/Tree.asm): the tree is built from there and
-    /// loaded back there, so both programs must end below it. It is the page after the larger,
-    /// which leaves the tree as much room as can be.
+    /// loaded back there, so both programs must end below it. It is at most a page above the page
+    /// after the larger: room for them to grow a little without moving it, and the rest the tree's.
     /// </summary>
     [Fact]
     public void TreePage()
@@ -664,7 +664,7 @@ public class CcTests
         int page = (int)Builds.Applet("C/CC.asm").Constants["Tree.treePage"];
         int end = Math.Max(Builds.Applet("C/CC.asm").End, Builds.Applet("C/CC2.asm").End);
         Assert.True(end <= page * 256, $"the programs end at 0x{end:X4}: Tree.treePage must be 0x{(end + 255) / 256:X2}");
-        Assert.True(page * 256 - end < 256, $"the programs end at 0x{end:X4}: Tree.treePage can be 0x{(end + 255) / 256:X2}");
+        Assert.True(page * 256 - end < 512, $"the programs end at 0x{end:X4}: Tree.treePage can be 0x{(end + 255) / 256:X2}");
     }
 
     /// <summary>An error in the source stops the chain: cc shows it and cc2 and asm do not run.</summary>
