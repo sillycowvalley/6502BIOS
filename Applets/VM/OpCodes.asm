@@ -185,6 +185,7 @@ unit OpCodes
         STEPLL   = 0xF4,  // local[i] += local[s], then branch back if local[i] <= local[n]: ADDLL and BLELR in one
         STLW     = 0xF6,  // local[offset] = the word on top, which stays: POPLW and PUSHLW of the same local in one
         PUSH2LW  = 0x96,  // Push local[a] then local[b] (words): two PUSHLW in one
+        SQRW     = 0x52,  // The word on top squared (the low 16 bits, signed or not): DUPW and MULI in one
 #ifdef DEMAND
         // vmd's own (never in a program, and vasm has no names for them): CALL, RET, START and PUSHF
         // when the program is too big for memory and its functions are read when called
@@ -359,6 +360,7 @@ unit OpCodes
         OpCode.STEPLL,   Arguments.CharCharCharByte, 6, 'S','T','E','P','L','L', // STEPLL + i + s + n + byte
         OpCode.STLW,     Arguments.Char, 4, 'S','T','L','W',                     // STLW + char
         OpCode.PUSH2LW,  Arguments.CharChar, 7, 'P','U','S','H','2','L','W', // PUSH2LW + char + char
+        OpCode.SQRW,     Arguments.None, 4, 'S','Q','R','W',                     // SQRW
         
         // End marker
         0xFF

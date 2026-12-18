@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (11,433 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,505 bytes).
 
 | File | What it is |
 |---|---|
@@ -156,6 +156,7 @@ A constant, a local or a global is not pushed until it is known how it is used.
 | `t += 1`, `k += 1` (locals) | `INCLW 0`, `INCLB -2` |
 | `k += prime`, `t += e` (word locals) | `ADDLL k prime`; e, `ADDLW 0` |
 | `g := a * 3`, `x * 2` | `PUSHLB 7`, `PUSHB0`, `MULIB 3`, `POPGW 0`; `DUPW`, `ADDW` |
+| `a * a` (a local word) | `PUSHLW a`, `SQRW` |
 | `n / 2` (`n` an `int`) | `PUSHGW 0`, `DIVIB 2` |
 | `2 + 3`, `10 - 2 - 3` | Worked out by folio: `PUSHW 5` |
 | `fibo(n - 1)` (`n` a byte argument) | `PUSHLB 5`, `PUSHB1`, `SUBB`, `CALL fibo`, `DROPB` |
@@ -190,7 +191,7 @@ hand (`Applets/VM/Samples`), built with `vasm` and run on the same card:
 |---|---:|---:|---:|---:|---:|
 | Sieve | 71,267,666 | 71,267,697 | 1.00 x | 6.7 x | 157 bytes |
 | Fibo | 1,828,237 | 1,819,535 | 1.00 x | 9.5 x | 35 + 40 bytes |
-| Mandelbrot | 70,886,235 | 70,205,737 | 1.01 x | 1.6 x | 212 bytes |
+| Mandelbrot | 68,110,976 | 67,053,381 | 1.02 x | 1.6 x | 208 bytes |
 | Crunch | 62,629,681 | 61,193,597 | 1.02 x | 2.1 x | 124 bytes |
 
 Sieve and Fibo compile to what the hand versions have. Crunch is 2% slower: the hand version

@@ -217,7 +217,7 @@ The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), 
 them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
 program there takes about 0.26 M cycles less than on the full card the other columns use; on the
 same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 2.3% less for Crunch, and
-Mandelbrot's is 1.0% faster.
+Mandelbrot's is 1.6% faster.
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
 run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,
@@ -271,13 +271,14 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 4.81 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 70,886,235 | 85,504,472 |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.57 | 4.62 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 67,341,741 | 68,110,976 | 85,504,472 |
 | Against assembly | 1 x | 0.84 x | 1.6 x | 1.6 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero), or `MULIB` and `DIVIB` where
-the listing multiplies or divides by a constant under 256 (229, 50, 100); Hopper's with its
+the listing multiplies or divides by a constant under 256 (229, 50, 100), and `SQRW` for a square
+(`a * a`: one sign taken off, none put back); Hopper's with its
 checked `MUL` and `DIV` (`MULLL` and `DIVLL` on two locals, `DIVIB` by a byte). These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
 below 256 (50 and 100 here) divides a byte at a time. The VM's are cc's `CMath` routines
