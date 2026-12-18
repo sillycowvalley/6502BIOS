@@ -286,6 +286,7 @@ the board, to compile, assemble or read there:
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/src/gibl` | Gordon Henderson's GIBL programs (`Applets\GIBL\Samples\*.bas`), for `gibl` ([GIBL.md](../Applets/GIBL/Docs/GIBL.md)) |
+| `/usr/src/folio` | The Folio programs (`Applets\Folio\Samples\*.fol`), for `folio`'s `load` ([Folio.md](../Applets/Folio/Docs/Folio.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |

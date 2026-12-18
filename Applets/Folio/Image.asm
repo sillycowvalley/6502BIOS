@@ -17,68 +17,67 @@ unit Image
     // Writes the image. A failure says so and goes back to the prompt.
     Save()
     {
+        LDA Batch
+        if (NZ) { return; }           // loading a file: saved at its end
         nameToStr();
         File.StartSave();
         if (NC) { cannotSave(); }
-        // the start, in StrBuf: Tmp bytes
+        // the start, in StrBuf: Tmp bytes. ENTER n, CALL main (else the first def), then HALT;
+        // with tasks, the frame dropped and STOP, so the tasks run on. HALT alone with no def.
+        STZ Tmp
+        LDX #15
+        loop
+        {
+            STZ NameBuf, X
+            DEX
+            if (MI) { break; }
+        }
+        LDX #0
+        loop
+        {
+            LDA mainName, X
+            if (Z) { break; }
+            STA NameBuf, X
+            INX
+        }
         LDA FCount
+        LDX # FTab
+        Names.Find();
+        if (C)
+        {
+            PHA
+            LDY # Field.Task
+            LDA [Rec], Y
+            if (NZ) { PLA } else { PLA entry(); }
+        }
+        LDA Tmp
+        if (Z)                        // the first def
+        {
+            STZ Tmp2
+            loop
+            {
+                LDA Tmp2
+                CMP FCount
+                if (Z) { break; }
+                LDX # FTab
+                Names.Point();
+                LDY # Field.Task
+                LDA [Rec], Y
+                if (Z)
+                {
+                    LDA Tmp2
+                    entry();
+                    break;
+                }
+                INC Tmp2
+            }
+        }
+        LDA Tmp
         if (Z)
         {
             LDA # OpCode.HALT
             STA [StrBuf]
-            LDA #1
-            STA Tmp
-        }
-        else
-        {
-            LDX #15
-            loop
-            {
-                STZ NameBuf, X
-                DEX
-                if (MI) { break; }
-            }
-            LDX #0
-            loop
-            {
-                LDA mainName, X
-                if (Z) { break; }
-                STA NameBuf, X
-                INX
-            }
-            LDA FCount
-            LDX # FTab
-            Names.Find();
-            if (NC) { LDA #0 }
-            PHA
-            LDX # FTab
-            Names.Point();
-            LDY #0
-            LDA # OpCode.ENTER
-            STA [StrBuf], Y
-            INY
-            LDY # Field.Type          // the word for its value, and its arguments: zeros
-            LDA [Rec], Y
-            if (NZ) { LDA #2 }
-            LDY # Field.ArgBytes
-            CLC
-            ADC [Rec], Y
-            LDY #1
-            STA [StrBuf], Y
-            INY
-            LDA # OpCode.CALL
-            STA [StrBuf], Y
-            INY
-            PLA
-            ASL A
-            CLC
-            ADC #4
-            STA [StrBuf], Y
-            INY
-            LDA # OpCode.HALT
-            STA [StrBuf], Y
-            LDA #5
-            STA Tmp
+            INC Tmp
         }
         // the header and the sizes, in CodeBuf
         LDY #0
@@ -209,6 +208,66 @@ unit Image
         LDA # File.Flags.VM          // the shell runs it through vm
         File.EndSave();
         if (NC) { cannotSave(); }
+    }
+
+    // The start for function A (Rec: its record): ENTER n (its value and arguments, as zeros), CALL
+    // it, then HALT; with tasks, its zeros dropped, LEAVE and STOP. Tmp: the bytes.
+    entry()
+    {
+        ASL A
+        CLC
+        ADC #4
+        PHA
+        LDY # Field.Type
+        LDA [Rec], Y
+        if (NZ) { LDA #2 }
+        LDY # Field.ArgBytes
+        CLC
+        ADC [Rec], Y
+        STA Tmp2                      // n
+        LDA # OpCode.ENTER
+        stub();
+        LDA Tmp2
+        stub();
+        LDA # OpCode.CALL
+        stub();
+        PLA
+        stub();
+        Tasks.Count();
+        if (Z)
+        {
+            LDA # OpCode.HALT
+            stub();
+            return;
+        }
+        loop
+        {
+            LDA Tmp2
+            CMP #2
+            if (NC) { break; }
+            LDA # OpCode.DROPW
+            stub();
+            DEC Tmp2
+            DEC Tmp2
+        }
+        LDA Tmp2
+        if (NZ)
+        {
+            LDA # OpCode.DROPB
+            stub();
+        }
+        LDA # OpCode.LEAVE
+        stub();
+        LDA # OpCode.STOP
+        stub();
+    }
+
+    // A into the start, StrBuf[Tmp]
+    stub()
+    {
+        LDY Tmp
+        STA [StrBuf], Y
+        INC Tmp
     }
 
     nameToStr()

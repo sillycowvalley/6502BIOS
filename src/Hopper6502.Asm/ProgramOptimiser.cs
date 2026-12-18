@@ -85,7 +85,7 @@ internal static class ProgramOptimiser
             {
                 if (code[i] is not CallNode call) continue;
                 var callee = call.Method;
-                if (callee == caller || callee.Unit.IsBanked != caller.Unit.IsBanked || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
+                if (callee.Code == null || callee == caller || callee.Unit.IsBanked != caller.Unit.IsBanked || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
                     || context.AddressTaken.Contains(callee) || !CanCopy(callee.Code!)) continue;
                 var copy = Copy(callee.Code!, call, callee, newLabel);
                 code.RemoveAt(i);

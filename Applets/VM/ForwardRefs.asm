@@ -12,6 +12,13 @@ unit ForwardRefs
     const byte refsCurrentL = forwardSlots+2;
     const byte refsCurrentH = forwardSlots+3;
     
+    // the calls: names a function used that no label in it resolved, for a later .FUNC
+    const byte callsHead = forwardSlots+4;
+    const byte callsHeadL = forwardSlots+4;
+    const byte callsHeadH = forwardSlots+5;
+    
+    const byte patchKind = forwardSlots+6;  // patchList: 0 a label, 0xFF a function
+    
     // Node structure:
     // +0: next pointer (16-bit)
     // +2: patch address in code buffer (16-bit) 
@@ -29,9 +36,13 @@ unit ForwardRefs
     {
         STZ refsHeadL
         STZ refsHeadH
+        STZ callsHeadL
+        STZ callsHeadH
         SEC
     }
     
+    // The end of a function: its resolved references are freed; an unresolved one names a
+    // function, maybe one declared later, so it moves to the calls (Finish reports it if not)
     Dispose()
     {
         loop
@@ -46,34 +57,7 @@ unit ForwardRefs
             LDA refsHeadH
             STA ZP.IDXH
             
-            // Check if resolved
-            LDY # iResolved
-            LDA [ZP.IDX], Y
-            if (Z)  // Unresolved!
-            {
-                // Report error
-                LDA #(errUnresolvedLabel % 256)
-                STA ZP.STRL
-                LDA #(errUnresolvedLabel / 256)
-                STA ZP.STRH
-                Print.String();
-                
-                // Print label name
-                CLC
-                LDA ZP.IDXL
-                ADC # iLabelName
-                STA ZP.STRL
-                LDA ZP.IDXH
-                ADC #0
-                STA ZP.STRH
-                Print.String();
-                Print.NewLine();
-                
-                CLC  // Signal error
-                return;
-            }
-            
-            // Save next pointer before freeing
+            // Save next pointer
             LDY # iNext
             LDA [ZP.IDX], Y  // Next low
             STA refsCurrentL
@@ -81,8 +65,25 @@ unit ForwardRefs
             LDA [ZP.IDX], Y  // Next high
             STA refsCurrentH
             
-            // Free current node
-            Memory.Free();
+            LDY # iResolved
+            LDA [ZP.IDX], Y
+            if (Z)  // Unresolved: onto the calls
+            {
+                LDY # iNext
+                LDA callsHeadL
+                STA [ZP.IDX], Y
+                INY
+                LDA callsHeadH
+                STA [ZP.IDX], Y
+                LDA ZP.IDXL
+                STA callsHeadL
+                LDA ZP.IDXH
+                STA callsHeadH
+            }
+            else
+            {
+                Memory.Free();
+            }
             
             // Move to next
             LDA refsCurrentL
@@ -90,7 +91,95 @@ unit ForwardRefs
             LDA refsCurrentH
             STA refsHeadH
         }
-        Initialize(); // zero everything
+        SEC
+    }
+    
+    // The end of the source: frees the calls; NC, with the first unresolved name reported,
+    // if a call names no function
+    Finish()
+    {
+        LDX #0   // 1 once an unresolved name is reported
+        loop
+        {
+            LDA callsHeadL
+            ORA callsHeadH
+            if (Z) { break; }
+            
+            LDA callsHeadL
+            STA ZP.IDXL
+            LDA callsHeadH
+            STA ZP.IDXH
+            
+            LDY # iResolved
+            LDA [ZP.IDX], Y
+            if (Z)
+            {
+                CPX #0
+                if (Z)
+                {
+                    LDA #(errUnresolvedLabel % 256)
+                    STA ZP.STRL
+                    LDA #(errUnresolvedLabel / 256)
+                    STA ZP.STRH
+                    Print.String();
+                    
+                    CLC
+                    LDA ZP.IDXL
+                    ADC # iLabelName
+                    STA ZP.STRL
+                    LDA ZP.IDXH
+                    ADC #0
+                    STA ZP.STRH
+                    Print.String();
+                    Print.NewLine();
+                    LDX #1
+                }
+            }
+            
+            LDY # iNext
+            LDA [ZP.IDX], Y
+            STA callsHeadL
+            INY
+            LDA [ZP.IDX], Y
+            STA callsHeadH
+            
+            PHX
+            Memory.Free();
+            PLX
+        }
+        CPX #0
+        if (NZ) { CLC return; }
+        SEC
+    }
+    
+    // IDY = the byte in the code buffer that the reference at IDX patches
+    patchAddress()
+    {
+        // code offset + 2 pages (the function tables) + the buffer - Memory.Allocate's header
+        LDY # iPatchAddr
+        LDA [ZP.IDX], Y
+        STA ZP.IDYL
+        INY
+        LDA [ZP.IDX], Y
+        CLC
+        ADC #2
+        STA ZP.IDYH
+        
+        CLC
+        LDA ZP.IDYL
+        ADC Buffer.codeBufferL
+        STA ZP.IDYL
+        LDA ZP.IDYH
+        ADC Buffer.codeBufferH
+        STA ZP.IDYH
+        
+        SEC
+        LDA ZP.IDYL
+        SBC #2
+        STA ZP.IDYL
+        LDA ZP.IDYH
+        SBC #0
+        STA ZP.IDYH
     }
     
     // Add forward reference
@@ -153,16 +242,35 @@ unit ForwardRefs
         SEC
     }
     
+    // A .FUNC: its ID patched into the calls that name it
+    // function name in STR, ID in TOP0
+    PatchCalls()
+    {
+        LDA callsHeadL
+        STA refsCurrentL
+        LDA callsHeadH
+        STA refsCurrentH
+        LDA #0xFF
+        STA patchKind
+        patchList();
+    }
+    
     // Patch all forward references to labelName
     // labelName pointer in STR, label address in TOP
     Patch()
     {
-        // Walk list and patch matching labels
         LDA refsHeadL
         STA refsCurrentL
         LDA refsHeadH
         STA refsCurrentH
-        
+        STZ patchKind
+        patchList();
+    }
+    
+    // The references from refsCurrent on that name STR: patchKind 0, a branch to the label at
+    // TOP; 0xFF, the function ID in TOP0
+    patchList()
+    {
         loop
         {
             LDA refsCurrentL
@@ -184,8 +292,6 @@ unit ForwardRefs
             ADC #0
             STA ZP.NEXT1
             String.Compare(); // STR == NEXT -> C or NC
-            
-            // Inside ForwardRefs.Patch() where we found a match:
             if (C)  // Found match
             {
                 // Mark as resolved
@@ -193,59 +299,19 @@ unit ForwardRefs
                 LDA #0xFF
                 STA [ZP.IDX], Y
                 
-                // Get patch address from node
-                LDY # iPatchAddr
-                LDA [ZP.IDX], Y
-                STA ZP.NEXT0  // Patch location (code offset)
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.NEXT1
-                
-                // Calculate branch offset:
-                // offset = label_address - (patch_address + 1)
-                // TOP = label address, NEXT = patch address
-                INC ZP.NEXT0 if (Z) { INC ZP.NEXT1 } // +1 for instruction after branch
-                
-                SEC
-                LDA ZP.TOP0
-                SBC ZP.NEXT0
-                STA ZP.NEXT0  // Calculated offset
-                LDA ZP.TOP1
-                SBC ZP.NEXT1
-                STA ZP.NEXT1
-                
-                // Patch the buffer at the stored location
-                // Convert code offset back to buffer address
-                LDY # iPatchAddr
-                LDA [ZP.IDX], Y
-                CLC
-                ADC #0  // Low byte of 2-page offset
-                STA ZP.IDYL
-                INY
-                LDA [ZP.IDX], Y
-                ADC #2  // Add back the 2 pages
-                STA ZP.IDYH
-                
-                // Now add to buffer base and subtract Memory header
-                CLC
-                LDA ZP.IDYL
-                ADC Buffer.codeBufferL
-                STA ZP.IDYL
-                LDA ZP.IDYH
-                ADC Buffer.codeBufferH
-                STA ZP.IDYH
-                
-                // Account for Memory.Allocate size header
-                SEC
-                LDA ZP.IDYL
-                SBC #2
-                STA ZP.IDYL
-                LDA ZP.IDYH
-                SBC #0
-                STA ZP.IDYH
-                
-                // Write the calculated offset
-                LDA ZP.NEXT0  // Should be the branch offset
+                LDA ZP.TOP0          // a function's ID
+                BIT patchKind
+                if (PL)              // a label: the offset from the byte after the operand
+                {
+                    LDY # iPatchAddr
+                    LDA [ZP.IDX], Y
+                    SEC              // + 1
+                    SBC ZP.TOP0
+                    EOR #0xFF        // TOP0 - (patch + 1)
+                }
+                PHA
+                patchAddress(); // -> IDY
+                PLA
                 STA [ZP.IDY]
             }
             
@@ -259,4 +325,5 @@ unit ForwardRefs
         }
         SEC
     }
+    
 }

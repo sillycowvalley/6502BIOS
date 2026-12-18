@@ -206,6 +206,7 @@ DUMP         0x94                   // Diagnostic stack dump
 ```
 PUSHD        0x98  + byte           // Push data address (byte offset)
 PUSHD2       0x9A  + word           // Push data address (word offset)
+PUSHF        0xEC  + byte           // Push the running function's address + byte: data in its own page (Folio's strings)
 STRC         0x9C                   // Pop index, pop string, push char
 STRCMP       0x9E                   // Pop 2 strings, push 0xFF/0/1: first <, =, > second (unsigned bytes)
 ```
@@ -589,7 +590,6 @@ loop:
 ### Function Call Example
 ```asm
 ; Demonstrate function calls with parameters
-; NOTE: .FUNC must be defined BEFORE .MAIN since it's called by .MAIN
 .CONST
     PrintChar    0x24
     PrintNewLine 0x28
@@ -780,6 +780,6 @@ word word_array 0x1234, 0x5678, 0xABCD
 7. **Word Operations**: READW/WRITEW complement READB/WRITEB for 16-bit memory access
 8. **Operand Types**: PUSHDAX and PUSHDAX2 use word offset operands, not byte offsets
 9. **Function IDs**: Even numbers only (2, 4, 6... 254), with .MAIN always at ID 2
-10. **Function Order**: Functions must be defined before they are called
+10. **Function Order**: A function may be called before it is defined; a call to a name that is never defined is `Unresolved label: name` at the end
 
 This VM occupies a sweet spot between interpreted BASIC and native assembly, providing good performance with excellent code density for memory-constrained 6502 systems. The page-constrained execution model and use of the Y register as PC are key innovations that make this VM particularly efficient on the 6502 architecture.

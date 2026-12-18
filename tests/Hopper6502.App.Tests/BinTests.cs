@@ -299,10 +299,21 @@ public class BinTests
         Assert.Equal(new[] { "/usr/src/pas/crunch.pas", "/usr/src/pas/fibo.pas", "/usr/src/pas/mandel.pas", "/usr/src/pas/nrl.pas",
                              "/usr/src/pas/nrlr.pas", "/usr/src/pas/nrlw.pas", "/usr/src/pas/sieve.pas" }, sources.Select(f => f.Path));
         Assert.All(sources, f => Assert.DoesNotContain((byte)'\r', f.Data));
-        Assert.Equal(new[] { "/usr/include/pas/pfile.asm", "/usr/include/pas/preal.asm", "/usr/include/pas/pruntime.asm", "/usr/include/pas/pset.asm", "/usr/include/pas/pstr.asm" },
+        Assert.Equal(new[] { "/usr/include/pas/pfile.asm", "/usr/include/pas/pframe.asm", "/usr/include/pas/preal.asm", "/usr/include/pas/pruntime.asm", "/usr/include/pas/pset.asm", "/usr/include/pas/pstr.asm" },
                      files.Where(f => f.Path.StartsWith("/usr/include/pas/", StringComparison.Ordinal)).Select(f => f.Path));
         Assert.Contains("/usr/src/pas", UsrFiles.Folders);
         Assert.Contains("/usr/include/pas", UsrFiles.Folders);
+    }
+
+    [Fact]
+    public void UsrHasTheFolioSamples()
+    {
+        // Install /usr puts the Folio programs in /usr/src/folio (lower case, LF line ends), for folio's load
+        var sources = UsrFiles.Find().Where(f => f.Path.StartsWith("/usr/src/folio/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { "/usr/src/folio/crunch.fol", "/usr/src/folio/fibo.fol", "/usr/src/folio/mandel.fol", "/usr/src/folio/sieve.fol", "/usr/src/folio/tasks.fol" },
+                     sources.Select(f => f.Path));
+        Assert.All(sources, f => Assert.DoesNotContain((byte)'\r', f.Data));
+        Assert.Contains("/usr/src/folio", UsrFiles.Folders);
     }
 
     [Fact]

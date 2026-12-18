@@ -14,7 +14,11 @@ unit Lexer
         Assign = 0x83,    // :=
         AddTo  = 0x84,    // +=
         SubFrom = 0x85,   // -=
-        // any other character is a token of its own: ( ) , : + - * / %
+        LessEq  = 0x86,   // <=
+        MoreEq  = 0x87,   // >=
+        NotEq   = 0x88,   // <>
+        DotDot  = 0x89,   // ..
+        // any other character is a token of its own: ( ) , : + - * / % = < > [ ]
     }
 
     // The keywords, numbered from 1 in this order (the types first: Type = their number)
@@ -34,14 +38,33 @@ unit Lexer
         Run     = 12,
         Quit    = 13,
         Task    = 14,
-        If      = 15,         // from here on: blocks that end with "end"
-        For     = 16,
-        While   = 17,
-        Repeat  = 18,
-        Forever = 19,
+        Then    = 15,
+        Else    = 16,
+        Break   = 17,
+        Alloc   = 18,
+        Free    = 19,
+        And     = 20,
+        Or      = 21,
+        Not     = 22,
+        In      = 23,
+        By      = 24,
+        Start   = 25,
+        Wait    = 26,
+        Yield   = 27,
+        Key     = 28,
+        Pin     = 29,
+        Ms      = 30,
+        Out     = 31,
+        Load    = 32,
+        Edit    = 33,
+        If      = 34,         // from here on: blocks that end with "end"
+        For     = 35,
+        While   = 36,
+        Repeat  = 37,
+        Forever = 38,
     }
 
-    const string keywords = "byte\0char\0word\0int\0ptr\0def\0var\0end\0print\0return\0list\0run\0quit\0task\0if\0for\0while\0repeat\0forever\0";
+    const string keywords = "byte\0char\0word\0int\0ptr\0def\0var\0end\0print\0return\0list\0run\0quit\0task\0then\0else\0break\0alloc\0free\0and\0or\0not\0in\0by\0start\0wait\0yield\0key\0pin\0ms\0out\0load\0edit\0if\0for\0while\0repeat\0forever\0";
 
     // The next token
     Next()
@@ -71,6 +94,10 @@ unit Lexer
             }
             break;
         }
+        LDX PosL                      // where the token starts (for an error that shows it)
+        STX TokStartL
+        LDX PosH
+        STX TokStartH
         STZ TokKw
         CMP #0
         if (Z)
@@ -95,30 +122,33 @@ unit Lexer
         if (Z) { character(); return; }
         incPos();
         STA TokType
-        CMP #':'
-        if (Z)
+        LDX #0                      // the two-character tokens: first, second, token
+        loop
         {
-            LDA [Pos]
-            CMP #'='
-            if (Z) { LDA # Token.Assign  STA TokType incPos(); }
-            return;
-        }
-        CMP #'+'
-        if (Z)
-        {
-            LDA [Pos]
-            CMP #'='
-            if (Z) { LDA # Token.AddTo  STA TokType incPos(); }
-            return;
-        }
-        CMP #'-'
-        if (Z)
-        {
-            LDA [Pos]
-            CMP #'='
-            if (Z) { LDA # Token.SubFrom  STA TokType incPos(); }
+            LDA pairs, X
+            if (Z) { break; }
+            CMP TokType
+            if (Z)
+            {
+                LDA pairs + 1, X
+                CMP [Pos]
+                if (Z)
+                {
+                    LDA pairs + 2, X
+                    STA TokType
+                    incPos();
+                    break;
+                }
+            }
+            INX
+            INX
+            INX
         }
     }
+
+    const byte[] pairs = { ':', '=', Token.Assign, '+', '=', Token.AddTo, '-', '=', Token.SubFrom,
+                           '<', '=', Token.LessEq, '<', '>', Token.NotEq, '>', '=', Token.MoreEq,
+                           '.', '.', Token.DotDot, 0 };
 
     incPos()
     {
@@ -273,7 +303,7 @@ unit Lexer
             {
                 LDA #(MsgNameLong % 256)
                 LDY #(MsgNameLong / 256)
-                Error();
+                ErrorName();
             }
             STA NameBuf, X
             INX

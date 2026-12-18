@@ -1030,34 +1030,30 @@ unit Lexer
                 }
                 case '<':
                 {
-                    advance();
-                    LDA currentChar
-                    CMP #'='
-                    if (Z)
-                    {
-                        advance();
-                        LDA #Token.LessEqual
-                    }
-                    else
-                    {
-                        LDA #Token.Less
-                    }
-                    STA TokenType
+                    LDX #Token.Less
+                    shiftOrCompare();
                 }
                 case '>':
                 {
+                    LDX #Token.Greater
+                    shiftOrCompare();
+                }
+                case '^':
+                {
                     advance();
-                    LDA currentChar
-                    CMP #'='
-                    if (Z)
-                    {
-                        advance();
-                        LDA #Token.GreaterEqual
-                    }
-                    else
-                    {
-                        LDA #Token.Greater
-                    }
+                    LDA #Token.BitwiseXor
+                    STA TokenType
+                }
+                case '~':
+                {
+                    advance();
+                    LDA #Token.Tilde
+                    STA TokenType
+                }
+                case ':':
+                {
+                    advance();
+                    LDA #Token.Colon
                     STA TokenType
                 }
                 case '!':
@@ -1092,6 +1088,55 @@ unit Lexer
         {
             LDA TokenType
         }
+    }
+    
+    // '<' or '>' (X = Token.Less or Token.Greater, A = the character): <, <=, <<, <<= (and the
+    // same for '>': the tokens for '>' are each one more than those for '<')
+    shiftOrCompare()
+    {
+        PHA
+        PHX
+        advance();
+        PLX
+        PLA
+        CMP currentChar
+        if (Z)
+        {
+            // << or >>, then <<= or >>=
+            TXA
+            SEC
+            SBC #(Token.Less - Token.ShiftLeft)
+            TAX
+            PHX
+            advance();
+            PLX
+            LDA currentChar
+            CMP #'='
+            if (Z)
+            {
+                TXA
+                SEC
+                SBC #(Token.ShiftLeft - Token.ShlAssign)
+                TAX
+                PHX
+                advance();
+                PLX
+            }
+        }
+        else
+        {
+            LDA currentChar
+            CMP #'='
+            if (Z)
+            {
+                INX
+                INX                     // LessEqual, GreaterEqual
+                PHX
+                advance();
+                PLX
+            }
+        }
+        STX TokenType
     }
     
     // Cleanup

@@ -74,6 +74,8 @@ const char* buffer = { 0x01, 0x02, 'A', 'B', 0x00 };
 - Initializer must be a literal value (no expressions)
 - Array initializers for const char* can mix character literals and integer literals (decimal or hex)
 - Stored in program memory as compile-time constants
+- A byte array holds exactly the bytes written, 0s included (`{ 1, 0, 2 }` is three bytes; no 0
+  is added at its end): end it with `0x00` to use it as a string
 
 #### Global Variables
 Global variables are declared without initialization:
@@ -103,13 +105,19 @@ long total;
 #### Bitwise Operators
 - `&` (bitwise AND)
 - `|` (bitwise OR)
+- `^` (bitwise XOR)
+- `~` (bitwise NOT: `~x` is `x ^ -1`; on a `char` it is an `int`, as in C)
+- `<<`, `>>` (shifts): the result has the left side's type (a `char` is an `int` first). `>>` is
+  arithmetic on an `int` or a `long` (the sign comes in at the top: `-100 >> 3` is `-13`) and
+  logical on a `char*`. A count is 0 to the type's bits less 1; a larger or negative one is not
+  defined (as in C)
 
 #### Comparison Operators
 - `<`, `>`, `<=`, `>=`, `==`, `!=`
 
 #### Assignment Operators
 - Simple assignment: `=`
-- Compound assignment: `+=`, `-=`
+- Compound assignment: `+=`, `-=`, `<<=`, `>>=`
 
 #### Increment/Decrement Operators
 - Postfix: `++`, `--` (e.g., `i++`, `count--`). On a `float` only where the value is not
@@ -122,17 +130,20 @@ long total;
 
 #### Not Supported
 The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) on these:
-- `^` and `~` (bitwise XOR and NOT), `<<` and `>>` (shifts)
 - `?:` (the conditional operator)
 - `&var` (address-of; see Pointer Operators)
-- `*=`, `/=`, `%=`, `&=`, `|=` (only `+=` and `-=`)
+- `*=`, `/=`, `%=`, `&=`, `|=`, `^=` (only `+=`, `-=`, `<<=` and `>>=`)
 - prefix `++i` and `--i` (only postfix)
 
 ### Control Structures
 - `if` / `else` statements
 - `for` loops
 - `while` loops
-- `break` statement (exit from nearest enclosing loop)
+- `switch` with `case` and `default` labels: a `case` value is a constant (a literal, a `const`,
+  or an expression of them); a case runs on into the next unless it ends with `break` (or
+  `return`); the value switched on is worked out once. It can switch on a `char`, an `int` or a
+  `long`, and the switch is a chain of tests, in order ([CC.md](CC.md#switch))
+- `break` statement (exit from nearest enclosing loop or `switch`)
 - `continue` statement (skip to the next iteration; in a `for`, its next expression runs first)
 - `return` statements
 
@@ -159,6 +170,7 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
               | <if-stmt>
               | <while-stmt>
               | <for-stmt>
+              | <switch-stmt>
               | <return-stmt>
               | <break-stmt>
               | <continue-stmt>
@@ -168,6 +180,10 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 
 <while-stmt> ::= "while" "(" <expression> ")" <statement>
 
+<switch-stmt> ::= "switch" "(" <expression> ")" "{" <label>+ (<label> | <statement>)* "}"
+
+<label> ::= "case" <expression> ":" | "default" ":"
+
 <for-stmt> ::= "for" "(" <expr-stmt> <expression> ";" <expression>? ")" <statement>
 
 <break-stmt> ::= "break" ";"
@@ -175,16 +191,18 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 <continue-stmt> ::= "continue" ";"
 
 <expression> ::= <assignment>
-<assignment> ::= <logical-or> (("=" | "+=" | "-=") <assignment>)?
+<assignment> ::= <logical-or> (("=" | "+=" | "-=" | "<<=" | ">>=") <assignment>)?
 <logical-or> ::= <logical-and> ("||" <logical-and>)*
 <logical-and> ::= <bitwise-or> ("&&" <bitwise-or>)*
-<bitwise-or> ::= <bitwise-and> ("|" <bitwise-and>)*
+<bitwise-or> ::= <bitwise-xor> ("|" <bitwise-xor>)*
+<bitwise-xor> ::= <bitwise-and> ("^" <bitwise-and>)*
 <bitwise-and> ::= <equality> ("&" <equality>)*
 <equality> ::= <relational> (("==" | "!=") <relational>)*
-<relational> ::= <additive> (("<" | ">" | "<=" | ">=") <additive>)*
+<relational> ::= <shift> (("<" | ">" | "<=" | ">=") <shift>)*
+<shift> ::= <additive> (("<<" | ">>") <additive>)*
 <additive> ::= <multiplicative> (("+" | "-") <multiplicative>)*
 <multiplicative> ::= <unary> (("*" | "/" | "%") <unary>)*
-<unary> ::= ("*" | "-" | "!")* <postfix>
+<unary> ::= ("*" | "-" | "!" | "~" | "+")* <postfix>
 <postfix> ::= <primary> ("++" | "--" | "[" <expression> "]" | "(" <arg-list>? ")")*
 <primary> ::= <identifier> | <literal> | "(" <expression> ")"
 <literal> ::= <integer> | <string> | <char-literal>
@@ -197,16 +215,18 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 
 **Operator Precedence** (from highest to lowest):
 1. Postfix: `++`, `--`, `[]`, `()`
-2. Unary: `*`, `-`
+2. Unary: `*`, `-`, `!`, `~`
 3. Multiplicative: `*`, `/`, `%`
 4. Additive: `+`, `-`
-5. Relational: `<`, `>`, `<=`, `>=`
-6. Equality: `==`, `!=`
-7. Bitwise AND: `&`
-8. Bitwise OR: `|`
-9. Logical AND: `&&`
-10. Logical OR: `||`
-11. Assignment: `=`, `+=`, `-=`
+5. Shift: `<<`, `>>`
+6. Relational: `<`, `>`, `<=`, `>=`
+7. Equality: `==`, `!=`
+8. Bitwise AND: `&`
+9. Bitwise XOR: `^`
+10. Bitwise OR: `|`
+11. Logical AND: `&&`
+12. Logical OR: `||`
+13. Assignment: `=`, `+=`, `-=`, `<<=`, `>>=`
 
 ## Built-in Functions
 
@@ -285,6 +305,10 @@ void test_operators() {
     // Bitwise operations
     printf("5 & 3 = %d\n", a & b);   // 1 (0001)
     printf("5 | 3 = %d\n", a | b);   // 7 (0111)
+    printf("5 ^ 3 = %d\n", a ^ b);   // 6 (0110)
+    printf("~5 = %d\n", ~a);         // -6
+    printf("5 << 2 = %d\n", a << 2); // 20
+    printf("-20 >> 2 = %d\n", -20 >> 2); // -5 (the sign comes in)
     
     // Logical operations with short-circuit
     if (a > 0 && b > 0) {
@@ -346,18 +370,26 @@ void skip_vowels(char* text) {
 ### Bit Manipulation Example
 ```c
 void print_bits(int value) {
-    int mask = 0x8000;  // Start with MSB
     int i;
     
-    for (i = 0; i < 16; i++) {
-        if (value & mask) {
+    for (i = 15; i >= 0; i--) {
+        if ((value >> i) & 1) {  // the bits from the top
             putchar('1');
         } else {
             putchar('0');
         }
-        mask = mask >> 1;  // [Note: shift operators not yet implemented]
     }
     putchar('\n');
+}
+
+char hex_digit(char d) {
+    switch (d) {
+        case 10: case 11: case 12: case 13: case 14: case 15:
+            return 'A' + d - 10;
+        default:
+            return '0' + d;
+    }
+    return '?';
 }
 
 void set_flags() {
@@ -377,7 +409,8 @@ void set_flags() {
     }
     
     // Clear a flag
-    flags = flags & ~FLAG_B;  // [Note: ~ operator not yet implemented]
+    flags = flags & ~FLAG_B;
+    flags = flags ^ FLAG_D;  // Toggle bit 3
 }
 ```
 
@@ -385,6 +418,5 @@ void set_flags() {
 
 - `%`, `&` and `|` on floats; `++` and `--` on a float whose value is used (`y = f++`: error
   0x0C, not implemented); C's `fmod`
-- Bitwise XOR (`^`) and NOT (`~`), shifts (`<<`, `>>`)
 - Initialising a global variable where it is declared
 - Arrays other than through a `char*` (no multi-dimensional arrays)

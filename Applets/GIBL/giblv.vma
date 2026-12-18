@@ -1,0 +1,3734 @@
+; giblv: Gordon Henderson's GIBL (release 4) in VM assembly, run by vm. A port of gibl.asm
+; (Applets/GIBL/gibl.asm, his ca65 source in Hopper Assembly) that runs his IL: the same IL
+; table (IL below), one .FUNC for each of his machine-code routines: an IL word that calls one
+; holds its function ID, so the IDs are fixed: the helpers come first, then Dispatch (ID 94),
+; then the handlers (IDs 96 to 250). Same output, same
+; errors, his quirks kept (Applets/GIBL/Docs/GIBL.md). CALL is an error here: vm cannot run
+; machine code.
+;
+; gibl is Copyright (c) 2023 by Gordon Henderson, distributed under a "Source Available"
+; licence: Applets/GIBL/LICENSE. It is NOT Open source and must not be treated as such.
+;
+;   giblv          the > prompt
+;   giblv NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the shell
+;
+; His zero page is the globals page (G.*); his other data is one block of the heap (G.WS):
+; the arithmetic stack, the IL, GOSUB, DO and FOR stacks, the variables, the input line, the
+; file name and pDec's digits. Pointers are kept as addresses (his arithPtr is G.AP, the
+; address of the stack's next byte). Functions take no arguments: as his routines, they share
+; the globals.
+
+.CONST
+    ; BIOS calls (Interface/BIOSInterface.asm)
+    Mem.AllocateRaw     0x82
+    Mem.Maximum         0x06
+    File.StartSave      0x0E
+    File.AppendStream   0x10
+    File.EndSave        0x12
+    Serial.WriteChar    0x1A
+    Serial.WaitForChar  0x1C
+    IsBreak             0x20
+    Time.Millis         0x30
+    ArgCount            0x6C
+    ArgGet              0x6E
+    File.Load           0x70
+    File.Size           0x72
+    File.Entry          0x7E
+    Long.Div            0x3A
+
+    ; zero page
+    ZP.FLAGS            0x00
+    ZP.LastError        0x01
+    ZP.ACC              0x10
+    ZP.TOP              0x12
+    ZP.TOP0             0x12
+    ZP.TOP2             0x14
+    ZP.NEXT             0x16
+    ZP.IDX              0x1A
+    ZP.STR              0x1E
+    ZP.SectorSource     0x42
+    ZP.TransferLength   0x44
+    ZP.FunctionTable    0x60
+
+    ; the globals page: words
+    G.PC                0x00    ; the IL program counter (an address in IL)
+    G.AP                0x02    ; the arithmetic stack's next byte (his arithPtr)
+    G.CUR               0x04    ; cursor
+    G.SVC               0x06    ; svCursor
+    G.RA                0x08    ; regA
+    G.RB                0x0A    ; regB
+    G.RC                0x0C    ; regC
+    G.PAGE              0x0E    ; PAGE: where the program starts
+    G.TOP               0x10    ; TOP: the program's end marker (0xFF)
+    G.MEMEND            0x12    ; one past the program's block
+    G.LINE              0x14    ; the current line number (his hiLine, loLine)
+    G.PCP               0x16    ; the IL call stack's next word
+    G.SBRP              0x18    ; GOSUB's
+    G.DOP               0x1A    ; DO's
+    G.FORP              0x1C    ; FOR's next entry (7 bytes each)
+    G.WS                0x1E    ; the workspace (the arithmetic stack is first)
+    G.IL                0x20    ; the IL table's address
+    G.NUM               0x22    ; num
+    G.FEEDPTR           0x24    ; the next character of the file being typed in
+    G.TIMER             0x26    ; the clock's reading at !160 = 0
+    G.T1                0x28    ; temporaries
+    G.T1H               0x29
+    G.T2                0x2A
+    G.T3                0x2C
+    G.T4                0x2E
+    G.SAVEBUF           0x30    ; SV's 256-byte buffer
+    G.NAME              0x32    ; the file name
+    G.LINEIN            0x34    ; lineInput
+    G.DISP              0x36    ; Dispatch's CALL operand (its page + 1)
+    G.VL                0x38    ; the variables' low bytes (@ to Z)
+    G.VH                0x3A    ; and high bytes
+    G.PCB               0x3C    ; the IL call stack's start
+    G.SBRB              0x3E    ; GOSUB's
+    G.DOB               0x40    ; DO's
+    G.FORB              0x42    ; FOR's
+    G.DIGITS            0x44    ; pDec's digits
+    G.ILSTART           0x46    ; ilStart's address
+    G.ILSTMT            0x48    ; ilStatement's address
+    G.T5                0x4A
+    G.T5H               0x4B
+    G.PS                0x4C    ; printStr's string
+    G.ILT               0x4E    ; IL - 0x2000: a test word + this is its fail address
+    G.ILJ               0x6A    ; IL - 0x4000: a jump's
+    G.ILC               0x6C    ; IL - 0x8000: a call's
+    G.RAL               0x08
+    G.RAH               0x09
+    G.RBL               0x0A
+    G.RBH               0x0B
+    G.LINEL             0x14
+    G.LINEH             0x15
+    G.CURL              0x04
+    G.CURH              0x05
+
+    ; the globals page: bytes
+    G.RUNMOD            0x50    ; runMod
+    G.FIND              0x51    ; findlFlag
+    G.RNDX              0x52
+    G.RNDY              0x53
+    G.QUIT              0x54    ; 1: back to the shell
+    G.FEEDING           0x55    ; 1: a file's lines are being typed in (LD, CH, "giblv NAME")
+    G.FEEDRUN           0x56    ; 1: RUN after the file
+    G.FEEDEXIT          0x57    ; "giblv NAME": 1, then 2 once RUN is typed in
+    G.SAVING            0x58    ; 1: SV is writing (putChar to the file)
+    G.OUTCOUNT          0x59    ; bytes in SV's buffer
+    G.BRK               0x5A    ; checkInt: 1 if there was a Ctrl-C (BRK ERROR given)
+    G.E                 0x5B    ; progErr's error code
+    G.OK                0x5C    ; a result: 1 or 0
+    G.PROMPT            0x5D    ; getLine's prompt
+    G.C                 0x5E    ; putChar's character
+    G.ILEN              0x5F    ; the input line's length
+    G.FAILED            0x60    ; SV could not write
+    G.B1                0x61    ; byte temporaries
+    G.B2                0x62
+    G.B3                0x63
+    G.B4                0x64
+    G.B5                0x65
+
+    ; workspace offsets
+    WS.PC               64      ; the IL call stack: 14 words
+    WS.SBR              92      ; GOSUB: 8 words
+    WS.DO               108     ; DO: 8 words
+    WS.FOR              124     ; FOR: 8 x 7 bytes
+    WS.VL               180     ; the variables: 27 low bytes, then 27 high
+    WS.VH               207
+    WS.LINE             234     ; the input line (120)
+    WS.NAME             354     ; the file name (64)
+    WS.DIGITS           418     ; pDec's digits
+    WS.SIZE             560
+
+    ; his error codes (error.h)
+    eSTMT               0
+    eCHAR               1
+    eSNTX               2
+    eVALU               3
+    eEND                4
+    eNOGO               5
+    eRTRN               6
+    eNEST               7
+    eNEXT               8
+    eFOR                9
+    eDIV0               10
+    eBRK                11
+    eUNTL               12
+    eBAD                13
+    eFILE               14
+
+    IL.START            4       ; ilStart's offset in IL
+    IL.STATEMENT        112     ; ilStatement's
+
+.DATA
+    BANNER "GIBL: [v04]\n"
+    ERRTEXT " ERROR"
+    ATTEXT " AT "
+    BAS ".bas"
+    EMPTY ""
+    NOROOM "No room\n"
+    FILEFAILED "FILE ERROR\n"
+    ; his error messages, the top bit set on each one's last character
+    byte ERRORMSGS 'S', 'T', 'M', 212, 'C', 'H', 'A', 210, 'S', 'N', 'T', 216, 'V', 'A', 'L', 213, 'E', 'N', 196, 'N', 'O', 'G', 207, 'R', 'T', 'R', 206, 'N', 'E', 'S', 212, 'N', 'E', 'X', 212, 'F', 'O', 210, 'D', 'I', 'V', 176, 'B', 'R', 203, 'U', 'N', 'T', 204, 'B', 'A', 196, 'F', 'I', 'L', 197
+    ; The IL program: his il.s, as gibl.asm has it. Two bytes an IL word, low first; the top
+    ; three bits of the high byte are testBit (0x20), jmpBit (0x40) and callBit (0x80); the
+    ; rest is an offset in IL for an IL jump, call or test, or, for a machine code call, the
+    ; function ID of the handler. His line is above each row.
+    ; ilBegin: do clear,newProg ; And fall into ...
+    byte IL 96, 0, 98, 0
+    ; Start of the interpreter loop. This is interactive mode
+    ; ilStart: do newLine
+    byte IL1 100, 0
+    ; prompt: do doGetLine
+    byte IL2 102, 0
+    ; testCR prmpt1 ; Empty line?
+    byte IL3 13, 32, 141
+    ; jump prompt ; ... loop back if-so.
+    byte IL4 6, 64
+    ; prmpt1: tNum tryList ; Start with a number?
+    byte IL5 104, 0, 27, 0
+    ; do saveCursor,popAE,findLine,editor ; ... Insert the line
+    byte IL6 106, 0, 108, 0, 110, 0, 112, 0
+    ; jump prompt
+    byte IL7 6, 64
+    ; Now check for interactive commands
+    ; tryList: tStr tryRun, "LIST" ; List entire program.
+    byte IL8 103, 32, 76, 73, 83, 212
+    ; do resetCursor
+    byte IL9 114, 0
+    ; do listProg
+    byte IL10 116, 0
+    ; jump ilStart
+    byte IL11 4, 64
+    ; tryClear: tStr tryNew, "CLEAR" ; Clear variables, etc.
+    byte IL12 52, 32, 67, 76, 69, 65, 210
+    ; do stmtDone,clear,stmtNext
+    byte IL13 118, 0, 96, 0, 120, 0
+    ; tryNew: tStr tryOld, "NEW" ; Newk it all
+    byte IL14 61, 32, 78, 69, 215
+    ; do newProg,stmtNext
+    byte IL15 98, 0, 120, 0
+    ; tryOld: tStr tryDir, "OLD" ; What's old is new again...
+    byte IL16 70, 32, 79, 76, 196
+    ; do oldProg,stmtNext
+    byte IL17 122, 0, 120, 0
+    ; tryDir: tStr tryLoad, "DIR" ; Directory
+    byte IL18 79, 32, 68, 73, 210
+    ; do doDir,stmtNext
+    byte IL19 124, 0, 120, 0
+    ; tryLoad: tStr trySave, "LD" ; LoaD
+    byte IL20 91, 32, 76, 196
+    ; tNum synErr
+    byte IL21 126, 0
+    ; do doLd,stmtDone,oldProg,stmtNext
+    ; (port: no oldProg: LD types the file in, as text, so there is nothing for OLD to check)
+    byte IL22 128, 0, 118, 0, 120, 0
+    ; trySave: tStr ilStatement, "SV" ; SaVe
+    byte IL23 112, 32, 83, 214
+    ; tNum synErr
+    byte IL24 126, 0
+    ; do doSv,stmtDone,stmtNext
+    byte IL25 130, 0, 118, 0, 120, 0
+    ; tryRun: tStr tryClear, "RUN" ; Run a program
+    byte IL26 39, 32, 82, 85, 206
+    ; do clear,progStart
+    byte IL27 96, 0, 132, 0
+    ; jump	ilStatement			; Fall into ...
+    ; ilStatement:
+    ; Program statements - interactive or command
+    ; ilStatement: tStr tryLet, "LET" ; Optional LET
+    byte IL28 117, 32, 76, 69, 212
+    ; tryLet: tVar tryPokeByte ; If not a variable then carry on
+    byte IL29 134, 0, 132, 0
+    ; tStr synErr, "=" ; ... else variable assignment.
+    byte IL30 43, 34, 189
+    ; call relExp
+    byte IL31 45, 130
+    ; do storeV,stmtDone,stmtNext
+    byte IL32 136, 0, 118, 0, 120, 0
+    ; tryPokeByte: tStr tryPokeWord, "?"
+    byte IL33 148, 32, 191
+    ; call factor
+    byte IL34 184, 130
+    ; tStr synErr, "="
+    byte IL35 43, 34, 189
+    ; call relExp
+    byte IL36 45, 130
+    ; do pokeByte,stmtDone,stmtNext
+    byte IL37 138, 0, 118, 0, 120, 0
+    ; tryPokeWord: tStr tryIF, "!"
+    byte IL38 164, 32, 161
+    ; call factor
+    byte IL39 184, 130
+    ; tStr synErr, "="
+    byte IL40 43, 34, 189
+    ; call relExp
+    byte IL41 45, 130
+    ; do pokeWord,stmtDone,stmtNext
+    byte IL42 140, 0, 118, 0, 120, 0
+    ; tryIF: tStr tryUntil, "IF"
+    byte IL43 182, 32, 73, 198
+    ; call relExp
+    byte IL44 45, 130
+    ; tStr tryIf1, "THEN" ; Optional THEN
+    byte IL45 176, 32, 84, 72, 69, 206
+    ; tryIf1: do popAE,doIF
+    byte IL46 108, 0, 142, 0
+    ; jump ilStatement
+    byte IL47 112, 64
+    ; tryUntil: tStr tryDo, "UNTIL"
+    byte IL48 201, 32, 85, 78, 84, 73, 204
+    ; do runMode ; Run-time only
+    byte IL49 144, 0
+    ; call relExp
+    byte IL50 45, 130
+    ; do stmtDone,popAE,until,stmtNext
+    byte IL51 118, 0, 108, 0, 146, 0, 120, 0
+    ; tryDo: tStr tryGoto, "DO"
+    byte IL52 213, 32, 68, 207
+    ; do runMode,stmtDone,saveDo,stmtNext
+    byte IL53 144, 0, 118, 0, 148, 0, 120, 0
+    ; tryGoto: tStr tryReturn, "GO" ; Start looking for GO
+    byte IL54 246, 32, 71, 207
+    ; tStr tryGosub, "TO" ; ... then TO or
+    byte IL55 227, 32, 84, 207
+    ; call relExp
+    byte IL56 45, 130
+    ; do stmtDone
+    byte IL57 118, 0
+    ; jump gosCmn
+    byte IL58 238, 64
+    ; tryGosub: tStr synErr, "SUB" ; ... SUB
+    byte IL59 43, 34, 83, 85, 194
+    ; call relExp
+    byte IL60 45, 130
+    ; do stmtDone,saveSub
+    byte IL61 118, 0, 150, 0
+    ; gosCmn: do popAE,findLine,doGoto,stmtNext ; Common code for GOTO and GOSUB
+    byte IL62 108, 0, 110, 0, 152, 0, 120, 0
+    ; tryReturn: tStr tryNext, "RETURN" ; Return from subroutine
+    byte IL63 4, 33, 82, 69, 84, 85, 82, 206
+    ; do stmtDone,returnSub,stmtNext
+    byte IL64 118, 0, 154, 0, 120, 0
+    ; tryNext: tStr tryFor, "NEXT" ; Setup NEXT statement
+    byte IL65 28, 33, 78, 69, 88, 212
+    ; do runMode ; ... Only when running
+    byte IL66 144, 0
+    ; tVar synErr ; Need a variable: NEXT I
+    byte IL67 134, 0, 43, 2
+    ; do stmtDone,nextV ; First part of NEXT
+    byte IL68 118, 0, 156, 0
+    ; call gtrOP ; Test greater than
+    byte IL69 87, 130
+    ; do popAE, nextV1,stmtNext ; 2nd part of NEXT
+    byte IL70 108, 0, 158, 0, 120, 0
+    ; tryFor: tStr trySetRnd, "FOR" ; Setup for the FOR loop
+    byte IL71 70, 33, 70, 79, 210
+    ; do runMode ; ... Only when running
+    byte IL72 144, 0
+    ; tVar synErr ; Start
+    byte IL73 134, 0, 43, 2
+    ; tStr synErr, "=" ; =
+    byte IL74 43, 34, 189
+    ; call relExp ; Value
+    byte IL75 45, 130
+    ; tStr synErr, "TO" ; TO
+    byte IL76 43, 34, 84, 207
+    ; call relExp ; Limit
+    byte IL77 45, 130
+    ; tStr forStep1, "STEP" ; STEP - if not preset then ...
+    byte IL78 60, 33, 83, 84, 69, 208
+    ; call relExp
+    byte IL79 45, 130
+    ; jump tryFor2
+    byte IL80 62, 65
+    ; forStep1: do push1 ; ... load 1
+    byte IL81 160, 0
+    ; tryFor2: do stmtDone,saveFor,storeV,stmtNext
+    byte IL82 118, 0, 162, 0, 136, 0, 120, 0
+    ; trySetRnd: tStr tryDollar, "RND" ; RND = ... Seed the PRNG
+    byte IL83 88, 33, 82, 78, 196
+    ; tStr synErr, "="
+    byte IL84 43, 34, 189
+    ; call relExp
+    byte IL85 45, 130
+    ; do stmtDone,popAE,seedRnd,stmtNext
+    byte IL86 118, 0, 108, 0, 164, 0, 120, 0
+    ; tryDollar: tStr tryPrint, "$" ; $ factor = "string" ...
+    byte IL87 116, 33, 164
+    ; call factor
+    byte IL88 184, 130
+    ; tStr synErr, "="
+    byte IL89 43, 34, 189
+    ; tStr tryDollar1, "\""
+    byte IL90 105, 33, 162
+    ; do popAE,putString
+    byte IL91 108, 0, 166, 0
+    ; jump tryDollar2
+    byte IL92 112, 65
+    ; tryDollar1: tStr synErr, "$" ; ... or = $ factor
+    byte IL93 43, 34, 164
+    ; call factor
+    byte IL94 184, 130
+    ; do moveString
+    byte IL95 168, 0
+    ; tryDollar2: do stmtDone,stmtNext
+    byte IL96 118, 0, 120, 0
+    ; Printing stuff
+    ; tryPrint: tStr tryVDU, "PR" ; PRINT can be shortened to PR
+    byte IL97 176, 33, 80, 210
+    ; tStr tryPrint1, "INT"
+    byte IL98 125, 33, 73, 78, 212
+    ; tryPrint1: tStr tryPrint2, "\"" ; String?
+    byte IL99 132, 33, 162
+    ; do pStringP
+    byte IL100 170, 0
+    ; jump prComma
+    byte IL101 160, 65
+    ; tryPrint2: tStr tryPrint3, "$" ; $ factor?
+    byte IL102 143, 33, 164
+    ; call factor
+    byte IL103 184, 130
+    ; do popAE,pStringV
+    byte IL104 108, 0, 172, 0
+    ; jump prComma
+    byte IL105 160, 65
+    ; tryPrint3: tStr tryPrint3a, "~" ; Print as Hex?
+    byte IL106 154, 33, 254
+    ; call relExp
+    byte IL107 45, 130
+    ; do popAE,pHex
+    byte IL108 108, 0, 174, 0
+    ; jump prComma
+    byte IL109 160, 65
+    ; tryPrint3a:	tStr	tryPrint4,	"@"			; VDU?
+    ; call	relExp
+    ; do	popAE,vdu
+    ; jump	prComma
+    ; tryPrint3a:
+    ; tryPrint4: call relExp ; Printing as decimal
+    byte IL110 45, 130
+    ; do popAE,pDec
+    byte IL111 108, 0, 176, 0
+    ; prComma: tStr tryPrint5, "," ; Comma separates items
+    byte IL112 165, 33, 172
+    ; jump tryPrint1 ; Keep going
+    byte IL113 125, 65
+    ; tryPrint5: tStr tryPrint6, ";" ; Semicolon only at end
+    byte IL114 170, 33, 187
+    ; jump printDone
+    byte IL115 172, 65
+    ; tryPrint6: do newLine
+    byte IL116 100, 0
+    ; printDone: do stmtDone,stmtNext
+    byte IL117 118, 0, 120, 0
+    ; tryVDU: tStr tryInput, "VDU" ; VDU expr [, expr ...]
+    byte IL118 196, 33, 86, 68, 213
+    ; tryVDU1: call relExp
+    byte IL119 45, 130
+    ; do popAE,vdu
+    byte IL120 108, 0, 178, 0
+    ; vduComma: tStr vduDone, ","
+    byte IL121 192, 33, 172
+    ; jump tryVDU1
+    byte IL122 181, 65
+    ; vduDone: do stmtDone,stmtNext
+    byte IL123 118, 0, 120, 0
+    ; Input stuff
+    ; Single variable at a time input
+    ; tryInput: tStr tryEnd, "INPUT"
+    byte IL124 247, 33, 73, 78, 80, 85, 212
+    ; do runMode ; Only in run mode.
+    byte IL125 144, 0
+    ; tVar tryInput2 ; Ordinary variable?
+    byte IL126 134, 0, 228, 1
+    ; do saveCursor
+    byte IL127 106, 0
+    ; tryInput0: do doGetLine
+    byte IL128 102, 0
+    ; testCR tryInput1
+    byte IL129 218, 33, 141
+    ; jump tryInput0
+    byte IL130 211, 65
+    ; tryInput1: call relExp
+    byte IL131 45, 130
+    ; do storeV,restoreCursor,stmtDone,stmtNext
+    byte IL132 136, 0, 180, 0, 118, 0, 120, 0
+    ; tryInput2: tStr synErr, "$" ; String variable?
+    byte IL133 43, 34, 164
+    ; call factor
+    byte IL134 184, 130
+    ; do saveCursor,doGetLine,popAE,iString,restoreCursor,stmtDone,stmtNext
+    byte IL135 106, 0, 102, 0, 108, 0, 182, 0, 180, 0, 118, 0, 120, 0
+    ; tryEnd: tStr tryCall, "END"
+    byte IL136 0, 34, 69, 78, 196
+    ; do stmtDone,progFin
+    byte IL137 118, 0, 184, 0
+    ; tryCall: tStr tryRem, "CALL"
+    byte IL138 16, 34, 67, 65, 76, 204
+    ; call factor
+    byte IL139 184, 130
+    ; do popAE,callML,stmtDone,stmtNext
+    byte IL140 108, 0, 186, 0, 118, 0, 120, 0
+    ; tryRem: tStr :+, "REM" ; Remarkable
+    byte IL141 25, 34, 82, 69, 205
+    ; do comment,stmtNext
+    byte IL142 188, 0, 120, 0
+    ; tryChain: tStr :+, "CH" ; Load and Run ...
+    byte IL143 43, 34, 67, 200
+    ; tNum synErr
+    byte IL144 126, 0
+    ; do doLd,stmtDone
+    ; (port: doCh types the file in, then RUN; stmtNext goes back to the prompt for that,
+    ; so ilDoRun below, his SXB's auto-run entry, is not reached)
+    byte IL145 190, 0, 118, 0, 120, 0
+    ; ilDoRun: do oldProg ; Auto-Run entry
+    byte IL146 122, 0
+    ; do progStart
+    byte IL147 132, 0
+    ; jump ilStatement
+    byte IL148 112, 64
+    ; synErr: do syntaxErr ; Doesn't return
+    byte IL149 192, 0
+    ; relExp:
+    ; Relational operators - compares.
+    ; Note that each one does an automatic ilReturn to save space/time...
+    ; relExp: call expr ; Evaluate expression
+    byte IL150 89, 130
+    ; tStr rel1, "="
+    byte IL151 54, 34, 189
+    ; call expr
+    byte IL152 89, 130
+    ; do EQ ; ... with auto-return
+    byte IL153 194, 0
+    ; rel1: tStr rel4, "<"
+    byte IL154 75, 34, 188
+    ; tStr rel2, "="
+    byte IL155 64, 34, 189
+    ; call expr
+    byte IL156 89, 130
+    ; do LEQ
+    byte IL157 196, 0
+    ; rel2: tStr rel3, ">"
+    byte IL158 71, 34, 190
+    ; call expr
+    byte IL159 89, 130
+    ; do NEQ
+    byte IL160 198, 0
+    ; rel3: call expr
+    byte IL161 89, 130
+    ; do LSS
+    byte IL162 200, 0
+    ; rel4: tStr retExp, ">"
+    byte IL163 142, 34, 190
+    ; tStr rel5, "="
+    byte IL164 85, 34, 189
+    ; call expr
+    byte IL165 89, 130
+    ; do GEQ
+    byte IL166 202, 0
+    ; rel5: call expr
+    byte IL167 89, 130
+    ; gtrOP: do GTR ; Auto-return - Enter here in FOR processing
+    byte IL168 204, 0
+    ; expr:
+    ; Arithmetic expressions
+    ; expr: tStr EX1, "-"
+    byte IL169 98, 34, 173
+    ; call term
+    byte IL170 144, 130
+    ; do NEG
+    byte IL171 206, 0
+    ; jump EX3
+    byte IL172 103, 66
+    ; EX1: tStr EX2, "+"
+    byte IL173 101, 34, 171
+    ; EX2: call term
+    byte IL174 144, 130
+    ; EX3: tStr EX4, "+"
+    byte IL175 112, 34, 171
+    ; call term
+    byte IL176 144, 130
+    ; do ADD
+    byte IL177 208, 0
+    ; jump EX3
+    byte IL178 103, 66
+    ; EX4: tStr tryOR, "-"
+    byte IL179 121, 34, 173
+    ; call term
+    byte IL180 144, 130
+    ; do SUB
+    byte IL181 210, 0
+    ; jump EX3
+    byte IL182 103, 66
+    ; tryOR: tStr tryEOR, "OR"
+    byte IL183 131, 34, 79, 210
+    ; call term
+    byte IL184 144, 130
+    ; do orOP
+    byte IL185 212, 0
+    ; jump EX3
+    byte IL186 103, 66
+    ; tryEOR: tStr retExp, "EOR"
+    byte IL187 142, 34, 69, 79, 210
+    ; call term
+    byte IL188 144, 130
+    ; do eorOP
+    byte IL189 214, 0
+    ; jump EX3
+    byte IL190 103, 66
+    ; retExp: do ilReturn
+    byte IL191 216, 0
+    ; term:
+    ; ? higher precidence expressions
+    ; term: call factor
+    byte IL192 184, 130
+    ; t1: tStr tryDiv, "*"
+    byte IL193 155, 34, 170
+    ; call factor
+    byte IL194 184, 130
+    ; do MUL
+    byte IL195 218, 0
+    ; jump t1
+    byte IL196 146, 66
+    ; tryDiv: tStr tryMod, "/"
+    byte IL197 164, 34, 175
+    ; call factor
+    byte IL198 184, 130
+    ; do DIV
+    byte IL199 220, 0
+    ; jump t1
+    byte IL200 146, 66
+    ; tryMod: tStr tryAND, "%"
+    byte IL201 173, 34, 165
+    ; call factor
+    byte IL202 184, 130
+    ; do MOD
+    byte IL203 222, 0
+    ; jump t1
+    byte IL204 146, 66
+    ; tryAND: tStr retExp, "AND"
+    byte IL205 142, 34, 65, 78, 196
+    ; call factor
+    byte IL206 184, 130
+    ; do andOP
+    byte IL207 224, 0
+    ; jump t1
+    byte IL208 146, 66
+    ; factor:
+    ; Moves a value to the stack - variable, constant, system variable, etc.
+    ; May call itself recursively.
+    ; factor: tVar tryNum ; See if its a variable
+    byte IL209 134, 0, 192, 2
+    ; do loadV,ilReturn
+    byte IL210 226, 0, 216, 0
+    ; tryNum: tNum tryHexNum
+    byte IL211 104, 0, 198, 2
+    ; do ilReturn
+    byte IL212 216, 0
+    ; tryHexNum: tStr tryBraCet, "&" ; Hex?
+    byte IL213 205, 34, 166
+    ; do getHex,ilReturn
+    byte IL214 228, 0, 216, 0
+    ; tryBraCet: tStr tryPeekB, "(" ; Brackets?
+    byte IL215 215, 34, 168
+    ; call relExp
+    byte IL216 45, 130
+    ; tStr synErr, ")" ; Must match...
+    byte IL217 43, 34, 169
+    ; do ilReturn
+    byte IL218 216, 0
+    ; tryPeekB: tStr tryPeekW, "?"
+    byte IL219 224, 34, 191
+    ; call factor
+    byte IL220 184, 130
+    ; do peekByte,ilReturn
+    byte IL221 230, 0, 216, 0
+    ; tryPeekW: tStr tryNot, "!"
+    byte IL222 233, 34, 161
+    ; call factor
+    byte IL223 184, 130
+    ; do peekWord,ilReturn
+    byte IL224 232, 0, 216, 0
+    ; tryNot: tStr tryGetChar, "NOT"
+    byte IL225 244, 34, 78, 79, 212
+    ; call factor
+    byte IL226 184, 130
+    ; do notOP,ilReturn
+    byte IL227 234, 0, 216, 0
+    ; tryGetChar: tStr tryGetTop, "GET" ; Get single character from keyboard
+    byte IL228 253, 34, 71, 69, 212
+    ; do doGetChar,ilReturn
+    byte IL229 236, 0, 216, 0
+    ; tryGetTop: tStr tryGetPage, "TOP" ; Get start of free RAM
+    byte IL230 6, 35, 84, 79, 208
+    ; do getTop,ilReturn
+    byte IL231 238, 0, 216, 0
+    ; tryGetPage: tStr tryGetRnd, "PAGE" ; Get start of program RAM
+    byte IL232 16, 35, 80, 65, 71, 197
+    ; do getPage,ilReturn
+    byte IL233 240, 0, 216, 0
+    ; tryGetRnd: tStr :+, "RND" ; Get random number
+    byte IL234 25, 35, 82, 78, 196
+    ; do getRnd,ilReturn
+    byte IL235 242, 0, 216, 0
+    ; jump synErr
+    byte IL236 43, 66
+
+; ---- Helpers, each before its first caller (vasm takes a call only to a function above it) ----
+.FUNC skipSpaces
+spNext:
+    PUSHGW G.CUR
+    READB
+    PUSHB ' '
+    EQB
+    BZF spDone
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    BRAR spNext
+spDone:
+    RET
+
+.FUNC testFail
+    PUSHGW G.PC
+    READW
+    PUSHGW G.IL
+    ADDW
+    POPGW G.PC
+    RET
+
+.FUNC pushRA
+    PUSHGW G.AP
+    PUSHGW G.RA
+    WRITEW
+    PUSHGW G.AP
+    PUSHW 2
+    ADDW
+    POPGW G.AP
+    RET
+
+
+.FUNC operands
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    DUPW
+    READW
+    POPGW G.T1
+    PUSHW 2
+    ADDW
+    READW
+    POPGW G.T2
+    RET
+
+.FUNC flushSave
+    PUSHGW G.SAVEBUF
+    POPZW ZP.SectorSource
+    PUSHGB G.OUTCOUNT
+    PUSHB0
+    DUPW
+    PUSHW0
+    EQW
+    BZF fsLength
+    DROPW
+    PUSHW 256
+fsLength:
+    POPZW ZP.TransferLength
+    SYSCALL File.AppendStream
+    PUSHC
+    BNZF fsOK
+    PUSHB1
+    POPGB G.FAILED
+fsOK:
+    PUSHB0
+    POPGB G.OUTCOUNT
+    RET
+
+.FUNC putChar
+    PUSHGB G.SAVING
+    BNZF pcFile
+    PUSHGB G.C
+    POPA
+    SYSCALL Serial.WriteChar
+    RET
+pcFile:
+    PUSHGW G.SAVEBUF
+    PUSHGB G.OUTCOUNT
+    PUSHB0
+    ADDW
+    PUSHGB G.C
+    WRITEB
+    PUSHGB G.OUTCOUNT
+    PUSHB1
+    ADDB
+    DUPB
+    POPGB G.OUTCOUNT
+    BNZF pcDone
+    CALL flushSave
+pcDone:
+    RET
+
+.FUNC newLineH
+    PUSHB 10
+    POPGB G.C
+    CALL putChar
+    RET
+
+.FUNC pdStep
+    PUSHGW G.T3
+    PUSHW1
+    ADDW
+    POPGW G.T3
+    PUSHGB G.B3
+    PUSHB1
+    SUBB
+    POPGB G.B3
+    RET
+
+.FUNC pDecH
+    PUSHGW G.RA
+    POPGW G.T4
+    PUSHGB G.RAH
+    PUSHB 128
+    ANDB
+    BZF pdPositive
+    PUSHW0
+    PUSHGW G.RA
+    SUBW
+    POPGW G.T4
+    PUSHB '-'
+    POPGB G.C
+    CALL putChar
+pdPositive:
+    PUSHGW G.VL
+    READB
+    PUSHB 127
+    ANDB
+    POPGB G.B3
+    PUSHGW G.DIGITS
+    POPGW G.T3
+pdDigit:
+    PUSHGW G.T3
+    PUSHGW G.T4
+    PUSHW 10
+    MODW
+    DROPB
+    PUSHB '0'
+    ADDB
+    WRITEB
+    CALL pdStep
+    PUSHGW G.T4
+    PUSHW 10
+    DIVW
+    DUPW
+    POPGW G.T4
+    PUSHW0
+    EQW
+    BZR pdDigit
+pdPad:
+    PUSHGB G.B3
+    PUSHB 128
+    ANDB
+    BNZF pdOut
+    PUSHGW G.T3
+    PUSHB ' '
+    WRITEB
+    CALL pdStep
+    BRAR pdPad
+pdOut:
+    PUSHGW G.T3
+    PUSHGW G.DIGITS
+    EQW
+    BNZF pdDone
+    PUSHGW G.T3
+    PUSHW1
+    SUBW
+    DUPW
+    POPGW G.T3
+    READB
+    POPGB G.C
+    CALL putChar
+    BRAR pdOut
+pdDone:
+    RET
+
+.FUNC printStr
+psNext:
+    PUSHGW G.PS
+    READB
+    DUPB
+    POPGB G.C
+    BZF psDone
+    CALL putChar
+    PUSHGW G.PS
+    PUSHW1
+    ADDW
+    POPGW G.PS
+    BRAR psNext
+psDone:
+    RET
+
+.FUNC progFinH
+    PUSHB0
+    POPGB G.RUNMOD
+    PUSHGW G.ILSTART
+    POPGW G.PC
+    RET
+
+.FUNC progErr
+    CALL newLineH
+    PUSHD ERRORMSGS
+    POPGW G.T5
+    PUSHGB G.E
+    POPGB G.B4
+peScan:
+    PUSHGB G.B4
+    BZF pePrint
+peSkip:
+    PUSHGW G.T5
+    DUPW
+    PUSHW1
+    ADDW
+    POPGW G.T5
+    READB
+    PUSHB 128
+    ANDB
+    BZR peSkip
+    PUSHGB G.B4
+    PUSHB1
+    SUBB
+    POPGB G.B4
+    BRAR peScan
+pePrint:
+    PUSHGW G.T5
+    READB
+    DUPB
+    PUSHB 127
+    ANDB
+    POPGB G.C
+    CALL putChar
+    PUSHGW G.T5
+    PUSHW1
+    ADDW
+    POPGW G.T5
+    PUSHB 128
+    ANDB
+    BZR pePrint
+    PUSHGB G.E
+    PUSHB eBRK
+    EQB
+    BNZF peAt
+    PUSHD ERRTEXT
+    POPGW G.PS
+    CALL printStr
+peAt:
+    PUSHGB G.RUNMOD
+    BZF peFin
+    PUSHD ATTEXT
+    POPGW G.PS
+    CALL printStr
+    PUSHGW G.LINE
+    POPGW G.RA
+    CALL pDecH
+peFin:
+    CALL progFinH
+    RET
+
+
+.FUNC storeSum
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    PUSHGW G.T3
+    WRITEW
+    PUSHGB G.T5H
+    PUSHB 128
+    ANDB
+    BNZF ssOver
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.AP
+    RET
+ssOver:
+    PUSHB eVALU
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC logicAddr
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    DUPW
+    POPGW G.T2
+    DUPW
+    POPGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.T1
+    RET
+
+.FUNC flipSign
+    PUSHGW G.T5
+    PUSHW0
+    PUSHGW G.T5
+    READW
+    SUBW
+    WRITEW
+    RET
+
+.FUNC fixSigns
+    PUSHW0
+    POPGW G.NUM
+    PUSHGW G.AP
+    PUSHW1
+    SUBW
+    READB
+    PUSHB 128
+    ANDB
+    BZF fsSecond
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.T5
+    CALL flipSign
+    PUSHW1
+    POPGW G.NUM
+fsSecond:
+    PUSHGW G.AP
+    PUSHW 3
+    SUBW
+    READB
+    PUSHB 128
+    ANDB
+    BZF fsDone
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    POPGW G.T5
+    CALL flipSign
+    PUSHGW G.NUM
+    PUSHW1
+    ADDW
+    POPGW G.NUM
+fsDone:
+    RET
+
+.FUNC signFix
+    PUSHGB G.NUM
+    PUSHB1
+    ANDB
+    BZF sfDone
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.T5
+    CALL flipSign
+sfDone:
+    RET
+
+.FUNC remDiv
+    CALL fixSigns
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    READW
+    DUPW
+    POPGW G.T3
+    PUSHW0
+    EQW
+    BNZF rdZero
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    READW
+    DUPW
+    PUSHGW G.T3
+    DIVW
+    POPGW G.T1
+    PUSHGW G.T3
+    MODW
+    POPGW G.T2
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.AP
+    PUSHB1
+    POPGB G.OK
+    RET
+rdZero:
+    PUSHB0
+    POPGB G.OK
+    PUSHB eDIV0
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC ilReturnH
+    PUSHGW G.PCP
+    PUSHW 2
+    SUBW
+    DUPW
+    POPGW G.PCP
+    READW
+    POPGW G.PC
+    RET
+
+.FUNC pushResult
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    PUSHGB G.OK
+    PUSHB0
+    WRITEW
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.AP
+    CALL ilReturnH
+    RET
+
+.FUNC testEq
+    CALL operands
+    PUSHGW G.T1
+    PUSHGW G.T2
+    EQW
+    POPGB G.OK
+    RET
+
+.FUNC multiCmp
+    CALL operands
+    PUSHGW G.T1
+    PUSHGW G.T2
+    SUBW
+    DUPW
+    POPGW G.RA
+    PUSHW0
+    EQW
+    PUSHGB G.RAH
+    PUSHB 128
+    ANDB
+    PUSHB0
+    NEB
+    DUPB
+    ADDB                ; 2 if negative
+    ORB
+    DUPB
+    POPGB G.B1
+    PUSHB0
+    POPGW G.NUM
+    RET
+
+.FUNC invert4
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    POPGW G.T1
+    PUSHB 4
+    POPGB G.B2
+i4Next:
+    PUSHGW G.T1
+    PUSHGW G.T1
+    READB
+    PUSHB 255
+    XORB
+    WRITEB
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    PUSHGB G.B2
+    PUSHB1
+    SUBB
+    DUPB
+    POPGB G.B2
+    BNZR i4Next
+    RET
+
+.FUNC peekCommon
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    DUPW
+    READW
+    DUPW
+    POPGW G.RC
+    READB
+    WRITEB
+    RET
+
+.FUNC pokeCommon
+    CALL operands
+    PUSHGW G.T2
+    POPGW G.RB
+    PUSHGW G.T1
+    POPGW G.RC
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    POPGW G.AP
+    PUSHGW G.RC
+    PUSHGB G.RBL
+    WRITEB
+    RET
+
+.FUNC centiSeconds
+    SYSCALL Time.Millis
+    PUSHZQ ZP.TOP
+    POPZQ ZP.NEXT
+    PUSHW 10
+    PUSHW0
+    POPZQ ZP.TOP
+    SYSCALL Long.Div
+    PUSHZW ZP.NEXT
+    POPGW G.T4
+    RET
+
+
+.FUNC oHex4
+    PUSHGB G.B4
+    PUSHB 10
+    LTB
+    BZF ohLetter
+    PUSHGB G.B4
+    PUSHB '0'
+    ADDB
+    BRAF ohPut
+ohLetter:
+    PUSHGB G.B4
+    PUSHB 55
+    ADDB
+ohPut:
+    POPGB G.C
+    CALL putChar
+    RET
+
+.FUNC lineNumber
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    PUSHGW G.CUR
+    READB
+    POPGW G.RA
+    RET
+
+.FUNC lineText
+    PUSHGW G.CUR
+    PUSHW 3
+    ADDW
+    POPGW G.T1
+ltNext:
+    PUSHGW G.T1
+    READB
+    DUPB
+    POPGB G.C
+    PUSHB 13
+    EQB
+    BNZF ltEnd
+    CALL putChar
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    BRAR ltNext
+ltEnd:
+    CALL newLineH
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    RET
+
+.FUNC copyCR
+    PUSHB0
+    POPGB G.B2
+ccNext:
+    PUSHGW G.T2
+    PUSHGW G.T1
+    READB
+    DUPB
+    POPGB G.B1
+    WRITEB
+    PUSHGB G.B1
+    PUSHB 13
+    EQB
+    BNZF ccDone
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    PUSHGW G.T2
+    PUSHW1
+    ADDW
+    POPGW G.T2
+    PUSHGB G.B2
+    PUSHB1
+    ADDB
+    DUPB
+    POPGB G.B2
+    BNZR ccNext
+ccDone:
+    RET
+
+
+.FUNC insertNew
+    PUSHGW G.TOP
+    DUPW
+    POPGW G.T1
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    DUPW
+    POPGW G.T2
+    POPGW G.TOP
+inMove:
+    PUSHGW G.T2
+    PUSHGW G.T1
+    READB
+    WRITEB
+    PUSHGW G.T1
+    PUSHGW G.CUR
+    EQW
+    BNZF inMoved
+    PUSHGW G.T1
+    PUSHW1
+    SUBW
+    POPGW G.T1
+    PUSHGW G.T2
+    PUSHW1
+    SUBW
+    POPGW G.T2
+    BRAR inMove
+inMoved:
+    PUSHGW G.CUR
+    PUSHGB G.LINEH
+    WRITEB
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    PUSHGB G.LINEL
+    WRITEB
+    PUSHGW G.CUR
+    PUSHW 2
+    ADDW
+    PUSHGB G.B1
+    WRITEB
+    PUSHGW G.CUR
+    PUSHW 3
+    ADDW
+    DUPW
+    POPGW G.CUR
+    POPGW G.T2
+    PUSHGW G.SVC
+    POPGW G.T1
+    PUSHGB G.B1
+    PUSHB 3
+    SUBB
+    POPGB G.B2
+inCopy:
+    PUSHGW G.T2
+    PUSHGW G.T1
+    READB
+    WRITEB
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    PUSHGW G.T2
+    PUSHW1
+    ADDW
+    POPGW G.T2
+    PUSHGB G.B2
+    PUSHB1
+    SUBB
+    DUPB
+    POPGB G.B2
+    BNZR inCopy
+    RET
+
+.FUNC deleteLine
+    PUSHGW G.CUR
+    DUPW
+    POPGW G.T1
+    DUPW
+    PUSHW 2
+    ADDW
+    READB
+    PUSHB0
+    ADDW
+    POPGW G.T2
+dlNext:
+    PUSHGW G.T1
+    PUSHGW G.T2
+    READB
+    DUPB
+    POPGB G.B2
+    WRITEB
+    PUSHGB G.B2
+    PUSHB 255
+    EQB
+    BNZF dlDone
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    PUSHGW G.T2
+    PUSHW1
+    ADDW
+    POPGW G.T2
+    BRAR dlNext
+dlDone:
+    PUSHGW G.T1
+    POPGW G.TOP
+    RET
+
+
+.FUNC quit
+    PUSHB0
+    POPZB ZP.LastError
+    HALT
+
+.FUNC getChar
+    SYSCALL Serial.WaitForChar
+    PUSHA
+    POPGB G.C
+    RET
+
+.FUNC checkInt
+    PUSHB0
+    POPGB G.BRK
+    PUSHZB ZP.FLAGS
+    PUSHB1
+    ANDB
+    BZF ciNone
+    SYSCALL IsBreak
+    PUSHB eBRK
+    POPGB G.E
+    CALL progErr
+    PUSHB1
+    POPGB G.BRK
+ciNone:
+    RET
+
+.FUNC lineEnd
+    PUSHGW G.LINEIN
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    PUSHB 13
+    WRITEB
+    PUSHB1
+    POPGB G.OK
+    RET
+
+.FUNC feedEnd
+    PUSHB0
+    POPGB G.FEEDING
+    PUSHB0
+    POPGB G.OK
+    PUSHGB G.FEEDRUN
+    BZF feDone
+    PUSHB0
+    POPGB G.FEEDRUN
+    PUSHGB G.FEEDEXIT
+    BZF feRun
+    PUSHB 2
+    POPGB G.FEEDEXIT
+feRun:
+    PUSHGW G.LINEIN
+    PUSHB 'R'
+    WRITEB
+    PUSHGW G.LINEIN
+    PUSHW1
+    ADDW
+    PUSHB 'U'
+    WRITEB
+    PUSHGW G.LINEIN
+    PUSHW 2
+    ADDW
+    PUSHB 'N'
+    WRITEB
+    PUSHB 3
+    POPGB G.B1
+    CALL lineEnd
+feDone:
+    RET
+
+.FUNC feedLine
+    PUSHB0
+    POPGB G.B1
+flNext:
+    PUSHGW G.MEMEND
+    PUSHGW G.FEEDPTR
+    LEW
+    BNZF flAtEnd
+    PUSHGW G.FEEDPTR
+    DUPW
+    PUSHW1
+    ADDW
+    POPGW G.FEEDPTR
+    READB
+    DUPB
+    POPGB G.B2
+    PUSHB 10
+    EQB
+    BNZF flDone
+    PUSHGB G.B2
+    PUSHB 13
+    EQB
+    BNZF flCR
+    PUSHGB G.B2
+    PUSHB 32
+    LTB
+    BNZR flNext
+    PUSHGB G.B2
+    PUSHB 127
+    LTB
+    BZR flNext
+    PUSHGB G.B1
+    PUSHB 119
+    EQB
+    BNZR flNext
+    PUSHGW G.LINEIN
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    PUSHGB G.B2
+    WRITEB
+    PUSHGB G.B1
+    PUSHB1
+    ADDB
+    POPGB G.B1
+    BRAR flNext
+flCR:
+    PUSHGW G.MEMEND
+    PUSHGW G.FEEDPTR
+    LEW
+    BNZF flDone
+    PUSHGW G.FEEDPTR
+    READB
+    PUSHB 10
+    EQB
+    BZF flDone
+    PUSHGW G.FEEDPTR
+    PUSHW1
+    ADDW
+    POPGW G.FEEDPTR
+flDone:
+    CALL lineEnd
+    RET
+flAtEnd:
+    PUSHGB G.B1
+    BZF flEnd
+    CALL lineEnd        ; a last line with no line end
+    RET
+flEnd:
+    CALL feedEnd
+    RET
+
+.FUNC editKey
+    PUSHB0
+    POPGB G.OK
+    PUSHGB G.C
+    PUSHB 4
+    EQB
+    BZF ekNot4
+    PUSHGB G.ILEN
+    BNZF ekDone
+    CALL quit
+ekNot4:
+    PUSHGB G.C
+    PUSHB 8
+    EQB
+    PUSHGB G.C
+    PUSHB 127
+    EQB
+    ORB
+    BZF ekNotBS
+    PUSHGB G.ILEN
+    BZF ekDone
+    PUSHB 8
+    POPGB G.C
+    CALL putChar
+    PUSHB ' '
+    POPGB G.C
+    CALL putChar
+    PUSHB 8
+    POPGB G.C
+    CALL putChar
+    PUSHGB G.ILEN
+    PUSHB1
+    SUBB
+    POPGB G.ILEN
+    RET
+ekNotBS:
+    PUSHGB G.C
+    PUSHB 13
+    EQB
+    PUSHGB G.C
+    PUSHB 10
+    EQB
+    ORB
+    BZF ekNotCR
+    PUSHGB G.ILEN
+    POPGB G.B1
+    CALL lineEnd
+    CALL newLineH
+    RET
+ekNotCR:
+    PUSHGB G.C
+    PUSHB 32
+    LTB
+    BNZF ekDone
+    PUSHGB G.C
+    PUSHB 127
+    LTB
+    BZF ekDone
+    PUSHGB G.ILEN
+    PUSHB 119
+    EQB
+    BNZF ekDone
+    PUSHGW G.LINEIN
+    PUSHGB G.ILEN
+    PUSHB0
+    ADDW
+    PUSHGB G.C
+    WRITEB
+    CALL putChar
+    PUSHGB G.ILEN
+    PUSHB1
+    ADDB
+    POPGB G.ILEN
+ekDone:
+    RET
+
+
+.FUNC getLine
+    PUSHGB G.FEEDING
+    BZF glKeys
+    CALL feedLine
+    PUSHGB G.OK
+    BZF glPrompt
+    RET
+glKeys:
+    PUSHGB G.FEEDEXIT
+    PUSHB 2
+    EQB
+    BZF glPrompt
+    PUSHGB G.RUNMOD
+    BNZF glPrompt
+    CALL quit
+glPrompt:
+    PUSHGB G.PROMPT
+    POPGB G.C
+    CALL putChar
+    PUSHB0
+    POPGB G.ILEN
+glNext:
+    CALL getChar
+    PUSHGB G.C
+    PUSHB 3
+    EQB
+    BZF glNot3
+    PUSHB 92            ; a backslash
+    POPGB G.C
+    CALL putChar
+    CALL newLineH
+    BRAR glPrompt
+glNot3:
+    CALL editKey
+    PUSHGB G.OK
+    BZR glNext
+    RET
+
+.FUNC addBas
+    PUSHB0
+    POPGB G.B2
+abFind:
+    PUSHGB G.B2
+    PUSHGB G.B1
+    EQB
+    BNZF abNoDot
+    PUSHGW G.NAME
+    PUSHGB G.B2
+    PUSHB0
+    ADDW
+    READB
+    PUSHB '.'
+    EQB
+    BNZF abEnd
+    PUSHGB G.B2
+    PUSHB1
+    ADDB
+    POPGB G.B2
+    BRAR abFind
+abNoDot:
+    PUSHGB G.B1
+    PUSHB 60
+    LTB
+    BZF abLong
+    PUSHB0
+    POPGB G.B2
+abCopy:
+    PUSHGW G.NAME
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    PUSHD BAS
+    PUSHGB G.B2
+    PUSHB0
+    ADDW
+    READB
+    WRITEB
+    PUSHGB G.B1
+    PUSHB1
+    ADDB
+    POPGB G.B1
+    PUSHGB G.B2
+    PUSHB1
+    ADDB
+    DUPB
+    POPGB G.B2
+    PUSHB 4
+    EQB
+    BZR abCopy
+abEnd:
+    PUSHGW G.NAME
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    PUSHB0
+    WRITEB
+    PUSHB1
+    POPGB G.OK
+    RET
+abLong:
+    PUSHB0
+    POPGB G.OK
+    RET
+
+.FUNC loadText
+    PUSHB0
+    POPGB G.OK
+    PUSHGW G.NAME
+    POPZW ZP.STR
+    PUSHB 2
+    POPA
+    SYSCALL File.Size
+    PUSHC
+    BZF ltFail
+    PUSHZW ZP.TOP2
+    PUSHW0
+    EQW
+    BZF ltFail
+    PUSHZW ZP.TOP
+    POPGW G.T1          ; its length
+    PUSHGW G.MEMEND
+    PUSHGW G.T1
+    LTW
+    BNZF ltFail
+    PUSHGW G.MEMEND
+    PUSHGW G.T1
+    SUBW
+    DUPW
+    POPGW G.T2          ; where it goes
+    PUSHGW G.TOP
+    LTW
+    BNZF ltFail
+    PUSHGW G.T2
+    POPZW ZP.IDX
+    PUSHGW G.T1
+    POPZW ZP.ACC
+    PUSHGW G.NAME
+    POPZW ZP.STR
+    PUSHB 2
+    POPA
+    SYSCALL File.Load
+    PUSHC
+    BZF ltFail
+    PUSHGW G.T2
+    POPGW G.FEEDPTR
+    PUSHB1
+    POPGB G.FEEDING
+    PUSHB1
+    POPGB G.OK
+ltFail:
+    RET
+
+.FUNC findLineH
+    PUSHGW G.PAGE
+    POPGW G.CUR
+flLoop:
+    PUSHGW G.CUR
+    READB
+    DUPB
+    POPGB G.B1
+    PUSHB 128
+    ANDB
+    BNZF inexact
+    PUSHGB G.B1
+    PUSHGB G.RAH
+    EQB
+    BZF notEq
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    PUSHGB G.RAL
+    EQB
+    BZF notEq
+    PUSHB0
+    POPGB G.FIND
+    RET
+notEq:
+    PUSHGB G.RAH
+    PUSHGB G.B1
+    LTB
+    BNZF inexact
+    PUSHGB G.RAH
+    PUSHGB G.B1
+    EQB
+    BZF lower
+    PUSHGB G.RAL
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    LTB
+    BNZF inexact
+lower:
+    PUSHGW G.CUR
+    DUPW
+    PUSHW 2
+    ADDW
+    READB
+    PUSHB0
+    ADDW
+    POPGW G.CUR
+    BRAR flLoop
+inexact:
+    PUSHB 128
+    POPGB G.FIND
+    RET
+
+.FUNC stmtNextH
+    PUSHGB G.RUNMOD
+    BZF snFin
+    PUSHGW G.CUR
+    READB
+    PUSHB 13
+    EQB
+    BZF snNext
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    DUPB
+    POPGB G.LINEH
+    PUSHB 128
+    ANDB
+    BNZF snFin
+    PUSHGW G.CUR
+    PUSHW 2
+    ADDW
+    READB
+    POPGB G.LINEL
+    PUSHGW G.CUR
+    PUSHW 4
+    ADDW
+    POPGW G.CUR
+snNext:
+    PUSHGW G.ILSTMT
+    POPGW G.PC
+    RET
+snFin:
+    CALL progFinH
+    RET
+
+.FUNC doLdH
+    CALL loadText
+    PUSHGB G.OK
+    BNZF ldDone
+    PUSHB eFILE
+    POPGB G.E
+    CALL progErr
+ldDone:
+    RET
+
+
+; ---- Dispatch, then his machine-code routines in the order the IL first names them ----------
+; (a handler that a helper also calls is a helper, ...H, and its handler calls it)
+.FUNC Dispatch
+    CALL Dispatch
+    RET
+
+
+.FUNC clear
+    PUSHGW G.VL
+    POPGW G.T1
+    PUSHB 54
+    POPGB G.B1
+clrLoop:
+    PUSHGW G.T1
+    PUSHB0
+    WRITEB
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    PUSHGB G.B1
+    PUSHB1
+    SUBB
+    DUPB
+    POPGB G.B1
+    BNZR clrLoop
+    PUSHGW G.WS
+    POPGW G.AP
+    PUSHGW G.DOB
+    POPGW G.DOP
+    PUSHGW G.SBRB
+    POPGW G.SBRP
+    PUSHGW G.FORB
+    POPGW G.FORP
+    PUSHB0
+    POPGB G.RUNMOD
+    PUSHGW G.PCB
+    POPGW G.PCP
+    RET
+
+.FUNC newProg
+    PUSHGW G.PAGE
+    DUPW
+    POPGW G.CUR
+    DUPW
+    POPGW G.TOP
+    PUSHB 255
+    WRITEB
+    RET
+
+
+.FUNC newLine
+    CALL newLineH
+    RET
+.FUNC doGetLine
+    PUSHB '>'
+    PUSHGB G.RUNMOD
+    BZF interactive
+    DROPB
+    PUSHB '?'
+interactive:
+    POPGB G.PROMPT
+    CALL getLine
+    PUSHGW G.LINEIN
+    POPGW G.CUR
+    RET
+
+.FUNC testNum
+    CALL skipSpaces
+    PUSHGW G.CUR
+    READB
+    DUPB
+    PUSHB '0'
+    LTB
+    BNZF notNum
+    DUPB
+    PUSHB '9'
+    LEB
+    BZF notNum
+    DROPB
+    PUSHW0
+    POPGW G.RA
+nextDigit:
+    PUSHGW G.RA
+    DUPW
+    ADDW                ; * 2
+    DUPB
+    PUSHB 128
+    ANDB
+    BNZF overflow
+    DUPW
+    ADDW                ; * 4
+    DUPB
+    PUSHB 128
+    ANDB
+    BNZF overflow
+    PUSHGW G.RA
+    ADDW                ; * 5
+    DUPB
+    PUSHB 128
+    ANDB
+    BNZF overflow
+    DUPW
+    ADDW                ; * 10
+    DUPB
+    PUSHB 128
+    ANDB
+    BNZF overflow
+    PUSHGW G.CUR
+    READB
+    PUSHB 15
+    ANDB
+    PUSHB0
+    ADDW                ; + the digit
+    DUPB
+    PUSHB 128
+    ANDB
+    BNZF overflow
+    POPGW G.RA
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    DUPW
+    POPGW G.CUR
+    READB
+    DUPB
+    PUSHB '0'
+    LTB
+    BNZF numDone
+    PUSHB '9'
+    LEB
+    BNZR nextDigit
+    BRAF pushIt
+numDone:
+    DROPB
+pushIt:
+    CALL pushRA
+    PUSHGW G.PC
+    PUSHW 2
+    ADDW
+    POPGW G.PC
+    RET
+overflow:
+    DROPW
+    PUSHB eVALU
+    POPGB G.E
+    CALL progErr
+    RET
+notNum:
+    DROPB
+    CALL testFail
+    RET
+
+.FUNC saveCursor
+    PUSHGW G.CUR
+    POPGW G.SVC
+    RET
+
+.FUNC popAE
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    DUPW
+    POPGW G.AP
+    READW
+    POPGW G.RA
+    RET
+
+
+.FUNC findLine
+    CALL findLineH
+    RET
+.FUNC editor
+    PUSHGW G.RA
+    POPGW G.LINE
+    PUSHB 4
+    POPGB G.B1
+    PUSHGW G.SVC
+    POPGW G.T1
+edLen:
+    PUSHGW G.T1
+    READB
+    PUSHB 13
+    EQB
+    BNZF edCounted
+    PUSHGB G.B1
+    PUSHB1
+    ADDB
+    POPGB G.B1
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    BRAR edLen
+edCounted:
+    PUSHGB G.B1
+    PUSHB 4
+    EQB
+    BZF edInsert
+    PUSHGB G.FIND
+    PUSHB 128
+    ANDB
+    BNZF edDone
+    CALL deleteLine
+edDone:
+    RET
+edInsert:
+    PUSHGB G.FIND
+    PUSHB 128
+    ANDB
+    BNZF edNew
+    CALL deleteLine
+edNew:
+    CALL insertNew
+    RET
+
+.FUNC resetCursor
+    PUSHGW G.PAGE
+    POPGW G.CUR
+    RET
+
+.FUNC listProg
+    PUSHGW G.PAGE
+    POPGW G.CUR
+    PUSHGW G.VL
+    PUSHB 4
+    WRITEB
+lpLine:
+    PUSHGW G.CUR
+    READB
+    PUSHB 128
+    ANDB
+    BNZF lpDone
+    CALL lineNumber
+    CALL pDecH
+    PUSHB ' '
+    POPGB G.C
+    CALL putChar
+    CALL lineText
+    BRAR lpLine
+lpDone:
+    RET
+
+.FUNC stmtDone
+    CALL skipSpaces
+    PUSHGW G.CUR
+    READB
+    DUPB
+    PUSHB 13
+    EQB
+    BNZF sdCR
+    PUSHB ':'
+    EQB
+    BZF sdError
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    RET
+sdCR:
+    DROPB
+    RET
+sdError:
+    PUSHB eCHAR
+    POPGB G.E
+    CALL progErr
+    RET
+
+
+.FUNC stmtNext
+    CALL stmtNextH
+    RET
+.FUNC oldProg
+    PUSHGW G.PAGE
+    DUPW
+    POPGW G.CUR
+    DUPW
+    PUSHW 2
+    ADDW
+    READB
+    PUSHB1
+    SUBB
+    PUSHB0
+    ADDW
+    READB
+    PUSHB 13
+    EQB
+    BNZF opGood
+    PUSHB eBAD
+    POPGB G.E
+    CALL progErr
+    RET
+opGood:
+    PUSHGW G.CUR
+    PUSHB0
+    WRITEB
+    PUSHW 0xFFFF
+    POPGW G.RA
+    CALL findLineH
+    PUSHGW G.CUR
+    POPGW G.TOP
+    RET
+
+.FUNC doDir
+    PUSHW0
+    POPZW ZP.ACC
+ddNext:
+    PUSHD EMPTY
+    POPZW ZP.STR
+    SYSCALL File.Entry
+    PUSHC
+    BZF ddDone
+    PUSHA
+    PUSHB 0x40
+    ANDB
+    POPGB G.B2
+    PUSHZW ZP.STR
+    POPGW G.PS
+    CALL printStr
+    PUSHGB G.B2
+    BZF ddLine
+    PUSHB '/'
+    POPGB G.C
+    CALL putChar
+ddLine:
+    CALL newLineH
+    PUSHZW ZP.ACC
+    PUSHW1
+    ADDW
+    POPZW ZP.ACC
+    BRAR ddNext
+ddDone:
+    RET
+
+.FUNC getName
+    CALL skipSpaces
+    PUSHB0
+    POPGB G.B1
+gnNext:
+    PUSHGW G.CUR
+    READB
+    DUPB
+    POPGB G.B2
+    PUSHB ' '
+    EQB
+    BNZF gnEnd
+    PUSHGB G.B2
+    PUSHB ':'
+    EQB
+    BNZF gnEnd
+    PUSHGB G.B2
+    PUSHB 13
+    EQB
+    BNZF gnEnd
+    PUSHGB G.B1
+    PUSHB 63
+    EQB
+    BNZF gnBad
+    PUSHGW G.NAME
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    PUSHGB G.B2
+    WRITEB
+    PUSHGB G.B1
+    PUSHB1
+    ADDB
+    POPGB G.B1
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    BRAR gnNext
+gnEnd:
+    PUSHGB G.B1
+    BZF gnBad
+    CALL addBas
+    PUSHGB G.OK
+    BZF gnBad
+    RET
+gnBad:
+    PUSHB eSNTX
+    POPGB G.E
+    CALL progErr
+    RET
+
+
+.FUNC doLd
+    CALL doLdH
+    RET
+.FUNC doSv
+    PUSHGW G.NAME
+    POPZW ZP.STR
+    SYSCALL File.StartSave
+    PUSHC
+    BZF svFail
+    PUSHGW G.CUR
+    POPGW G.T5
+    PUSHGW G.VL
+    READB
+    POPGB G.B5
+    PUSHGW G.VL
+    PUSHB0
+    WRITEB              ; @ = 0: pDec's width
+    PUSHB0
+    POPGB G.OUTCOUNT
+    PUSHB0
+    POPGB G.FAILED
+    PUSHB1
+    POPGB G.SAVING
+    PUSHGW G.PAGE
+    POPGW G.CUR
+svLine:
+    PUSHGW G.CUR
+    READB
+    PUSHB 128
+    ANDB
+    BNZF svEnd
+    CALL lineNumber
+    CALL pDecH
+    CALL lineText
+    BRAR svLine
+svEnd:
+    PUSHB0
+    POPGB G.SAVING
+    PUSHGW G.VL
+    PUSHGB G.B5
+    WRITEB
+    PUSHGW G.T5
+    POPGW G.CUR
+    PUSHGB G.OUTCOUNT
+    BZF svFlushed
+    CALL flushSave
+svFlushed:
+    PUSHB0
+    POPA
+    SYSCALL File.EndSave
+    PUSHC
+    BZF svFail
+    PUSHGB G.FAILED
+    BNZF svFail
+    RET
+svFail:
+    PUSHB0
+    POPGB G.SAVING
+    PUSHB eFILE
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC progStart
+    PUSHGW G.PAGE
+    DUPW
+    POPGW G.CUR
+    READB
+    DUPB
+    POPGB G.LINEH
+    PUSHB 128
+    ANDB
+    BNZF psNone
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    POPGB G.LINEL
+    PUSHGW G.CUR
+    PUSHW 3
+    ADDW
+    POPGW G.CUR
+    PUSHB1
+    POPGB G.RUNMOD
+    RET
+psNone:
+    CALL progFinH
+    RET
+
+.FUNC testVar
+    CALL skipSpaces
+    PUSHGW G.CUR
+    READB
+    DUPB
+    POPGB G.B1
+    PUSHB '@'
+    LTB
+    BNZF tvFail
+    PUSHGB G.B1
+    PUSHB 'Z'
+    LEB
+    BZF tvFail
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    DUPB
+    PUSHB '@'
+    LTB
+    BNZF tvOK
+    PUSHB 'Z'
+    LTB
+    BNZF tvFail2
+    BRAF tvOK2
+tvOK:
+    DROPB
+tvOK2:
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    PUSHGW G.AP
+    PUSHGB G.B1
+    PUSHB 31
+    ANDB
+    WRITEB
+    PUSHGW G.AP
+    PUSHW1
+    ADDW
+    POPGW G.AP
+    PUSHGW G.PC
+    PUSHW 2
+    ADDW
+    POPGW G.PC
+    RET
+tvFail2:
+tvFail:
+    CALL testFail
+    RET
+
+.FUNC storeV
+    PUSHGW G.AP
+    PUSHW 3
+    SUBW
+    DUPW
+    POPGW G.AP
+    READB
+    PUSHB0
+    POPGW G.T1
+    PUSHGW G.VL
+    PUSHGW G.T1
+    ADDW
+    PUSHGW G.AP
+    PUSHW1
+    ADDW
+    READB
+    WRITEB
+    PUSHGW G.VH
+    PUSHGW G.T1
+    ADDW
+    PUSHGW G.AP
+    PUSHW 2
+    ADDW
+    READB
+    WRITEB
+    RET
+
+.FUNC pokeByte
+    CALL pokeCommon
+    RET
+
+.FUNC pokeWord
+    CALL pokeCommon
+    PUSHGW G.RC
+    PUSHW1
+    ADDW
+    PUSHGB G.RBH
+    WRITEB
+    PUSHGW G.RC
+    PUSHW 160
+    EQW
+    BZF pwDone
+    CALL centiSeconds
+    PUSHGW G.T4
+    PUSHGW G.RB
+    SUBW
+    POPGW G.TIMER
+pwDone:
+    RET
+
+.FUNC doIF
+    PUSHGW G.RA
+    PUSHW0
+    EQW
+    BNZF ifSkip
+    RET
+ifSkip:
+    PUSHGW G.CUR
+    READB
+    PUSHB 13
+    EQB
+    BNZF ifEnd
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    BRAR ifSkip
+ifEnd:
+    CALL stmtNextH
+    RET
+
+.FUNC runMode
+    PUSHGB G.RUNMOD
+    BNZF rmDone
+    PUSHB eSTMT
+    POPGB G.E
+    CALL progErr
+rmDone:
+    RET
+
+.FUNC until
+    CALL checkInt
+    PUSHGB G.BRK
+    BNZF unDone
+    PUSHGW G.DOP
+    PUSHGW G.DOB
+    EQW
+    BNZF unNone
+    PUSHGW G.RA
+    PUSHW0
+    EQW
+    BNZF unAgain
+    PUSHGW G.DOP
+    PUSHW 2
+    SUBW
+    POPGW G.DOP
+    RET
+unAgain:
+    PUSHGW G.DOP
+    PUSHW 2
+    SUBW
+    READW
+    POPGW G.CUR
+unDone:
+    RET
+unNone:
+    PUSHB eUNTL
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC saveDo
+    PUSHGW G.DOP
+    PUSHGW G.DOB
+    PUSHW 16
+    ADDW
+    EQW
+    BNZF sdNest
+    PUSHGW G.DOP
+    PUSHGW G.CUR
+    WRITEW
+    PUSHGW G.DOP
+    PUSHW 2
+    ADDW
+    POPGW G.DOP
+    RET
+sdNest:
+    PUSHB eNEST
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC saveSub
+    PUSHGW G.SBRP
+    PUSHGW G.SBRB
+    PUSHW 16
+    ADDW
+    EQW
+    BNZF ssNest
+    PUSHGW G.SBRP
+    PUSHGB G.CURL
+    WRITEB
+    PUSHGW G.SBRP
+    PUSHW1
+    ADDW
+    PUSHGB G.CURH
+    PUSHGB G.RUNMOD
+    BNZF ssRun
+    DROPB
+    PUSHB 255
+ssRun:
+    WRITEB
+    PUSHGW G.SBRP
+    PUSHW 2
+    ADDW
+    POPGW G.SBRP
+    RET
+ssNest:
+    PUSHB eNEST
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC doGoto
+    CALL checkInt
+    PUSHGB G.BRK
+    BNZF dgDone
+    PUSHGB G.FIND
+    PUSHB 128
+    ANDB
+    BNZF dgNoGo
+    PUSHGW G.CUR
+    READB
+    POPGB G.LINEH
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    READB
+    POPGB G.LINEL
+    PUSHB1
+    POPGB G.RUNMOD
+    PUSHGW G.CUR
+    PUSHW 3
+    ADDW
+    POPGW G.CUR
+    PUSHGW G.ILSTMT
+    POPGW G.PC
+dgDone:
+    RET
+dgNoGo:
+    PUSHB eNOGO
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC returnSub
+    PUSHGW G.SBRP
+    PUSHGW G.SBRB
+    EQW
+    BNZF rsNone
+    PUSHGW G.SBRP
+    PUSHW 2
+    SUBW
+    DUPW
+    POPGW G.SBRP
+    READW
+    POPGW G.CUR
+    PUSHGB G.CURH       ; 0xFF: GOSUB at the prompt (vm's heap is above 0x8000, so not BMI)
+    PUSHB 255
+    EQB
+    BZF rsDone
+    PUSHB0
+    POPGB G.RUNMOD
+rsDone:
+    RET
+rsNone:
+    PUSHB eRTRN
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC nextV
+    PUSHGW G.FORP
+    PUSHGW G.FORB
+    EQW
+    BNZF nvNoFor
+    PUSHGW G.FORP
+    PUSHW 7
+    SUBW
+    POPGW G.T1
+    PUSHGW G.AP
+    PUSHW1
+    SUBW
+    DUPW
+    POPGW G.AP
+    READB
+    DUPB
+    POPGB G.B1
+    PUSHGW G.T1
+    READB
+    EQB
+    BZF nvWrong
+    PUSHGW G.VL
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    POPGW G.T2
+    PUSHGW G.VH
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    POPGW G.T3
+    PUSHGW G.T2
+    READB
+    PUSHGW G.T3
+    READB               ; the variable's value
+    PUSHGW G.T1
+    PUSHW 3
+    ADDW
+    READW               ; the step
+    ADDW
+    POPGW G.RB
+    PUSHGW G.T2
+    PUSHGB G.RBL
+    WRITEB
+    PUSHGW G.T3
+    PUSHGB G.RBH
+    WRITEB
+    PUSHGW G.AP
+    PUSHGW G.RB
+    WRITEW
+    PUSHGW G.AP
+    PUSHW 2
+    ADDW
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    READW               ; the limit
+    WRITEW
+    PUSHGW G.AP
+    PUSHW 4
+    ADDW
+    POPGW G.AP
+    PUSHGW G.T1
+    PUSHW 4
+    ADDW
+    READB
+    PUSHB 128
+    ANDB
+    BZF nvDone
+    CALL invert4
+nvDone:
+    RET
+nvNoFor:
+    PUSHB eNEXT
+    POPGB G.E
+    CALL progErr
+    RET
+nvWrong:
+    PUSHB eFOR
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC nextV1
+    CALL checkInt
+    PUSHGB G.BRK
+    BNZF n1Done
+    PUSHGB G.RAL
+    BNZF n1Out
+    PUSHGW G.FORP
+    PUSHW 2
+    SUBW
+    READW
+    POPGW G.CUR
+n1Done:
+    RET
+n1Out:
+    PUSHGW G.FORP
+    PUSHW 7
+    SUBW
+    POPGW G.FORP
+    RET
+
+.FUNC push1
+    PUSHW1
+    POPGW G.RA
+    CALL pushRA
+    RET
+
+.FUNC saveFor
+    PUSHGW G.FORP
+    PUSHGW G.FORB
+    PUSHW 56
+    ADDW
+    EQW
+    BNZF sfNest
+    PUSHGW G.FORP
+    PUSHGW G.AP
+    PUSHW 7
+    SUBW
+    READB
+    WRITEB
+    PUSHGW G.FORP
+    PUSHW1
+    ADDW
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    READW
+    WRITEW
+    PUSHGW G.FORP
+    PUSHW 3
+    ADDW
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    READW
+    WRITEW
+    PUSHGW G.FORP
+    PUSHW 5
+    ADDW
+    PUSHGW G.CUR
+    WRITEW
+    PUSHGW G.FORP
+    PUSHW 7
+    ADDW
+    POPGW G.FORP
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    POPGW G.AP
+    RET
+sfNest:
+    PUSHB eNEST
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC seedRnd
+    PUSHGB G.RAL
+    POPGB G.RNDX
+    PUSHGB G.RAH
+    POPGB G.RNDY
+    RET
+
+.FUNC putString
+pzNext:
+    PUSHGW G.CUR
+    READB
+    POPGB G.B1
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    PUSHGB G.B1
+    PUSHB '"'
+    EQB
+    BNZF pzEnd
+    PUSHGB G.B1
+    PUSHB 13
+    EQB
+    BNZF pzOops
+    PUSHGW G.RA
+    PUSHGB G.B1
+    WRITEB
+    PUSHGW G.RA
+    PUSHW1
+    ADDW
+    POPGW G.RA
+    BRAR pzNext
+pzEnd:
+    PUSHGW G.RA
+    PUSHB 13
+    WRITEB
+    RET
+pzOops:
+    PUSHB eEND
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC moveString
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    DUPW
+    POPGW G.AP
+    DUPW
+    READW
+    POPGW G.T2          ; to
+    PUSHW 2
+    ADDW
+    READW
+    POPGW G.T1          ; from
+    CALL copyCR
+    RET
+
+.FUNC pStringP
+ppNext:
+    PUSHGW G.CUR
+    READB
+    DUPB
+    POPGB G.C
+    PUSHB '"'
+    EQB
+    BNZF ppEnd
+    PUSHGB G.C
+    PUSHB 13
+    EQB
+    BNZF ppOops
+    CALL putChar
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    BRAR ppNext
+ppEnd:
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    RET
+ppOops:
+    PUSHB eEND
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC pStringV
+    PUSHGW G.RA
+    POPGW G.T1
+    PUSHB0
+    POPGB G.B2
+pvNext:
+    PUSHGW G.T1
+    READB
+    DUPB
+    POPGB G.C
+    BZF pvDone
+    PUSHGB G.C
+    PUSHB 13
+    EQB
+    BNZF pvDone
+    CALL putChar
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    PUSHGB G.B2
+    PUSHB1
+    ADDB
+    DUPB
+    POPGB G.B2
+    BNZR pvNext
+pvDone:
+    RET
+
+.FUNC pHex
+    PUSHGW G.RA
+    SHRW 12
+    DROPB
+    POPGB G.B4
+    CALL oHex4
+    PUSHGW G.RA
+    SHRW 8
+    DROPB
+    PUSHB 15
+    ANDB
+    POPGB G.B4
+    CALL oHex4
+    PUSHGW G.RA
+    SHRW 4
+    DROPB
+    PUSHB 15
+    ANDB
+    POPGB G.B4
+    CALL oHex4
+    PUSHGB G.RAL
+    PUSHB 15
+    ANDB
+    POPGB G.B4
+    CALL oHex4
+    RET
+
+
+.FUNC pDec
+    CALL pDecH
+    RET
+.FUNC vdu
+    PUSHGB G.RAL
+    POPGB G.C
+    CALL putChar
+    RET
+
+.FUNC restoreCursor
+    PUSHGW G.SVC
+    POPGW G.CUR
+    RET
+
+.FUNC iString
+    PUSHGW G.CUR
+    POPGW G.T1
+    PUSHGW G.RA
+    POPGW G.T2
+    CALL copyCR
+    RET
+
+
+.FUNC progFin
+    CALL progFinH
+    RET
+.FUNC callML
+    PUSHB eSTMT
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC comment
+cmNext:
+    PUSHGW G.CUR
+    READB
+    PUSHB 13
+    EQB
+    BNZF cmDone
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    BRAR cmNext
+cmDone:
+    RET
+
+.FUNC doCh
+    CALL doLdH
+    PUSHB1
+    POPGB G.FEEDRUN
+    RET
+
+.FUNC syntaxErr
+    PUSHB eSNTX
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC EQ
+    CALL testEq
+    CALL pushResult
+    RET
+
+.FUNC LEQ
+    CALL multiCmp
+    PUSHGB G.B1
+    PUSHB 3
+    ANDB
+    PUSHB0
+    NEB
+    POPGB G.OK
+    CALL pushResult
+    RET
+
+.FUNC NEQ
+    CALL testEq
+    PUSHGB G.OK
+    PUSHB0
+    EQB
+    POPGB G.OK
+    CALL pushResult
+    RET
+
+.FUNC LSS
+    CALL multiCmp
+    PUSHGB G.B1
+    PUSHB 3
+    ANDB
+    PUSHB 2
+    EQB
+    POPGB G.OK
+    CALL pushResult
+    RET
+
+.FUNC GEQ
+    CALL multiCmp
+    PUSHGB G.B1
+    PUSHB 2
+    ANDB
+    PUSHB0
+    EQB
+    POPGB G.OK
+    CALL pushResult
+    RET
+
+.FUNC GTR
+    CALL multiCmp
+    PUSHGB G.B1
+    PUSHB 3
+    ANDB
+    PUSHB0
+    EQB
+    POPGB G.OK
+    CALL pushResult
+    RET
+
+.FUNC NEG
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.T5
+    CALL flipSign
+    RET
+
+.FUNC ADD
+    CALL operands
+    PUSHGW G.T1
+    PUSHGW G.T2
+    ADDW
+    POPGW G.T3
+    PUSHGW G.T1
+    PUSHGW G.T3
+    XORW
+    PUSHGW G.T2
+    PUSHGW G.T3
+    XORW
+    ANDW
+    POPGW G.T5
+    CALL storeSum
+    RET
+
+.FUNC SUB
+    CALL operands
+    PUSHGW G.T1
+    PUSHGW G.T2
+    SUBW
+    POPGW G.T3
+    PUSHGW G.T1
+    PUSHGW G.T2
+    XORW
+    PUSHGW G.T1
+    PUSHGW G.T3
+    XORW
+    ANDW
+    POPGW G.T5
+    CALL storeSum
+    RET
+
+.FUNC orOP
+    CALL logicAddr
+    PUSHGW G.T1
+    PUSHGW G.T2
+    READB
+    PUSHGW G.T1
+    READB
+    ORB
+    WRITEB
+    PUSHGW G.T2
+    PUSHGW G.T2
+    PUSHW1
+    ADDW
+    READB
+    PUSHGW G.T2
+    READB
+    ORB
+    WRITEB
+    RET
+
+.FUNC eorOP
+    CALL logicAddr
+    PUSHGW G.T1
+    PUSHGW G.T2
+    READB
+    PUSHGW G.T1
+    READB
+    XORB
+    WRITEB
+    PUSHGW G.T2
+    PUSHGW G.T2
+    PUSHW1
+    ADDW
+    READB
+    PUSHGW G.T2
+    READB
+    XORB
+    WRITEB
+    RET
+
+
+.FUNC ilReturn
+    CALL ilReturnH
+    RET
+.FUNC MUL
+    CALL fixSigns
+    PUSHGW G.AP
+    PUSHW 4
+    SUBW
+    DUPW
+    POPGW G.T4          ; the product's place
+    DUPW
+    READW
+    POPGW G.T1          ; b
+    PUSHW 2
+    ADDW
+    READW
+    POPGW G.T2          ; c
+    PUSHGW G.T4
+    PUSHW0
+    WRITEW
+    PUSHW0
+    POPGW G.T3          ; the product
+mlLoop:
+    PUSHGW G.T2
+    PUSHW0
+    EQW
+    BNZF mlDone
+    PUSHGB G.T2
+    PUSHB1
+    ANDB
+    BZF mlShift
+    PUSHGW G.T3
+    PUSHGW G.T1
+    ADDW
+    DUPW
+    PUSHGW G.T4
+    SWAPW
+    WRITEW
+    DUPW
+    PUSHGW G.T3
+    LTW                 ; the sum below the product: a carry
+    POPGB G.B1
+    POPGW G.T3
+    PUSHGB G.B1
+    BNZF mlOver
+mlShift:
+    PUSHGW G.T2
+    SHRW 1
+    POPGW G.T2
+    PUSHGW G.T1
+    SHLW 1
+    DUPW
+    POPGW G.T1
+    PUSHW0
+    EQW
+    BZR mlLoop
+mlDone:
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    POPGW G.AP
+    CALL signFix
+    RET
+mlOver:
+    PUSHB eVALU
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC DIV
+    CALL remDiv
+    PUSHGB G.OK
+    BZF dvSign
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    PUSHGW G.T1
+    WRITEW
+dvSign:
+    CALL signFix
+    RET
+
+.FUNC MOD
+    CALL remDiv
+    PUSHGB G.OK
+    BZF mdSign
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    PUSHGW G.T2
+    WRITEW
+mdSign:
+    CALL signFix
+    RET
+
+.FUNC andOP
+    CALL logicAddr
+    PUSHGW G.T1
+    PUSHGW G.T2
+    READB
+    PUSHGW G.T1
+    READB
+    ANDB
+    WRITEB
+    PUSHGW G.T2
+    PUSHGW G.T2
+    PUSHW1
+    ADDW
+    READB
+    PUSHGW G.T2
+    READB
+    ANDB
+    WRITEB
+    RET
+
+.FUNC loadV
+    PUSHGW G.AP
+    PUSHW1
+    SUBW
+    DUPW
+    POPGW G.T1
+    READB
+    PUSHB0
+    POPGW G.T2
+    PUSHGW G.T1
+    PUSHGW G.VL
+    PUSHGW G.T2
+    ADDW
+    READB
+    WRITEB
+    PUSHGW G.AP
+    PUSHGW G.VH
+    PUSHGW G.T2
+    ADDW
+    READB
+    WRITEB
+    PUSHGW G.AP
+    PUSHW1
+    ADDW
+    POPGW G.AP
+    RET
+
+.FUNC getHex
+    PUSHB0
+    POPGB G.B1
+    PUSHW0
+    POPGW G.RB
+ghNext:
+    PUSHGW G.CUR
+    READB
+    DUPB
+    POPGB G.B2
+    PUSHB 'A'
+    LTB
+    BNZF ghNotLetter
+    PUSHGB G.B2
+    PUSHB 'F'
+    LEB
+    BZF ghNotLetter
+    PUSHGB G.B2
+    PUSHB 55
+    SUBB
+    BRAF ghShift
+ghNotLetter:
+    PUSHGB G.B2
+    PUSHB '0'
+    LTB
+    BNZF ghEnd
+    PUSHGB G.B2
+    PUSHB '9'
+    LEB
+    BZF ghEnd
+    PUSHGB G.B2
+    PUSHB 15
+    ANDB
+ghShift:
+    PUSHB0
+    PUSHGW G.RB
+    SHLW 4
+    ADDW
+    POPGW G.RB
+    PUSHGB G.B1
+    PUSHB1
+    ADDB
+    POPGB G.B1
+    PUSHGW G.CUR
+    PUSHW1
+    ADDW
+    POPGW G.CUR
+    BRAR ghNext
+ghEnd:
+    PUSHGB G.B1
+    BZF ghError
+    PUSHGW G.RB
+    POPGW G.RA
+    CALL pushRA
+    RET
+ghError:
+    PUSHB eSNTX
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC peekByte
+    CALL peekCommon
+    PUSHGW G.AP
+    PUSHW1
+    SUBW
+    PUSHB0
+    WRITEB
+    RET
+
+.FUNC peekWord
+    CALL peekCommon
+    PUSHGW G.RC
+    PUSHW 160
+    EQW
+    BNZF pkTimer
+    PUSHGW G.AP
+    PUSHW1
+    SUBW
+    PUSHGW G.RC
+    PUSHW1
+    ADDW
+    READB
+    WRITEB
+    RET
+pkTimer:
+    CALL centiSeconds
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    PUSHGW G.T4
+    PUSHGW G.TIMER
+    SUBW
+    WRITEW
+    RET
+
+.FUNC notOP
+    PUSHGW G.AP
+    PUSHW 2
+    SUBW
+    DUPW
+    POPGW G.T1
+    READW
+    PUSHW0
+    EQW
+    BNZF noZero
+    PUSHGW G.T1
+    PUSHW0
+    WRITEW
+    RET
+noZero:
+    PUSHGW G.T1
+    PUSHB1
+    WRITEB
+    RET
+
+.FUNC doGetChar
+    CALL getChar
+    PUSHGB G.C
+    PUSHB0
+    POPGW G.RA
+    CALL pushRA
+    RET
+
+.FUNC getTop
+    PUSHGW G.TOP
+    PUSHW1
+    ADDW
+    POPGW G.RA
+    CALL pushRA
+    RET
+
+.FUNC getPage
+    PUSHGW G.PAGE
+    POPGW G.RA
+    CALL pushRA
+    RET
+
+.FUNC getRnd
+    PUSHGB G.RNDX
+    PUSHB0
+    PUSHW 17
+    ADDW                ; rndX + 17 and its carry
+    POPGB G.B1          ; the carry (the high byte)
+    POPGB G.RNDX
+    PUSHGB G.RNDX
+    PUSHGB G.RNDY
+    ADDB
+    PUSHGB G.B1
+    ADDB
+    POPGB G.RNDY
+    PUSHGB G.RNDY
+    PUSHB 128
+    ANDB
+    PUSHB0
+    NEB                 ; ASL's carry: rndY's top bit
+    PUSHGB G.RNDY
+    PUSHGB G.RNDY
+    ADDB
+    ADDB
+    PUSHGB G.RNDX
+    ADDB
+    DUPB
+    POPGB G.B2          ; y
+    PUSHGB G.RNDX
+    XORB
+    POPGB G.RAL
+    PUSHGB G.B2
+    PUSHB 127
+    ANDB
+    POPGB G.RAH
+    CALL pushRA
+    RET
+
+
+
+; ---- What only .MAIN calls ------------------------------------------------------------------
+.FUNC ilCall
+    PUSHGW G.PCP
+    PUSHGW G.PCB
+    PUSHW 28
+    ADDW
+    EQW
+    BNZF icDeep
+    PUSHGW G.PCP
+    PUSHGW G.PC
+    WRITEW
+    PUSHGW G.PCP
+    PUSHW 2
+    ADDW
+    POPGW G.PCP
+    PUSHGW G.T1
+    POPGW G.PC
+    RET
+icDeep:
+    PUSHB eNEST
+    POPGB G.E
+    CALL progErr
+    RET
+
+.FUNC ilExec
+    ENTER 4
+ieNext:
+    PUSHGW G.DISP       ; for a handler: its ID goes there
+    PUSHGW G.PC
+    DUPW
+    PUSHW 2
+    ADDW
+    POPGW G.PC
+    READW               ; the IL word: its high byte on top
+    DUPB
+    BNZF ieNotML
+    DROPB               ; 0: the low byte is the handler's function ID
+    WRITEB
+    CALL Dispatch
+    BRAR ieNext
+ieNotML:
+    DUPB                ; the flags: 0x20 a test, 0x40 a jump, 0x80 a call
+    PUSHB 0x40
+    LTB
+    BZF ieNotTest
+    PUSHGW G.ILT        ; a test: the fail address is the word + IL - 0x2000
+    ADDW
+    POPGW G.T1
+    DROPW
+    PUSHGW G.CUR
+    POPLW -2
+    READBL -2           ; skipSpaces
+    PUSHB ' '
+    EQB
+    BZF ieCompare
+ieSpace:
+    INCLW -2
+    READBL -2
+    PUSHB ' '
+    EQB
+    BNZR ieSpace
+    PUSHLW -2
+    POPGW G.CUR
+ieCompare:
+    PUSHGW G.PC
+    POPLW 0
+ieChar:
+    READBL 0
+    PUSHB 127
+    ANDB
+    READBL -2
+    EQB
+    BZF ieFail
+    READBL 0
+    INCLW 0
+    INCLW -2
+    PUSHB 128
+    ANDB
+    BZR ieChar
+    PUSHLW 0            ; a match: past it in both
+    POPGW G.PC
+    PUSHLW -2
+    POPGW G.CUR
+    BRAR ieNext
+ieFail:
+    PUSHGW G.T1
+    POPGW G.PC
+    BRAR ieNext
+ieNotTest:
+    DUPB
+    PUSHB 128
+    ANDB
+    BNZF ieCallW
+    PUSHGW G.ILJ        ; a jump: to the word + IL - 0x4000
+    ADDW
+    POPGW G.PC
+    DROPW
+    BRAR ieNext
+ieCallW:
+    PUSHGW G.ILC        ; a call: to the word + IL - 0x8000
+    ADDW
+    POPGW G.T1
+    DROPW
+ieCall:
+    CALL ilCall
+    BRAR ieNext
+
+.FUNC setUp
+    PUSHGW G.WS
+    DUPW
+    POPGW G.AP
+    DUPW
+    PUSHW 64
+    ADDW
+    DUPW
+    POPGW G.PCB
+    POPGW G.PCP
+    DUPW
+    PUSHW 92
+    ADDW
+    DUPW
+    POPGW G.SBRB
+    POPGW G.SBRP
+    DUPW
+    PUSHW 108
+    ADDW
+    DUPW
+    POPGW G.DOB
+    POPGW G.DOP
+    DUPW
+    PUSHW 124
+    ADDW
+    DUPW
+    POPGW G.FORB
+    POPGW G.FORP
+    DUPW
+    PUSHW 180
+    ADDW
+    POPGW G.VL
+    DUPW
+    PUSHW 207
+    ADDW
+    POPGW G.VH
+    DUPW
+    PUSHW 234
+    ADDW
+    POPGW G.LINEIN
+    DUPW
+    PUSHW 354
+    ADDW
+    POPGW G.NAME
+    PUSHW 418
+    ADDW
+    POPGW G.DIGITS
+    PUSHD IL
+    DUPW
+    POPGW G.IL
+    DUPW
+    PUSHW 0x2000
+    SUBW
+    POPGW G.ILT
+    DUPW
+    PUSHW 0x4000
+    SUBW
+    POPGW G.ILJ
+    DUPW
+    PUSHW 0x8000
+    SUBW
+    POPGW G.ILC
+    DUPW
+    PUSHW 4
+    ADDW
+    POPGW G.ILSTART
+    PUSHW 112
+    ADDW
+    POPGW G.ILSTMT
+    PUSHZW ZP.FunctionTable
+    PUSHW 94
+    ADDW
+    READW
+    PUSHW1
+    ADDW
+    POPGW G.DISP
+    RET
+
+.FUNC argName
+    PUSHB0
+    POPGB G.B1
+anNext:
+    PUSHZW ZP.STR
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    READB
+    DUPB
+    POPGB G.B2
+    BZF anEnd
+    PUSHGB G.B1
+    PUSHB 63
+    EQB
+    BNZF anLong
+    PUSHGW G.NAME
+    PUSHGB G.B1
+    PUSHB0
+    ADDW
+    PUSHGB G.B2
+    WRITEB
+    PUSHGB G.B1
+    PUSHB1
+    ADDB
+    POPGB G.B1
+    BRAR anNext
+anEnd:
+    CALL addBas
+    RET
+anLong:
+    PUSHB0
+    POPGB G.OK
+    RET
+
+
+
+; ---- .MAIN: the system's start, then his gibl.s ---------------------------------------------
+
+.MAIN
+    ; the workspace
+    PUSHW 560
+    POPZW ZP.ACC
+    SYSCALL Mem.AllocateRaw
+    PUSHC
+    BZF noRoom
+    PUSHZW ZP.IDX
+    POPGW G.WS
+    CALL setUp
+    ; SV's buffer
+    PUSHW 256
+    POPZW ZP.ACC
+    SYSCALL Mem.AllocateRaw
+    PUSHC
+    BZF noRoom
+    PUSHZW ZP.IDX
+    POPGW G.SAVEBUF
+    ; the program's block: the largest the heap has
+    SYSCALL Mem.Maximum
+    PUSHZW ZP.ACC
+    POPGW G.T1
+    SYSCALL Mem.AllocateRaw
+    PUSHC
+    BZF noRoom
+    PUSHZW ZP.IDX
+    DUPW
+    POPGW G.PAGE
+    DUPW
+    POPGW G.TOP
+    PUSHGW G.T1
+    ADDW
+    POPGW G.MEMEND
+    ; "giblv NAME": the last argument (vm's own come first)
+    SYSCALL ArgCount
+    PUSHA
+    DUPB
+    PUSHB 3
+    LTB
+    BNZF noName
+    PUSHB1
+    SUBB
+    POPA
+    SYSCALL ArgGet
+    CALL argName
+    PUSHGB G.OK
+    BZF fileFailed
+    CALL loadText
+    PUSHGB G.OK
+    BZF fileFailed
+    PUSHB1
+    POPGB G.FEEDRUN
+    PUSHB1
+    POPGB G.FEEDEXIT
+    BRAF start
+noName:
+    DROPB
+    PUSHD BANNER
+    POPGW G.PS
+    CALL printStr
+start:
+    PUSHGW G.IL
+    POPGW G.PC
+    CALL ilExec
+    HALT
+fileFailed:
+    PUSHD FILEFAILED
+    POPGW G.PS
+    CALL printStr
+    PUSHB 2
+    POPZB ZP.LastError
+    HALT
+noRoom:
+    PUSHD NOROOM
+    POPGW G.PS
+    CALL printStr
+    HALT

@@ -149,10 +149,12 @@ DemoSym.Overlays`. An overlay is written as data, and its size is printed from i
 step has asm's whole arena, so a program and its overlays together may be much bigger than one
 program. The bytes and the symbols are the IDE's (`OverlayTests`). asm exports at most 127 of the
 program's own methods (`too many methods to export`); the IDE has no limit.
+An overlay calls a unit the program has by its own names: asm finds each of the program's methods
+and data in the `.sym` (`Unit_Name`) and uses its address there instead of assembling it again.
 
 ## Memory
 
-asm's code is 15,434 bytes, from 0x0B00 to 0x4749. Its arena (the source's tokens, names and
+asm's code is 15,785 bytes, from 0x0B00 to 0x48A8. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -186,10 +188,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 31,342 | 31,910 | 31,102 | 31,702 |
-| `sieve.c` | 28,825 | 29,387 | 28,585 | 29,179 |
-| `snake.c` (and the OLED unit) | 8,331 | 10,706 | 11,626 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,483 | not measured | 7,012 | not measured |
+| `hello.c` | 31,086 | 31,910 | 30,846 | 31,702 |
+| `sieve.c` | 28,569 | 29,387 | 28,329 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,075 | 10,706 | 11,370 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,227 | not measured | 6,756 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not

@@ -1477,6 +1477,22 @@ CHARW:
             TAX
             JMP [opCodeJumps, X]
 
+PUSHF:
+            // PUSHF offset: the running function's address + offset (a string after its code)
+            CLC
+            LDA [codePage], Y
+            INY
+            ADC codePageL
+            PHA
+            LDA codePageH
+            ADC #0
+            PHA
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 LEW:
             TSX               // Get stack pointer to X
             
@@ -2834,7 +2850,14 @@ nextTask:
                     PHX
                     Serial.IsAvailable();
                     PLX
-                    if (C) { break; }
+                    if (C)
+                    {
+                        LDA ZP.FLAGS                     // a break counts as available too: it
+                        LSR A                            // may have come since the test above
+                        if (NC) { break; }
+                        Serial.IsBreak();
+                        JMP HALT
+                    }
                     continue;
                 }
                 PHX                                      // TaskState.Pin

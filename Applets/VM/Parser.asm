@@ -980,6 +980,15 @@ unit Parser
                             break;
                         }
                         
+                        // the calls to it from functions before it
+                        LDA tokenBufferL
+                        STA STRL
+                        LDA tokenBufferH
+                        STA STRH
+                        LDA currentFunctionID
+                        STA ZP.TOP0
+                        ForwardRefs.PatchCalls();
+                        
                         Labels.Dispose(); // reset labels
                                                 // parsing function opcodes now    
                         LDA # Section.Func
@@ -1032,6 +1041,10 @@ unit Parser
                 RMB3 parserFlags
             }
 #endif
+            if (C)
+            {
+                ForwardRefs.Finish(); // a call that names no function
+            }
             if (C)
             {
 #ifdef UNIVERSAL

@@ -534,26 +534,22 @@ unit Expr
             return;
         }
         // an array, a string or a typed string constant: one element, or a string whole
-        LDA Symbols.SymIndex
-        PHA
+        Symbols.Push();
         Scanner.Next();
-        PLA
-        LDX Scanner.Tok
-        CPX #Scanner.tLBrack
+        Symbols.Pop();
+        LDA Scanner.Tok
+        CMP #Scanner.tLBrack
         if (Z)
         {
-            Symbols.At();
             Element();
             return;
         }
-        PHA
-        Symbols.At();
         LDY #Symbols.eStore
         LDA [Symbols.SymPtr], Y
         CMP #Symbols.stString
         if (Z)
         {
-            PLA                             // its entry
+            LDA Symbols.SymIndex            // its entry
             LDX #Gen.smZp
             strVarD();
             return;
@@ -561,12 +557,11 @@ unit Expr
         CMP #Symbols.stImage
         if (Z)
         {
-            PLA                             // its entry
+            LDA Symbols.SymIndex            // its entry
             LDX #Gen.smImage
             strVarD();
             return;
         }
-        PLA
         Pas.ErrorIndex();
     }
 
@@ -580,10 +575,13 @@ unit Expr
         idyValue();
     }
 
-    // D = a string variable: X = its mode (Gen.smZp ...), A = its value
+    // D = a string variable: X = its mode (Gen.smZp ...), A = its value (an entry's low byte:
+    // its high byte is SymIndexH)
     strVarD()
     {
         STA Gen.dVal1
+        LDY Symbols.SymIndexH
+        STY Gen.dVal2
         STX Gen.dVal0
         LDA #Gen.kStrVar
         STA Gen.dKind
@@ -634,6 +632,7 @@ unit Expr
     }
 
     const string tRefIdy = "LDY #%n|LDA [CRuntime.FP], Y|STA ZP.IDYL|INY|LDA [CRuntime.FP], Y|STA ZP.IDYH|";
+    const string tRefIdyS = "LDY #%n|PFrame.FrameIdy();|";
 
     // ZP.IDY = the address the var parameter at SymPtr holds
     RefToIdy()
@@ -644,9 +643,13 @@ unit Expr
         CLC
         ADC Gen.FpShift
         STA Gen.FmtNumL
+        LDA #(tRefIdyS % 256)
+        STA Gen.alt
+        LDA #(tRefIdyS / 256)
+        STA Gen.alt+1
         LDA #(tRefIdy % 256)
         LDY #(tRefIdy / 256)
-        Gen.Fmt();
+        Gen.Either();
     }
 
     // D = the value of type dType at ZP.IDY: [ZP.IDYL] for a byte, else loaded into TOP
@@ -663,6 +666,17 @@ unit Expr
             return;
         }
         STA Gen.genWidth
+        Gen.Word2();
+        if (Z)
+        {
+            STZ Gen.FmtNumL
+            LDA #(tLoadElemW % 256)
+            LDY #(tLoadElemW / 256)
+            Gen.FrameFmt();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            return;
+        }
         STZ Gen.fmtK
         loop
         {
@@ -805,6 +819,8 @@ unit Expr
             STA Gen.dVal0
             LDA Symbols.SymIndex
             STA Gen.dVal1
+            LDA Symbols.SymIndexH
+            STA Gen.dVal2
             LDX #Gen.D
             Gen.StrAddr();
             LDA #(tAYTop % 256)
@@ -821,8 +837,7 @@ unit Expr
         LDA [Symbols.SymPtr], Y
         STA exType
         PHA
-        LDA Symbols.SymIndex
-        PHA
+        Symbols.Push();
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLBrack
@@ -833,8 +848,7 @@ unit Expr
         CMP #Scanner.tRBrack
         if (NZ) { Pas.ErrorExpected(); }
         Scanner.Next();
-        PLA
-        Symbols.At();
+        Symbols.Pop();
         Loops.Tracked();
         if (C)
         {
@@ -895,20 +909,19 @@ unit Expr
     const string tIdyVar0    = "CLC|LDA %d|ADC %b|STA ZP.IDYL|";
     const string tIdyVar1    = "LDA %d|ADC %b|STA ZP.IDYH|";
     const string tLoadElem   = "LDY #%n|LDA [ZP.IDYL], Y|STA ZP.TOP%k|";
+    const string tLoadElemW  = "LDY #%n|PFrame.IdyTop();|";
 
     // Tok is '[' after an array's or string's name (SymPtr): D = the element
     Element()
     {
-        LDA Symbols.SymIndex
-        PHA
+        Symbols.Push();
         Scanner.Next();
         Inner();
         LDA Scanner.Tok
         CMP #Scanner.tRBrack
         if (NZ) { Pas.ErrorExpected(); }
         Scanner.Next();
-        PLA
-        Symbols.At();
+        Symbols.Pop();
         Loops.Tracked();
         if (C)
         {
@@ -928,8 +941,7 @@ unit Expr
         if (Z)
         {
             // an element that is a record: one of its fields
-            LDY #Symbols.eArgs
-            LDA [Symbols.SymPtr], Y
+            RecType();
             FieldSuffix();
             if (NC) { Pas.ErrorType(); }    // a record whole is not a value
             LDA exType
@@ -949,6 +961,17 @@ unit Expr
         }
         // a wider element goes into TOP
         STA Gen.genWidth
+        Gen.Word2();
+        if (Z)
+        {
+            STZ Gen.FmtNumL
+            LDA #(tLoadElemW % 256)
+            LDY #(tLoadElemW / 256)
+            Gen.FrameFmt();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            return;
+        }
         STZ Gen.fmtK
         loop
         {
@@ -985,6 +1008,7 @@ unit Expr
     const string tPtrIdy  = "LDA %d|STA ZP.IDYL|";
     const string tPtrIdy2 = "LDA %d|STA ZP.IDYH|";
     const string tAddIdy  = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|BCC +2|INC ZP.IDYH|";
+    const string tAddIdyS = "LDA #%n|PFrame.AddIdy();|";
 
     // Tok is a record's name (SymPtr: a record, a var record or an array of records): ZP.IDY =
     // its address, then a field's if `.field` follows. exType = the field's type, or tRec and
@@ -1005,11 +1029,8 @@ unit Expr
             LDA #(tPtrIdy2 % 256)
             LDY #(tPtrIdy2 / 256)
             Gen.Fmt();
-            LDY #Symbols.eArgs
-            LDA [Symbols.SymPtr], Y
-            PHA
             Scanner.Next();
-            PLA
+            RecType();
             FieldSuffix();
             return;
         }
@@ -1017,17 +1038,13 @@ unit Expr
         if (Z)
         {
             RefToIdy();
-            LDY #Symbols.eElem
-            LDA [Symbols.SymPtr], Y
-            PHA
             Scanner.Next();
-            PLA
+            RecType();
             FieldSuffix();
             return;
         }
         // an array of records: an element
-        LDA Symbols.SymIndex
-        PHA
+        Symbols.Push();
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLBrack
@@ -1038,23 +1055,33 @@ unit Expr
         CMP #Scanner.tRBrack
         if (NZ) { Pas.ErrorExpected(); }
         Scanner.Next();
-        PLA
-        Symbols.At();
+        Symbols.Pop();
         IndexToIdy();
-        LDY #Symbols.eArgs
-        LDA [Symbols.SymPtr], Y
+        RecType();
         FieldSuffix();
     }
 
-    // A = a record type's entry: `.field` (Tok '.') adds the field's offset to ZP.IDY: C set,
-    // exType its type. Else the record whole: C clear, exType tRec, exSize its size.
+    // A (low), X (high) = the record type of the variable at SymPtr (its eRec)
+    RecType()
+    {
+        LDY #(Symbols.eRec + 1)
+        LDA [Symbols.SymPtr], Y
+        TAX
+        DEY
+        LDA [Symbols.SymPtr], Y
+    }
+
+    // A (low), X (high) = a record type's entry: `.field` (Tok '.') adds the field's offset to
+    // ZP.IDY: C set, exType its type. Else the record whole: C clear, exType tRec, exSize its size.
     FieldSuffix()
     {
         PHA
+        PHX
         LDA Scanner.Tok
         CMP #Scanner.tDot
         if (NZ)
         {
+            PLX
             PLA
             Symbols.At();
             LDY #Symbols.eCount
@@ -1069,6 +1096,7 @@ unit Expr
         LDA Scanner.Tok
         CMP #Scanner.tIdent
         if (NZ) { Pas.ErrorExpected(); }
+        PLX
         PLA
         Symbols.FindField();
         if (NC) { Pas.ErrorUnknown(); }
@@ -1080,9 +1108,13 @@ unit Expr
         if (NZ)
         {
             STA Gen.FmtNumL
+            LDA #(tAddIdyS % 256)
+            STA Gen.alt
+            LDA #(tAddIdyS / 256)
+            STA Gen.alt+1
             LDA #(tAddIdy % 256)
             LDY #(tAddIdy / 256)
-            Gen.Fmt();
+            Gen.Either();
         }
         Scanner.Next();
         SEC
@@ -1244,24 +1276,28 @@ unit Expr
     // ---- calls and builtins ---------------------------------------
 
     const string tEnter = "SEC|LDA CRuntime.FPL|SBC #%n|STA CRuntime.FPL|BCS +2|DEC CRuntime.FPH|";
+    const string tEnterS = "LDA #%n|PFrame.Enter();|";
     const string tCall  = "%m();|";
 
     // A call of the routine at SymPtr (Tok is its name): its arguments go in the frame below
     // the caller's; a function's value is then in TOP (D).
     CallRoutine()
     {
-        LDA Symbols.SymIndex
-        PHA                                 // the routine
+        Symbols.Push();                     // the routine
         LDY #Symbols.eArgs
         LDA [Symbols.SymPtr], Y
         PHA                                 // its arguments' bytes
         if (NZ)
         {
             STA Gen.FmtNumL
+            LDA #(tEnterS % 256)
+            STA Gen.alt
+            LDA #(tEnterS / 256)
+            STA Gen.alt+1
             LDA #(tEnter % 256)
             LDY #(tEnter / 256)
             LDX #Gen.uRuntime
-            Gen.Call();
+            Gen.CallEither();
             PLA
             PHA
             CLC
@@ -1368,8 +1404,7 @@ unit Expr
         SEC
         SBC exTemp
         STA Gen.FpShift
-        PLA
-        Symbols.At();
+        Symbols.Pop();
         LDA #(tCall % 256)
         LDY #(tCall / 256)
         Gen.Fmt();
@@ -1409,14 +1444,19 @@ unit Expr
         Pas.ErrorType();
     }
 
-    // SymPtr = the parameter being passed (the routine and its number on the 6502 stack, under
-    // paramAt's and CallRoutine's own return address... read where CallRoutine left them)
+    const byte[] paramNo = { 0 };
+
+    // SymPtr = the parameter being passed: the routine on Symbols' stack (CallRoutine's Push),
+    // its number on the 6502 stack under paramAt's return address
     paramAt()
     {
         TSX
-        LDA 0x0106, X               // the routine
-        SEC                         // + 1 + the parameter's number
-        ADC 0x0103, X
+        LDA 0x0103, X
+        STA paramNo
+        Symbols.Top();                      // the routine
+        SEC                                 // + 1 + the parameter's number
+        ADC paramNo
+        if (C) { INX }
         Symbols.At();
     }
 

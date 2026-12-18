@@ -177,6 +177,7 @@ unit OpCodes
         LTI      = 0xE6,  // Pop 2 words, push 1 if NEXT < TOP (signed), else 0
         LEI      = 0xE8,  // Pop 2 words, push 1 if NEXT <= TOP (signed), else 0
         CHARW    = 0xEA,  // The char on top becomes an int (sign-extended)
+        PUSHF    = 0xEC,  // Push the running function's address + byte (its own data)
     }
     
     const byte[] opCodes = {
@@ -336,6 +337,7 @@ unit OpCodes
         OpCode.LTI,      Arguments.None,         3, 'L','T','I',                     // LTI
         OpCode.LEI,      Arguments.None,         3, 'L','E','I',                     // LEI
         OpCode.CHARW,    Arguments.None,         5, 'C','H','A','R','W',         // CHARW
+        OpCode.PUSHF,    Arguments.Byte,         5, 'P','U','S','H','F',         // PUSHF + byte
         
         // End marker
         0xFF

@@ -99,11 +99,11 @@ program Pas
         Print.NewLine();
         load();
         if (NC) { return; }
-        Symbols.Init();
-        if (NC) { outOfMemory(); CLC return; }
         Types.Init();
         if (NC) { outOfMemory(); CLC return; }
         Gen.Init();
+        if (NC) { outOfMemory(); CLC return; }
+        Symbols.Init();
         if (NC) { outOfMemory(); CLC return; }
         LDA #(outName % 256)
         STA ZP.STRL
