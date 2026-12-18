@@ -96,18 +96,20 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,035,451 | 0.21 s | 7% | 12% | 51% | 30% | 65% |
-| `sieve.c` | 8,480,532 | 0.58 s | 11% | 21% | 58% | 11% | 35% |
-| `mandel.c` | 12,353,343 | 0.84 s | 10% | 23% | 60% | 7% | 30% |
-| `fmandel.c` | 32,988,120 | 2.24 s | 3% | 9% | 85% | 3% | 26% |
-| `snake.c` | 38,400,999 | 2.60 s | 11% | 27% | 59% | 2% | 23% |
+| `hello.c` | 3,120,589 | 0.21 s | 7% | 11% | 51% | 31% | 66% |
+| `sieve.c` | 8,506,821 | 0.58 s | 10% | 21% | 58% | 11% | 36% |
+| `mandel.c` | 12,341,266 | 0.84 s | 9% | 23% | 60% | 8% | 31% |
+| `fmandel.c` | 33,119,740 | 2.25 s | 3% | 8% | 85% | 3% | 27% |
+| `snake.c` | 38,246,121 | 2.59 s | 11% | 27% | 60% | 3% | 24% |
 
 Where it goes, for `snake.c`:
 
-- Loading `cc`, `cc2` and `asm` (47 KB) is 0.95 M cycles for any program: the BIOS reads the
+- Loading `cc`, `cc2` and `asm` (47 KB) is 0.97 M cycles for any program: the BIOS reads the
   card at about 17 cycles a byte (wait states on its data port).
-- cc (4.3 M): parsing is 2.7 M, spread over the lexer, parser and tree (no method over 0.6 M);
-  the BIOS 1.6 M, of which saving `snake.ast` is 0.8 M and the tree's nodes from the heap 0.6 M.
+- cc (4.0 M): parsing is 2.4 M, spread over the lexer, parser and tree (no method over 0.5 M);
+  the BIOS 1.7 M, of which saving `snake.ast` is 0.8 M and the tree's nodes from the heap 0.6 M.
+  The lexer looks a name up only among the keywords of its length (`Tokens.keywordAt`), and
+  `Signs`' walks keep IDX on the stack themselves (12 cycles a node, not `AST.PushIdx`'s 59).
 - cc2 (10.5 M): AsmOut, the peephole window and the output, 3.8 M; looking names up in the
   tree (`AST.FindVariable`, `FindFunction`, `FindConstant`: lists walked from the start) 1.6 M;
   the BIOS 2.2 M, of which writing `snake.asm` (31.5 KB) is 1.7 M. AsmOut keeps the place of a
