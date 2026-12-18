@@ -527,6 +527,20 @@ public class PasTests
     }
 
     /// <summary>
+    /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
+    /// a line.
+    /// </summary>
+    [Fact]
+    public void LongTypedConstant()
+    {
+        string text = string.Concat(Enumerable.Range(0, 15).Select(i => $"line {i:D2}. "));
+        var m = Board(("usr/src/pas/longc.pas", $"program LongC;\nconst\n  s : string[200] = '{text}';\nbegin\n  WriteLn(s);\n  WriteLn(Length(s))\nend.\n"));
+        string built = Compile(m, "longc");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/longc"), built);
+        Assert.Equal(text + "\n" + text.Length + "\n", m.Command("longc", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// More than 256 names (P4 has some 500): 240 constants after the 36 standard names, then a record type and its
     /// fields, a pointer type, an array of records, a typed string constant, a string, a forward
     /// function with a var record parameter and a recursive one, all with entries past 255; and

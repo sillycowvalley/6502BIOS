@@ -300,7 +300,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 36.6 KB (37,519 bytes, 0x0B00-0x9D8E); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 36.7 KB (37,538 bytes, 0x0B00-0x9DA1); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 300 names fit beside a 4 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
