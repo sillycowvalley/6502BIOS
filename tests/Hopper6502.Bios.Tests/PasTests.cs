@@ -822,6 +822,30 @@ public class PasTests
     }
 
     /// <summary>
+    /// A method's strings are one const string, after each other (each with its 0), a new one when
+    /// a group would pass 255 bytes; code names each as (sNNNN+0xOO).
+    /// </summary>
+    [Fact]
+    public void StringsShareAConstant()
+    {
+        var b = new System.Text.StringBuilder("program Strs;\nvar f : text;\nbegin\n");
+        var expected = new System.Text.StringBuilder();
+        for (int k = 0; k < 30; k++) { b.Append($"  WriteLn('line {k:D2} \"q\"');\n"); expected.Append($"line {k:D2} \"q\"\n"); }
+        b.Append("  Assign(f, 'o.txt'); Rewrite(f); WriteLn(f, 'to a file':12); Close(f);\n");
+        b.Append("  Reset(f); ReadLn(f); WriteLn('end')\nend.\n");
+        expected.Append("end\n");
+        var m = Board(("usr/src/pas/strs.pas", b.ToString()));
+        string built = Compile(m, "strs");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/strs"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/strs.asm"));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(asm, "const string s").Count);
+        Assert.Contains("+0x", asm);
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/strs.asm"), m.Disk.Read("usr/src/pas/strs"));
+        Assert.Equal(expected.ToString(), m.Command("strs", 200_000_000).Replace("\r", ""));
+        Assert.Equal("   to a file\n", System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/o.txt")));
+    }
+
+    /// <summary>
     /// A long method is split: once one has written 512 lines, its further statements (runs of them
     /// in a begin ... end) go in methods of their own, dLNNNN, compiled after the routine, so asm
     /// never reads one too long; a frame's variables still reach them, and a statement a goto comes
@@ -863,7 +887,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 337 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 329 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -878,7 +902,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(337)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(329)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));
