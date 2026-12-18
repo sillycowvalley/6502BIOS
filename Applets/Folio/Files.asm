@@ -9,8 +9,13 @@ unit Files
     const string tmpName    = "folio.tmp";
     const string chainEdit  = "@edit folio.tmp";
     const string chainBack  = "!folio ";
-    const string backFlag   = " -e";
+    const string backFlag   = " -e ";
     const string msgNoChange = ": no change\n";
+    const string msgCalled  = "still called: ";
+
+    // The function edited ("folio image -e name"): when folio.tmp comes back with another name
+    // in its first line, a rename (renaming)
+    const byte[] OldName = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const string skelDef    = "def ";
     const string skelEnd    = "\nend\n";
 
@@ -246,6 +251,9 @@ unit Files
         LDA #(backFlag % 256)
         LDX #(backFlag / 256)
         append();
+        LDA #(NameBuf % 256)          // the name edited
+        LDX #(NameBuf / 256)
+        append();
         LDA #0
         STA [SrcBuf], Y
         LDA SrcBufL
@@ -339,6 +347,23 @@ unit Files
     {
         TSX
         STX SavedSP
+        Args.Count();                 // the name edited, if given: OldName
+        CMP #4
+        if (C)
+        {
+            LDA #3
+            Args.GetArg();
+            LDY #0
+            loop
+            {
+                LDA [ZP.STR], Y
+                STA OldName, Y
+                if (Z) { break; }
+                INY
+                CPY #15
+                if (Z) { break; }
+            }
+        }
         LDY #0
         loop
         {
@@ -361,6 +386,8 @@ unit Files
         LDA BlockH
         STA PosH
         Lexer.Next();
+        LDA TokKw
+        STA FirstKw
         Lexer.Next();
         LDA TokType
         CMP # Token.Name
@@ -369,6 +396,12 @@ unit Files
             LDA TokKw
             if (Z)
             {
+                renaming();
+                if (NC)
+                {
+                    freeBlock();
+                    return;
+                }
                 Names.Lookup();
                 if (C)
                 {
@@ -417,6 +450,258 @@ unit Files
             return;
         }
         feed();
+        STZ RenameOf
+    }
+
+    // folio.tmp's first line names (NameBuf) another function than the one edited (OldName): a
+    // rename. Refused (said, C clear) when the new name is taken, or when another function still
+    // calls the old one. Otherwise RenameOf: the def takes over the old function's place (its
+    // ID: nothing calls it), with the new name, and an error puts the old one back.
+    renaming()
+    {
+        LDA OldName
+        if (Z) { SEC return; }        // "-e" alone
+        LDA FirstKw
+        CMP # Kw.Def
+        if (NZ)
+        {
+            CMP # Kw.Task
+            if (NZ) { SEC return; }
+        }
+        LDY #15
+        loop
+        {
+            LDA NameBuf, Y
+            CMP OldName, Y
+            if (NZ) { break; }
+            DEY
+            if (MI) { SEC return; }   // the same name
+        }
+        Names.Lookup();
+        if (C)
+        {
+            LDA #(MsgDefined % 256)
+            LDY #(MsgDefined / 256)
+            Text();
+            LDA #(NameBuf % 256)
+            LDY #(NameBuf / 256)
+            refuse();
+            return;
+        }
+        swapNames();
+        Names.Lookup();               // the old one: a function still?
+        swapNames();
+        if (NC) { SEC return; }
+        LDA Kind
+        CMP # Found.Function
+        if (NZ) { SEC return; }
+        LDA FnIdx
+        STA OldIdx
+        called();
+        if (C)
+        {
+            LDA #(msgCalled % 256)
+            LDY #(msgCalled / 256)
+            Text();
+            LDA #(OldName % 256)
+            LDY #(OldName / 256)
+            refuse();
+            return;
+        }
+        LDA OldIdx
+        INC A
+        STA RenameOf
+        SEC
+    }
+
+    // The name at A (low), Y (high), a new line; C clear
+    refuse()
+    {
+        Text();
+        Print.NewLine();
+        CLC
+    }
+
+    // NameBuf and OldName change places (C kept)
+    swapNames()
+    {
+        LDX #15
+        loop
+        {
+            LDA NameBuf, X
+            TAY
+            LDA OldName, X
+            STA NameBuf, X
+            TYA
+            STA OldName, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // C set if OldName is a word in the source of any function but OldIdx (outside strings,
+    // characters and comments): a call, or a start
+    called()
+    {
+        STZ Tmp2
+        loop
+        {
+            LDA Tmp2
+            CMP FCount
+            if (Z) { STZ Tmp2 CLC return; }    // Tmp2 is TakeBack's again
+            CMP OldIdx
+            if (NZ)
+            {
+                LDX # FTab
+                Names.Point();
+                LDY # Field.Src
+                LDA [Rec], Y
+                STA ZP.IDYL
+                INY
+                LDA [Rec], Y
+                STA ZP.IDYH
+                INY
+                LDA [Rec], Y
+                STA CntL
+                INY
+                LDA [Rec], Y
+                STA CntH
+                scan();
+                if (C) { return; }
+            }
+            INC Tmp2
+        }
+    }
+
+    // C set if OldName is a word of the text at IDY, CntL/H bytes (it ends with "end" and a
+    // new line, so a word never runs past it)
+    scan()
+    {
+        loop
+        {
+            LDA CntL
+            ORA CntH
+            if (Z) { CLC return; }
+            LDA [ZP.IDY]
+            CMP #'"'
+            if (Z) { quoted(); continue; }
+            CMP #0x27
+            if (Z) { quoted(); continue; }
+            CMP #';'
+            if (Z)
+            {
+                loop                  // a comment: to the end of the line
+                {
+                    advance();
+                    CMP #0x0A
+                    if (Z) { break; }
+                    LDA CntL
+                    ORA CntH
+                    if (Z) { break; }
+                    LDA [ZP.IDY]
+                }
+                continue;
+            }
+            wordChar();
+            if (NC)
+            {
+                advance();
+                continue;
+            }
+            LDX #0                    // a word: 1 in X once it differs from OldName
+            LDY #0
+            loop
+            {
+                LDA [ZP.IDY], Y
+                wordChar();
+                if (NC) { break; }
+                CPY #15
+                if (C)
+                {
+                    LDX #1
+                }
+                else
+                {
+                    CMP OldName, Y
+                    if (NZ) { LDX #1 }
+                }
+                INY
+            }
+            CPX #0
+            if (Z)
+            {
+                CPY #15
+                if (NC)
+                {
+                    LDA OldName, Y
+                    if (Z) { SEC return; }
+                }
+            }
+            loop
+            {
+                advance();
+                DEY
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // A string or a character: from its quote (A) past the one that ends it
+    quoted()
+    {
+        STA Tmp3
+        advance();
+        loop
+        {
+            LDA CntL
+            ORA CntH
+            if (Z) { return; }
+            LDA [ZP.IDY]
+            advance();
+            CMP #0x5C                 // \: the next character is in it
+            if (Z)
+            {
+                LDA CntL
+                ORA CntH
+                if (Z) { return; }
+                advance();
+                continue;
+            }
+            CMP Tmp3
+            if (Z) { return; }
+        }
+    }
+
+    // IDY on by one, CntL/H down by one (A kept)
+    advance()
+    {
+        INC ZP.IDYL
+        if (Z) { INC ZP.IDYH }
+        PHA
+        LDA CntL
+        if (Z) { DEC CntH }
+        DEC CntL
+        PLA
+    }
+
+    // C set if A is a letter, a digit or _ (A kept)
+    wordChar()
+    {
+        CMP #'_'
+        if (Z) { SEC return; }
+        CMP #'0'
+        if (NC) { return; }
+        CMP #('9' + 1)
+        if (NC) { SEC return; }
+        PHA
+        ORA #0x20                     // either case
+        CMP #'a'
+        if (C)
+        {
+            CMP #('z' + 1)
+            if (C) { CLC } else { SEC }
+        }
+        PLA
     }
 
     // Tmp2 1 if the file is the text at IDY, CntL/H bytes

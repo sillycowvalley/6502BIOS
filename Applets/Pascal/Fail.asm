@@ -85,6 +85,24 @@ unit Fail
     ErrorDuplicate() { LDA #(eDuplicate % 256)   LDY #(eDuplicate / 256)   failName(); }
     ErrorUnknown()   { LDA #(eUnknown % 256)     LDY #(eUnknown / 256)     failName(); }
 
+    const string eInclude   = "cannot read include ";
+
+    // an include that is not there (Scanner.incName)
+    ErrorInclude()
+    {
+        LDX #0
+        loop
+        {
+            LDA Scanner.incName, X
+            STA IdBuf, X
+            if (Z) { break; }
+            INX
+        }
+        LDA #(eInclude % 256)
+        LDY #(eInclude / 256)
+        failName();
+    }
+
     // ')' and past it
     ExpectRParen()
     {
@@ -132,6 +150,14 @@ unit Fail
     lineIs()
     {
         ErrorFile.Start();              // turbo's error file: this line
+        LDA Scanner.incVars+Scanner.incActive
+        if (NZ)
+        {
+            LDA #(Scanner.incName % 256)    // in an include: "name line N: "
+            LDY #(Scanner.incName / 256)
+            text();
+            Print.Space();
+        }
         LDA #(msgLine % 256)
         LDY #(msgLine / 256)
         text();

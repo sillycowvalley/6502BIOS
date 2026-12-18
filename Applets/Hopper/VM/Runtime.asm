@@ -3416,6 +3416,36 @@ AGETGG:
             LDA [T2], Y
             STA VSHI, X
             JMP agetgIndexed
+DIVLLSTL:
+            // DIVLL a b and STL x: the first local over the second, into the local x
+            twoLocals();
+            DEX
+            LDA VSLO, Y
+            STA ZP.TOP0
+            LDA VSHI, Y
+            STA ZP.TOP1
+            LDY T2
+            LDA VSLO, Y
+            STA ZP.NEXT0
+            LDA VSHI, Y
+            STA ZP.NEXT1
+            BRA divideStore
+DIVIBSTL:
+            // DIVIB b and STL x: the top over a byte, into the local x
+            Fetch();
+            STY PCY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            LDA VSLO, X
+            STA ZP.NEXT0
+            LDA VSHI, X
+            STA ZP.NEXT1
+divideStore:
+            LDA #0b00000010
+            STA T3
+            IntMath.divide();
+            LDY PCY
+            JMP STL              // the quotient on top: STL x takes it
         }
     }
 

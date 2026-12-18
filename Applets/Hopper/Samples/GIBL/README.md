@@ -45,6 +45,9 @@ cycles (`sieve.bas` 2.8 G against 149 M, `nrl.bas` 1.3 G against 66 M, `prime.ba
 against 13 M). `Mandelbrot.bas` is in [Benchmarks/README.md](../../../../Benchmarks/README.md#gibl)
 beside the native row; it and `byte.bas` are opt-in tests (`HOPPER6502_GIBL_LONG`), too long
 for every build.
+`!160` is his 16-bit centisecond counter, as in the native port: it wraps at 655.36 s, so
+`Mandelbrot.bas`, about 1,562 s here, prints its time modulo 655.36 s (and, written for a decisecond
+clock, ten times the seconds, as on the native port).
 
 The program is checked Hopper: it wraps only where his 16-bit arithmetic wraps (`wAdd`, `wSub`,
 `wNeg`), so the VM's fused forms for locals apply (`#define UNCHECKED` would compile every `+` to

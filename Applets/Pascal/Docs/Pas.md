@@ -108,7 +108,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   (the default; see [Small code](#small-code-s)). `{$I-}` keeps a file's error (a `Reset` of a file
   that is not there: 1; a file that cannot be written at `Close`: 2) for `IOResult`, which gives the
   first one since it was last called and clears it; `{$I+}` (the default) says the error and stops
-  the program. Any other directive (`{$A-}`) is read as a comment. Case does not
+  the program. `{$I name}` reads the file `name` there (`.pas` added to a name without a `.`;
+  an include cannot name another): see [Include files](#include-files-i-name). Standard names
+  (`Mem`, `Exit`) may be declared again in the program. Any other directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
@@ -316,9 +318,9 @@ pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` a
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,427 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,522 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,418 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 26,160 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,515 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,437 |
 
 The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
 loaded from beside `pas` as typed or from `/bin`: pas calls `pas.001` once, and the declarations
@@ -328,11 +330,27 @@ program, so each routine loads both once more (about 17 cycles a byte: 2-8% of a
 `pas` has them. An overlay is loaded while the `.asm` is being written: that needs BIOS 1.10 (a
 `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,020 bytes (0x0B00-0x8FE4, its overlays' area included); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 34,807 bytes (0x0B00-0x92F7, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 440 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
+
+## Include files: {$I name}
+
+`{$I name}` (Turbo Pascal 3's) reads the file `name` where it stands, in the folder pas was
+started in: declarations, routines or statements. pas holds one file at a time:
+
+| Step | What happens |
+|---|---|
+| Before the compile | pas looks through the source for `{$I name}` and makes one buffer as big as the largest file (the source or an include). No include: the source stays as it was loaded. |
+| At `{$I name}` | The include is loaded over the source (FileLoad, during the `.asm` save: BIOS 1.10). |
+| At its end | The source is loaded again, and pas goes on after the `{$I name}`. |
+
+So a big program fits when each file does: giblp (40 KB) is a 6.8 KB source and five includes of
+5-8 KB. An error in an include is `name line N: message` (turbo shows it, but cannot open the
+editor there). An include in an include is `not taken yet`. Without an include, pas writes the same
+code as before; looking for one costs about 0.1% of a compile (20-40K cycles).
 
 ## Small code: {$S+}
 
@@ -384,9 +402,8 @@ need: P4 is the planned overlay showcase.
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |
 | 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
 | 17 | The console: `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
-| 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
 | 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 

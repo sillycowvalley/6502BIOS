@@ -322,7 +322,10 @@ program Pas exports
         LDA #1
         STA Scanner.sLineL
         STZ Scanner.sLineH
-        SEC
+        LDA #(srcName % 256)
+        LDY #(srcName / 256)
+        Scanner.Includes();                 // {$I name}: a buffer for the largest
+        if (NC) { outOfMemory(); CLC return; }
     }
 
 

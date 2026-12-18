@@ -162,6 +162,9 @@ program Folio
     const byte CName     = 0xD4;   // the name of the function a call is to
     const byte CNameL    = 0xD4;
     const byte CNameH    = 0xD5;
+    const byte RenameOf  = 0xD6;   // 1 + the function the next new name takes over (a rename in EDIT)
+    const byte OldIdx    = 0xD7;   // the function edited, when renamed
+    const byte FirstKw   = 0xD8;   // folio.tmp's first word
 
     // ---- Limits --------------------------------------------------------------------------------
 
@@ -191,6 +194,7 @@ program Folio
     const string msgFunctions = " functions\n";
     const string msgFunction  = " function\n";
     const string MsgBytes     = " bytes\n";
+    const string MsgVar       = ": var\n";
     const string MsgTooBig    = " bytes, too big for a page\n";
     const string msgPrompt    = "> ";
     const string msgMore      = ". ";
@@ -291,6 +295,7 @@ program Folio
         STZ GUsed
         STZ FCount
         STZ LastKey
+        STZ RenameOf
         SEC
     }
 
