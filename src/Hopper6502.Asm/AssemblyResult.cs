@@ -58,6 +58,9 @@ public sealed class AssemblyResult
     /// <summary><c>program Name exports</c>: the unit of its symbols, written beside it as name.sym.</summary>
     public string? SymbolUnit { get; set; }
 
+    /// <summary>An exporting program's overlays (name.001.asm ...), in order: each one's image is the file name.001 ... on the board.</summary>
+    public List<AssemblyResult> Overlays { get; } = new();
+
     /// <summary>One past the last byte of code and data (vectors excluded).</summary>
     public int End { get; set; }
 

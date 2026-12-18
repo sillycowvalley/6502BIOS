@@ -6,7 +6,7 @@ unit Scanner
     // are { } and (* *), and do not nest; a comment that starts with $ (a directive) is skipped.
     // Case does not matter in a name: names and keywords are kept in upper case.
 
-    friend Symbols, Gen, Expr, Parse, Pas, Loops, Desig, Types;
+    friend Symbols, Gen, Expr, Parse, Pas, Loops, Desig, Types, Fail;
 
     const byte scanSlots = 0x90;
     const byte sPos      = scanSlots+0;   // the next character
@@ -159,7 +159,7 @@ unit Scanner
                 loop
                 {
                     peek();
-                    if (Z) { Pas.ErrorComment(); }
+                    if (Z) { Fail.ErrorComment(); }
                     CMP #0x0A
                     if (Z) { newLine(); advance(); continue; }
                     CMP #'}'
@@ -179,7 +179,7 @@ unit Scanner
             {
                 advance();
                 peek();
-                if (Z) { Pas.ErrorComment(); }
+                if (Z) { Fail.ErrorComment(); }
                 CMP #0x0A
                 if (Z) { newLine(); continue; }
                 CMP #'*'
@@ -325,7 +325,7 @@ unit Scanner
         loop
         {
             LDA singles, X
-            if (Z) { Pas.ErrorChar(); }
+            if (Z) { Fail.ErrorChar(); }
             CMP [sPos]
             if (Z) { break; }
             INX
@@ -352,13 +352,13 @@ unit Scanner
             CPY #maxName
             if (NC)
             {
-                STA Pas.IdBuf, Y
+                STA Fail.IdBuf, Y
                 INY
             }
             advance();
         }
         LDA #0
-        STA Pas.IdBuf, Y
+        STA Fail.IdBuf, Y
         STY IdLen
         // a keyword?
         LDX #0
@@ -377,7 +377,7 @@ unit Scanner
             loop
             {
                 LDA keywords, X
-                CMP Pas.IdBuf, Y
+                CMP Fail.IdBuf, Y
                 if (NZ) { break; }
                 CMP #0
                 if (Z)
@@ -478,12 +478,12 @@ unit Scanner
         {
             peek2();
             Char.IsDigit();
-            if (C) { Pas.ErrorReal(); }
+            if (C) { Fail.ErrorReal(); }
         }
         CMP #'E'
-        if (Z) { Pas.ErrorReal(); }
+        if (Z) { Fail.ErrorReal(); }
         CMP #'e'
-        if (Z) { Pas.ErrorReal(); }
+        if (Z) { Fail.ErrorReal(); }
         LDA #tNumber
         STA Tok
     }
@@ -534,7 +534,7 @@ unit Scanner
                 else
                 {
                     Char.IsDigit();
-                    if (NC) { Pas.ErrorChar(); }
+                    if (NC) { Fail.ErrorChar(); }
                     number();
                 }
                 LDA TokNum0
@@ -547,9 +547,9 @@ unit Scanner
             {
                 advance();
                 peek();
-                if (Z) { Pas.ErrorString(); }
+                if (Z) { Fail.ErrorString(); }
                 CMP #0x0A
-                if (Z) { Pas.ErrorString(); }
+                if (Z) { Fail.ErrorString(); }
                 CMP #0x27
                 if (Z)
                 {
@@ -569,9 +569,9 @@ unit Scanner
     addChar()
     {
         LDY StrLen
-        STA Pas.StrBuf, Y
+        STA Fail.StrBuf, Y
         INY
-        if (Z) { Pas.ErrorString(); }           // more than 255
+        if (Z) { Fail.ErrorString(); }           // more than 255
         STY StrLen
     }
 }

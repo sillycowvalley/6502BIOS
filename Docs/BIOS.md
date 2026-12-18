@@ -10,13 +10,13 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,922 bytes | 264 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,186 bytes | 0 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.9**, shown at boot as `system ready 1.9`. The version is
+**Version.** The v2 BIOS is version **1.10**, shown at boot as `system ready 1.10`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
@@ -258,7 +258,7 @@ It differs in these ways:
 | Time | Ticks read atomically; `TimeDelay` correct across the counter wrap |
 | GPIO | Pins above 15 are refused with `NumericOverflow`; PB7 (the ROM switch) is left alone |
 | Heap | Fails with `OutOfMemory` instead of hanging; size overflow detected; `MemFree(0)` safe; bad and double frees detected; memory cleared |
-| Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-sensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad`, `FileSize` and the folder calls |
+| Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-sensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad` (also while a save is open), `FileSize` and the folder calls |
 | Maths | Integer maths (but LongPrint) in `Applets/System/Long.asm` and floats in `Applets/System/Float.asm`, not in the ROM |
 | `NextStream` | At the end of a file leaves `TransferLength` unchanged (readers compare their position with it) |
 | Shell | Backspace clears the line buffer; HEX records checked (length, checksum, digits, contiguous addresses) |

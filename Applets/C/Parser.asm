@@ -54,6 +54,7 @@ unit Parser
     const byte simpleOp   = binOp;
     
     const byte bpOffset   = parserSlots+14;
+    const byte fnPtrDecl  = parserSlots+15;     // parseVariableDeclaration: T (*name)()
     
     // IDX = stmtNode
     stmtToIdx()
@@ -160,7 +161,7 @@ unit Parser
             {
                 // a new entry at the head of the list
                 PHX
-                Memory.AllocateRaw(); // -> IDX
+                Tree.AllocP(); // -> IDX (persistent, even in a body)
                 PLX
                 if (NC)
                 {
@@ -224,7 +225,7 @@ unit Parser
             TYA
             STA ZP.ACCL
             STZ ZP.ACCH
-            Memory.Allocate(); // -> IDX
+            Tree.Alloc(); // -> IDX
             if (NC) 
             { 
                 LDA # Error.OutOfMemory
@@ -418,6 +419,157 @@ unit Parser
     }
     
     
+    // The array initializer's bytes (bufferSize of them, at STR, a heap block) copied into the
+    // tree; the block freed. Out: STR = the copy, C set; C clear on no memory (shown).
+    bytesToTree()
+    {
+        LDA bufferSizeL
+        STA ZP.ACCL
+        LDA bufferSizeH
+        STA ZP.ACCH
+        Tree.Alloc();
+        if (NC) { Errors.OutOfMemory(); return; }
+        LDA ZP.STRL
+        STA ZP.IDYL
+        LDA ZP.STRH
+        STA ZP.IDYH
+        LDA ZP.IDXL
+        STA ZP.STRL
+        PHA
+        LDA ZP.IDXH
+        STA ZP.STRH
+        PHA
+        LDX ZP.ACCH
+        LDY #0
+        loop
+        {
+            CPY ZP.ACCL
+            if (Z)
+            {
+                CPX #0
+                if (Z) { break; }
+            }
+            LDA [ZP.IDY], Y
+            STA [ZP.IDX], Y
+            INY
+            if (Z)
+            {
+                INC ZP.IDYH
+                INC ZP.IDXH
+                DEX
+            }
+        }
+        PLA
+        STA ZP.STRH
+        PLA
+        STA ZP.STRL
+        // the block: back to the heap
+        SEC
+        LDA ZP.IDYH
+        SBC ZP.ACCH
+        STA ZP.IDXH
+        LDA ZP.IDYL
+        STA ZP.IDXL
+        Memory.Free();
+        SEC
+    }
+
+    // The array initializer's next byte: IDX and IDY (the count) on, the buffer grown when it is
+    // full. C clear on no memory (shown).
+    nextByte()
+    {
+        Shared.IncIDX();
+        Shared.IncIDY();
+        LDA ZP.IDYH
+        CMP bufferSizeH
+        if (Z)
+        {
+            LDA ZP.IDYL
+            CMP bufferSizeL
+        }
+        if (C) // ZP.IDY >= bufferSize
+        { 
+            growStringBuffer();
+            if (NC)
+            {
+                LDA # Error.OutOfMemory
+                Errors.ShowLine();
+                return;
+            }
+        }
+        SEC
+    }
+
+    // A name in an array initializer (a function's): an Identifier, its byte's place (the count,
+    // IDY) in its iOffset, chained after exprNode (the first); cc2 writes the function's address
+    // there, low byte first. Its first byte is passed here, its second by the caller.
+    fnAddress()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDA ZP.STRL
+        PHA
+        LDA ZP.STRH
+        PHA
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        loop
+        {
+            LDA #AST.NodeType.Identifier
+            AST.CreateNode();       // -> IDX
+            if (NC) { break; }
+            internName();
+            if (NC) { break; }
+            AST.SetDataSTR();
+            LDY #AST.iOffset
+            PLA
+            PHA
+            INY
+            STA [ZP.IDX], Y
+            TSX
+            LDA 0x0102, X
+            DEY
+            STA [ZP.IDX], Y
+            AST.IDXToIDY();
+            LDA exprNodeL
+            STA ZP.IDXL
+            LDA exprNodeH
+            STA ZP.IDXH
+            ORA ZP.IDXL
+            if (Z)
+            {
+                LDA ZP.IDYL
+                STA exprNodeL
+                LDA ZP.IDYH
+                STA exprNodeH
+            }
+            else
+            {
+                AST.AddSibling();
+            }
+            SEC
+            break;
+        }
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        PLA
+        STA ZP.STRH
+        PLA
+        STA ZP.STRL
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        nextByte();
+    }
+
     // Parse array initializer into bytes: { 'H', 'e', 32, 0x00 } -> StringLit (StringType.Hex, its count at iOffset)
     // Output: IDY = StringLit node, C set on success
     parseArrayInitializer()
@@ -426,6 +578,12 @@ unit Parser
         PHA
         LDA bufferSizeH
         PHA
+        LDA exprNodeL
+        PHA
+        LDA exprNodeH
+        PHA
+        STZ exprNodeL               // the names in it (fnAddress)
+        STZ exprNodeH
         
         loop
         {
@@ -498,31 +656,23 @@ unit Parser
                     }
                     else
                     {
-                        LDA # Error.SyntaxError
-                        Errors.ShowLine();
-                        break;
+                        CMP #Token.Identifier
+                        if (Z)
+                        {
+                            fnAddress();        // a function's address: two bytes
+                            if (NC) { break; }
+                        }
+                        else
+                        {
+                            LDA # Error.SyntaxError
+                            Errors.ShowLine();
+                            break;
+                        }
                     }
                 }
                 
-                Shared.IncIDX();
-                Shared.IncIDY();
-                LDA ZP.IDYH
-                CMP bufferSizeH
-                if (Z)
-                {
-                    LDA ZP.IDYL
-                    CMP bufferSizeL
-                }
-                if (C) // ZP.IDY >= bufferSize
-                { 
-                    growStringBuffer();
-                    if (NC)
-                    {
-                        LDA # Error.OutOfMemory
-                        Errors.ShowLine();
-                        break; 
-                    }
-                }
+                nextByte();
+                if (NC) { break; }
                 
                 consume();
                 if (NC) { break; }
@@ -545,6 +695,8 @@ unit Parser
             LDA #Token.RightBrace
             expect();
             if (NC) { break; }
+            bytesToTree();              // STR = them, in the tree
+            if (NC) { break; }
             
             // Create StringLit node
             LDA #AST.NodeType.StringLit
@@ -560,6 +712,12 @@ unit Parser
             INY
             LDA bufferSizeH
             STA [ZP.IDX], Y
+            LDY # AST.iChild            // the functions' names in it
+            LDA exprNodeL
+            STA [ZP.IDX], Y
+            INY
+            LDA exprNodeH
+            STA [ZP.IDX], Y
             
             // Set string pointer as data
             AST.SetDataSTR();
@@ -571,6 +729,10 @@ unit Parser
             break;
         } // single exit
         
+        PLA
+        STA exprNodeH
+        PLA
+        STA exprNodeL
         PLA
         STA bufferSizeH
         PLA
@@ -951,7 +1113,9 @@ unit Parser
             expect();
             if (NC) { break; }
             
-            // Parse compound statement (function body)
+            // Parse compound statement (function body), in the arena (Tree)
+            Tree.BodyStart();
+            if (NC) { break; }
             parseCompoundStatement(); // -> IDY
             if (NC)
             {
@@ -1013,6 +1177,22 @@ unit Parser
         
         loop
         {
+            STZ fnPtrDecl
+            LDA currentToken
+            CMP #Token.LeftParen
+            if (Z)
+            {
+                // T (*name)(): a pointer to a function, kept as a char* (its address)
+                consume();
+                if (NC) { break; }
+                LDA #Token.Star
+                expect();
+                if (NC) { break; }
+                LDA #Token.CharPtr
+                STA ZP.TEMP
+                INC fnPtrDecl
+            }
+            
             // Create VarDecl node
             LDA #AST.NodeType.VarDecl
             AST.CreateNode(); // -> IDX
@@ -1075,7 +1255,19 @@ unit Parser
             
             consume();  // Move past identifier
             if (NC) { break; }
-            
+            LDA fnPtrDecl
+            if (NZ)
+            {
+                LDA #Token.RightParen   // the rest of (*name)()
+                expect();
+                if (NC) { break; }
+                LDA #Token.LeftParen
+                expect();
+                if (NC) { break; }
+                LDA #Token.RightParen
+                expect();
+                if (NC) { break; }
+            }
             
             // Check for '=' for initialization
             LDA currentToken
@@ -1698,6 +1890,7 @@ unit Parser
             case Token.Float:
             case Token.FilePtr:
             case Token.Int:
+            case Token.Void:                // void (*f)(): a pointer to a function
             {
                 PHA
                 consume();
@@ -2798,7 +2991,7 @@ unit Parser
         LDA # 4
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate(); // -> IDX
+        Tree.Alloc(); // -> IDX
         if (NC)
         {
             AST.PopIdx();
@@ -2857,7 +3050,7 @@ unit Parser
                 LDA # 4
                 STA ZP.ACCL
                 STZ ZP.ACCH
-                Memory.Allocate(); // -> IDX
+                Tree.Alloc(); // -> IDX
                 if (NC)
                 {
                     AST.PopIdx();
@@ -2908,7 +3101,7 @@ unit Parser
                 LDA #1
                 STA ZP.ACCL
                 STZ ZP.ACCH
-                Memory.Allocate(); // -> IDX
+                Tree.Alloc(); // -> IDX
                 if (NC)
                 {
                     AST.PopIdx();
@@ -3285,7 +3478,7 @@ LDA #'p' Print.Char();
         LDA #4
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();          // IDX = its value (zeroed)
+        Tree.Alloc();          // IDX = its value (zeroed)
         if (NC) { PLA PLA PLA Errors.OutOfMemory(); return; }
         TSX
         LDA 0x0103, X               // (0x0101-2: the node)
@@ -4235,6 +4428,9 @@ LDA #'x' Print.Char();
                     // Add function (or variable) to AST root
                     AST.GetRoot(); // -> IDX
                     AST.AddChild(); // IDX = root, IDY = function/variable  
+                    LDA [ZP.IDY]
+                    CMP #AST.NodeType.Function
+                    if (Z) { Tree.BodyEnd(); }  // Signs, and persistent again
                 }
                 default:
                 {

@@ -1,0 +1,37 @@
+.TH VMD 1
+.SH NAME
+vmd \- run a VM program too big for memory
+.SH SYNOPSIS
+.B vmd
+.I name
+.SH DESCRIPTION
+.B vmd
+runs the VM program
+.I name
+as
+.BR vm (1)
+does.
+When the program does not fit in memory,
+.B vmd
+keeps its function table, globals and data in memory and reads each function from
+.I name
+when it is called, into a cache of pages (at most 64, leaving 2K free for the program's own blocks).
+A page is reused in turn, but never the running function's or a started task's; a function
+that returns to one whose page was reused reads it again.
+.B vm
+hands such a program to
+.BR vmd :
+the shell runs
+.B vmd
+with the same arguments, unseen, once
+.B vm
+returns.
+A string's address in a function's page is good only until the next call.
+.SH "SEE ALSO"
+.BR vm (1),
+.BR folio (1)
+.SH DIAGNOSTICS
+.B "Out of memory"
+when not even the cache fits, and
+.B "Cannot read the program"
+when a function cannot be read from its file.

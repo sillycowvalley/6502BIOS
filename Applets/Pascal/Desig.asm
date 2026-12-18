@@ -156,7 +156,7 @@ unit Desig
             case Symbols.stGenRef:   { refVar(); }
             case Symbols.stArray:  { firstPas(); }
             case Symbols.stRecord: { firstPas(); }
-            default: { Pas.ErrorType(); }
+            default: { Fail.ErrorType(); }
         }
         STA dz+dMode
         // a first pas's record (a var record parameter): its entry in the table
@@ -353,10 +353,10 @@ unit Desig
         LDA dz+dType
         Types.Kind();
         CMP #Types.kRec
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA withState+WithDepth
         CMP #maxWith
-        if (C) { Pas.ErrorTooMany(); }
+        if (C) { Fail.ErrorTooMany(); }
         ASL A
         ASL A
         TAX
@@ -503,15 +503,15 @@ unit Desig
         LDA dz+dType
         Types.Kind();
         CMP #Types.kRec
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tIdent
-        if (NZ) { Pas.ErrorExpected(); }
+        if (NZ) { Fail.ErrorExpected(); }
         LDA dz+dType
         Types.Ent();                        // the record's entry
         Symbols.FindField();
-        if (NC) { Pas.ErrorUnknown(); }
+        if (NC) { Fail.ErrorUnknown(); }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA dz+dType
@@ -530,7 +530,7 @@ unit Desig
         LDA dz+dType
         Types.Kind();
         CMP #Types.kPtr
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA dz+dMode
         switch (A)
         {
@@ -593,7 +593,7 @@ unit Desig
             LDA dz+dType
             Types.Kind();
             CMP #Types.kArr
-            if (NZ) { Pas.ErrorIndex(); }
+            if (NZ) { Fail.ErrorIndex(); }
             Scanner.Next();
             // an index whose code may change IDY: IDY waits on the 6502 stack
             STZ dz+dPushed
@@ -622,7 +622,7 @@ unit Desig
             CMP #Scanner.tComma
             if (Z) { continue; }
             CMP #Scanner.tRBrack
-            if (NZ) { Pas.ErrorExpected(); }
+            if (NZ) { Fail.ErrorExpected(); }
             Scanner.Next();
             break;
         }
@@ -633,7 +633,7 @@ unit Desig
     {
         LDA Gen.dType
         CMP #Gen.tLong
-        if (C) { Pas.ErrorType(); }
+        if (C) { Fail.ErrorType(); }
         // the element's size, and dOff less the low bound's offset
         LDY #Types.yLink
         LDA dz+dType
@@ -892,11 +892,11 @@ unit Desig
             LDA dz+dType
             Types.Kind();
             CMP #Types.kArr
-            if (NZ) { Pas.ErrorType(); }    // a whole record is not a value
+            if (NZ) { Fail.ErrorType(); }    // a whole record is not a value
             LDA dz+dType
             Types.Size();
             LDA ZP.ACCH
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             LDA ZP.ACCL
             STA ArrSize
             addressD();
@@ -1179,7 +1179,7 @@ unit Desig
         Expr.Expression();
         LDA Gen.dKind
         CMP #Gen.kSet
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA #(tPullIdy % 256)
         LDY #(tPullIdy / 256)
         Gen.Fmt();
@@ -1217,10 +1217,10 @@ unit Desig
             PHA
             Types.Size();
             LDA ZP.ACCH
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             LDA Scanner.StrLen
             CMP ZP.ACCL
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             Gen.AddString();
             Scanner.Next();
             LDX #Gen.D
@@ -1237,9 +1237,9 @@ unit Desig
             return;
         }
         CMP #Scanner.tIdent
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         Symbols.Find();
-        if (NC) { Pas.ErrorUnknown(); }
+        if (NC) { Fail.ErrorUnknown(); }
         variableKind();
         readAny();
         PLA
@@ -1267,10 +1267,10 @@ unit Desig
         Types.Size();
         PLA
         CMP ZP.ACCH
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         PLA
         CMP ZP.ACCL
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
     }
 
     // A (a kind from Symbols.Find) is a variable's or a with field's, or a type error
@@ -1280,7 +1280,7 @@ unit Desig
         if (Z) { return; }
         CMP #Symbols.sWithField
         if (Z) { return; }
-        Pas.ErrorType();
+        Fail.ErrorType();
     }
 
     const string tNew     = "LDA #%n|STA ZP.ACCL|LDA #";
@@ -1300,7 +1300,7 @@ unit Desig
         LDA Expr.exType
         Types.Kind();
         CMP #Types.kPtr
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDX #Gen.D
         LDA #Gen.tInt
         Gen.LoadTop();
@@ -1327,7 +1327,7 @@ unit Desig
             Scanner.Next();
             Expr.Inner();
         }
-        Pas.ExpectRParen();
+        Fail.ExpectRParen();
     }
 
     // Dispose(p), Release(p): p's value in TOP; Mark(p): p's place's address (A: the builtin)
@@ -1368,7 +1368,7 @@ unit Desig
         }
         LDX #Gen.uPas
         Gen.Call();
-        Pas.ExpectRParen();
+        Fail.ExpectRParen();
     }
 
     // the types A and Expr.exType have the same size, or a type error
@@ -1423,7 +1423,7 @@ unit Desig
             Expr.Inner();
             LDA Gen.dKind
             CMP #Gen.kSet
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             PLX
             PLA
             PHX
@@ -1444,10 +1444,10 @@ unit Desig
             PHA
             Types.Size();
             LDA ZP.ACCH
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             LDA Scanner.StrLen
             CMP ZP.ACCL
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             Gen.AddString();
             Scanner.Next();
             LDX #Gen.D
@@ -1459,9 +1459,9 @@ unit Desig
         else
         {
             CMP #Scanner.tIdent
-            if (NZ) { Pas.ErrorArguments(); }
+            if (NZ) { Fail.ErrorArguments(); }
             Symbols.Find();
-            if (NC) { Pas.ErrorUnknown(); }
+            if (NC) { Fail.ErrorUnknown(); }
             variableKind();
             readAny();
             TSX

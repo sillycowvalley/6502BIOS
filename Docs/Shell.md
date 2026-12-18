@@ -7,7 +7,7 @@ and disk space, then shows the prompt: the current folder, then ` $ `. The disk 
 (here a 32 MB card):
 
 ```
-system ready 1.9
+system ready 1.10
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -95,7 +95,7 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hvm` and `hvmf` (Hopper's VM, which runs a program the IDE built: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `vmd` (`vm` for a program too big for memory: `man vmd`), `hvm` and `hvmf` (Hopper's VM, which runs a program the IDE built: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)), `gibl` (Gordon Henderson's Tiny BASIC: [GIBL.md](../Applets/GIBL/Docs/GIBL.md)), `folio` (Folio, a language typed a function at a time: [Folio.md](../Applets/Folio/Docs/Folio.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
 compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit

@@ -1275,6 +1275,9 @@ unit File
     // Out: C clear on a disk error.
     loadNext()
     {
+        LDA mode
+        CMP # FileMode.Saving
+        if (Z) { nextSector(); return; }   // a save keeps FileDataBuffer: the table through SectorBuffer
         LDA sectorH                     // its table sector: sector / 256 + 1
         CLC
         ADC #1
@@ -1350,11 +1353,38 @@ unit File
     // STR = path, IDX = where to load, ACC = the most bytes that may be loaded,
     // A = DirWalkAction. Loads the whole file straight from the card.
     // Out: C set and ACC = bytes loaded; C clear with FileNotFound, OutOfMemory (the file is
-    // larger than ACC: nothing is loaded) or EEPROMError. Closes a load in progress.
+    // larger than ACC: nothing is loaded) or EEPROMError. Closes a load in progress, keeps a save.
     Load()
     {
         STA type
-        STZ mode
+        LDA mode
+        CMP # FileMode.Saving
+        if (NZ) { STZ mode }            // a load in progress is closed
+        // a save in progress stays open: its place and length are kept (sectorL ... length2; its
+        // data waits in FileDataBuffer and StreamBuffer, which a load does not touch then)
+        LDX #4
+        loop
+        {
+            LDA sectorL, X
+            PHA
+            DEX
+            if (MI) { break; }
+        }
+        load();
+        LDX #0
+        LDY #5                          // (LDX, INX, DEY, PLA, STA keep load's C)
+        loop
+        {
+            PLA
+            STA sectorL, X
+            INX
+            DEY
+            if (Z) { break; }
+        }
+    }
+
+    load()
+    {
         STZ tableL                      // FileDataBuffer holds no table half yet
         STZ tableH
         open();

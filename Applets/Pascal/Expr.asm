@@ -321,7 +321,7 @@ unit Expr
                 CMP #1
                 if (Z)
                 {
-                    LDA Pas.StrBuf
+                    LDA Fail.StrBuf
                     LDY #0
                     LDX #Gen.tChar
                     Gen.ConstD();
@@ -336,7 +336,7 @@ unit Expr
             {
                 Scanner.Next();
                 Inner();
-                Pas.ExpectRParen();
+                Fail.ExpectRParen();
             }
             case Scanner.kNot:
             {
@@ -362,7 +362,7 @@ unit Expr
             }
             default:
             {
-                Pas.ErrorExpression();
+                Fail.ErrorExpression();
             }
         }
     }
@@ -405,7 +405,7 @@ unit Expr
     name()
     {
         Symbols.Find();
-        if (NC) { Pas.ErrorUnknown(); }
+        if (NC) { Fail.ErrorUnknown(); }
         switch (A)
         {
             case Symbols.sConst:
@@ -449,7 +449,7 @@ unit Expr
             }
             default:
             {
-                Pas.ErrorExpression();
+                Fail.ErrorExpression();
             }
         }
     }
@@ -562,14 +562,14 @@ unit Expr
             strVarD();
             return;
         }
-        Pas.ErrorIndex();
+        Fail.ErrorIndex();
     }
 
     // D = a record's field (SymPtr: the record or a var record)
     recordValue()
     {
         Designator();
-        if (NC) { Pas.ErrorType(); }        // a record whole is not a value
+        if (NC) { Fail.ErrorType(); }        // a record whole is not a value
         LDA exType
         STA Gen.dType
         idyValue();
@@ -601,11 +601,11 @@ unit Expr
         Inner();
         LDA Scanner.Tok
         CMP #Scanner.tRBrack
-        if (NZ) { Pas.ErrorExpected(); }
+        if (NZ) { Fail.ErrorExpected(); }
         Scanner.Next();
         LDA Gen.dType
         CMP #Gen.tLong
-        if (C) { Pas.ErrorType(); }
+        if (C) { Fail.ErrorType(); }
         LDA Gen.dKind
         CMP #Gen.kFrame
         if (Z) { indexTop(); }
@@ -703,13 +703,13 @@ unit Expr
     {
         LDA Scanner.Tok
         CMP #Scanner.tIdent
-        if (NZ) { Pas.ErrorArguments(); }
+        if (NZ) { Fail.ErrorArguments(); }
         Symbols.Find();
-        if (NC) { Pas.ErrorUnknown(); }
+        if (NC) { Fail.ErrorUnknown(); }
         CMP #Symbols.sWithField
         if (Z) { Desig.WithAddress(); return; }
         CMP #Symbols.sVar
-        if (NZ) { Pas.ErrorArguments(); }
+        if (NZ) { Fail.ErrorArguments(); }
         Desig.Takes();
         if (C) { Desig.Address(); return; }
         LDY #Symbols.eType
@@ -809,7 +809,7 @@ unit Expr
             Scanner.Next();
             LDA Scanner.Tok
             CMP #Scanner.tLBrack
-            if (Z) { Pas.ErrorArguments(); }    // (a var char from a string's element: not yet)
+            if (Z) { Fail.ErrorArguments(); }    // (a var char from a string's element: not yet)
             return;
         }
         CMP #Symbols.stImage
@@ -831,7 +831,7 @@ unit Expr
             return;
         }
         CMP #Symbols.stArray
-        if (NZ) { Pas.ErrorArguments(); }
+        if (NZ) { Fail.ErrorArguments(); }
         // an element: its address
         LDY #Symbols.eElem
         LDA [Symbols.SymPtr], Y
@@ -841,12 +841,12 @@ unit Expr
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLBrack
-        if (NZ) { Pas.ErrorIndex(); }
+        if (NZ) { Fail.ErrorIndex(); }
         Scanner.Next();
         Inner();
         LDA Scanner.Tok
         CMP #Scanner.tRBrack
-        if (NZ) { Pas.ErrorExpected(); }
+        if (NZ) { Fail.ErrorExpected(); }
         Scanner.Next();
         Symbols.Pop();
         Loops.Tracked();
@@ -897,7 +897,7 @@ unit Expr
         LDY #Symbols.eLevel
         LDA [Symbols.SymPtr], Y
         CMP Parse.Level
-        if (NZ) { Pas.ErrorOuter(); }
+        if (NZ) { Fail.ErrorOuter(); }
     }
 
     const string tShiftTop   = "ASL ZP.TOP0|ROL ZP.TOP1|";
@@ -919,7 +919,7 @@ unit Expr
         Inner();
         LDA Scanner.Tok
         CMP #Scanner.tRBrack
-        if (NZ) { Pas.ErrorExpected(); }
+        if (NZ) { Fail.ErrorExpected(); }
         Scanner.Next();
         Symbols.Pop();
         Loops.Tracked();
@@ -943,7 +943,7 @@ unit Expr
             // an element that is a record: one of its fields
             RecType();
             FieldSuffix();
-            if (NC) { Pas.ErrorType(); }    // a record whole is not a value
+            if (NC) { Fail.ErrorType(); }    // a record whole is not a value
             LDA exType
             STA Gen.dType
             idyValue();
@@ -1048,12 +1048,12 @@ unit Expr
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLBrack
-        if (NZ) { Pas.ErrorIndex(); }
+        if (NZ) { Fail.ErrorIndex(); }
         Scanner.Next();
         Inner();
         LDA Scanner.Tok
         CMP #Scanner.tRBrack
-        if (NZ) { Pas.ErrorExpected(); }
+        if (NZ) { Fail.ErrorExpected(); }
         Scanner.Next();
         Symbols.Pop();
         IndexToIdy();
@@ -1095,11 +1095,11 @@ unit Expr
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tIdent
-        if (NZ) { Pas.ErrorExpected(); }
+        if (NZ) { Fail.ErrorExpected(); }
         PLX
         PLA
         Symbols.FindField();
-        if (NC) { Pas.ErrorUnknown(); }
+        if (NC) { Fail.ErrorUnknown(); }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA exType
@@ -1140,7 +1140,7 @@ unit Expr
     {
         LDA Gen.dType
         CMP #Gen.tLong
-        if (C) { Pas.ErrorType(); }
+        if (C) { Fail.ErrorType(); }
         ElemSize();
         STA exTemp                          // the element's size
         LDA Gen.dKind
@@ -1312,7 +1312,7 @@ unit Expr
             PHA                             // the parameters
             LDA Scanner.Tok
             CMP #Scanner.tLParen
-            if (NZ) { Pas.ErrorArguments(); }
+            if (NZ) { Fail.ErrorArguments(); }
             LDA #0
             loop
             {
@@ -1339,7 +1339,7 @@ unit Expr
                     TAX
                     LDA Scanner.Tok
                     CMP #Scanner.tComma
-                    if (NZ) { Pas.ErrorArguments(); }
+                    if (NZ) { Fail.ErrorArguments(); }
                     TXA
                     continue;
                 }
@@ -1389,13 +1389,13 @@ unit Expr
                 TAX
                 LDA Scanner.Tok
                 CMP #Scanner.tComma
-                if (NZ) { Pas.ErrorArguments(); }
+                if (NZ) { Fail.ErrorArguments(); }
                 TXA
             }
             PLA
             LDA Scanner.Tok
             CMP #Scanner.tRParen
-            if (NZ) { Pas.ErrorArguments(); }
+            if (NZ) { Fail.ErrorArguments(); }
             Scanner.Next();
         }
         PLA                                 // the arguments' bytes
@@ -1430,7 +1430,7 @@ unit Expr
         CMP #Gen.tRec
         if (Z) { LDA #Types.kRec }
         CMP exTemp
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         CMP #Types.kRec
         if (Z) { PLA return; }              // (a first pas's record and its entry in the table)
         CMP #Types.kArr
@@ -1441,7 +1441,7 @@ unit Expr
             return;
         }
         PLA
-        Pas.ErrorType();
+        Fail.ErrorType();
     }
 
     const byte[] paramNo = { 0 };
@@ -1466,10 +1466,10 @@ unit Expr
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLParen
-        if (NZ) { Pas.ErrorArguments(); }
+        if (NZ) { Fail.ErrorArguments(); }
         Scanner.Next();
         Inner();
-        Pas.ExpectRParen();
+        Fail.ExpectRParen();
     }
 
     // ---- sets ------------------------------------------------------------
@@ -1508,7 +1508,7 @@ unit Expr
                 Inner();
                 LDA Gen.dType
                 CMP #Gen.tLong
-                if (C) { Pas.ErrorType(); }
+                if (C) { Fail.ErrorType(); }
                 LDX #Gen.D
                 LDA #Gen.tInt
                 Gen.LoadTop();
@@ -1555,7 +1555,7 @@ unit Expr
     {
         LDA Gen.lKind
         CMP #Gen.kStack
-        if (NZ) { Pas.ErrorType(); }        // (a set on the left is always waiting there)
+        if (NZ) { Fail.ErrorType(); }        // (a set on the left is always waiting there)
         LDA exOp
         CMP #Scanner.tPlus
         if (Z)
@@ -1574,7 +1574,7 @@ unit Expr
             else
             {
                 CMP #Scanner.tStar
-                if (NZ) { Pas.ErrorType(); }
+                if (NZ) { Fail.ErrorType(); }
                 LDA #(tSetInter % 256)
                 LDY #(tSetInter / 256)
             }
@@ -1589,10 +1589,10 @@ unit Expr
     {
         LDA Gen.dKind
         CMP #Gen.kSet
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA Gen.lType
         CMP #Gen.tLong
-        if (C) { Pas.ErrorType(); }
+        if (C) { Fail.ErrorType(); }
         LDX #Gen.L
         LDA #Gen.tInt
         Gen.LoadTop();
@@ -1615,7 +1615,7 @@ unit Expr
     {
         LDA Gen.lKind
         CMP #Gen.kStack
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA exOp
         LDX #0                              // 0: C set if it holds
         CMP #Scanner.tEq
@@ -1644,7 +1644,7 @@ unit Expr
                 else
                 {
                     CMP #Scanner.tGe
-                    if (NZ) { Pas.ErrorType(); }
+                    if (NZ) { Fail.ErrorType(); }
                     LDA #(tSetSup % 256)
                     LDY #(tSetSup / 256)
                 }
@@ -1789,7 +1789,7 @@ unit Expr
             }
             default:
             {
-                Pas.ErrorExpression();
+                Fail.ErrorExpression();
             }
         }
     }
@@ -1809,8 +1809,8 @@ unit Expr
             Scanner.Next();
             LDA #1
             Parse.fileFirst();
-            if (NC) { Pas.ErrorArguments(); }
-            Pas.ExpectRParen();
+            if (NC) { Fail.ErrorArguments(); }
+            Fail.ExpectRParen();
         }
         else
         {
@@ -1854,7 +1854,7 @@ unit Expr
             return;
         }
         CMP #Gen.tStr
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA Gen.dKind
         CMP #Gen.kStr
         if (Z)
@@ -1900,7 +1900,7 @@ unit Expr
         LDA #Scanner.tComma
         Parse.Expect();
         intByte();
-        Pas.ExpectRParen();
+        Fail.ExpectRParen();
         Gen.PullD();
         LDX #Gen.D
         Gen.StrToSb();
@@ -1935,12 +1935,12 @@ unit Expr
         Inner();                            // sub
         LDA Gen.dKind
         CMP #Gen.kSb
-        if (Z) { Pas.ErrorUnsupported(); }  // (a worked-out sub: not yet)
+        if (Z) { Fail.ErrorUnsupported(); }  // (a worked-out sub: not yet)
         Gen.PushD();
         LDA #Scanner.tComma
         Parse.Expect();
         Inner();                            // s
-        Pas.ExpectRParen();
+        Fail.ExpectRParen();
         LDX #Gen.D
         Gen.StrToSb();
         Gen.PullD();
@@ -1956,7 +1956,7 @@ unit Expr
         else
         {
             CMP #Gen.tStr
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             LDX #Gen.D
             Gen.StrAddr();
             LDA Gen.dKind
@@ -2014,7 +2014,7 @@ unit Expr
                 Gen.Fmt();
             }
         }
-        Pas.ExpectRParen();
+        Fail.ExpectRParen();
         LDA #Gen.kSb
         STA Gen.dKind
         LDA #Gen.tStr
@@ -2154,7 +2154,7 @@ unit Expr
         CMP #Gen.tLong
         if (Z) { LDA #2 return; }
         CMP #Gen.tStr
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         LDA #1
     }
 
@@ -2244,10 +2244,10 @@ unit Expr
         }
         LDA Gen.lKind
         CMP #Gen.kStr
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         LDA Gen.dKind
         CMP #Gen.kStr
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         opType();
         LDA exOp
         CMP #Scanner.tSlash
@@ -2470,7 +2470,7 @@ unit Expr
                     {
                         LDX #4
                         CMP #Scanner.kXor
-                        if (NZ) { Pas.ErrorType(); }
+                        if (NZ) { Fail.ErrorType(); }
                     }
                 }
             }
@@ -2571,9 +2571,9 @@ unit Expr
     {
         LDA exType
         CMP #Gen.tReal
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         CMP #Gen.tLong
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         LDA #Gen.tInt
         STA exType
         LDA Gen.dKind
@@ -2750,7 +2750,7 @@ unit Expr
                 else
                 {
                     CMP #Scanner.tSlash
-                    if (NZ) { Pas.ErrorType(); }
+                    if (NZ) { Fail.ErrorType(); }
                     LDA #(tDivR % 256)
                     LDY #(tDivR / 256)
                 }
@@ -2786,8 +2786,8 @@ unit Expr
             case Scanner.tPlus:  { Long.Add(); }
             case Scanner.tMinus: { Long.Sub(); }
             case Scanner.tStar:  { Long.Mul(); }
-            case Scanner.kDiv:   { Long.Div(); if (NC) { Pas.ErrorDivZero(); } }
-            case Scanner.kMod:   { Long.Mod(); if (NC) { Pas.ErrorDivZero(); } }
+            case Scanner.kDiv:   { Long.Div(); if (NC) { Fail.ErrorDivZero(); } }
+            case Scanner.kMod:   { Long.Mod(); if (NC) { Fail.ErrorDivZero(); } }
             case Scanner.kAnd:
             {
                 LDX #3
@@ -2855,7 +2855,7 @@ unit Expr
                     DEX
                 }
             }
-            default: { Pas.ErrorType(); }
+            default: { Fail.ErrorType(); }
         }
         LDX #3
         loop
@@ -2920,10 +2920,10 @@ unit Expr
         if (C) { strCompare(); return; }
         LDA Gen.lKind
         CMP #Gen.kStr
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         LDA Gen.dKind
         CMP #Gen.kStr
-        if (Z) { Pas.ErrorType(); }
+        if (Z) { Fail.ErrorType(); }
         Gen.PushLabel();
         opType();
         LDA exType
@@ -3091,7 +3091,7 @@ unit Expr
             Gen.StrToSb();
             LDA Gen.dType
             CMP #Gen.tStr
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             LDX #Gen.D
             Gen.StrAddr();
             LDA Gen.dKind
@@ -3146,7 +3146,7 @@ unit Expr
         {
             LDA Gen.dVal2
             CMP Desig.ArrSize
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             LDX #Gen.D
             Gen.StrAddr();
             LDA #(tAYIdx % 256)
@@ -3235,10 +3235,10 @@ unit Expr
         if (NZ) { return; }
         LDA 0, X
         CMP #Gen.kConst
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         STX exTemp
         LDA 2, X
-        STA Pas.StrBuf
+        STA Fail.StrBuf
         LDA #1
         STA Scanner.StrLen
         LDX #5                              // D waits in T
@@ -3350,7 +3350,7 @@ unit Expr
             Gen.PlaceLabel();               // N:
             LDA Scanner.Tok
             CMP #Scanner.kOr
-            if (NZ) { Pas.ErrorExpected(); }
+            if (NZ) { Fail.ErrorExpected(); }
             Scanner.Next();
         }
         Gen.PullLabel();                    // T
@@ -3472,7 +3472,7 @@ unit Expr
                 if (Z)
                 {
                     Cond();
-                    Pas.ExpectRParen();
+                    Fail.ExpectRParen();
                     return;
                 }
                 // not (...): the inside's false goes past the jump to FmtLabel
@@ -3480,7 +3480,7 @@ unit Expr
                 Gen.NewLabel();             // N
                 Gen.PushLabel();
                 Cond();
-                Pas.ExpectRParen();
+                Fail.ExpectRParen();
                 Gen.PullLabel();
                 LDA Gen.FmtLabelL
                 STA exTemp
@@ -3599,7 +3599,7 @@ unit Expr
         STA exTemp                          // the sense
         LDA Gen.dType
         CMP #Gen.tBool
-        if (NZ) { Pas.ErrorType(); }
+        if (NZ) { Fail.ErrorType(); }
         LDA Gen.dKind
         CMP #Gen.kConst
         if (Z)

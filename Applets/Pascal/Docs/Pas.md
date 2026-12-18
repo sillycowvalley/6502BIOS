@@ -299,10 +299,27 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
+| `Fail` | The errors ("line N: message"), the names' and strings' buffers |
 
-pas is 36.7 KB (37,538 bytes, 0x0B00-0x9DA1); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` and `pas.002.asm`:
+
+| File | Holds | Bytes |
+|---|---|---:|
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,735 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,474 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 7,983 |
+
+The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
+loaded from beside `pas` as typed or from `/bin`: pas calls `pas.001` once, and the declarations
+call `pas.002` (through pas's stub `Compound`) for the statements of each routine and of the
+program, so each routine loads both once more (about 17 cycles a byte: 2-8% of a compile, with asm).
+`pas.asm`'s `Keep()`, never run, names what the overlays call and the data they change, so that
+`pas` has them. An overlay is loaded while the `.asm` is being written: that needs BIOS 1.10 (a
+`FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
+
+pas takes 32.8 KB (0x0B00-0x8B31, its overlays' area included; 37.5 KB in one piece); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
-about 300 names fit beside a 4 KB source (P4 has about 550). A pointer loop is only made for
+about 440 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -358,7 +375,7 @@ need: P4 is the planned overlay showcase.
 | 17 | The console: `KeyPressed`, `Read(Kbd, c)`, `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 300 beside a 4 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
 | 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 

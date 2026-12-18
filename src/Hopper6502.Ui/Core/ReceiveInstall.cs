@@ -75,7 +75,7 @@ public sealed class ReceiveInstall
     {
         var receiver = programs.FirstOrDefault(p => p.Name == "receive");
         if (receiver == null) return null;
-        var rest = programs.Where(p => p != receiver).Select(p => new PackedFile("/bin/" + p.Name, CardWriter.Executable, p.Result.Image)).ToList();
+        var rest = programs.Where(p => p != receiver).SelectMany(p => p.Files()).ToList();
         return new ReceiveInstall(rest, null, receiver.Result.ToIntelHex(), formatFirst);
     }
 

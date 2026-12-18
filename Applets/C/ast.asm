@@ -171,7 +171,7 @@ unit AST
     //     [3-4] = First child pointer
     //     [5-6] = Next sibling pointer
     
-    const byte nodeSize = 14; // minimum allocation is 16 bytes - 2 for the allocator
+    const byte nodeSize = 14; // Tree.Alloc: no header
     
     const byte iNodeType   = 0;
     const byte iLineNumber = 1;
@@ -272,7 +272,7 @@ unit AST
         LDA #nodeSize
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();
+        Tree.Alloc();
         if (NC)
         {
             STZ astRootL
@@ -324,7 +324,7 @@ unit AST
         LDA # nodeSize
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();
+        Tree.Alloc();               // the persistent part, or a body's arena
         if (NC)
         {
             PLA
@@ -359,140 +359,10 @@ unit AST
         SEC
     }
     
-    // Free a node, its siblings after it and everything under them (not an Identifier's name:
-    // names are shared, in Tree.names)
-    // Input: ZP.IDX = node pointer
-    // The sibling chain is first reversed, then freed from its last node to its first, each
-    // node's children before the node: about the reverse of the order they were allocated in,
-    // so each block freed is below the ones freed before it (the BIOS walks its free list up
-    // from the bottom to free). Only the tree's depth uses the stack, not a list's length.
+    // A node the parser gives up on (only on its way out with an error, after which cc stops):
+    // nothing is freed, as the tree's memory goes back to the BIOS when cc exits.
     FreeNode()
     {
-        LDA ZP.IDXL
-        ORA ZP.IDXH
-        if (Z) { return; }  // Null pointer
-        
-        LDA astNodeL
-        PHA
-        LDA astNodeH
-        PHA
-        
-        // reverse the chain: IDY = the node before (0 for the first)
-        STZ ZP.IDYL
-        STZ ZP.IDYH
-        loop
-        {
-            LDA ZP.IDXL
-            STA astNodeL
-            LDA ZP.IDXH
-            STA astNodeH
-            LDY #iNodeType
-            LDA [astNode], Y
-            CMP # NodeType.AfterLast
-            if (C)
-            {
-                // Corrupted node: the chain ends here
-                LDY # iNext
-                LDA #0
-                STA [astNode], Y
-                INY
-                STA [astNode], Y
-            }
-            LDY # iNext
-            NodeField();            // IDX = the next node
-            LDY # iNext
-            LDA ZP.IDYL
-            STA [astNode], Y
-            INY
-            LDA ZP.IDYH
-            STA [astNode], Y
-            LDA astNodeL
-            STA ZP.IDYL
-            LDA astNodeH
-            STA ZP.IDYH
-            LDA ZP.IDXL
-            ORA ZP.IDXH
-            if (Z) { break; }
-        }
-        
-        // free them, the last first
-        loop
-        {
-            LDA ZP.IDYL
-            STA astNodeL
-            LDA ZP.IDYH
-            STA astNodeH
-            
-            LDY # iNext             // (now the node before)
-            LDA [astNode], Y
-            PHA
-            INY
-            LDA [astNode], Y
-            PHA
-            
-            LDY #iNodeType
-            LDA [astNode], Y
-            CMP # NodeType.AfterLast
-            if (NC)
-            {
-                LDY # iChild
-                NodeField();
-                FreeNode();
-                
-                // Free literal data if applicable
-                LDY #iNodeType
-                LDA [astNode], Y
-                switch (A)
-                {
-                    case NodeType.StringLit:
-                    case NodeType.IntLit:
-                    case NodeType.LongLit:
-                    case NodeType.CharLit:
-                    case NodeType.FloatLit:
-                    {
-                        LDY #iData
-                        NodeField();
-                        
-                        LDA ZP.IDXL
-                        ORA ZP.IDXH
-                        if (NZ)
-                        {
-                            Memory.Free();
-                        }
-                    }
-                    case NodeType.For:
-                    {
-                        LDY # iForInit
-                        NodeField();
-                        FreeNode();
-                        LDY #iForExit
-                        NodeField();
-                        FreeNode();
-                        LDY #iForNext
-                        NodeField();
-                        FreeNode();
-                    }
-                }
-            }
-            
-            LDA astNodeH 
-            STA ZP.IDXH
-            LDA astNodeL
-            STA ZP.IDXL
-            Memory.Free();
-            
-            PLA
-            STA ZP.IDYH
-            PLA
-            STA ZP.IDYL
-            ORA ZP.IDYH
-            if (Z) { break; }
-        }
-        
-        PLA 
-        STA astNodeH
-        PLA
-        STA astNodeL
     }
     
     GetRoot() // -> IDX

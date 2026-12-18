@@ -50,7 +50,7 @@ public static class BoardRelease
         var card = new byte[CardSectors * CardWriter.SectorSize];
         var writer = new CardWriter(card);
         writer.Format();
-        foreach (var program in programs) writer.Write("/bin/" + program.Name, program.Result.Image, CardWriter.Executable);
+        foreach (var file in programs.SelectMany(p => p.Files())) writer.Write(file.Path, file.Data, file.Flags);
         foreach (string folder in UsrFiles.Folders) writer.MakeFolder(folder);
         foreach (var file in usr) writer.Write(file.Path, file.Data, 0);
         return card;
