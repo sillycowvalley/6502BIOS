@@ -74,6 +74,8 @@ const char* buffer = { 0x01, 0x02, 'A', 'B', 0x00 };
 - Initializer must be a literal value (no expressions)
 - Array initializers for const char* can mix character literals and integer literals (decimal or hex)
 - Stored in program memory as compile-time constants
+- A byte array holds exactly the bytes written, 0s included (`{ 1, 0, 2 }` is three bytes; no 0
+  is added at its end): end it with `0x00` to use it as a string
 
 #### Global Variables
 Global variables are declared without initialization:
