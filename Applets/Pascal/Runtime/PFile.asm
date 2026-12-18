@@ -47,8 +47,8 @@ unit PFile
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0 };   // input: the console's line
     const string noMemory = "out of memory\n";
-    const string STrue    = "TRUE";       // (public: Write(f, b) in the program loads them)
-    const string SFalse   = "FALSE";
+    const string sTrue    = "TRUE";
+    const string sFalse   = "FALSE";
     const string noFile   = "cannot open ";
     const string cannotSave = "cannot write ";
 
@@ -562,17 +562,35 @@ unit PFile
         PHA
         INC ZP.IDYL
         if (Z) { INC ZP.IDYH }
-        PLA
-        Chars();
-    }
-
-    // A characters at IDY (an array of char), right-aligned in X characters
-    Chars()
-    {
-        PHA
         LDA ZP.IDYL
         STA work+4
         LDA ZP.IDYH
+        STA work+5
+        PLA
+        chars();
+    }
+
+    // A, Y = "TRUE" or "FALSE", as TOP0 (a boolean)
+    BoolText()
+    {
+        LDA ZP.TOP0
+        if (Z)
+        {
+            LDA #(sFalse % 256)
+            LDY #(sFalse / 256)
+            return;
+        }
+        LDA #(sTrue % 256)
+        LDY #(sTrue / 256)
+    }
+
+    // A characters at TOP (an array of char), right-aligned in X characters
+    Chars()
+    {
+        PHA
+        LDA ZP.TOP0
+        STA work+4
+        LDA ZP.TOP1
         STA work+5
         PLA
         chars();

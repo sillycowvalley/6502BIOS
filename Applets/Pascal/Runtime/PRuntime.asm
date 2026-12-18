@@ -96,6 +96,49 @@ unit PRuntime
         LDY ZP.STRH
     }
 
+    // TOP (4 bytes) onto the 6502 stack, under this call's return: Write's value while its width
+    // is worked out
+    PushTop()
+    {
+        PLA
+        STA prMag0
+        PLA
+        STA prMag1
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDA ZP.TOP2
+        PHA
+        LDA ZP.TOP3
+        PHA
+        LDA prMag1
+        PHA
+        LDA prMag0
+        PHA
+    }
+
+    // TOP back from the 6502 stack (PushTop's)
+    PullTop()
+    {
+        PLA
+        STA prMag0
+        PLA
+        STA prMag1
+        PLA
+        STA ZP.TOP3
+        PLA
+        STA ZP.TOP2
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+        LDA prMag1
+        PHA
+        LDA prMag0
+        PHA
+    }
+
     // A = a char's field width: A - 1 spaces first (none for 0 or 1)
     PadOne()
     {

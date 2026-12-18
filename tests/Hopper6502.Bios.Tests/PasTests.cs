@@ -822,7 +822,48 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 334 constants compile (the
+    /// A long method is split: once one has written 512 lines, its further statements (runs of them
+    /// in a begin ... end) go in methods of their own, dLNNNN, compiled after the routine, so asm
+    /// never reads one too long; a frame's variables still reach them, and a statement a goto comes
+    /// to stays where it is.
+    /// </summary>
+    [Fact]
+    public void LongMethodsAreSplit()
+    {
+        var b = new System.Text.StringBuilder("program Split;\nlabel 9;\nvar s : integer; c : char;\n");
+        b.Append("procedure Long(n : integer);\nvar t, k, j : integer;\nbegin\n  t := n;\n");
+        for (int k = 1; k <= 100; k++) b.Append($"  if t > 30000 then t := 1 else t := t + {k};\n");
+        // a case of 8 arms, in a loop, some arms blocks with a block in them
+        b.Append("  for j := 0 to 7 do\n    case j of\n");
+        for (int k = 0; k < 8; k++)
+            b.Append(k % 4 == 0
+                ? $"      {k}: begin t := t + {k}; if t > 0 then begin t := t - 1; t := t + 2 end end;\n"
+                : $"      {k}: t := t + {k} * 2 + Ord(c) - 65;\n");   // (a char widened: Gen.Fmt keeps X)
+        b.Append("    end;\n  for k := 1 to 3 do begin t := t + k end;\n  WriteLn(t)\nend;\n");
+        b.Append("begin\n  s := 0; c := 'A';\n");
+        for (int k = 1; k <= 150; k++) b.Append($"  s := s + {k}; if s > 30000 then s := 1;\n");
+        b.Append("  Long(5);\n  if s < 0 then goto 9;\n  WriteLn('ok');\n9:\n  WriteLn(s)\nend.\n");
+        var m = Board(("usr/src/pas/split.pas", b.ToString()));
+        string built = Compile(m, "split");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/split"), built);
+        Assert.DoesNotContain("corrupt", built);
+        string[] asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/split.asm")).Replace("\r", "").Split('\n');
+        Assert.Contains(asm, l => l.StartsWith("    dL"));
+        int longest = 0, start = -1;
+        for (int i = 0; i < asm.Length; i++)
+        {
+            if (asm[i].StartsWith("    ") && !asm[i].StartsWith("     ") && asm[i].EndsWith("()")) start = i;
+            else if (asm[i] == "    }" && start >= 0) { longest = Math.Max(longest, i - start); start = -1; }
+        }
+        Assert.InRange(longest, 1, 600);
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/split.asm"), m.Disk.Read("usr/src/pas/split"));
+        int t = 5 + 5050;
+        for (int j = 0; j < 8; j++) t += j % 4 == 0 ? j + 1 : j * 2;
+        Assert.Equal($"{t + 6}\nok\n11325\n", m.Command("split", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// The names that fit: 4 routines (both overlays loaded for each) and 337 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -837,7 +878,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(334)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(337)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));

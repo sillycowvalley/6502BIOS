@@ -69,6 +69,7 @@ program Pas exports
     ParseProgram() noopt { JSR Overlay.Call  BIT 0x8001 }   // pas.001: Parse.Program
     Finish() noopt       { JSR Overlay.Call  BIT 0x8101 }   // pas.001: Start.Finish
     Compound() noopt     { JSR Overlay.Call  BIT 0x8002 }   // pas.002: Parse.Compound
+    Run() noopt          { JSR Overlay.Call  BIT 0x8102 }   // pas.002: Parse.Run (Parse.Deferred's)
 
     // Never run: what the overlays call and the data they change that pas's own code does not
     // use, so that pas has them too (and pas.sym names them)
@@ -84,6 +85,10 @@ program Pas exports
         Expr.ElemSize();
         Expr.RefElement();
         Expr.variable();
+        LDA Parse.defer
+        LDA Parse.dHere
+        Scanner.SaveMark();
+        Scanner.BackTo();
         LDA Parse.CurFuncH
         LDA Parse.pFirstH
         LDA Parse.tyRec
