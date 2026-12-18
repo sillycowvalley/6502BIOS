@@ -238,7 +238,7 @@ public class FolioTests
             string line = raw.TrimEnd();
             string first = line.TrimStart().Split(' ')[0];
             bool closesDef = false;
-            if (depth == 0 && first == "def") depth = 1;
+            if (depth == 0 && first is "def" or "task") depth = 1;
             else if (depth > 0 && first is "if" or "for" or "while" or "repeat" or "forever") depth++;
             else if (depth > 0 && first == "end") closesDef = --depth == 0;
             string text = Line(m, line, depth > 0 ? ". " : "> ", 2_000_000_000);
@@ -428,6 +428,77 @@ public class FolioTests
         Assert.Equal("neg big or -1 200 35 6 -2-1012 250,252,\n32\nabcdefghiZb\nfolio: flow, 5 functions\n", Line(m, "run", "> ", 2_000_000_000));
         Assert.Equal("line 2: syntax error\n", Define(m, "def bad", "  break", "end"));
         Assert.Equal("line 4: syntax error\n", Define(m, "def bad", "  if 1 then", "  else", "  else", "  end", "end"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// Samples/Tasks.fol, three tasks at once, typed in and run: pin 0 on and off each half second,
+    /// every key echoed, the count every 5 seconds; Ctrl+C ends it and folio comes back.
+    /// </summary>
+    [Fact]
+    public void ThreeTasksAtOnce()
+    {
+        var m = Board();
+        Start(m, "tasks");
+        string sizes = TypeSample(m, "Tasks.fol");
+        log.WriteLine(sizes);
+        var port = m.Sbc.Via.A;
+        var levels = new List<(int Level, long Cycle)>();
+        port.Changed += () =>
+        {
+            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
+            if (level >= 0 && (levels.Count == 0 || levels[^1].Level != level)) levels.Add((level, m.Cycles));
+        };
+        m.Mark();
+        m.Type("run\r");
+        m.WaitFor("\n", 50_000_000);
+        m.Run(HopperSbcV2.FastClockHz);                 // a second
+        m.Type("ab");
+        Assert.Equal("ab\n2 keys\n", m.WaitFor(" keys\n", HopperSbcV2.FastClockHz * 5).Replace("\r", ""));
+        Assert.True(levels.Count >= 8, $"{levels.Count} changes of pin 0");
+        for (int i = 2; i < 8; i++)
+        {
+            double seconds = (levels[i].Cycle - levels[i - 1].Cycle) / (double)HopperSbcV2.FastClockHz;
+            Assert.InRange(seconds, 0.499, 0.502);
+        }
+        Assert.Equal(new[] { 0, 1, 0, 1 }, levels.Select(l => l.Level).Take(4).ToArray());
+        m.Type("\x03");                                 // Ctrl+C ends it, and folio comes back
+        Assert.EndsWith("folio: tasks, 4 functions\n", m.WaitFor("> ", 50_000_000).Replace("\r", "")[..^2]);
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void TasksFollowTheirRules()
+    {
+        var m = Board();
+        Start(m, "rules");
+        Assert.Equal("line 2: only in a task\n", Define(m, "def f", "  wait 10 ms", "end"));
+        Assert.Equal("line 2: only in a task\n", Define(m, "def f", "  yield", "end"));
+        Assert.Matches(@"^t1: \d+ bytes\n$", Define(m, "task t1", "  var c : byte", "  for c in 1 .. 3", "    yield", "  end", "end"));
+        Assert.Equal("line 2: a task, not a function: t1\n", Define(m, "def f", "  t1()", "end"));
+        Assert.Equal("line 2: a task, not a function: t1\n", Define(m, "def f", "  print t1", "end"));
+        Assert.Matches(@"^g: \d+ bytes\n$", Define(m, "def g", "end"));
+        Assert.Equal("line 2: not a task: g\n", Define(m, "def f", "  start g", "end"));
+        Assert.Equal("line 1: syntax error\n", Define(m, "task t2(a : byte)", "end"));
+        Assert.Equal("line 1: already defined: g\n", Define(m, "task g", "end"));
+        for (int i = 2; i <= 7; i++) Assert.Matches(@"^t\d: \d+ bytes\n$", Define(m, $"task t{i}", "  var c : word", "  repeat 2", "    yield", "  end", "end"));
+        Assert.Equal("line 1: too many tasks\n", Define(m, "task t8", "end"));
+        Quit(m);
+    }
+
+    /// <summary>Tasks keep their variables (and their loops' hidden ones) in the globals page, each its own.</summary>
+    [Fact]
+    public void TasksKeepTheirVariablesInTheGlobalsPage()
+    {
+        var m = Board();
+        Start(m, "vars");
+        Assert.Equal("", Line(m, "var done : byte"));
+        Assert.Matches(@"^a: \d+ bytes\n$", Define(m, "task a", "  var c : word", "  for c in 1 .. 3", "    print \"a\", c, \" \"", "    yield", "  end", "  done += 1", "end"));
+        Assert.Matches(@"^b: \d+ bytes\n$", Define(m, "task b", "  var c : word", "  c := 10", "  repeat 3", "    print \"b\", c, \" \"", "    c += 1", "    yield", "  end", "  done += 1", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  start a", "  start b", "end"));
+        Assert.Equal("a1 b10 a2 b11 a3 b12 folio: vars, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
         Quit(m);
         m.Disk.Check();
     }

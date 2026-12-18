@@ -630,6 +630,12 @@ unit Flow
         Expression();
         Lexer.ExpectEOL();
         enter();
+        LDA IsTask
+        if (NZ)
+        {
+            taskRepeat();
+            return;
+        }
         LDA VKind
         CMP # Desc.Const
         if (Z)
@@ -714,6 +720,53 @@ unit Flow
         backToTop();
         offset();
         leave();
+    }
+
+    // repeat n in a task: as "for c in 1 .. n", c (and n, unless it is a constant) in the task's
+    // bytes of the globals page, since a task keeps nothing on the stack
+    taskRepeat()
+    {
+        LDY # Slot.Flags
+        LDA #0
+        slotStore();
+        LDA VKind
+        CMP # Desc.Const
+        if (Z)
+        {
+            LDA #2
+            LDY # Slot.BoundL
+            constAt();
+        }
+        else
+        {
+            hidden();
+        }
+        LDA # Slot.Bound
+        putV();
+        LDA #2
+        AllocLocal();
+        STA VOff
+        TAX
+        LDA # OpCode.PUSHW1
+        EmitByte();
+        LDA # OpCode.POPGW
+        Emit2();
+        LDA # Desc.Global
+        STA VKind
+        LDA # Kw.Word
+        STA VType
+        LDA # Slot.Var
+        putV();
+        LDA #1
+        STA ConstL
+        STZ ConstH
+        LDY # Slot.StartL
+        constAt();
+        LDA # Desc.Const
+        STA VKind
+        LDA # Slot.Step
+        putV();
+        forTail();
     }
 
     // forever ... end
@@ -828,6 +881,12 @@ unit Flow
         LDA # Slot.Step
         putV();
         Lexer.ExpectEOL();
+        forTail();
+    }
+
+    // for's test that it runs at all, its body, its step and its test (the slot filled in)
+    forTail()
+    {
         // none at all: a > b (unless both are constants, a <= b)
         LDY # Slot.Flags
         slotLoad();
@@ -999,10 +1058,13 @@ unit Flow
         AllocLocal();
         STA VOff
         TAX
-        LDA # OpCode.POPLW
-        Emit2();
-        LDA # Desc.Local
+        LDA HidKind
         STA VKind
+        LDA # OpCode.POPLW
+        LDY HidKind
+        CPY # Desc.Global
+        if (Z) { LDA # OpCode.POPGW }
+        Emit2();
     }
 
     // The constant V* at slot field Y, and flag A set
@@ -1224,6 +1286,22 @@ unit Flow
     AllocLocal()
     {
         STA Tmp3
+        LDA IsTask
+        if (NZ)                       // a task's: in the globals page
+        {
+            LDA # Desc.Global
+            STA HidKind
+            LDA TaskNext
+            PHA
+            CLC
+            ADC Tmp3
+            STA TaskNext
+            if (C) { Names.tooMany(); }
+            PLA
+            return;
+        }
+        LDA # Desc.Local
+        STA HidKind
         LDA NextLocal
         PHA
         SEC

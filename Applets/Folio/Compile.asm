@@ -31,7 +31,11 @@ unit Compile
         STZ RetCount
         STZ LoopDepth
         STZ BreakCount
-        Lexer.Next();                 // def
+        Lexer.Next();                 // def or task
+        STZ IsTask
+        LDA TokKw
+        CMP # Kw.Task
+        if (Z) { INC IsTask }
         Lexer.Next();
         Lexer.NameToken();
         Names.Lookup();
@@ -57,9 +61,43 @@ unit Compile
                 if (MI) { break; }
             }
             INC Restore
+            LDY # Field.Task          // a def stays a def, a task a task
+            LDA [FRec], Y
+            CMP IsTask
+            if (NZ) { Names.defined(); }
+            LDA IsTask
+            if (NZ)                   // its old bytes again, when they are the last in use
+            {
+                INY
+                LDA [FRec], Y
+                STA TaskBase
+                INY
+                CLC
+                ADC [FRec], Y
+                CMP GUsed
+                if (NZ)
+                {
+                    LDA GUsed
+                    STA TaskBase
+                }
+            }
         }
         else
         {
+            LDA IsTask
+            if (NZ)
+            {
+                Tasks.Count();
+                CMP # Tasks.MaxTasks
+                if (C)
+                {
+                    LDA #(MsgTasks % 256)
+                    LDY #(MsgTasks / 256)
+                    Error();
+                }
+                LDA GUsed
+                STA TaskBase
+            }
             LDA FCount
             CMP # MaxFunctions
             if (C) { Names.tooMany(); }
@@ -90,21 +128,46 @@ unit Compile
         LDY # Field.Type
         STA [FRec], Y
         Lexer.ExpectEOL();
-
-        LDA # OpCode.ENTER            // its locals: the size is filled in at the end
-        LDX #0
-        Emit2();
+        LDA TaskBase
+        STA TaskNext
+        LDA IsTask
+        if (NZ)                       // a task: no arguments, no type, no frame
+        {
+            LDY # Field.Type
+            LDA [FRec], Y
+            ORA LCount
+            if (NZ) { ErrorSyntax(); }
+        }
+        else
+        {
+            LDA # OpCode.ENTER        // its locals: the size is filled in at the end
+            LDX #0
+            Emit2();
+        }
         Block();
         CMP # Kw.End
         if (NZ) { ErrorSyntax(); }
         Lexer.Next();
         Lexer.ExpectEOL();
-        LDA #0
-        SEC
-        SBC NextLocal
-        LDY #1
-        STA [CodeBuf], Y
-        epilogue();
+        LDA IsTask
+        if (NZ)
+        {
+            LDA EndedRet
+            if (Z)
+            {
+                LDA # OpCode.STOP     // the end of a task
+                EmitByte();
+            }
+        }
+        else
+        {
+            LDA #0
+            SEC
+            SBC NextLocal
+            LDY #1
+            STA [CodeBuf], Y
+            epilogue();
+        }
         finish();
         commit();
     }
@@ -341,6 +404,21 @@ unit Compile
         INY
         LDA SrcLenH
         STA [FRec], Y
+        LDY # Field.Task              // a task: its bytes of the globals page are in use
+        LDA IsTask
+        STA [FRec], Y
+        if (NZ)
+        {
+            INY
+            LDA TaskBase
+            STA [FRec], Y
+            INY
+            LDA TaskNext
+            STA GUsed
+            SEC
+            SBC TaskBase
+            STA [FRec], Y
+        }
         LDA NewFn
         if (NZ)
         {
@@ -478,6 +556,22 @@ unit Compile
             case Kw.Break:
             {
                 Flow.Break();
+            }
+            case Kw.Start:
+            {
+                Tasks.Start();
+            }
+            case Kw.Wait:
+            {
+                Tasks.Wait();
+            }
+            case Kw.Yield:
+            {
+                Tasks.Yield();
+            }
+            case Kw.Pin:
+            {
+                Tasks.Pin();
             }
             case Kw.Free:
             {
@@ -867,6 +961,15 @@ unit Compile
             TAX
             LDA # OpCode.POPLW
             Emit2();
+        }
+        LDA IsTask                    // a task ends
+        if (NZ)
+        {
+            LDA # OpCode.STOP
+            EmitByte();
+            LDA #1
+            STA EndedRet
+            return;
         }
         LDY RetCount                  // to the epilogue
         CPY #32

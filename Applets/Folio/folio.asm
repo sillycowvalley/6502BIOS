@@ -24,9 +24,10 @@ program Folio
     uses "Image"
     uses "Expr"
     uses "Flow"
+    uses "Tasks"
     uses "Compile"
 
-    // ---- Zero page (0x60-0xC2) -----------------------------------------------------------------
+    // ---- Zero page (0x60-0xC6) -----------------------------------------------------------------
 
     // The heap blocks (setUp): seven pointers in this order
     const byte SrcBuf    = 0x60;   // a line typed, or a function's source (SrcMax bytes)
@@ -137,6 +138,10 @@ program Folio
     const byte Want      = 0xC0;
     const byte ResType   = 0xC1;
     const byte Tmp3      = 0xC2;
+    const byte IsTask    = 0xC3;   // 1 while a task is compiled
+    const byte TaskBase  = 0xC4;   // its variables' first byte in the globals page
+    const byte TaskNext  = 0xC5;   // and the next free one
+    const byte HidKind   = 0xC6;   // Desc.Local, or Desc.Global in a task: where AllocLocal put it
 
     // ---- Limits --------------------------------------------------------------------------------
 
@@ -188,6 +193,10 @@ program Folio
     const string MsgNoSave    = "cannot save ";
     const string MsgNotImage  = "not a Folio image: ";
     const string MsgRun       = "cannot run ";
+    const string MsgTaskOnly  = "only in a task";
+    const string MsgNotTask   = "not a task: ";
+    const string MsgIsTask    = "a task, not a function: ";
+    const string MsgTasks     = "too many tasks";
 
     Hopper()
     {
@@ -322,6 +331,7 @@ program Folio
         STZ NewFn
         STZ LCount
         STZ TokType
+        STZ IsTask
         LDA #(msgPrompt % 256)
         LDY #(msgPrompt / 256)
         text();
@@ -352,6 +362,7 @@ program Folio
                 Image.Save();
             }
             case Kw.Def:
+            case Kw.Task:
             {
                 define();
             }

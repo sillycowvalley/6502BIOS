@@ -19,6 +19,9 @@ unit Names
         Src     = 23,    // its source in memory (2; no meaning in the file)
         SrcLen  = 25,    // its source's length (2)
         ArgBytes = 27,   // the bytes of its arguments on the stack
+        Task     = 28,   // 1: a task (its variables are in the globals page:)
+        TaskBase = 29,   // the first byte of them
+        TaskSize = 30,   // and how many
     }
 
     // What Lookup found
@@ -83,8 +86,10 @@ unit Names
         Find();
         if (C)
         {
-            LDA # Found.Local
-            STA Kind
+            LDY # Field.Args          // 1: a task's variable, in the globals page
+            LDA [Rec], Y
+            INC A
+            STA Kind                  // Found.Local or Found.Global
             return;
         }
         LDA GCount
@@ -193,7 +198,8 @@ unit Names
         STA GCount
     }
 
-    // "var a, b : type" in a function: locals in its frame (BP + 0, then down). The token is "var".
+    // "var a, b : type" in a function: locals in its frame (BP + 0, then down), or in a task the
+    // globals page (its own bytes). The token is "var".
     Locals()
     {
         LDA LCount
@@ -227,17 +233,18 @@ unit Names
             LDY # Field.Type
             LDA Tmp
             STA [Rec], Y
-            INY
-            LDA NextLocal
-            STA [Rec], Y
-            LDA Tmp
             Size();
-            EOR #0xFF
-            SEC
-            ADC NextLocal             // NextLocal - size
-            STA NextLocal
-            CMP #(256 - 120)
-            if (NC) { tooMany(); }    // the frame is full
+            Flow.AllocLocal();        // in the frame, or a task's in the globals page
+            LDY # Field.Offset
+            STA [Rec], Y
+            LDA HidKind
+            CMP # Desc.Global
+            if (Z)
+            {
+                LDY # Field.Args
+                LDA #1
+                STA [Rec], Y
+            }
             INC Tmp2
         }
     }
