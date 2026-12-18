@@ -4680,6 +4680,30 @@ unit AsmGen
         callLine();
     }
 
+    // A = the type of the node at IDY: a function's parameter, or what follows its parameters,
+    // its body. A body past the persistent part's end is in a batch (Tree.asm) that may not be
+    // in memory, so it is not looked at: A = 0.
+    paramY()
+    {
+        LDA ZP.IDYL
+        CMP (Tree.base + Tree.rbEnd)
+        LDA ZP.IDYH
+        SBC (Tree.base + Tree.rbEnd + 1)
+        LDA #0
+        if (NC) { LDA [ZP.IDY] }
+    }
+
+    // As paramY, for IDX
+    paramX()
+    {
+        LDA ZP.IDXL
+        CMP (Tree.base + Tree.rbEnd)
+        LDA ZP.IDXH
+        SBC (Tree.base + Tree.rbEnd + 1)
+        LDA #0
+        if (NC) { LDA [ZP.IDX] }
+    }
+
     // A call to one of the program's functions or a built-in one (IDX). Out: A = its type
     genCallTo()
     {
@@ -4727,7 +4751,7 @@ unit AsmGen
             STA ZP.IDYH
             LDA 0x0102, X
             STA ZP.IDYL
-            LDA [ZP.IDY]
+            paramY();
             CMP #AST.NodeType.VarDecl
             if (NZ)
             {
@@ -4784,7 +4808,7 @@ unit AsmGen
             STA 0x0101, X
             LDA ZP.IDYL
             STA 0x0102, X
-            LDA [ZP.IDY]
+            paramY();
             CMP #AST.NodeType.VarDecl
             if (NZ) { break; }      // that was the last: it stays in TOP
             LDA gTemp
@@ -4810,7 +4834,7 @@ unit AsmGen
         STZ gTemp                   // P: the parameters' bytes
         loop
         {
-            nodeType();
+            paramX();
             CMP #AST.NodeType.VarDecl
             if (NZ) { break; }
             CPX #maxParams
