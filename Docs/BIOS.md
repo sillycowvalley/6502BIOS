@@ -16,7 +16,7 @@ The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.8**, shown at boot as `system ready 1.8`. The version is
+**Version.** The v2 BIOS is version **1.9**, shown at boot as `system ready 1.9`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
