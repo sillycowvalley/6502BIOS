@@ -121,6 +121,21 @@ public class AppletTests
         Assert.Contains("AAAAABBBB!\n", RunVm(source, "steps"));
     }
 
+    [Fact]
+    public void VmStoreAndKeep()
+    {
+        // STLW stores the word on top in a local and keeps it: the kept word equals the stored
+        // one (no x), and the local's low byte is the C stored
+        const string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.MAIN\n    ENTER 2\n" +
+            "    PUSHW 0x0043\n    STLW 0\n    PUSHLW 0\n    BEQWF same\n" +
+            "    PUSHB 120\n    POPA\n    SYSCALL Print.Char\nsame:\n" +
+            "    PUSHLB 0\n    POPA\n    SYSCALL Print.Char\n    SYSCALL Print.NewLine\n" +
+            "    DROPW\n    LEAVE\n    HALT\n";
+        Assert.Contains("C\n", RunVm(source, "stlw"));
+        Assert.DoesNotContain("x", RunVm(source, "stlw"));
+    }
+
     /// <summary>Assembles a VM program with vasm on the board and returns what it prints.</summary>
     private string RunVm(string source, string name = "prog")
     {
