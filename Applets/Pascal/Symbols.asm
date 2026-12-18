@@ -212,7 +212,7 @@ unit Symbols
             loop
             {
                 stdByte();
-                STA Pas.IdBuf, Y
+                STA Fail.IdBuf, Y
                 CMP #0
                 if (Z) { break; }
                 INY
@@ -298,7 +298,7 @@ unit Symbols
     {
         LDX savedCount
         CPX #maxSaved
-        if (C) { Pas.ErrorTooMany(); }
+        if (C) { Fail.ErrorTooMany(); }
         LDA SymIndex
         STA savedLo, X
         LDA SymIndexH
@@ -396,7 +396,7 @@ unit Symbols
                 CPY #0
                 if (Z) { break; }
                 LDA [SymPtr], Y
-                CMP Pas.IdBuf - 1, Y
+                CMP Fail.IdBuf - 1, Y
                 if (NZ) { break; }
                 DEY
             }
@@ -465,7 +465,7 @@ unit Symbols
                 DEC A
                 At();
                 same();
-                if (Z) { Pas.ErrorDuplicate(); }
+                if (Z) { Fail.ErrorDuplicate(); }
                 LDA SymIndex
                 LDX SymIndexH
             }
@@ -489,7 +489,7 @@ unit Symbols
         CMP symVars+symName
         LDA symVars+symPool+1
         SBC symVars+symName+1
-        if (NC) { Pas.ErrorTooMany(); }
+        if (NC) { Fail.ErrorTooMany(); }
         CLC                                 // the name: symLen + 1 bytes below the others
         LDA symVars+symPool
         SBC symLen
@@ -533,7 +533,7 @@ unit Symbols
         {
             CPY #0
             if (Z) { break; }
-            LDA Pas.IdBuf - 1, Y
+            LDA Fail.IdBuf - 1, Y
             STA [SymPtr], Y
             DEY
         }

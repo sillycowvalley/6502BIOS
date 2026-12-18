@@ -340,7 +340,7 @@ unit Gen
             AsmOut.Text();
             return;
         }
-        Pas.ErrorInternal();
+        Fail.ErrorInternal();
     }
 
     // A new label: FmtLabel
@@ -1307,7 +1307,7 @@ unit Gen
         else
         {
             CMP #tStr
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             StrAddr();
             LDX fmtX
             LDA 0, X
@@ -1347,7 +1347,7 @@ unit Gen
         else
         {
             CMP #tStr
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             StrAddr();
             LDX fmtX
             LDA 0, X
@@ -1394,12 +1394,12 @@ unit Gen
         LDA poolH
         ADC #((poolSize - 1) / 256)
         CMP ZP.ACCH
-        if (NC) { Pas.ErrorTooMany(); }
+        if (NC) { Fail.ErrorTooMany(); }
         if (Z)
         {
             LDA genTemp
             CMP ZP.ACCL
-            if (NC) { Pas.ErrorTooMany(); }
+            if (NC) { Fail.ErrorTooMany(); }
         }
         LDY #0
         LDA strNext
@@ -1418,7 +1418,7 @@ unit Gen
         {
             CPY Scanner.StrLen
             if (Z) { break; }
-            LDA Pas.StrBuf, Y
+            LDA Fail.StrBuf, Y
             STA [ZP.IDX], Y
             INY
         }

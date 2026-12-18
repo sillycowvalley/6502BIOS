@@ -36,7 +36,9 @@ public class PasTests
     internal static BiosMachine Board(Action<CfDisk>? prepare, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/pas", Builds.Applet("Pascal/pas.asm").Image, true);
+        var pas = Builds.Applet("Pascal/pas.asm");
+        m.Disk.Write("bin/pas", pas.Image, true);
+        for (int i = 0; i < pas.Overlays.Count; i++) m.Disk.Write($"bin/pas.{i + 1:D3}", pas.Overlays[i].Image, false);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c", "usr/include/pas", "usr/src", "usr/src/pas" })
             m.Disk.MakeFolder(folder);
