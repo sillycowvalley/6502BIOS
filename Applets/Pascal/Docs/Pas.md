@@ -292,7 +292,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | Unit | Does |
 |---|---|
 | `Scanner` | The tokens. `Mark` and `Back` look ahead and come back, which the parser uses to see whether an operand is simple, whether an `or` comes in a condition, and whether a bracket holds a condition or a value |
-| `Symbols` | The names: 160 entries of 32 bytes in the heap, searched newest first; the standard names are the first entries |
+| `Symbols` | The names: 20-byte entries known by a 16-bit number, each with its name in a pool at the table's other end, searched newest first; the standard names are the first entries. `Push` and `Pop` keep an entry while an expression is read; a routine's locals go at its end (`Cut`) |
 | `Gen` | The operands (a descriptor of 6 bytes: kind, type, value) and `Fmt`, which writes a template (`"LDA %a|ADC %b|STA ZP.TOP%k|"`) for each byte of them; the strings' pool |
 | `Expr` | Expressions, calls, builtins, comparisons and conditions |
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
@@ -300,8 +300,10 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 35.7 KB (36,537 bytes, 0x0B00-0x99B8); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
-and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
+pas is 36.6 KB (37,519 bytes, 0x0B00-0x9D8E); the source, its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
+about 300 names fit beside a 4 KB source (P4 has about 550). A pointer loop is only made for
+arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
 ## Small code: {$S+}
@@ -356,7 +358,7 @@ need: P4 is the planned overlay showcase.
 | 17 | The console: `KeyPressed`, `Read(Kbd, c)`, `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: 160 names (P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 300 beside a 4 KB source; P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
 | 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 

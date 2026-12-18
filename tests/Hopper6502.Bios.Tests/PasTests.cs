@@ -527,6 +527,60 @@ public class PasTests
     }
 
     /// <summary>
+    /// More than 256 names (P4 has some 500): 240 constants after the 36 standard names, then a record type and its
+    /// fields, a pointer type, an array of records, a typed string constant, a string, a forward
+    /// function with a var record parameter and a recursive one, all with entries past 255; and
+    /// a routine's locals given back at its end (their memory used again).
+    /// </summary>
+    [Fact]
+    public void ManyNames()
+    {
+        var source = new System.Text.StringBuilder("program Many;\nconst\n");
+        for (int i = 0; i < 240; i++) source.Append($"  c{i} = {i};\n");
+        source.Append(
+            "  greeting : string[8] = 'hi';\n" +
+            "type\n" +
+            "  PNode = ^Node;\n" +
+            "  Node = record val : integer; next : PNode end;\n" +
+            "  Pair = record a, b : integer end;\n" +
+            "var\n" +
+            "  p, q : PNode;\n" +
+            "  r : Pair;\n" +
+            "  ps : array [1..3] of Pair;\n" +
+            "  s : string[20];\n" +
+            "  k : integer;\n" +
+            "function Sum(var x : Pair) : integer; forward;\n" +
+            "function Fact(n : integer) : integer;\n" +
+            "var t : integer;\n" +
+            "begin\n" +
+            "  t := n;\n" +
+            "  if n <= 1 then Fact := 1 else Fact := t * Fact(n - 1)\n" +
+            "end;\n" +
+            "function Sum;\n" +
+            "begin\n" +
+            "  Sum := x.a + x.b\n" +
+            "end;\n" +
+            "procedure Locals;\n" +
+            "var l1, l2, l3, l4, l5, l6, l7, l8 : integer;\n" +
+            "begin\n" +
+            "  l1 := c1; l8 := c239; WriteLn(l1 + l8)\n" +
+            "end;\n" +
+            "begin\n" +
+            "  New(p); p^.val := c123; New(q); q^.val := c7; p^.next := q;\n" +
+            "  r.a := c200; r.b := c99;\n" +
+            "  ps[2] := r;\n" +
+            "  with ps[2] do a := a + c1;\n" +
+            "  s := greeting;\n" +
+            "  for k := 1 to 3 do Locals;\n" +
+            "  WriteLn(p^.val, ' ', p^.next^.val, ' ', Sum(r), ' ', ps[2].a, ' ', Fact(c6), ' ', s, ' ', c239)\n" +
+            "end.\n");
+        var m = Board(("usr/src/pas/many.pas", source.ToString()));
+        string built = Compile(m, "many");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/many"), built);
+        Assert.Equal("240\n240\n240\n123 7 299 201 720 hi 239\n", m.Command("many", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// tests/TestData/Pascal/alpha.pas: packed arrays of char as names (P4's alfa): := a string
     /// of their length, passed by value (a string too), compared with each other and with a
     /// string (= <> < <= > >=), sorted; goto and labels in a function and in the program's
