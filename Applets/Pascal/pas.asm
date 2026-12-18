@@ -70,91 +70,41 @@ program Pas exports
     Finish() noopt       { JSR Overlay.Call  BIT 0x8101 }   // pas.001: Start.Finish
     Compound() noopt     { JSR Overlay.Call  BIT 0x8002 }   // pas.002: Parse.Compound
 
-    // Never run: what the overlays call and the data they change, so that pas has them (and
-    // pas.sym names them)
+    // Never run: what the overlays call and the data they change that pas's own code does not
+    // use, so that pas has them too (and pas.sym names them)
     Keep()
     {
         LDA Fail.srcName
         LDA Fail.chainLine
         Desig.Assign();
         Desig.New();
-        Desig.Takes();
         Desig.WithAssign();
         Desig.WithRecord();
-        Desig.variableKind();
-        Expr.Address();
-        Expr.BinOp();
-        Expr.CallRoutine();
-        Expr.CheckLevel();
-        Expr.Compare();
         Expr.Cond();
-        Expr.Designator();
         Expr.ElemSize();
-        Expr.ElementType();
-        Expr.Expression();
-        Expr.Factor();
-        Expr.IndexToIdy();
-        Expr.Inner();
         Expr.RefElement();
-        Expr.RefToIdy();
-        Expr.Simple();
-        Expr.baseT();
         Expr.variable();
         LDA Parse.CurFuncH
         LDA Parse.pFirstH
         LDA Parse.tyRec
         LDA Parse.arrList
         LDA Parse.arrListH
-        LDA Parse.display
-        LDA Parse.slotNext
-        LDA Parse.slotEnd
         LDA Parse.slotBytes
         LDA Parse.frozen
         LDA Parse.recVars
         LDA Parse.forVars
-        LDA Parse.fileVars
-        LDA Parse.kbdRead
         LDA Parse.exitLbl
         LDA Parse.brkLo
         LDA Parse.brkHi
         LDA Parse.brkUsed
         LDA Parse.brkCount
-        LDA Expr.paramNo
-        LDA Expr.setVars
-        LDA Desig.withs
-        LDA Desig.withState
-        LDA Desig.dz
-        LDA Desig.arrVars
-        LDA Loops.trCount
-        LDA Loops.trVar
-        LDA Loops.trArr
-        LDA Loops.trPtr
         LDA Loops.trMode
-        LDA Loops.trY
         LDA Loops.trEnd
-        LDA Loops.trackY
         LDA Loops.sc
         LDA Loops.assigned
         LDA Loops.assignedCount
         LDA Loops.yPlain
-        LDA Gen.setUsed
-        LDA Gen.fileUsed
-        LDA Gen.frameUsed
-        LDA Gen.small
-        LDA Gen.alt
-        LDA Gen.ioOff
-        LDA Symbols.SymCountH
         LDA Symbols.ScopeStartH
-        LDA Symbols.SymIndexH
-        LDA Symbols.symVars
         LDA Symbols.markVars
-        LDA Symbols.symMask
-        LDA Symbols.savedLo
-        LDA Symbols.savedHi
-        LDA Symbols.savedCount
-        LDA Types.state
-        LDA Fail.IdBuf
-        LDA Fail.StrBuf
-        LDA Fail.outName
     }
 }
