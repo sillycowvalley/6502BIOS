@@ -408,6 +408,32 @@ public class PasTests
             "afk TRUE\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/struct.pas: arrays and records of anything (Desig): an array of
+    /// arrays ([i, j] and [i][j]), a record with a packed array of char, a record, an array of
+    /// longints and a variant part in it, an array of those records, whole copies of arrays and
+    /// records, an array and a record by value (a copy) and by var, and a routine's own array
+    /// of records and record.
+    /// </summary>
+    [Fact]
+    public void Structures()
+    {
+        var m = Board(("usr/src/pas/struct.pas", File.ReadAllText(TestPaths.TestData("Pascal/struct.pas")).Replace("\r", "")));
+        string built = Compile(m, "struct");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/struct"), built);
+        string text = m.Command("struct", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "111 134 123\n" +
+            "1343 -5 122\n" +
+            "60\n" +
+            "ad 7 42 300000 1 513 z\n" +
+            "ad 7 42 300000 2 \x01\x02\n" +
+            "7 43 42 1 2\n" +
+            "400000\n" +
+            "4 16 25 20\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

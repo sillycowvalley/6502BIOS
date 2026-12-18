@@ -42,11 +42,19 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `lo..hi` of integers, chars or an enumeration (`0..9`, `'A'..'Z'`, `Red..Blue`) are their
   base type, and their range is kept for an array's index.
 - Types: `integer` (16 bits, signed), `longint` (32 bits), `real` (IEEE single precision, about
-  7 digits: `System/Float.asm`), `boolean`, `char`, and `array [index] of` one of them (one
-  dimension; the index a subrange `lo..hi` of constants, a negative low bound allowed, or a named
-  or unnamed ordinal type: `array [Colour]`, `array [char]`, `array [boolean]`) for the program's
-  own variables.
-  `packed` is read and not used.
+  7 digits: `System/Float.asm`), `boolean`, `char`, arrays, records and pointers. `packed` is
+  read and not used.
+- Arrays `array [index, ...] of` any type but a string: the index a subrange `lo..hi` of
+  constants (a negative low bound allowed) or a named or unnamed ordinal type (`array [Colour]`,
+  `array [char]`, `array [boolean]`); `[a, b]` is an array of arrays, and `x[i, j]` is `x[i][j]`.
+- Records: `record field, ...: type; ... end` with fields of any type but a string, and a
+  variant part last (`case [tag :] type of 1: (fields); 2: (fields) end`: each variant from the
+  same offset, the record as long as the longest); up to 255 bytes.
+- Pointers `^T` (`T` may be declared later in the same type section) and `p^`; there is no
+  `New` or `nil` yet, so a pointer gets its value only from another.
+- Variables of any of these, the program's and a routine's own; parameters of any of them, by
+  value (a copy) or `var`; `x.f`, `x[i]`, `p^` in any order (`t[2].inn.b`, `a[i]^.next`),
+  read, written and passed as `var`; a whole array or record copied (`a := b`, of one size).
 - Constants: numbers (decimal, `$1F` hexadecimal; past 32767 a longint), strings and characters
   (`'it''s'`, `#13`, `'a'#10'b'`), `TRUE`, `FALSE`, `MAXINT`, and expressions of them, worked out
   when compiling (`SIZE + 1`). A typed constant `name : string[n] = 'text';` is a string in the
@@ -62,10 +70,6 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
   bit), `shl` and `shr` (integers; `shr` brings in 0s), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
-- Records: `record field, ...: type; ... end` with fields of integer, longint, real, boolean and
-  char; record variables and arrays of records (the program's own), `var` record parameters;
-  `r.f` and `a[i].f` read and written (a field may be a `var` argument), and `r := s` (a copy of
-  a record of the same size).
 - Strings: `string[n]` and `string` (`string[255]`) for the program's own variables and `var`
   parameters; `:=` (a value too long keeps its first n characters), `+` (strings and chars),
   `= <> < <= > >=`, `s[i]` (a char, read and written; `s[0]` is the length), `Length`, `Copy`,
@@ -76,11 +80,11 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): sets, pointers,
-strings in routines (locals, value parameters, a string function), arrays of strings, records in
-routines (locals, value parameters), strings, records or arrays inside a record, `with`, files and
-`Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
-more than one dimension, a routine's use of an outer routine's variables.
+Not taken yet (pas says `not taken yet` or `syntax error`): sets, `New`, `nil`, strings in
+routines (locals, value parameters, a string function), arrays of strings, strings in records,
+`with`, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
+a real), a routine's use of an outer routine's variables, a `for` variable that is not a global
+in zero page.
 
 ## What it writes
 
@@ -162,13 +166,35 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
 
 ## Records
 
-A record type's fields are entries after its own in the names' table, hidden from other names
-(`Symbols.FindField` looks them up after a `.`). A record variable is its fields one after
-another, in the heap (taken when the program starts, cleared, as an array's), with its address in
-zero page; an array of records is an array whose elements are that size (an index is scaled by
-shifts for a power of two, else by `CMath.Mul16`). `r.f` puts the record's address in `ZP.IDY`
-and adds the field's offset, then reads or writes through `[ZP.IDYL]` (`[ZP.IDYL], Y` for a wider
-field). `r := s` copies the record (`PRuntime.Move`).
+A record type's fields are entries after its own in the names' table, hidden from other names,
+each with its record's entry as its owner (`Symbols.FindField` looks them up after a `.`; a
+nested record's fields are among them, with their own owner). A record variable is its fields
+one after another.
+
+The first pas's arrays and records (a global array of scalars or of flat records, a flat record:
+fields of integer, longint, real, boolean, char and enumerations only) keep their own code, as
+in the benchmarks: the variable's address in zero page, `r.f` puts it in `ZP.IDY` and adds the
+field's offset, then reads or writes through `[ZP.IDYL]` (`[ZP.IDYL], Y` for a wider field); an
+array of records is an array whose elements are that size (an index is scaled by shifts for a
+power of two, else by `CMath.Mul16`). `r := s` copies the record (`PRuntime.Move`).
+
+## Any type: Types and Desig
+
+A type is a byte: the number of an 8-byte entry in a table (`Types`, 2 KB of the heap): its kind,
+size, an array's low bound, count and element type, a record's entry among the names, a
+pointer's type name's entry (so `^T` may come before `T`). Entries 1-8 are the first pas's types
+(integer ... record), so a scalar's type is what it was, and a pointer is a scalar of 2 bytes.
+
+`Desig` reads a designator (a variable, then `.f`, `[i, j]`, `^` in any order) for the variables
+the first pas does not work on: those whose type is not one of its kinds, a routine's arrays and
+records, a pointer followed by `^`, and a first pas's array or record whole. Where it is so far
+is a fixed address (the data area, zero page), a frame offset, or `ZP.IDY` and an offset; code
+is written only for what is not known when compiling: a pointer's value (into `ZP.IDY`), an
+index that is not a constant (times the element's size, by shifts or `CMath.Mul16`, added to the
+address). A constant index and a field are only an offset. The end is a scalar's operand (`LDA
+0xDF94`, `[CRuntime.FP], Y`, `[ZP.IDYL], Y`), an address (a `var` argument), or a whole array or
+record, copied with `PRuntime.Move` (or `MoveN` past 255 bytes); an array or record by value is
+copied into the callee's frame the same way.
 
 ## Strings
 
@@ -191,7 +217,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
@@ -214,10 +240,12 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Expr` | Expressions, calls, builtins, comparisons and conditions |
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
+| `Types` | The types' table |
+| `Desig` | Designators of any type: `.f`, `[i]`, `^` |
 
-pas is 26.2 KB (26,847 bytes, 0x0B00-0x73DE); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 29.9 KB (30,660 bytes, 0x0B00-0x82C3); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
-`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xDC`.
+`0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
 ## Speed
 
@@ -244,9 +272,8 @@ need: P4 is the planned overlay showcase.
 |---:|---|---|---|---|
 | 3 | `with` | high | small | yes |
 | 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
-| 6 | Arrays of any type (arrays, records, strings), `[a, b]`, a char, enum or boolean index, arrays in routines (locals, parameters) | high | medium | yes |
-| 7 | Records in routines (locals, value parameters), fields of any type, variant parts (`case tag of`) | high | medium | yes |
-| 8 | Pointers: `^T`, `nil`, `p^`, `New`, `Dispose`, `Mark`, `Release` | high | medium | yes |
+| 6 | Arrays of strings, strings in records | medium | medium | no |
+| 8 | Pointers: `nil`, `New`, `Dispose`, `Mark`, `Release` | high | small | yes |
 | 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
 | 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
 | 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
@@ -272,7 +299,7 @@ need: P4 is the planned overlay showcase.
   goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
   and adds); Mandelbrot is 1.04 times C.
-- A `for` variable must be a global; routines' arrays are not taken.
+- A `for` variable must be a global in zero page.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255

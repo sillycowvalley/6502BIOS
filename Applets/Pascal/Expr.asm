@@ -8,7 +8,7 @@ unit Expr
     // `and`, `or` and `not` branch on each side in turn (left to right, as Turbo Pascal's
     // short-circuit code does).
 
-    friend Parse, Pas, Gen, Symbols, Loops;
+    friend Parse, Pas, Gen, Symbols, Loops, Desig, Types;
 
     const byte StopAndOr = 0x66;          // not 0: `and` and `or` end a simple expression (a condition's leaf)
     const byte exOp      = 0x67;
@@ -247,6 +247,10 @@ unit Expr
             if (Z) { STZ exTemp }
             CMP #Scanner.tLParen
             if (Z) { STZ exTemp }
+            CMP #Scanner.tCaret
+            if (Z) { STZ exTemp }
+            CMP #Scanner.tDot
+            if (Z) { STZ exTemp }
             LDA exLevel
             CMP #lvSimple
             if (Z)
@@ -277,6 +281,10 @@ unit Expr
                 CMP #Scanner.kDiv
                 if (Z) { STZ exTemp }
                 CMP #Scanner.kMod
+                if (Z) { STZ exTemp }
+                CMP #Scanner.kShl
+                if (Z) { STZ exTemp }
+                CMP #Scanner.kShr
                 if (Z) { STZ exTemp }
                 CMP #Scanner.kAnd
                 if (Z)
@@ -424,6 +432,8 @@ unit Expr
     // D = the variable at SymPtr (Tok is its name)
     variable()
     {
+        Desig.Takes();
+        if (C) { Desig.Value(); return; }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA Gen.dType
@@ -659,6 +669,8 @@ unit Expr
         if (NC) { Pas.ErrorUnknown(); }
         CMP #Symbols.sVar
         if (NZ) { Pas.ErrorArguments(); }
+        Desig.Takes();
+        if (C) { Desig.Address(); return; }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA exType
@@ -1246,6 +1258,30 @@ unit Expr
                 paramAt();
                 LDY #Symbols.eStore
                 LDA [Symbols.SymPtr], Y
+                CMP #Symbols.stGenFrame
+                if (Z)
+                {
+                    // an array or record by value: copied into its place
+                    LDY #Symbols.eType
+                    LDA [Symbols.SymPtr], Y
+                    TAX
+                    LDY #Symbols.eLo
+                    LDA [Symbols.SymPtr], Y
+                    Desig.ValueArgument();
+                    PLA
+                    INC A
+                    TSX
+                    CMP 0x0101, X
+                    if (Z) { break; }
+                    TAX
+                    LDA Scanner.Tok
+                    CMP #Scanner.tComma
+                    if (NZ) { Pas.ErrorArguments(); }
+                    TXA
+                    continue;
+                }
+                CMP #Symbols.stGenRef
+                if (Z) { LDA #Symbols.stRef }
                 CMP #Symbols.stRef
                 if (Z)
                 {
@@ -1256,7 +1292,7 @@ unit Expr
                     Address();
                     PLA
                     CMP exType
-                    if (NZ) { Pas.ErrorType(); }
+                    if (NZ) { sameType(); }
                 }
                 else
                 {
@@ -1270,6 +1306,8 @@ unit Expr
                 LDY #Symbols.eStore
                 LDA [Symbols.SymPtr], Y
                 CMP #Symbols.stRef
+                if (Z) { LDA #Gen.tInt STA Gen.tType }
+                CMP #Symbols.stGenRef
                 if (Z) { LDA #Gen.tInt STA Gen.tType }
                 LDA #Gen.kFrame
                 STA Gen.tKind
@@ -1313,6 +1351,35 @@ unit Expr
         STA Gen.dType
         LDA #Gen.kTop
         STA Gen.dKind
+    }
+
+    // A var argument of type exType for a parameter of type A: the same, or a type error. A
+    // first pas's record (tRec) and its entry in Types' table are the same type; so are two
+    // arrays of one size
+    sameType()
+    {
+        PHA
+        Types.Kind();
+        CMP #Gen.tRec
+        if (Z) { LDA #Types.kRec }
+        STA exTemp
+        LDA exType
+        Types.Kind();
+        CMP #Gen.tRec
+        if (Z) { LDA #Types.kRec }
+        CMP exTemp
+        if (NZ) { Pas.ErrorType(); }
+        CMP #Types.kRec
+        if (Z) { PLA return; }              // (a first pas's record and its entry in the table)
+        CMP #Types.kArr
+        if (Z)
+        {
+            PLA
+            Desig.SizesMatch();
+            return;
+        }
+        PLA
+        Pas.ErrorType();
     }
 
     // SymPtr = the parameter being passed (the routine and its number on the 6502 stack, under

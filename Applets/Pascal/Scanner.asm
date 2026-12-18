@@ -6,7 +6,7 @@ unit Scanner
     // are { } and (* *), and do not nest; a comment that starts with $ (a directive) is skipped.
     // Case does not matter in a name: names and keywords are kept in upper case.
 
-    friend Symbols, Gen, Expr, Parse, Pas, Loops;
+    friend Symbols, Gen, Expr, Parse, Pas, Loops, Desig, Types;
 
     const byte scanSlots = 0x90;
     const byte sPos      = scanSlots+0;   // the next character
