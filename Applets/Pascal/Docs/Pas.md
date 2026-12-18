@@ -470,7 +470,8 @@ need: P4 is the planned overlay showcase.
   Pascal's E notation.
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255
   branches in a method (a long method is split, [Long methods](#long-methods), which helps).
-- A `case` is a chain of compares, about 8 lines a label: a case of a hundred arms is long.
+- A `case` is a chain of compares, about 8 lines a label, and an arm under 8 lines is not put off:
+  a case of many small arms stays one long method (pint's main loop: about 1,350 lines).
 - `shr` of a negative constant is worked out wrongly when compiling: `-1024 shr 9` gives -2
   (Turbo Pascal: 126). Of a variable it is right.
 - There is no range checking (`{$R+}`) and no check of a division by zero.
