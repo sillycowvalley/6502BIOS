@@ -232,7 +232,14 @@ unit Expr
                     CMP #Symbols.stAbs
                     if (Z) { INC exTemp }
                     CMP #Symbols.stFrame
-                    if (Z) { INC exTemp }
+                    if (Z)
+                    {
+                        LDY #Symbols.eLevel
+                        LDA [Symbols.SymPtr], Y
+                        CMP Parse.Level
+                        if (Z) { INC exTemp }   // (an outer routine's is code: through the display)
+                        LDA #Symbols.stFrame
+                    }
                     CMP #Symbols.stString
                     if (Z) { INC exTemp }   // (a string variable whole: its address, no code yet)
                 }

@@ -88,8 +88,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 
 Not taken yet (pas says `not taken yet` or `syntax error`): sets, strings in routines (locals,
 value parameters, a string function), arrays of strings, strings in records, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
-a real), a routine's use of an outer routine's variables, a `for` variable that is not a global
-in zero page.
+a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
 
@@ -117,6 +116,13 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   by its locals and back up by both (each move inline: `SEC`, `LDA CRuntime.FPL`, `SBC #n` ...).
   Recursion is not limited by the 6502 stack. A `var` parameter is the variable's address (2
   bytes): the routine loads it into `ZP.IDY` and works through `[ZP.IDYL]`, `[ZP.IDYL], Y`.
+  After the locals come 2 bytes for each `for` limit and each `with` record kept (counted when
+  the routine starts, read ahead to its end), then the parameters: the layout is fixed before the
+  routine's first inner routine, so its variables must be declared before its routines.
+- **The display**: a routine whose variables an inner routine uses keeps its frame in zero page
+  for that level while it runs (`LDA 0x77`, `PHA` ... `LDA CRuntime.FPL`, `STA 0x77` after its
+  frame is made, the old value back before it returns), so the inner routine reaches them through
+  `ZP.IDY` loaded from there, however deep the calls between them, recursion too.
 - **`case`** works its selector out once (into a hidden variable unless it is a global), then
   compares it with each arm's labels in turn: an arm of one value is a compare and a branch past
   its statement; a list or a range goes to the statement on a match.
@@ -137,8 +143,10 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   plus one: a compare of the low byte and one branch in most passes; after the loop the variable
   is the limit, as Turbo Pascal leaves it. With another limit the variable is compared with it
   before it steps, so it never steps past it (a loop to `MAXINT` ends). The first test is left out
-  when the start and the limit are constants that meet it. The variable must be a global integer,
-  char or boolean.
+  when the start and the limit are constants that meet it. That is for a global integer, char,
+  boolean or enumeration in zero page. Any other (a routine's own, a global in the data area) is
+  `v := a`, the limit into a slot; to the end unless `v <= b` (`>=`); the statement; to the end
+  if `v = b`; `v := v + 1` (`- 1`); back.
 - **Pointer loops** (`Loops.asm`). pas reads a loop ahead and, where it may, keeps a pointer to
   `a[v]` (a global array of bytes, `v` a global integer) in zero page, so the element is `[p]`
   and costs no addition:
@@ -256,7 +264,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 30.9 KB (31,691 bytes, 0x0B00-0x86CA); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 31.8 KB (32,593 bytes, 0x0B00-0x8A50); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -283,7 +291,6 @@ need: P4 is the planned overlay showcase.
 
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
-| 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
 | 6 | Arrays of strings, strings in records | medium | medium | no |
 | 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
 | 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
@@ -310,7 +317,8 @@ need: P4 is the planned overlay showcase.
   goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
   and adds); Mandelbrot is 1.04 times C.
-- A `for` variable must be a global in zero page.
+- A `for` over a variable other than a global in zero page is not the fast loop: each pass
+  compares and steps it as an assignment does.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255

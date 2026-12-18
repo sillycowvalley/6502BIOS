@@ -456,6 +456,28 @@ public class PasTests
             "11 TRUE TRUE\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/nested.pas: routines that use outer routines' variables (locals,
+    /// value and var parameters, an array) two levels out, through the display, also in a
+    /// recursion (Fact's Below); and for over a routine's own integer and char variables
+    /// (to, downto, a limit worked out once, a loop that does not run, nested loops).
+    /// </summary>
+    [Fact]
+    public void NestedAndFor()
+    {
+        var m = Board(("usr/src/pas/nested.pas", File.ReadAllText(TestPaths.TestData("Pascal/nested.pas")).Replace("\r", "")));
+        string built = Compile(m, "nested");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/nested"), built);
+        string text = m.Command("nested", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "6328 5\n" +
+            "5040\n" +
+            "20 4 abcde 30\n" +
+            "14950\n" +
+            "xyz\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()
