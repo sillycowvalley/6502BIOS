@@ -269,7 +269,30 @@ begin
   if IOResult <> 0 then progErr(eFILE)
 end;
 
-{ DIR: pas cannot list a folder }
-procedure doDir;
+{ Ctrl+C: the BIOS's break (Mem[$0644] is 0, so pas leaves it to giblp). 1 (after BRK ERROR)
+  if there was one. }
+function checkInt;
 begin
+  checkInt := 0;
+  if IsBreak then
+  begin
+    progErr(eBRK);
+    checkInt := 1
+  end
+end;
+
+{ DIR: the current folder, one name a line (a folder's with '/') }
+procedure doDir;
+var n, i : integer;
+begin
+  n := 0;
+  dname := DirEntry('', n);
+  while dname <> '' do
+  begin
+    for i := 1 to Length(dname) do
+      putChar(Ord(dname[i]));
+    newLine;
+    n := n + 1;
+    dname := DirEntry('', n)
+  end
 end;

@@ -17,10 +17,7 @@
   giblp          the > prompt
   giblp NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the shell
 
-  Not in Pascal (yet):
-    - CALL is STMT ERROR (no machine code).
-    - DIR lists nothing (no folder listing).
-    - Ctrl+C stops giblp (pas's own break) rather than BRK AT line. }
+  Not in Pascal: CALL is STMT ERROR (no machine code). }
 
 program giblp;
 
@@ -100,6 +97,7 @@ var
   quot, rem : integer;  { remDiv's quotient and remainder }
   msg : string[40];
   fname : string[64];
+  dname : string[64];   { DIR's entry }
   inFile, outFile : text;
 
 {$I giblp1.inc}
@@ -108,6 +106,7 @@ var
 {$I giblp4.inc}
 {$I giblp5.inc}
 begin
+  Mem[$0644] := 0;                     { no break handler: Ctrl+C is GIBL's BRK }
   ilN := 0;
   ilLoad(il0);
   ilLoad(il1);

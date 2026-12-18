@@ -51,19 +51,18 @@ begin
     putChar(Ord(msg[i]))
 end;
 
-{ a key, not shown }
+{ a key, not shown; Ctrl+C (the BIOS's break, which is not a key) as 3 }
 function getChar : integer;
 var ch : char;
 begin
+  getChar := 3;
+  while not KeyPressed do
+    if IsBreak then Exit;
   Read(Kbd, ch);
   getChar := Ord(ch)
 end;
 
-{ Ctrl+C: pas stops the program itself, so there is never a break to see }
-function checkInt : integer;
-begin
-  checkInt := 0
-end;
+function checkInt : integer; forward;
 
 { !160: the BIOS's clock in hundredths of a second }
 function centiSeconds : integer;
