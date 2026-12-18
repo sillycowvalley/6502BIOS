@@ -27,7 +27,6 @@ unit Overlay
     const byte zIDY  = 0x1C;
     const byte zSTR  = 0x1E;
     const byte zBIOS = 0x22;
-    const byte zLastError = 0x01;
 
     // its state (in the program, resident)
     const byte[] st = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -60,7 +59,7 @@ unit Overlay
         INX
         INX
         INX
-        STX st+sSP                          // (the caller's: past this call and A)
+        STX st+sSP      // (the caller's: past this call and A)
         STZ st+sCur
         STZ st+sMax
         STZ st+sMax+1
@@ -85,13 +84,13 @@ unit Overlay
         STA zSTR
         LDA #(path / 256)
         STA zSTR+1
-        LDA #2                              // DirWalkAction.FindFile
+        LDA #2          // DirWalkAction.FindFile
         LDX #sysFileSize
         bios();
         if (NC)
         {
             // in /bin, then
-            STZ zLastError                  // (not there as typed is no error: the shell would say it at the end)
+            STZ 0x01                        // LastError: none (not an error)
             LDY st+sDigit
             loop
             {
@@ -230,7 +229,7 @@ unit Overlay
         LDX #sysPrintString
         bios();
         LDA #0x0A
-        LDX #0x24                           // PrintChar
+        LDX #0x24       // PrintChar
         bios();
         LDX st+sSP
         TXS
