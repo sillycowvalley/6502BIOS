@@ -504,6 +504,28 @@ public class PasTests
             "ok\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/alpha.pas: packed arrays of char as names (P4's alfa): := a string
+    /// of their length, passed by value (a string too), compared with each other and with a
+    /// string (= <> < <= > >=), sorted; goto and labels in a function and in the program's
+    /// statements (back and forward).
+    /// </summary>
+    [Fact]
+    public void CharArraysAndGoto()
+    {
+        var m = Board(("usr/src/pas/alpha.pas", File.ReadAllText(TestPaths.TestData("Pascal/alpha.pas")).Replace("\r", "")));
+        string built = Compile(m, "alpha");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/alpha"), built);
+        string text = m.Command("alpha", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "3 4 0 TRUE TRUE TRUE FALSE\n" +
+            "begin   |end     |repeat  |while   |\n" +
+            "ge\n" +
+            "55\n" +
+            "done\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

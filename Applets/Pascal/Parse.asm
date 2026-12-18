@@ -244,7 +244,7 @@ unit Parse
             CMP #Scanner.kType
             if (Z) { typeSection(); continue; }
             CMP #Scanner.kLabel
-            if (Z) { Pas.ErrorUnsupported(); }
+            if (Z) { labelSection(); continue; }
             Pas.ErrorExpected();
         }
     }
@@ -2367,7 +2367,10 @@ unit Parse
 
     Statement()
     {
+        STZ Desig.ArrSize
         LDA Scanner.Tok
+        CMP #Scanner.tNumber
+        if (Z) { labelled(); return; }
         switch (A)
         {
             case Scanner.tIdent:   { identStatement(); }
@@ -2377,7 +2380,7 @@ unit Parse
             case Scanner.kRepeat:  { repeatStatement(); }
             case Scanner.kFor:     { forStatement(); }
             case Scanner.kCase:    { caseStatement(); }
-            case Scanner.kGoto:    { Pas.ErrorUnsupported(); }
+            case Scanner.kGoto:    { gotoStatement(); }
             case Scanner.kWith:    { withStatement(); }
         }
     }
@@ -2557,6 +2560,86 @@ unit Parse
         Temp();
         PLX
         STA display, X
+    }
+
+    // label n, ...;: each an entry (sLabel) named by its number (0xFF and its 2 bytes), with a
+    // label of the method's (eAddr, 2 bytes)
+    labelSection()
+    {
+        loop
+        {
+            Scanner.Next();
+            labelName();
+            Symbols.Add();
+            LDA #Symbols.sLabel
+            LDY #Symbols.eKind
+            STA [Symbols.SymPtr], Y
+            Gen.NewLabel();
+            LDA Gen.FmtLabelL
+            LDY #Symbols.eAddr
+            STA [Symbols.SymPtr], Y
+            LDA Gen.FmtLabelH
+            INY
+            STA [Symbols.SymPtr], Y
+            Scanner.Next();
+            LDA Scanner.Tok
+            CMP #Scanner.tComma
+            if (NZ) { break; }
+        }
+        LDA #Scanner.tSemi
+        Expect();
+    }
+
+    // IdBuf = the name of the label whose number is the token
+    labelName()
+    {
+        LDA Scanner.Tok
+        CMP #Scanner.tNumber
+        if (NZ) { Pas.ErrorExpected(); }
+        LDA #0xFF
+        STA Pas.IdBuf
+        LDA Scanner.TokNum0
+        STA Pas.IdBuf+1
+        LDA Scanner.TokNum1
+        STA Pas.IdBuf+2
+        LDA #3
+        STA Scanner.IdLen
+    }
+
+    // SymPtr = the label whose number is the token, with its label in FmtLabel
+    findLabel()
+    {
+        labelName();
+        Symbols.Find();
+        if (NC) { Pas.ErrorUnknown(); }
+        CMP #Symbols.sLabel
+        if (NZ) { Pas.ErrorExpected(); }
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        STA Gen.FmtLabelL
+        INY
+        LDA [Symbols.SymPtr], Y
+        STA Gen.FmtLabelH
+    }
+
+    // n: statement
+    labelled()
+    {
+        findLabel();
+        Gen.PlaceLabel();
+        Scanner.Next();
+        LDA #Scanner.tColon
+        Expect();
+        Statement();
+    }
+
+    // goto n (a label of the same routine)
+    gotoStatement()
+    {
+        Scanner.Next();
+        findLabel();
+        Gen.Jump();
+        Scanner.Next();
     }
 
     // with r, ... do statement: the records' fields are names in the statement

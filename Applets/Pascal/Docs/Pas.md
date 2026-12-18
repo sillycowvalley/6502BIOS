@@ -57,6 +57,10 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Sets `set of T` (`T` an ordinal type of values 0-255: `set of char`, of an enumeration, of
   `0..15`): `[a, b..c]`, `[]`, `+` (union), `-`, `*` (intersection), `in`, `=`, `<>`, `<=` and
   `>=` (subsets); variables, fields, value parameters (any set expression passed).
+- A packed array of char (or any array of char) as a name: `:=` a string of its length (passed
+  by value too), and compared with another of its size or a string of its length (`= <> < <= >
+  >=`, byte by byte: `PRuntime.CompareN`).
+- `label 1, 2;`, `1: statement` and `goto 1`, inside one routine (or the program's statements).
 - `with r, ... do`: the records' fields are names in the statement (the innermost record's
   first). A record whose address is worked out when the program runs (`with p^ do`,
   `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
@@ -90,7 +94,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
-value parameters, a string function), arrays of strings, strings in records, files and `Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes
+value parameters, a string function), arrays of strings, strings in records, files and `Read`, a `goto` out of its routine, overlays, real literals (`1.5`; an integer becomes
 a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
@@ -249,7 +253,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
@@ -276,7 +280,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Types` | The types' table |
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 
-pas is 32.8 KB (33,605 bytes, 0x0B00-0x8E44); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas is 33.4 KB (34,204 bytes, 0x0B00-0x909B); its tables (5 KB of names, 2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -304,9 +308,7 @@ need: P4 is the planned overlay showcase.
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
 | 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
-| 12 | `goto` and `label` (inside a routine) | medium | small | yes |
 | 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
 | 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf`, `Mem[]` | medium | small | no |
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |

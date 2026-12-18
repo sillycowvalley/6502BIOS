@@ -2819,6 +2819,8 @@ unit Expr
         STA exOp
         CMP #Scanner.kIn
         if (Z) { STZ setVars+setSense setIn(); return; }
+        LDA Desig.ArrSize
+        if (NZ) { arrCompare(); return; }
         LDA Gen.dKind
         CMP #Gen.kSet
         if (Z) { setRelation(); return; }
@@ -3022,6 +3024,67 @@ unit Expr
         Gen.PullLabel();
         strBranch();
     }
+    const string tTopIdy  = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|";
+    const string tTopIdx  = "LDA ZP.TOP0|STA ZP.IDXL|LDA ZP.TOP1|STA ZP.IDXH|";
+    const string tPullIdy2 = "PLA|STA ZP.IDYL|PLA|STA ZP.IDYH|";
+    const string tAYIdx   = "STA ZP.IDXL|STY ZP.IDXH|";
+    const string tCmpN    = "LDA #%n|PRuntime.CompareN();|";
+
+    // L relation D on two arrays of char (their addresses, Desig.ArrSize bytes), or one and a
+    // string of its length: to FmtLabel if it does not hold
+    arrCompare()
+    {
+        Gen.PushLabel();
+        LDA Gen.lKind
+        CMP #Gen.kStack
+        if (Z)
+        {
+            LDA #(tPullIdy2 % 256)
+            LDY #(tPullIdy2 / 256)
+            Gen.Fmt();
+        }
+        else
+        {
+            LDX #Gen.L
+            LDA #Gen.tInt
+            Gen.LoadTop();
+            LDA #(tTopIdy % 256)
+            LDY #(tTopIdy / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.dKind
+        CMP #Gen.kStr
+        if (Z)
+        {
+            LDA Gen.dVal2
+            CMP Desig.ArrSize
+            if (NZ) { Pas.ErrorType(); }
+            LDX #Gen.D
+            Gen.StrAddr();
+            LDA #(tAYIdx % 256)
+            LDY #(tAYIdx / 256)
+            Gen.Fmt();
+        }
+        else
+        {
+            LDX #Gen.D
+            LDA #Gen.tInt
+            Gen.LoadTop();
+            LDA #(tTopIdx % 256)
+            LDY #(tTopIdx / 256)
+            Gen.Fmt();
+        }
+        LDA Desig.ArrSize
+        STA Gen.FmtNumL
+        STZ Desig.ArrSize
+        LDA #(tCmpN % 256)
+        LDY #(tCmpN / 256)
+        LDX #Gen.uPas
+        Gen.Call();
+        Gen.PullLabel();
+        strBranch();
+    }
+
     // a relation the other way round: = <> < <= > >= become = <> > >= < <=
     const byte[] turned = { Scanner.tEq, Scanner.tNe, Scanner.tGt, Scanner.tGe, Scanner.tLt, Scanner.tLe };
 

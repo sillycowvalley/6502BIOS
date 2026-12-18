@@ -53,6 +53,7 @@ unit Symbols
     const byte sBuiltin   = 6;
     const byte sField     = 7;            // a record's field (hidden): eType, eAddr = its offset
     const byte sWithField = 8;            // (Find's kind for a field of a with's record)
+    const byte sLabel     = 9;            // a label: eAddr its label in the method (2 bytes)
     // a record type: sType, eType = tRec, eCount = its size, eParams = its fields (the entries after
     // eArgs, the type that declared them)
 
