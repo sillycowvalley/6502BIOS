@@ -355,7 +355,7 @@ unit PFile
     }
     stop()
     {
-        LDX 0x6C                            // PRuntime.prBreakSP: out of Hopper()
+        LDX 0x6C                            // PRuntime.BreakSP: out of Hopper()
         TXS
     }
 

@@ -244,6 +244,7 @@ MULI         0xB8                   // Pop 2 words, push product (signed: the lo
 DIVI         0xBA                   // Pop 2 words, push quotient (signed, truncated toward zero)
 MODI         0xBC                   // Pop 2 words, push remainder (signed, the sign of the dividend)
 MULIB        0xD6  + byte           // Pop a word, push it * byte (signed: PUSHW byte, MULI in one)
+SQRW         0x52                   // Pop a word, push its square (the low 16 bits, signed or not): DUPW and MULI in one
 DIVIB        0xD8  + byte           // Pop a word, push it / byte (signed: PUSHW byte, DIVI in one)
 ```
 NEXT op TOP, where TOP is the word pushed last. The VM does these itself, with no BIOS call:

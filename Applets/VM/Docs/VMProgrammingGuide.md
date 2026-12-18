@@ -683,6 +683,7 @@ MULI     0xB8       ; Pop 2 words, push product (signed; the low 16 bits, as MUL
 DIVI     0xBA       ; Pop 2 words, push quotient (signed, truncated toward zero, as C)
 MODI     0xBC       ; Pop 2 words, push remainder (signed, the sign of the dividend, as C)
 MULIB    0xD6 byte  ; Pop a word, push it * byte (signed; byte 0-255): PUSHW byte, MULI in one
+SQRW     0x52       ; Pop a word, push its square (the low 16 bits, signed or not): DUPW, MULI in one
 DIVIB    0xD8 byte  ; Pop a word, push it / byte (signed, truncated toward zero): PUSHW byte, DIVI in one
 ```
 

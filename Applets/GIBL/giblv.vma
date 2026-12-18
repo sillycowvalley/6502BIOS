@@ -1,8 +1,8 @@
 ; giblv: Gordon Henderson's GIBL (release 4) in VM assembly, run by vm. A port of gibl.asm
 ; (Applets/GIBL/gibl.asm, his ca65 source in Hopper Assembly) that runs his IL: the same IL
 ; table (IL below), one .FUNC for each of his machine-code routines: an IL word that calls one
-; holds its function ID, so the IDs are fixed: the helpers come first, then Dispatch (ID 94),
-; then the handlers (IDs 96 to 250). Same output, same
+; holds its function ID. vasm wants a function declared before a call to it, so the helpers
+; come first, then Dispatch (ID 94), then the handlers (IDs 96 to 250). Same output, same
 ; errors, his quirks kept (Applets/GIBL/Docs/GIBL.md). CALL is an error here: vm cannot run
 ; machine code.
 ;
@@ -79,7 +79,7 @@
     G.SAVEBUF           0x30    ; SV's 256-byte buffer
     G.NAME              0x32    ; the file name
     G.LINEIN            0x34    ; lineInput
-    G.DISP              0x36    ; Dispatch's CALL operand (its page + 1)
+    G.DISP              0x36    ; the operand of ilExec's handler CALL (its page + 5)
     G.VL                0x38    ; the variables' low bytes (@ to Z)
     G.VH                0x3A    ; and high bytes
     G.PCB               0x3C    ; the IL call stack's start
@@ -3457,6 +3457,9 @@ icDeep:
 
 .FUNC ilExec
     ENTER 4
+    BRAF ieNext
+ieHandler:
+    CALL Dispatch       ; at offset 4: its operand (5) is the handler's ID, written below (G.DISP)
 ieNext:
     PUSHGW G.DISP       ; for a handler: its ID goes there
     PUSHGW G.PC
@@ -3469,8 +3472,7 @@ ieNext:
     BNZF ieNotML
     DROPB               ; 0: the low byte is the handler's function ID
     WRITEB
-    CALL Dispatch
-    BRAR ieNext
+    BRAR ieHandler
 ieNotML:
     DUPB                ; the flags: 0x20 a test, 0x40 a jump, 0x80 a call
     PUSHB 0x40
@@ -3516,7 +3518,28 @@ ieChar:
     POPGW G.CUR
     BRAR ieNext
 ieFail:
-    PUSHGW G.T1
+    PUSHGW G.T1         ; the fail address: another test there goes straight on to its
+    DUPW                ; compare (the spaces are skipped already), as his tests chain
+    READW               ; its word, the high byte on top
+    DUPB
+    PUSHB 0x20
+    LTB
+    BNZF ieFailOut      ; a handler
+    DUPB
+    PUSHB 0x40
+    LTB
+    BZF ieFailOut       ; a jump or a call
+    PUSHGW G.ILT        ; a test: its own fail address
+    ADDW
+    POPGW G.T1
+    PUSHW 2             ; its string
+    ADDW
+    POPLW 0
+    PUSHGW G.CUR        ; the text from the cursor again (a partial match moved it)
+    POPLW -2
+    BRAR ieChar
+ieFailOut:
+    DROPW
     POPGW G.PC
     BRAR ieNext
 ieNotTest:
@@ -3608,10 +3631,10 @@ ieCall:
     ADDW
     POPGW G.ILSTMT
     PUSHZW ZP.FunctionTable
-    PUSHW 94
+    PUSHW 246
     ADDW
     READW
-    PUSHW1
+    PUSHW 5
     ADDW
     POPGW G.DISP
     RET

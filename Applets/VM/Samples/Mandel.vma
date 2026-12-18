@@ -90,11 +90,9 @@ iterate:
     SUBW
     POPZW VS
     PUSHZW VA           ; t = (a * a - b * b) / 50 + c
-    DUPW
-    MULI
+    SQRW
     PUSHZW VB
-    DUPW
-    MULI
+    SQRW
     SUBW
     DIVIB 50
     PUSHZW VC
@@ -122,11 +120,9 @@ iterate:
     DIVIB 50
     POPZW VQ
     PUSHZW VP           ; if (p * p + q * q >= 5) break
-    DUPW
-    MULI
+    SQRW
     PUSHZW VQ
-    DUPW
-    MULI
+    SQRW
     ADDW
     PUSHW 5
     LTW
