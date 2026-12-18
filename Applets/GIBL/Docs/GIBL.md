@@ -9,6 +9,7 @@ and modify for your own use; do not sell it).
 | File | What it is |
 |---|---|
 | `gibl.asm` | The port: his files as sections, in his Makefile's order, with his comments |
+| `giblv.vma` | GIBL in VM assembly: his IL and routines for `vm` ([below](#giblv-gibl-in-vm-assembly)) |
 | `MANUAL.TXT`, `LICENSE` | His, unchanged |
 | `examples/*.tb` | His examples, unchanged |
 | `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
@@ -89,6 +90,29 @@ These are his, and every GIBL here (C, Pascal) gives the same.
 | LIST sets `@`, the print width, to 4 | Numbers then print in five columns |
 | Numbers are 16 bits; `+`, `-`, `*` and number entry check overflow (`VALU`) | `32767+1` is `VALU ERROR` |
 
+## giblv: GIBL in VM assembly
+
+`giblv.vma` is the same GIBL for the board's VM: his IL table as it is, run by an IL interpreter
+in VM assembly, and each of his machine code routines as a VM function. It prints what `gibl`
+prints, errors included, and the tests run the same sessions on both.
+
+| Typed at `/ $ ` | What happens |
+|---|---|
+| `vasm giblv` (with `giblv.vma` in the folder) | Builds `giblv`, a VM program |
+| `giblv`, `giblv name` | As `gibl`, `gibl name`; `vm` runs it |
+
+| Differs from `gibl` | Why |
+|---|---|
+| `CALL` is `STMT ERROR` | The VM cannot run 6502 code |
+| `?` and `!` read and write memory, as in `gibl`, but the program sits in the heap above `0x8000` | vm's own pages come first |
+| An IL word's machine code call holds the function's ID, not an address | The VM calls functions by ID |
+
+Install /usr leaves `giblv.vma` out: at 62K it is over the 32K a file sent there may be.
+
+It is 125 functions, each at most a page: the helpers first (vasm wants a callee before its
+caller), then `Dispatch`, then the handlers. A handler is reached by writing its ID into the
+operand of `CALL Dispatch`'s instruction. It takes 14 times the cycles of `gibl`.
+
 ## Benchmarks
 
 The programs in `Samples/` run unchanged, but `byte.bas`: the Hopper repository's copy uses
@@ -96,4 +120,5 @@ Tigger BASIC's `@(F,I)` arrays, which GIBL release 4 does not have, so here it r
 (the same bytes). `Mandelbrot.bas` and `nrl.bas` print `!160 / 10` as seconds, as written for
 Tigger BASIC's clock; on this one the figure is ten times the seconds. The cycles are in
 [Benchmarks/README.md](../../../Benchmarks/README.md#gibl). The tests are
-`tests/Hopper6502.Bios.Tests/GiblTests.cs`.
+`tests/Hopper6502.Bios.Tests/GiblTests.cs`: `GiblTests` for `gibl`, `GiblVasmTests` for `giblv`
+(built by `vasm` on the board). `giblv`'s `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`).
