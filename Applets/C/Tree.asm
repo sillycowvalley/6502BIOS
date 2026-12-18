@@ -110,8 +110,8 @@ unit Tree
         else
         {
             belowPages();
-            Memory.AllocateRaw();
-            if (NC) { Errors.OutOfMemory(); return; }
+            allocate();
+            if (NC) { return; }
             LDA ZP.IDXL
             PHA
             LDA ZP.IDXH
@@ -781,16 +781,16 @@ unit Tree
         if (NC)
         {
             belowPages();
-            Memory.AllocateRaw();
-            if (NC) { Errors.OutOfMemory(); return; }
+            allocate();
+            if (NC) { return; }
             LDA ZP.IDXL
             STA tBelow
             LDA ZP.IDXH
             STA tBelow+1
         }
         persistentBytes();
-        Memory.AllocateRaw();           // at base
-        if (NC) { Errors.OutOfMemory(); return; }
+        allocate();                     // at base
+        if (NC) { return; }
         LDA lowest
         if (Z)
         {
@@ -839,13 +839,8 @@ unit Tree
         LDA ZP.ACCH
         SBC #0
         if (NC) { Errors.OutOfMemory(); return; }
-        SEC
-        LDA ZP.ACCL
-        SBC #2
-        STA ZP.ACCL
-        if (NC) { DEC ZP.ACCH }
-        Memory.AllocateRaw();           // the room
-        if (NC) { Errors.OutOfMemory(); return; }
+        allocLess2();                   // the room
+        if (NC) { return; }
         LDA ZP.IDXL
         STA tRoom
         LDA ZP.IDXH
@@ -857,13 +852,8 @@ unit Tree
         topPage();
         SBC tBatch+1
         STA ZP.ACCH
-        SEC
-        LDA ZP.ACCL
-        SBC #2
-        STA ZP.ACCL
-        if (NC) { DEC ZP.ACCH }
-        Memory.AllocateRaw();           // the batches
-        if (NC) { Errors.OutOfMemory(); return; }
+        allocLess2();                   // the batches
+        if (NC) { return; }
         LDA tRoom
         STA ZP.IDXL
         LDA tRoom+1
@@ -871,6 +861,24 @@ unit Tree
         Memory.Free();
         freeBelow();
         SEC
+    }
+
+    // ACC less 2 (a block's header): allocate
+    allocLess2()
+    {
+        SEC
+        LDA ZP.ACCL
+        SBC #2
+        STA ZP.ACCL
+        if (NC) { DEC ZP.ACCH }
+        allocate();
+    }
+
+    // ACC bytes from the heap (IDX), or C clear (out of memory, shown)
+    allocate()
+    {
+        Memory.AllocateRaw();
+        if (NC) { Errors.OutOfMemory(); }
     }
 
     // The pages below treePage's block (if any) back to the heap

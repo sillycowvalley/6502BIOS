@@ -206,8 +206,6 @@ unit AsmGen
     const string tStore16  = "CRuntime.Store16";
     const string tStore32  = "CRuntime.Store32";
     const string tWiden    = "LDA ZP.TOP1\nASL A\nLDA #0\nif (C) { LDA #0xFF }\nSTA ZP.TOP2\nSTA ZP.TOP3\n";
-    const string tCMath    = "CMath";       // CMath.Mul16 ... CMath32.Mul ...: genBinOp's calls
-    const string tCShift   = "CShift";
     const string tMathOps  = "ShlShrMulDivMod"; // their names, by BinOpType (from Shl)
     const byte opUnsigned  = 0x40;          // genBinOp: an int * / % cc marked (AST.iUnsigned)
     const byte opSame      = 0x10;          // genBinOp: x * x, the same variable on both sides
@@ -221,17 +219,17 @@ unit AsmGen
     const string tPrintHex = "CPrint.PrintHex";
     const string tPrintStr = "CPrint.PrintString";
     const string tPrintChar= "CPrint.Char";
-    const string tGetCh    = "CIo.GetCh";
-    const string tKbHit    = "CIo.KbHit";
-    const string tMillis   = "CIo.Millis";
-    const string tSeconds  = "CIo.Seconds";
-    const string tDelay    = "CIo.Delay";
-    const string tPinMode  = "CIo.PinMode";
-    const string tPinWrite = "CIo.PinWrite";
-    const string tMalloc   = "CIo.Malloc";
-    const string tFree     = "CIo.Free";
-    const string tFOpen    = "CFile.FOpen";
-    const string tDirEntry = "CFile.DirEntry";
+    const string tGetCh    = "GetCh";
+    const string tKbHit    = "KbHit";
+    const string tMillis   = "Millis";
+    const string tSeconds  = "Seconds";
+    const string tDelay    = "Delay";
+    const string tPinMode  = "PinMode";
+    const string tPinWrite = "PinWrite";
+    const string tMalloc   = "Malloc";
+    const string tFree     = "Free";
+    const string tFOpen    = "FOpen";
+    const string tDirEntry = "DirEntry";
     const string tFromLong = "CFloat.FromLong";
     const string tToLong   = "CFloat.ToLong";
     const string tFAdd     = "CFloat.Add";
@@ -245,19 +243,20 @@ unit AsmGen
     const string tFGE      = "Float.GE";
     const string tFEQ      = "Float.EQ";
     const string tFNE      = "Float.NE";
-    const string tOBegin   = "COled.Begin";
-    const string tOClear   = "COled.Clear";
-    const string tOShow    = "COled.Show";
-    const string tOPixel   = "COled.Pixel";
-    const string tORect    = "COled.Rect";
-    const string tOChar    = "COled.Char";
-    const string tOText    = "COled.Text";
-    const string tFClose   = "CFile.FClose";
-    const string tFGetC    = "CFile.FGetC";
-    const string tFPutC    = "CFile.FPutC";
-    const string tFRead    = "CFile.FRead";
-    const string tFWrite   = "CFile.FWrite";
+    const string tOBegin   = "Begin";
+    const string tOClear   = "Clear";
+    const string tOShow    = "Show";
+    const string tOPixel   = "Pixel";
+    const string tORect    = "Rect";
+    const string tOChar    = "Char";
+    const string tOText    = "Text";
+    const string tFClose   = "FClose";
+    const string tFGetC    = "FGetC";
+    const string tFPutC    = "FPutC";
+    const string tFRead    = "FRead";
+    const string tFWrite   = "FWrite";
     const string tLdyTop0  = "LDY ZP.TOP0";
+    const string tEquals   = " = ";
     const string tConstStr = "const string ";
     const string tConstBytes = "const byte[] ";
     const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n\n";
@@ -351,13 +350,6 @@ unit AsmGen
         line();
     }
 
-    // callLine, then A = CType.Void (a built-in's type)
-    callVoid()
-    {
-        callLine();
-        LDA #CType.Void
-    }
-
     const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x01, 0x02 };   // the last two: in unitsMore
     const byte[] unitsMore   = { 0 };       // more units the program calls: bit 0 CShift, bit 1 CZP (none other)
     const byte unitFloat     = 0x40;
@@ -368,7 +360,10 @@ unit AsmGen
         0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10,       // fopen .. dirEntry: CFile
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
         0x00 };
-    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0cshift\0czp\0";
+    // the units' names (unitBits' order), in lower case in their uses lines; a built-in's call
+    // in CIo, CFile or COled is its unit's name, '.' and its own (genBuiltin); genBinOp's
+    // CMath and CShift are at + 9 and + 53
+    const string tUnitPaths  = "CRuntime\0CMath\0CPrint\0CIo\0CFile\0COled\0CFloat\0CMath32\0CShift\0CZP\0";
     const string tUsesPrefix = "uses \"/usr/include/c/";
 
     // Writes the uses lines for the runtime units the program called (unitsUsed, unitsMore); for
@@ -398,28 +393,70 @@ unit AsmGen
                 LDA #(tUsesPrefix % 256)
                 LDY #(tUsesPrefix / 256)
                 AsmOut.Text();
-                LDA gNameL
-                LDY gNameH
-                AsmOut.Text();
+                LDY #0
+                loop
+                {
+                    LDA [gNameL], Y
+                    if (Z) { break; }
+                    ORA #0x20           // in lower case (digits stay)
+                    AsmOut.Char();
+                    INY
+                }
                 LDA #'"'
                 charLine();
                 PLX
             }
-            // past this name
-            loop
-            {
-                LDA [gNameL]
-                PHA
-                INC gNameL
-                if (Z) { INC gNameH }
-                PLA
-                if (Z) { break; }
-            }
+            pastName();
             INX
             CPX #10
             if (Z) { break; }
         }
         AsmOut.NewLine();
+    }
+
+    // gName past the name it is at (and its 0)
+    pastName()
+    {
+        loop
+        {
+            LDA [gNameL]
+            PHA
+            INC gNameL
+            if (Z) { INC gNameH }
+            PLA
+            if (Z) { break; }
+        }
+    }
+
+    // the names of CIo, CFile and COled in tUnitPaths, by their bits / 8
+    const byte[] dotUnits = { 0, 22, 26, 0, 32 };
+
+    // Writes the name of CIo, CFile or COled (its bit in A) and a '.'
+    unitDot()
+    {
+        LSR A
+        LSR A
+        LSR A
+        TAX
+        CLC
+        LDA dotUnits, X
+        ADC #(tUnitPaths % 256)
+        PHA
+        LDA #(tUnitPaths / 256)
+        ADC #0
+        TAY
+        PLA
+        AsmOut.Text();
+        LDA #'.'
+        AsmOut.Char();
+    }
+
+    // Writes "c" and the name at STR (a function's or a global's label)
+    cName()
+    {
+        LDA #'c'
+        AsmOut.Char();
+        AsmOut.String();
     }
 
     // Writes "ZP.TOP" and the digit A.
@@ -2156,12 +2193,9 @@ unit AsmGen
                 if (Z) { break; }
             }
             label();
-            LDA #' '
-            AsmOut.Char();
-            LDA #'='
-            AsmOut.Char();
-            LDA #' '
-            AsmOut.Char();
+            LDA #(tEquals % 256)
+            LDY #(tEquals / 256)
+            AsmOut.Text();
             PLY
             LDA [strList], Y
             STA ZP.STRL
@@ -2396,14 +2430,14 @@ unit AsmGen
                 ASL A
                 ADC gTemp
                 STA gTemp               // its name in tMathOps
-                LDA #(tCMath % 256)
-                LDY #(tCMath / 256)
+                LDA #((tUnitPaths + 9) % 256)     // CMath: CMath.Mul16 ... CMath32.Mul ...
+                LDY #((tUnitPaths + 9) / 256)
                 LDX gTemp
                 CPX #6
                 if (NC)
                 {
-                    LDA #(tCShift % 256)    // << >>: CShift.Shl16 (int), CShift.Shl (long) ...
-                    LDY #(tCShift / 256)
+                    LDA #((tUnitPaths + 53) % 256)  // CShift: << >>: CShift.Shl16 (int), CShift.Shl (long) ...
+                    LDY #((tUnitPaths + 53) / 256)
                 }
                 AsmOut.Text();
                 LDA gTemp2
@@ -5013,72 +5047,45 @@ unit AsmGen
         frameMove();
     }
 
-    // The built-in function A with its first argument in IDX. Out: A = its type
+    // Each built-in's call (Builtin order; printf writes its own) and its type
+    const uint[] builtinCalls = {
+        0, tPrintChar, tGetCh, tKbHit, tMillis, tSeconds, tDelay, tPinMode, tPinWrite, tMalloc, tFree,
+        tFOpen, tFClose, tFGetC, tFPutC, tFRead, tFWrite, tDirEntry,
+        tOBegin, tOClear, tOPixel, tORect, tOChar, tOText, tOShow };
+    const byte[] builtinTypes = {
+        0, CType.Void, CType.Char, CType.Char, CType.Long, CType.Long, CType.Void, CType.Void, CType.Void,
+        CType.Ptr, CType.Void,
+        CType.Ptr, CType.Int, CType.Int, CType.Int, CType.Int, CType.Int, CType.Ptr,
+        CType.Char, CType.Void, CType.Void, CType.Void, CType.Void, CType.Void, CType.Void };
+
+    // The built-in function A with its first argument in IDX: its arguments, then its call
+    // (builtinCalls). Out: A = its type (builtinTypes)
     genBuiltin()
     {
+        PHA                         // (an argument may call a built-in too)
         switch (A)
         {
             case Builtin.Printf:
             {
+                PLA
                 genPrintf();
                 LDA #CType.Void
+                return;
             }
             case Builtin.Putchar:
             {
                 LDA #CType.Char
                 genAs();
                 ldaTop0();
-                LDA #(tPrintChar % 256)
-                LDY #(tPrintChar / 256)
-                callVoid();
-            }
-            case Builtin.Getch:
-            {
-                LDA #(tGetCh % 256)
-                LDY #(tGetCh / 256)
-                callLine();
-                staTop0();
-                LDA #CType.Char
-            }
-            case Builtin.Kbhit:
-            {
-                LDA #(tKbHit % 256)
-                LDY #(tKbHit / 256)
-                callLine();
-                LDA #CType.Char
-            }
-            case Builtin.Millis:
-            {
-                LDA #(tMillis % 256)
-                LDY #(tMillis / 256)
-                callLine();
-                LDA #CType.Long
-            }
-            case Builtin.Seconds:
-            {
-                LDA #(tSeconds % 256)
-                LDY #(tSeconds / 256)
-                callLine();
-                LDA #CType.Long
             }
             case Builtin.Delay:
             {
                 LDA #CType.Long
                 genAs();
-                LDA #(tDelay % 256)
-                LDY #(tDelay / 256)
-                callVoid();
             }
             case Builtin.PinMode:
-            {
-                LDA #(tPinMode % 256)
-                LDY #(tPinMode / 256)
-                genPin();
-            }
             case Builtin.DigitalWrite:
             {
-                LDA #(tPinWrite % 256)
-                LDY #(tPinWrite / 256)
                 genPin();
             }
             case Builtin.Fopen:
@@ -5089,51 +5096,24 @@ unit AsmGen
                 argTop();           // the mode
                 LDA #2
                 pullNext();
-                LDA #(tFOpen % 256)
-                LDY #(tFOpen / 256)
-                callLine();
-                LDA #CType.Ptr
             }
             case Builtin.Fclose:
-            {
-                LDA #CType.Ptr
-                argTop();
-                LDA #(tFClose % 256)
-                LDY #(tFClose / 256)
-                callLine();
-                LDA #CType.Int
-            }
             case Builtin.Fgetc:
             {
                 LDA #CType.Ptr
                 argTop();
-                LDA #(tFGetC % 256)
-                LDY #(tFGetC / 256)
-                callLine();
-                LDA #CType.Int
             }
             case Builtin.Fputc:
             {
-                argPushInt();    // the character
+                argPushInt();       // the character
                 LDA #CType.Ptr
                 argTop();           // the file
                 LDA #2
                 pullNext();
-                LDA #(tFPutC % 256)
-                LDY #(tFPutC / 256)
-                callLine();
-                LDA #CType.Int
             }
             case Builtin.Fread:
-            {
-                LDA #(tFRead % 256)
-                LDY #(tFRead / 256)
-                genReadWrite();
-            }
             case Builtin.Fwrite:
             {
-                LDA #(tFWrite % 256)
-                LDY #(tFWrite / 256)
                 genReadWrite();
             }
             case Builtin.DirEntry:
@@ -5144,29 +5124,6 @@ unit AsmGen
                 argTop();           // n
                 LDA #2
                 pullNext();
-                LDA #(tDirEntry % 256)
-                LDY #(tDirEntry / 256)
-                callLine();
-                LDA #CType.Ptr
-            }
-            case Builtin.OledBegin:
-            {
-                LDA #(tOBegin % 256)
-                LDY #(tOBegin / 256)
-                callLine();
-                LDA #CType.Char
-            }
-            case Builtin.OledClear:
-            {
-                LDA #(tOClear % 256)
-                LDY #(tOClear / 256)
-                callVoid();
-            }
-            case Builtin.OledShow:
-            {
-                LDA #(tOShow % 256)
-                LDY #(tOShow / 256)
-                callVoid();
             }
             case Builtin.OledPixel:
             {
@@ -5176,15 +5133,12 @@ unit AsmGen
                 LDA #8
                 topToM();
                 oledPullXY();
-                LDA #(tOPixel % 256)
-                LDY #(tOPixel / 256)
-                callVoid();
             }
             case Builtin.OledRect:
             {
                 oledXY();
-                argPushInt();    // w
-                argPushInt();    // h
+                argPushInt();       // w
+                argPushInt();       // h
                 LDA #CType.Char
                 argTop();           // on
                 LDA #8
@@ -5194,9 +5148,6 @@ unit AsmGen
                 LDA #4
                 pullM();            // w
                 oledPullXY();
-                LDA #(tORect % 256)
-                LDY #(tORect / 256)
-                callVoid();
             }
             case Builtin.OledChar:
             {
@@ -5205,9 +5156,6 @@ unit AsmGen
                 argTop();           // c
                 oledPullXY();
                 ldaTop0();
-                LDA #(tOChar % 256)
-                LDY #(tOChar / 256)
-                callVoid();
             }
             case Builtin.OledText:
             {
@@ -5218,33 +5166,40 @@ unit AsmGen
                 LDY #(tTopToStr / 256)
                 AsmOut.Text();
                 oledPullXY();
-                LDA #(tOText % 256)
-                LDY #(tOText / 256)
-                callVoid();
             }
             case Builtin.Malloc:
             {
                 LDA #CType.Int
                 genAs();
-                LDA #(tMalloc % 256)
-                LDY #(tMalloc / 256)
-                callLine();
-                LDA #CType.Ptr
             }
             case Builtin.Free:
             {
                 LDA #CType.Ptr
                 genAs();
-                LDA #(tFree % 256)
-                LDY #(tFree / 256)
-                callVoid();
-            }
-            default:
-            {
-                failNI();
-                LDA #CType.Int
             }
         }
+        PLA
+        PHA
+        TAX
+        LDA builtinUnits, X
+        CMP #0x08
+        if (C) { unitDot(); }       // CIo, CFile, COled: the unit's name first
+        PLA
+        PHA
+        ASL A
+        TAX
+        LDA builtinCalls, X
+        LDY (builtinCalls + 1), X
+        callLine();
+        PLX
+        CPX #Builtin.Getch
+        if (Z)
+        {
+            PHX
+            staTop0();              // (a char)
+            PLX
+        }
+        LDA builtinTypes, X
     }
 
     // TOP = the argument in IDX as type A; IDX = the next argument
@@ -5281,12 +5236,10 @@ unit AsmGen
         pushTop();
     }
 
-    // fread or fwrite(buffer, size, count, file): calls the runtime's A (low), Y (high) with
-    // IDX = buffer, IDY = size, ACC = count, TOP = file
+    // fread or fwrite(buffer, size, count, file): the arguments for the runtime's call, with
+    // IDX = buffer, IDY = size, ACC = count, TOP = file (genBuiltin writes the call)
     genReadWrite()
     {
-        PHY
-        PHA
         LDA #CType.Ptr
         argPush();
         argPushInt();
@@ -5302,10 +5255,6 @@ unit AsmGen
         LDA #(tIdx % 256)
         LDY #(tIdx / 256)
         pullPair();
-        PLA
-        PLY
-        callLine();
-        LDA #CType.Int
     }
     const string tAcc = "ZP.ACC";
     const string tIdx = "ZP.IDX";
@@ -5386,11 +5335,10 @@ unit AsmGen
     const string tZpM      = "ZP.M";
     const string tTopToStr = "LDA ZP.TOP0\nSTA ZP.STRL\nLDA ZP.TOP1\nSTA ZP.STRH\n";
 
-    // pinMode(pin, mode) or digitalWrite(pin, value): calls A (low), Y (high) with A = pin, Y = the other
+    // pinMode(pin, mode) or digitalWrite(pin, value): the arguments for the call, A = pin, Y = the
+    // other (genBuiltin writes the call)
     genPin()
     {
-        PHY
-        PHA
         AST.PushIdx();
         LDA #CType.Char
         genAs();
@@ -5405,9 +5353,6 @@ unit AsmGen
         LDY #(tLdyTop0 / 256)
         line();
         plaLine();
-        PLA
-        PLY
-        callVoid();
     }
 
     // printf(format, ...) with the format in IDX
@@ -5578,6 +5523,7 @@ unit AsmGen
     }
     const string tLdyLabel = "LDY #(";
 
+    // gPtr + 1
     nextChar()
     {
         INC gPtrL
@@ -8494,9 +8440,7 @@ unit AsmGen
         // cname()
         AST.FnToIdx();
         childName();
-        LDA #'c'
-        AsmOut.Char();
-        AsmOut.String();
+        cName();
         LDA #'('
         AsmOut.Char();
         LDA #')'
@@ -9780,15 +9724,10 @@ unit AsmGen
         }
         AsmOut.Text();
         childName();
-        LDA #'c'
-        AsmOut.Char();
-        AsmOut.String();
-        LDA #' '
-        AsmOut.Char();
-        LDA #'='
-        AsmOut.Char();
-        LDA #' '
-        AsmOut.Char();
+        cName();
+        LDA #(tEquals % 256)
+        LDY #(tEquals / 256)
+        AsmOut.Text();
         next();
         idName();
         LDA gTemp
@@ -9872,9 +9811,7 @@ unit AsmGen
                         idName();
                         LDA #'('
                         AsmOut.Char();
-                        LDA #'c'
-                        AsmOut.Char();
-                        AsmOut.String();
+                        cName();
                         LDA #(tLow % 256)
                         LDY #(tLow / 256)
                         AsmOut.Text();
@@ -9882,19 +9819,15 @@ unit AsmGen
                         AsmOut.Char();
                         LDA #'('
                         AsmOut.Char();
-                        LDA #'c'
-                        AsmOut.Char();
-                        AsmOut.String();
+                        cName();
                         LDA #(tHigh % 256)
                         LDY #(tHigh / 256)
                         AsmOut.Text();
                         PHX
                         next();
                         PLX
-                        INC gPtrL
-                        if (Z) { INC gPtrH }
-                        INC gPtrL
-                        if (Z) { INC gPtrH }
+                        nextChar();
+                        nextChar();
                         INX
                         INX
                         INX
@@ -9906,8 +9839,7 @@ unit AsmGen
             LDA [gPtr]
             AsmOut.Decimal();
             INX
-            INC gPtrL
-            if (Z) { INC gPtrH }
+            nextChar();
         }
         CPX #0
         if (NZ) { AsmOut.NewLine(); }
