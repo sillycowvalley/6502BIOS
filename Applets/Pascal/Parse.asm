@@ -6,7 +6,7 @@ unit Parse
     // taken when the program starts); a routine's parameters, locals and result are in a frame
     // (CRuntime: [FP] + offset), so routines may recurse.
 
-    friend Expr, Pas, Gen, Symbols, Loops, Desig, Types;
+    friend Expr, Pas, Start, Gen, Symbols, Loops, Desig, Types;
 
     const byte Level     = 0x62;          // the routine being compiled: 0 the program, 1 a routine in it ...
     const byte CurFunc   = 0x63;          // its entry (low byte; CurFuncH; 0xFFFF: none)

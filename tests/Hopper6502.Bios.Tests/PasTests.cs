@@ -720,6 +720,28 @@ public class PasTests
     }
 
     /// <summary>
+    /// The names that fit: 4 routines (both overlays loaded for each) and 366 constants compile (the
+    /// limit since pas's start went into pas.003: 322 before); far too many say so.
+    /// </summary>
+    [Fact]
+    public void NamesAtTheLimit()
+    {
+        static string Source(int n)
+        {
+            var b = new System.Text.StringBuilder("program Lim;\nvar g : integer;\n");
+            for (int r = 0; r < 4; r++) b.Append($"procedure P{r};\nbegin\n  g := g + {r}\nend;\n");
+            b.Append("const\n");
+            for (int i = 0; i < n; i++) b.Append($"  n{i:D4} = {i};\n");
+            b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
+            return b.ToString();
+        }
+        var m = Board(("usr/src/pas/lim.pas", Source(366)), ("usr/src/pas/over.pas", Source(600)));
+        string built = Compile(m, "lim");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
+        Assert.Contains("too many names or too much data", Compile(m, "over"));
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

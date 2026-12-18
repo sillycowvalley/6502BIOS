@@ -1,6 +1,6 @@
 program PasDecl at PasSym.Overlays
 {
-    // pas.001, pas's overlay 1 (Applets/Pascal/Docs/Pas.md, "How it works"): the declarations: Parse.Program, from pas's ParseProgram stub (its routines' statements through pas's Compound stub, pas.002).
+    // pas.001, pas's overlay 1 (Applets/Pascal/Docs/Pas.md, "How it works"): the declarations: Parse.Program, from pas's ParseProgram stub, and the end: Start.Finish, from its Finish stub (its routines' statements through pas's Compound stub, pas.002).
     // Built with pas.asm (its overlays are pas.001.asm, pas.002.asm beside it). What pas has
     // (pas.sym: Expr, Desig, the units' changing data ...) is called there, the rest of Parse
     // and Loops is here.
@@ -27,10 +27,12 @@ program PasDecl at PasSym.Overlays
     uses "Types"
     uses "Desig"
     uses "Fail"
+    uses "Start"
     uses "pas.sym"
 
     Hopper() noopt
     {
         JMP Parse.Program
+        JMP Start.Finish
     }
 }
