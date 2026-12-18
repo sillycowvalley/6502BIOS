@@ -638,6 +638,36 @@ public class PasTests
     }
 
     /// <summary>
+    /// {$I name} reads an include file where it stands: declarations, a routine and statements;
+    /// ".pas" is added to a name without one; the line after an include is counted on. Two includes
+    /// side by side, and a while whose look-ahead reaches an include, read right.
+    /// </summary>
+    [Fact]
+    public void IncludeFiles()
+    {
+        var m = Board(
+            ("usr/src/pas/inc.pas",
+                "program Inc;\n{$I defs.inc}\n{$I more}\nvar i : integer;\nbegin\n  Show(Limit);\n  i := 0;\n" +
+                "  while i < 3 do begin\n    {$I step.inc}\n  end;\n  WriteLn(i, ' ', Twice(i))\nend.\n"),
+            ("usr/src/pas/defs.inc", "const Limit = 7;\nprocedure Show(n : integer);\nbegin\n  WriteLn('n=', n)\nend;\n"),
+            ("usr/src/pas/more.pas", "function Twice(n : integer) : integer;\nbegin\n  Twice := n + n\nend;\n"),
+            ("usr/src/pas/step.inc", "i := i + 1;\nWrite(i, ' ')\n"),
+            ("usr/src/pas/bad.pas", "program Bad;\n{$I oops.inc}\nbegin\nend.\n"),
+            ("usr/src/pas/oops.inc", "var x : integer;\ny : ;\n"),
+            ("usr/src/pas/none.pas", "program None;\n{$I gone.inc}\nbegin\nend.\n"),
+            ("usr/src/pas/deep.pas", "program Deep;\n{$I deep.inc}\nbegin\nend.\n"),
+            ("usr/src/pas/deep.inc", "{$I defs.inc}\n"),
+            ("usr/src/pas/after.pas", "program After;\n{$I defs.inc}\nbegin\n  Show(1);\n  x := 2\nend.\n"));
+        string built = Compile(m, "inc");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/inc"), built);
+        Assert.Equal("n=7\n1 2 3 3 6\n", m.Command("inc", 200_000_000).Replace("\r", ""));
+        Assert.Contains("oops.inc line 2: expression expected", Compile(m, "bad"));
+        Assert.Contains("line 2: cannot read include gone.inc", Compile(m, "none"));
+        Assert.Contains("deep.inc line 1: not taken yet", Compile(m, "deep"));
+        Assert.Contains("line 5: unknown name: X", Compile(m, "after"));   // main's lines after an include
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

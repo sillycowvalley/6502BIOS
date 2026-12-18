@@ -37,6 +37,10 @@ A comment
 makes the code that follows smaller (calls into the runtime) and slower;
 .B {$S-}
 makes it fast again, as it is by default.
+.B {$I name}
+reads the file
+.I name
+there (.pas added when it has no extension); an include file cannot name another.
 .PP
 A program pas makes stops on Ctrl+C or the NMI button, wherever it is, back to the shell (or to
 .BR turbo (1),
