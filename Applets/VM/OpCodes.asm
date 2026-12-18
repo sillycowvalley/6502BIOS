@@ -159,6 +159,10 @@ unit OpCodes
         ADDLL    = 0xD0,  // local[dst] += local[src] (words)
         BLELR    = 0xD2,  // Branch backward if local[a] <= local[b] (words, unsigned)
         BGTLF    = 0xD4,  // Branch forward if local[a] > local[b] (words, unsigned)
+        
+        // Signed multiply and divide by a byte constant (0xD6-0xD8)
+        MULIB    = 0xD6,  // Pop a word, push it * the byte operand (signed: PUSHW n, MULI)
+        DIVIB    = 0xD8,  // Pop a word, push it / the byte operand (signed: PUSHW n, DIVI)
     }
     
     const byte[] opCodes = {
@@ -307,6 +311,8 @@ unit OpCodes
         OpCode.MULI,     Arguments.None,         4, 'M','U','L','I',             // MULI
         OpCode.DIVI,     Arguments.None,         4, 'D','I','V','I',             // DIVI
         OpCode.MODI,     Arguments.None,         4, 'M','O','D','I',             // MODI
+        OpCode.MULIB,    Arguments.Byte,         5, 'M','U','L','I','B',         // MULIB + byte
+        OpCode.DIVIB,    Arguments.Byte,         5, 'D','I','V','I','B',         // DIVIB + byte
         
         // End marker
         0xFF

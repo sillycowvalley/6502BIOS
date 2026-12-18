@@ -942,6 +942,7 @@ MULI:
             STA ZP.TOP1
             PLA
             STA ZP.TOP0
+multiplyByTop:
             PLA
             STA ZP.NEXT1
             PLA
@@ -975,6 +976,25 @@ MULI:
                 STA operandH
             }
             BRA multiply
+MULIB:
+            // NEXT * the byte operand (0-255), signed: pop 2, push 2 (PUSHW n, MULI in one)
+            LDA [codePage], Y
+            INY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            BRA multiplyByTop
+            
+DIVIB:
+            // NEXT / the byte operand (1-255), signed, truncated toward zero: pop 2, push 2
+            // (PUSHW n, DIVI in one)
+            LDA [codePage], Y
+            INY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            LDA #0b00000010   // bit 1: signed
+            STA operandH
+            BRA divideByTop
+
 MULW:
             // NEXT * TOP (low 16 bits): pop 4, push 2
             PLA
@@ -1036,6 +1056,7 @@ divide:
             STA ZP.TOP1
             PLA
             STA ZP.TOP0
+divideByTop:
             PLA
             STA ZP.NEXT1
             PLA
