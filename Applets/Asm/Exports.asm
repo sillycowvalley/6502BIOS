@@ -150,13 +150,7 @@ unit Exports
                         if (Z) { anEntry(); }
                         else   { aResident(); }
                     }
-                    LDY # Names.dNext
-                    LDA [AZ.decl], Y
-                    TAX
-                    INY
-                    LDA [AZ.decl], Y
-                    STA AZ.declH
-                    STX AZ.declL
+                    Expr.nextDecl();
                 }
                 LDY # Names.oNext
                 LDA [AZ.p], Y
@@ -265,12 +259,7 @@ unit Exports
         LDA #8
         STA AZ.len
         Names.Intern();
-        LDY # Names.oDecls
-        LDA [AZ.name], Y
-        STA AZ.declL
-        INY
-        LDA [AZ.name], Y
-        STA AZ.declH
+        Expr.firstDecl();
         loop
         {
             LDA AZ.declH
@@ -279,13 +268,7 @@ unit Exports
             LDA [AZ.decl], Y
             CMP # Names.Kind.Const
             if (Z) { break; }
-            LDY # Names.dNext
-            LDA [AZ.decl], Y
-            TAX
-            INY
-            LDA [AZ.decl], Y
-            STA AZ.declH
-            STX AZ.declL
+            Expr.nextDecl();
         }
         LDY # Names.dFile
         LDA [AZ.decl], Y
@@ -377,12 +360,7 @@ unit Exports
         STA AZ.len
         Names.Intern();
         // each of its declarations in that unit: a method, string or array, used at the value
-        LDY # Names.oDecls
-        LDA [AZ.name], Y
-        STA AZ.declL
-        INY
-        LDA [AZ.name], Y
-        STA AZ.declH
+        Expr.firstDecl();
         loop
         {
             LDA AZ.declH
@@ -421,13 +399,7 @@ unit Exports
                     }
                 }
             }
-            LDY # Names.dNext
-            LDA [AZ.decl], Y
-            TAX
-            INY
-            LDA [AZ.decl], Y
-            STA AZ.declH
-            STX AZ.declL
+            Expr.nextDecl();
         }
         LDA rs+rsP
         STA AZ.pL
