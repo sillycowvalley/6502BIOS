@@ -1472,6 +1472,51 @@ unit Expr
         Fail.ExpectRParen();
     }
 
+    const string tIsBreak   = "PRuntime.IsBreak();|";
+    const string tDirFolder = "PHA|PHY|";
+    const string tDirEntry  = "PLY|PLA|LDX #%n|PRuntime.DirEntry();|PStr.Lit();|";
+
+    // DirEntry(folder, n): the name of the folder's entry n (a string)
+    dirEntry()
+    {
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tLParen
+        if (NZ) { Fail.ErrorArguments(); }
+        Scanner.Next();
+        Inner();                            // the folder: a string
+        LDX #Gen.D
+        Gen.StrAddr();
+        LDX #0                              // a C string
+        LDA Gen.dKind
+        CMP #Gen.kStr
+        if (NZ) { LDX #1 }                  // a string: its length first
+        PHX
+        LDA #(tDirFolder % 256)
+        LDY #(tDirFolder / 256)
+        Gen.Fmt();
+        LDA #Scanner.tComma
+        Parse.Expect();
+        Inner();                            // n
+        LDA Gen.dType
+        CMP #Gen.tInt
+        if (NZ) { Fail.ErrorType(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        Fail.ExpectRParen();
+        PLA
+        STA Gen.FmtNumL
+        LDA #(tDirEntry % 256)
+        LDY #(tDirEntry / 256)
+        LDX #Gen.uStr
+        Gen.Call();
+        LDA #Gen.kSb
+        STA Gen.dKind
+        LDA #Gen.tStr
+        STA Gen.dType
+    }
+
     // ---- sets ------------------------------------------------------------
 
     const byte[] setVars = { 0 };
@@ -1774,6 +1819,22 @@ unit Expr
             LDA #Gen.kSb
             STA Gen.dKind
             LDA #Gen.tStr
+            STA Gen.dType
+            return;
+        }
+        CMP #Symbols.bDirEntry
+        if (Z) { dirEntry(); return; }
+        CMP #Symbols.bIsBreak
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #(tIsBreak % 256)
+            LDY #(tIsBreak / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            LDA #Gen.kTop
+            STA Gen.dKind
+            LDA #Gen.tBool
             STA Gen.dType
             return;
         }

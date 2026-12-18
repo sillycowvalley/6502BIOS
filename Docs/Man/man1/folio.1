@@ -58,7 +58,11 @@ Compiles every
 .B def
 and
 .B task
-in a text file, as if typed, and says each.
+in a text file, as if typed, and says each:
+.IB name ": " N " bytes"
+for a function or task,
+.IB name ": var"
+for each global, or the error.
 The samples are in
 .I /usr/src/folio
 once Install /usr has run.
@@ -189,7 +193,10 @@ Backspace takes back a character; Ctrl-C abandons the line, or the function bein
 .BR vm (1),
 .BR vasm (1)
 .SH DIAGNOSTICS
-Messages while compiling start with the function's name and the line:
+Messages while compiling start with the function's name and the line
+(in a file, a
+.B var
+line's start with its first variable and line 1):
 .IB f ", line " N ": did not expect " x ,
 .BI "no such name: " x ,
 .BI "name taken: " x ,

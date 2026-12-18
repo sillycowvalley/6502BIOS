@@ -248,7 +248,11 @@ unit Loops
                     LDY #Symbols.eAddr
                     LDA [Symbols.SymPtr], Y
                     CMP #Symbols.bExit
-                    if (C) { INC sc+scFail }  // Exit, Break, Halt: a way out, past the loop
+                    if (C)
+                    {
+                        CMP #(Symbols.bHalt + 1)
+                        if (NC) { INC sc+scFail }   // Exit, Break, Halt: a way out, past the loop
+                    }
                     return;
                 }
                 CMP #Symbols.sVar
@@ -820,7 +824,15 @@ unit Loops
         PHA
         LDA Scanner.markLine+1
         PHA
+        LDA Scanner.incVars+Scanner.incMark
+        PHA
+        LDA Scanner.incVars+Scanner.incMarkCount
+        PHA
         scan();
+        PLA
+        STA Scanner.incVars+Scanner.incMarkCount
+        PLA
+        STA Scanner.incVars+Scanner.incMark
         PLA
         STA Scanner.markLine+1
         PLA

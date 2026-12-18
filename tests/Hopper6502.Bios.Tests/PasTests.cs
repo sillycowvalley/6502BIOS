@@ -639,6 +639,87 @@ public class PasTests
     }
 
     /// <summary>
+    /// {$I name} reads an include file where it stands: declarations, a routine and statements;
+    /// ".pas" is added to a name without one; the line after an include is counted on. Two includes
+    /// side by side, and a while whose look-ahead reaches an include, read right.
+    /// </summary>
+    [Fact]
+    public void IncludeFiles()
+    {
+        var m = Board(
+            ("usr/src/pas/inc.pas",
+                "program Inc;\n{$I defs.inc}\n{$I more}\nvar i : integer;\nbegin\n  Show(Limit);\n  i := 0;\n" +
+                "  while i < 3 do begin\n    {$I step.inc}\n  end;\n  WriteLn(i, ' ', Twice(i))\nend.\n"),
+            ("usr/src/pas/defs.inc", "const Limit = 7;\nprocedure Show(n : integer);\nbegin\n  WriteLn('n=', n)\nend;\n"),
+            ("usr/src/pas/more.pas", "function Twice(n : integer) : integer;\nbegin\n  Twice := n + n\nend;\n"),
+            ("usr/src/pas/step.inc", "i := i + 1;\nWrite(i, ' ')\n"),
+            ("usr/src/pas/bad.pas", "program Bad;\n{$I oops.inc}\nbegin\nend.\n"),
+            ("usr/src/pas/oops.inc", "var x : integer;\ny : ;\n"),
+            ("usr/src/pas/none.pas", "program None;\n{$I gone.inc}\nbegin\nend.\n"),
+            ("usr/src/pas/deep.pas", "program Deep;\n{$I deep.inc}\nbegin\nend.\n"),
+            ("usr/src/pas/deep.inc", "{$I defs.inc}\n"),
+            ("usr/src/pas/after.pas", "program After;\n{$I defs.inc}\nbegin\n  Show(1);\n  x := 2\nend.\n"));
+        string built = Compile(m, "inc");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/inc"), built);
+        Assert.Equal("n=7\n1 2 3 3 6\n", m.Command("inc", 200_000_000).Replace("\r", ""));
+        Assert.Contains("oops.inc line 2: expression expected", Compile(m, "bad"));
+        Assert.Contains("line 2: cannot read include gone.inc", Compile(m, "none"));
+        Assert.Contains("deep.inc line 1: not taken yet", Compile(m, "deep"));
+        Assert.Contains("line 5: unknown name: X", Compile(m, "after"));   // main's lines after an include
+    }
+
+    /// <summary>
+    /// DirEntry(folder, n) lists a folder: the current one ('') and one named by a string
+    /// variable, a folder's name with '/' after it, '' past the last; asked again from 0 it starts
+    /// over. IsBreak is false while no Ctrl+C came.
+    /// </summary>
+    [Fact]
+    public void DirEntryAndIsBreak()
+    {
+        var m = Board(("usr/src/pas/dir.pas",
+            "program Dir;\nvar n : integer; s, f : string;\n" +
+            "begin\n  n := 0; s := DirEntry('', n);\n  while s <> '' do begin WriteLn(s); n := n + 1; s := DirEntry('', n) end;\n" +
+            "  WriteLn(n);\n  WriteLn(DirEntry('', 0));\n  f := '/usr';\n  WriteLn(DirEntry(f, 0), ' ', DirEntry(f, 1), '.');\n" +
+            "  WriteLn(DirEntry(f, 9), '.');\n  WriteLn(IsBreak)\nend.\n"));
+        string built = Compile(m, "dir");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/dir"), built);
+        var names = m.Disk.AllEntries().Where(f => f.Path.StartsWith("/usr/src/pas/", StringComparison.Ordinal) && f.Path.Count(c => c == '/') == 4)
+            .OrderBy(f => f.Entry).Select(f => f.Name).ToList();
+        var usr = m.Disk.AllEntries().Where(f => f.Path.StartsWith("/usr/", StringComparison.Ordinal) && f.Path.Count(c => c == '/') == 2)
+            .OrderBy(f => f.Entry).Select(f => f.Name + (f.Folder ? "/" : "")).ToList();
+        string expected = string.Concat(names.Select(n => n + "\n")) + names.Count + "\n" + names[0] + "\n" +
+            usr[0] + " " + usr[1] + ".\n.\nFALSE\n";
+        Assert.Equal(expected, m.Command("dir", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// The scanner looks a keyword up from its first letter: kwStart and kwToken match the keywords
+    /// string (alphabetical), for each letter the first keyword at or after it.
+    /// </summary>
+    [Fact]
+    public void KeywordIndexMatchesKeywords()
+    {
+        string scanner = File.ReadAllText(TestPaths.Repo("Applets/Pascal/Scanner.asm"));
+        string list = System.Text.RegularExpressions.Regex.Match(scanner, "const string keywords = \"([^\"]*)\";").Groups[1].Value;
+        var words = list.Split("\\0").Where(w => w.Length > 0).ToList();
+        Assert.True(words.Count > 30, list);
+        Assert.Equal(words.OrderBy(w => w, StringComparer.Ordinal), words);
+        int[] Array(string name) => System.Text.RegularExpressions.Regex.Match(scanner, $"const byte\\[\\] {name} = \\{{([^}}]*)\\}};").Groups[1].Value
+            .Split(',').Select(v => int.Parse(v.Trim())).ToArray();
+        int[] start = Array("kwStart"), token = Array("kwToken");
+        var offsets = new List<int>();
+        int o = 0;
+        foreach (var w in words) { offsets.Add(o); o += w.Length + 1; }
+        for (int c = 0; c < 26; c++)
+        {
+            int i = words.FindIndex(w => w[0] >= 'A' + c);
+            if (i < 0) i = words.Count;
+            Assert.Equal(i < words.Count ? offsets[i] : o, start[c]);
+            Assert.Equal(32 + i, token[c]);
+        }
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

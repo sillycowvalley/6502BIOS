@@ -4,6 +4,8 @@ unit Scanner
     // whole (pas loads it before it opens its output: the BIOS has one file open at a time) and
     // ends with a 0 byte. A ^Z (0x1A) ends it too, as Turbo Pascal's editor wrote one. Comments
     // are { } and (* *), and do not nest; a comment that starts with $ (a directive) is skipped.
+    // {$I name} reads an include file there (one at a time, not nested): Includes() makes a
+    // buffer as big as the largest the source names, and each is loaded into it when reached.
     // Case does not matter in a name: names and keywords are kept in upper case.
 
     friend Symbols, Gen, Expr, Parse, Pas, Loops, Desig, Types, Fail;
@@ -104,6 +106,11 @@ unit Scanner
 
     const string keywords = "AND\0ARRAY\0BEGIN\0CASE\0CONST\0DIV\0DO\0DOWNTO\0ELSE\0END\0FILE\0FOR\0FORWARD\0FUNCTION\0GOTO\0IF\0IN\0LABEL\0MOD\0NIL\0NOT\0OF\0OR\0PACKED\0PROCEDURE\0PROGRAM\0RECORD\0REPEAT\0SET\0SHL\0SHR\0STRING\0THEN\0TO\0TYPE\0UNTIL\0VAR\0WHILE\0WITH\0XOR\0\0";
 
+    // for each first letter A..Z: where its keywords start in keywords (or the next letter's), and
+    // the first one's token
+    const byte[] kwStart = { 0, 10, 16, 27, 41, 50, 76, 81, 81, 87, 87, 87, 93, 97, 105, 111, 136, 136, 150, 169, 182, 188, 192, 203, 207, 207 };
+    const byte[] kwToken = { 32, 34, 35, 37, 40, 42, 46, 47, 47, 49, 49, 49, 50, 51, 53, 55, 58, 58, 60, 64, 67, 68, 69, 71, 72, 72 };
+
     // the one-character tokens
     const string singles  = ";,()[]=+-*/^";
     const byte[] singleTok = { tSemi, tComma, tLParen, tRParen, tLBrack, tRBrack, tEq, tPlus, tMinus, tStar, tSlash, tCaret };
@@ -144,7 +151,13 @@ unit Scanner
         loop
         {
             peek();
-            if (Z) { return; }
+            if (Z)
+            {
+                LDA incVars+incActive
+                if (Z) { return; }
+                leave();                    // an include's end: on in the file that named it
+                continue;
+            }
             CMP #0x0A
             if (Z) { newLine(); advance(); continue; }
             CMP #'!'
@@ -167,6 +180,8 @@ unit Scanner
                     advance();
                 }
                 advance();
+                LDA incVars+incPending
+                if (NZ) { enter(); }        // {$I name}: the include now
                 continue;
             }
             CMP #'('
@@ -214,6 +229,13 @@ unit Scanner
         STX sTemp                           // 0: S, 1: I
         advance();
         peek();
+        CMP #' '
+        if (Z)
+        {
+            LDA sTemp
+            if (NZ) { includeAt(); }          // {$I name}
+            return;
+        }
         LDY #1                              // 1 for +, 0 for -
         CMP #'-'
         if (Z) { LDY #0 }
@@ -227,6 +249,302 @@ unit Scanner
         TYA
         EOR #1
         STA Gen.ioOff
+    }
+
+    // ---- include files: {$I name} -------------------------------------
+    // The source and its includes take turns in one buffer, as big as the largest: an include
+    // is loaded over the file that names it, and that file is loaded again at the include's end.
+
+    // the name (".pas" added when it has no '.'), and the state
+    const byte[] incName = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] incVars = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte incActive  = 0;            // not 0 while an include is read
+    const byte incPending = 1;            // not 0 from {$I name} to its comment's end
+    const byte incMark    = 2;            // incActive at Mark's token (for Back)
+    const byte incMarkCount = 3;          // and incCount
+    const byte incBuf     = 4;            // the buffer (2)
+    const byte incMax     = 6;            // its size less the 0 after (2)
+    const byte incPos     = 8;            // the source: on from here (2)
+    const byte incLine    = 10;           // and this line (2)
+    const byte incCount   = 12;           // includes read so far
+    const byte incMain    = 14;           // the source's name (2)
+
+    // At {$I name}'s space: the name into incName, sPos at what follows it
+    includeName()
+    {
+        loop
+        {
+            peek();
+            CMP #' '
+            if (NZ) { break; }
+            advance();
+        }
+        LDY #0
+        LDX #0                              // a '.' seen
+        loop
+        {
+            peek();
+            CMP #'}'
+            if (Z) { break; }
+            CMP #'!'
+            if (NC) { break; }              // a space, a line's end, the source's end
+            CMP #'.'
+            if (Z) { INX }
+            STA incName, Y
+            advance();
+            INY
+            CPY #27                         // (and ".pas": Fail.IdBuf's 32 bytes)
+            if (Z) { break; }
+        }
+        TXA
+        if (Z)
+        {
+            LDX #0
+            loop
+            {
+                LDA extPas, X
+                STA incName, Y
+                if (Z) { break; }
+                INX
+                INY
+            }
+        }
+        else
+        {
+            LDA #0
+            STA incName, Y
+        }
+    }
+    const string extPas = ".pas";
+
+    // {$I name}: the include is read once the comment ends
+    includeAt()
+    {
+        LDA incVars+incActive
+        if (NZ) { Fail.ErrorUnsupported(); } // an include in an include
+        includeName();
+        LDA #1
+        STA incVars+incPending
+    }
+
+    // The source or the include (incName) into the buffer, a 0 after it; sPos at its start.
+    // The BIOS's registers (0x10-0x1F) are kept: the parser's.
+    loadMain()
+    {
+        LDA incVars+incMain
+        LDY incVars+incMain+1
+        loadFile();
+    }
+    loadInclude()
+    {
+        LDA #(incName % 256)
+        LDY #(incName / 256)
+        loadFile();
+    }
+    const byte[] incKeep = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    loadFile()
+    {
+        PHA
+        LDX #0x0F
+        loop
+        {
+            LDA 0x10, X
+            STA incKeep, X
+            DEX
+            if (MI) { break; }
+        }
+        PLA
+        STA ZP.STRL
+        STY ZP.STRH
+        LDA incVars+incBuf
+        STA ZP.IDXL
+        STA sPosL
+        LDA incVars+incBuf+1
+        STA ZP.IDXH
+        STA sPosH
+        LDA incVars+incMax
+        STA ZP.ACCL
+        LDA incVars+incMax+1
+        STA ZP.ACCH
+        LDA # File.FileType.Any
+        File.Load();
+        if (NC) { Fail.ErrorInclude(); }
+        CLC
+        LDA sPosL
+        ADC ZP.ACCL
+        STA ZP.IDXL
+        LDA sPosH
+        ADC ZP.ACCH
+        STA ZP.IDXH
+        LDA #0
+        STA [ZP.IDX]
+        LDX #0x0F
+        loop
+        {
+            LDA incKeep, X
+            STA 0x10, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // the include over the source: the scanner goes on there, from line 1
+    enter()
+    {
+        STZ incVars+incPending
+        LDA sPosL
+        STA incVars+incPos
+        LDA sPosH
+        STA incVars+incPos+1
+        LDA sLineL
+        STA incVars+incLine
+        LDA sLineH
+        STA incVars+incLine+1
+        loadInclude();
+        LDA #1
+        STA sLineL
+        STZ sLineH
+        STA incVars+incActive
+        INC incVars+incCount
+    }
+
+    // the include's end: the source again, on from after the {$I name}
+    leave()
+    {
+        loadMain();
+        STZ incVars+incActive
+        restore();
+    }
+    restore()
+    {
+        LDA incVars+incPos
+        STA sPosL
+        LDA incVars+incPos+1
+        STA sPosH
+        LDA incVars+incLine
+        STA sLineL
+        LDA incVars+incLine+1
+        STA sLineH
+    }
+
+    // Before the compile: sPos at the source (in a block of the heap, a 0 after it), A, Y its
+    // name. When a {$I name} in it names a file: the buffer, as big as the largest of them and
+    // the source (the source moved into it). C clear if there is no room.
+    Includes()
+    {
+        STA incVars+incMain
+        STY incVars+incMain+1
+        LDA sPosL
+        STA incVars+incBuf
+        LDA sPosH
+        STA incVars+incBuf+1
+        STZ incVars+incMax
+        STZ incVars+incMax+1
+        STZ incVars+incCount                // (any include found)
+        loop
+        {
+            // on to the next '{' (or the end), a page at a time
+            LDY #0
+            loop
+            {
+                LDA [sPos], Y
+                if (Z) { break; }
+                CMP #'{'
+                if (Z) { break; }
+                INY
+                if (Z) { INC sPosH }
+            }
+            TYA
+            CLC
+            ADC sPosL
+            STA sPosL
+            if (C) { INC sPosH }
+            LDA [sPos]
+            if (Z) { break; }               // (past a ^Z too: the 0 after the source)
+            advance();
+            peek();
+            CMP #'$'
+            if (NZ) { continue; }
+            peek2();
+            AND #0xDF
+            CMP #'I'
+            if (NZ) { continue; }
+            advance();
+            advance();
+            peek();
+            CMP #' '
+            if (NZ) { continue; }
+            includeName();
+            LDA #(incName % 256)
+            STA ZP.STRL
+            LDA #(incName / 256)
+            STA ZP.STRH
+            LDA # File.FileType.Any
+            File.Size();
+            if (NC) { continue; }           // (said when it is reached)
+            INC incVars+incCount
+            LDA ZP.TOP2
+            ORA ZP.TOP3
+            if (NZ) { LDA #0xFF STA ZP.TOP1 }   // too big: no room
+            maxTop();
+        }
+        // sPos at the 0: the source's length
+        SEC
+        LDA sPosL
+        SBC incVars+incBuf
+        STA ZP.TOP0
+        LDA sPosH
+        SBC incVars+incBuf+1
+        STA ZP.TOP1
+        LDA incVars+incBuf
+        STA sPosL
+        LDA incVars+incBuf+1
+        STA sPosH
+        LDA incVars+incCount
+        if (Z) { SEC return; }              // no include: as it is
+        STZ incVars+incCount
+        LDA incVars+incMax+1
+        CMP ZP.TOP1
+        if (Z) { LDA incVars+incMax CMP ZP.TOP0 }
+        if (NC) { maxTop(); SEC return; }   // the source the largest: its block will do
+        maxTop();
+        // a bigger block for the source, and it again
+        LDA incVars+incBuf
+        STA ZP.IDXL
+        LDA incVars+incBuf+1
+        STA ZP.IDXH
+        Memory.Free();
+        CLC
+        LDA incVars+incMax
+        ADC #1
+        STA ZP.ACCL
+        LDA incVars+incMax+1
+        ADC #0
+        STA ZP.ACCH
+        if (C) { CLC return; }
+        Memory.AllocateRaw();
+        if (NC) { return; }
+        LDA ZP.IDXL
+        STA incVars+incBuf
+        LDA ZP.IDXH
+        STA incVars+incBuf+1
+        loadMain();
+        SEC
+    }
+
+    // incMax = the larger of it and TOP (16 bits)
+    maxTop()
+    {
+        LDA ZP.TOP1
+        CMP incVars+incMax+1
+        if (Z) { LDA ZP.TOP0 CMP incVars+incMax }
+        if (C)
+        {
+            LDA ZP.TOP0
+            STA incVars+incMax
+            LDA ZP.TOP1
+            STA incVars+incMax+1
+        }
     }
 
     const byte markPos   = 0xA8;          // Mark's place (2 bytes) and line (2 bytes)
@@ -244,6 +562,10 @@ unit Scanner
         STA markLine
         LDA tokLineH
         STA markLine+1
+        LDA incVars+incActive               // (the token's: Mark comes right after Next)
+        STA incVars+incMark
+        LDA incVars+incCount
+        STA incVars+incMarkCount
     }
 
     // Back to the token Mark kept: scans it again.
@@ -257,12 +579,37 @@ unit Scanner
         STA sLineL
         LDA markLine+1
         STA sLineH
+        LDA incVars+incMark
+        if (NZ)
+        {
+            LDA incVars+incCount
+            CMP incVars+incMarkCount
+            if (NZ) { Fail.ErrorUnsupported(); }   // back into an include another replaced
+        }
+        LDA incVars+incMark
+        CMP incVars+incActive
+        if (NZ)
+        {
+            // back across an include's start or end: that file in the buffer again
+            STA incVars+incActive
+            LDA sPosL
+            PHA
+            LDA sPosH
+            PHA
+            LDA incVars+incActive
+            if (Z) { loadMain(); } else { loadInclude(); }
+            PLA
+            STA sPosH
+            PLA
+            STA sPosL
+        }
         Next();
     }
 
     // The next token: Tok, and TokNum, IdBuf (IdLen) or StrBuf (StrLen) for its value.
     Next()
     {
+        skip();
         LDA sPosL
         STA tokStartL
         LDA sPosH
@@ -271,7 +618,6 @@ unit Scanner
         STA tokLineL
         LDA sLineH
         STA tokLineH
-        skip();
         peek();
         if (Z)
         {
@@ -354,36 +700,75 @@ unit Scanner
     // A name or a keyword, in upper case (the first maxName characters kept)
     name()
     {
-        LDY #0
+        LDY #0                              // the characters read
+        LDX #0                              // and kept
         loop
         {
-            peek();
-            CMP #'_'
-            if (NZ)
+            LDA [sPos], Y                   // a letter (upper case kept), a digit or '_'
+            CMP #'a'
+            if (C)
             {
-                Char.IsAlphaNumeric();
-                if (NC) { break; }
-                Char.ToUpper();
+                CMP #('z' + 1)
+                if (C) { break; }
+                AND #0xDF
             }
-            CPY #maxName
+            else
+            {
+                CMP #'_'
+                if (NZ)
+                {
+                    CMP #'A'
+                    if (C)
+                    {
+                        CMP #('Z' + 1)
+                        if (C) { break; }
+                    }
+                    else
+                    {
+                        CMP #'0'
+                        if (NC) { break; }
+                        CMP #('9' + 1)
+                        if (C) { break; }
+                    }
+                }
+            }
+            CPX #maxName
             if (NC)
             {
-                STA Fail.IdBuf, Y
-                INY
+                STA Fail.IdBuf, X
+                INX
             }
-            advance();
+            INY
+            if (Z) { INC sPosH }
         }
+        TYA
+        CLC
+        ADC sPosL
+        STA sPosL
+        if (C) { INC sPosH }
         LDA #0
-        STA Fail.IdBuf, Y
-        STY IdLen
-        // a keyword?
-        LDX #0
-        LDA #kFirst
+        STA Fail.IdBuf, X
+        STX IdLen
+        // a keyword? Only those with its first letter are looked at
+        LDA Fail.IdBuf
+        SEC
+        SBC #'A'
+        CMP #26
+        if (C)                              // ('_')
+        {
+            LDA #tIdent
+            STA Tok
+            return;
+        }
+        TAY
+        LDA kwToken, Y
         STA sTemp
+        LDX kwStart, Y
         loop
         {
             LDA keywords, X
-            if (Z)
+            CMP Fail.IdBuf
+            if (NZ)                         // another letter (or the end): a name
             {
                 LDA #tIdent
                 STA Tok

@@ -194,6 +194,7 @@ program Folio
     const string msgFunctions = " functions\n";
     const string msgFunction  = " function\n";
     const string MsgBytes     = " bytes\n";
+    const string MsgVar       = ": var\n";
     const string MsgTooBig    = " bytes, too big for a page\n";
     const string msgPrompt    = "> ";
     const string msgMore      = ". ";
