@@ -166,7 +166,7 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 | Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
 | GIBL in C (`giblc`) | 7,827,660,216 | 530.85 | 6.1 x |
 | GIBL in Pascal (`giblp`) | 9,943,543,912 | 674.34 | 7.8 x |
-| GIBL in VM assembly (`giblv`) | 18,375,379,673 | 1,246.16 | 14.4 x |
+| GIBL in VM assembly (`giblv`) | 17,261,309,817 | 1,170.60 | 13.5 x |
 | GIBL in Hopper (hvm) | 23,027,234,748 | 1,561.63 | 18.1 x |
 
 GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
@@ -177,8 +177,8 @@ opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
 
 GIBL in VM assembly (`Applets/GIBL/giblv.vma`, [GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblv-gibl-in-vm-assembly))
 is his IL table run by an IL interpreter in VM assembly, his routines as VM functions, run by `vm`;
-the other programs take it 2,211,899,497 (`sieve.bas`), 996,119,769 (`nrl.bas`) and 193,062,555
-cycles (`prime.bas`), 15 times the native port. Its tests are `GiblVasmTests` in `GiblTests.cs`;
+the other programs take it 2,060,095,076 (`sieve.bas`), 927,057,119 (`nrl.bas`) and 179,829,727
+cycles (`prime.bas`), 14 times the native port. Its tests are `GiblVasmTests` in `GiblTests.cs`;
 `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), seven minutes of emulation. Its run overruns
 the program's 16-bit timer, so the time it prints is wrong.
 

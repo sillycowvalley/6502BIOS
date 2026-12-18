@@ -113,7 +113,8 @@ Install /usr leaves `giblv.vma` out: at 62K it is over the 32K a file sent there
 
 It is 125 functions, each at most a page: the helpers first, then `Dispatch`, then the
 handlers, whose IDs the IL holds. A handler is reached by writing its ID into the
-operand of `CALL Dispatch`'s instruction. It takes 14 times the cycles of `gibl`.
+operand of a `CALL` in `ilExec`; a string test that fails goes straight on to the next test, as
+his do. It takes 13.5 times the cycles of `gibl`.
 
 ## giblc: GIBL in C
 
