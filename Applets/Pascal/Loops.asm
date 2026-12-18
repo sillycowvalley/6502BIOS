@@ -248,7 +248,11 @@ unit Loops
                     LDY #Symbols.eAddr
                     LDA [Symbols.SymPtr], Y
                     CMP #Symbols.bExit
-                    if (C) { INC sc+scFail }  // Exit, Break, Halt: a way out, past the loop
+                    if (C)
+                    {
+                        CMP #(Symbols.bHalt + 1)
+                        if (NC) { INC sc+scFail }   // Exit, Break, Halt: a way out, past the loop
+                    }
                     return;
                 }
                 CMP #Symbols.sVar

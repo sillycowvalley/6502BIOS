@@ -126,6 +126,8 @@ unit Symbols
     const byte bExit      = 35;           // Exit, Break, Halt: statements (Parse.identStatement); Loops.scan keeps no pointer past them
     const byte bBreak     = 36;
     const byte bHalt      = 37;
+    const byte bDirEntry  = 38;           // DirEntry(folder, n): a folder's entry n (a string)
+    const byte bIsBreak   = 39;           // IsBreak: Ctrl+C came (cleared)
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -175,6 +177,8 @@ unit Symbols
         "EXIT", 0, sBuiltin, 0, bExit, 0,
         "BREAK", 0, sBuiltin, 0, bBreak, 0,
         "HALT", 0, sBuiltin, 0, bHalt, 0,
+        "DIRENTRY", 0, sBuiltin, 0, bDirEntry, 0,
+        "ISBREAK", 0, sBuiltin, 0, bIsBreak, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count
