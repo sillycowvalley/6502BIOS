@@ -907,6 +907,26 @@ unit PFile
         }
     }
 
+    // For PReal.ReadReal: Blanks skips blanks and line ends; Peek is the next character (C set at
+    // the end); Skip passes it
+    Blanks()
+    {
+        loop
+        {
+            peek();
+            if (C) { return; }
+            CMP #' '
+            if (Z) { skip(); continue; }
+            CMP #0x0A
+            if (Z) { skip(); continue; }
+            CMP #0x09
+            if (Z) { skip(); continue; }
+            break;
+        }
+    }
+    Peek() { peek(); }
+    Skip() { skip(); }
+
     // Read(i): TOP = an integer (blanks and line ends before it skipped)
     ReadInt()
     {

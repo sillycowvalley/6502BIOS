@@ -80,6 +80,7 @@ unit Parse
     const string tUsesStr  = "uses \"/usr/include/pas/pstr\"|";
     const string tUsesSet  = "uses \"/usr/include/pas/pset\"|";
     const string tUsesFile = "uses \"/usr/include/pas/pfile\"|";
+    const string tUsesRead = "uses \"/usr/include/pas/pread\"|";
     const string tUsesFrame = "uses \"/usr/include/pas/pframe\"|";
 
     // program name; block.
@@ -224,6 +225,14 @@ unit Parse
             LDA #(tUsesFile % 256)
             LDY #(tUsesFile / 256)
             Gen.Fmt();
+            LDA Gen.fileUsed
+            AND #2
+            if (NZ)
+            {
+                LDA #(tUsesRead % 256)
+                LDY #(tUsesRead / 256)
+                Gen.Fmt();
+            }
         }
         DEC AsmOut.depth
         LDA #(tEnd % 256)
@@ -1100,17 +1109,31 @@ unit Parse
         STA [Symbols.SymPtr], Y
         LDA tyFull
         Types.Size();
+        // a global in the data area; a routine's in its frame, or if the frame has no room for
+        // it, in the data area too (static, as Turbo Pascal 3's {$A+}: not recursive with it)
         LDA Level
-        if (Z)
+        if (NZ)
         {
-            LDA #Symbols.stGen
-            LDY #Symbols.eStore
-            STA [Symbols.SymPtr], Y
-            STZ ZP.IDXL
-            STZ ZP.IDXH
-            data();
-            return;
+            LDA ZP.ACCH
+            if (Z)
+            {
+                LDA ZP.ACCL
+                CLC
+                ADC FrameNext
+                if (NC) { frameVar(); return; }
+            }
         }
+        LDA #Symbols.stGen
+        LDY #Symbols.eStore
+        STA [Symbols.SymPtr], Y
+        STZ ZP.IDXL
+        STZ ZP.IDXH
+        data();
+    }
+
+    // generalVar's in the frame (ACC bytes)
+    frameVar()
+    {
         LDA #Symbols.stGenFrame
         LDY #Symbols.eStore
         STA [Symbols.SymPtr], Y
@@ -1120,12 +1143,9 @@ unit Parse
         LDA FrameNext
         LDY #Symbols.eAddr
         STA [Symbols.SymPtr], Y
-        LDA ZP.ACCH
-        if (NZ) { Fail.ErrorTooMany(); }
         LDA ZP.ACCL
         CLC
         ADC FrameNext
-        if (C) { Fail.ErrorTooMany(); }
         STA FrameNext
     }
 
@@ -1699,6 +1719,7 @@ unit Parse
         LDA Gen.dVal1
         SBC tyLo+1
         STA tyCount+1
+        if (V) { EOR #0x80 }                // hi < lo (signed): an error; a count past 32767 is taken
         if (MI) { Fail.ErrorConstant(); }
         INC tyCount
         if (Z) { INC tyCount+1 }
@@ -2855,6 +2876,9 @@ unit Parse
             LDA #Symbols.sLabel
             LDY #Symbols.eKind
             STA [Symbols.SymPtr], Y
+            LDA Level
+            LDY #Symbols.eLevel
+            STA [Symbols.SymPtr], Y
             Gen.NewLabel();
             LDA Gen.FmtLabelL
             LDY #Symbols.eAddr
@@ -2904,10 +2928,33 @@ unit Parse
     }
 
     // n: statement
+    const string tFarTail = "JMP go%l|";
+    const string tFarHead = "go%l()|{|";
+
+    // A label of the program's statements that a routine goes to (goto) is the start of a method
+    // of its own, goL..., which the statements before it go on to: a routine's goto jumps there
     labelled()
     {
         findLabel();
-        Gen.PlaceLabel();
+        LDY #Symbols.eType
+        LDA [Symbols.SymPtr], Y             // (a label's: not 0 when a routine goes to it)
+        if (NZ)
+        {
+            LDA #(tFarTail % 256)
+            LDY #(tFarTail / 256)
+            Gen.Fmt();
+            Gen.PushLabel();
+            endMethod();
+            Gen.PullLabel();
+            LDA #(tFarHead % 256)
+            LDY #(tFarHead / 256)
+            Gen.Fmt();
+            INC AsmOut.depth
+        }
+        else
+        {
+            Gen.PlaceLabel();
+        }
         Scanner.Next();
         LDA #Scanner.tColon
         Expect();
@@ -2915,10 +2962,32 @@ unit Parse
     }
 
     // goto n (a label of the same routine)
+    const string tGotoMain = "LDX PRuntime.prBreakSP|TXS|JMP go%l|";
+
+    // goto n: a label of the same routine, or from a routine one of the program's statements'
+    // (not inside a structured statement: see labelled; the stack as the program's statements
+    // have it, the frames left are not given back)
     gotoStatement()
     {
         Scanner.Next();
         findLabel();
+        LDY #Symbols.eLevel
+        LDA [Symbols.SymPtr], Y
+        CMP Level
+        if (NZ)
+        {
+            CMP #0
+            if (NZ) { Fail.ErrorUnsupported(); }  // an outer routine's label: not yet
+            LDA #1
+            LDY #Symbols.eType
+            STA [Symbols.SymPtr], Y         // (labelled: a method of its own)
+            LDA #(tGotoMain % 256)
+            LDY #(tGotoMain / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            Scanner.Next();
+            return;
+        }
         Gen.Jump();
         Scanner.Next();
     }
@@ -4969,6 +5038,7 @@ unit Parse
     const string tFReadLn   = "PFile.ReadLn();|";
     const string tFReadChar = "PFile.ReadChar();|STA ZP.TOP0|";
     const string tFReadInt  = "PFile.ReadInt();|";
+    const string tFReadReal = "PRead.ReadReal();|";
     const string tFPushTop  = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
     const string tFPullIdy  = "PLA|STA ZP.IDYH|PLA|STA ZP.IDYL|";
     const string tFStore    = "LDY #%n|LDA ZP.TOP%k|STA [ZP.IDYL], Y|";
@@ -5108,33 +5178,51 @@ unit Parse
         Gen.Fmt();
         LDA Expr.exType
         CMP #Gen.tLong
-        if (C) { Fail.ErrorType(); }         // (a longint, a real, a string: not yet)
+        if (C)
+        {
+            CMP #Gen.tReal
+            if (NZ) { Fail.ErrorType(); }   // (a longint, a string: not yet)
+        }
         PHA
         Gen.Width();
         PHA
-        LDA kbdRead
-        if (NZ)
+        LDA Expr.exType
+        CMP #Gen.tReal
+        if (Z)
         {
-            LDA Expr.exType
-            CMP #Gen.tChar
-            if (NZ) { Fail.ErrorType(); }  // Read(Kbd, ...): chars
-            LDA #(tReadKey % 256)
-            LDY #(tReadKey / 256)
-            LDX #Gen.uPas
+            LDA #3
+            STA Gen.fileUsed                // (PFile's characters, and PRead)
+            LDA #(tFReadReal % 256)
+            LDY #(tFReadReal / 256)
+            LDX #(Gen.uFloat | Gen.uReal)
             Gen.Call();
         }
         else
         {
-            LDA #(tFReadInt % 256)
-            LDY #(tFReadInt / 256)
-            LDX Expr.exType
-            CPX #Gen.tChar
-            if (Z)
+            LDA kbdRead
+            if (NZ)
             {
-                LDA #(tFReadChar % 256)
-                LDY #(tFReadChar / 256)
+                LDA Expr.exType
+                CMP #Gen.tChar
+                if (NZ) { Fail.ErrorType(); }  // Read(Kbd, ...): chars
+                LDA #(tReadKey % 256)
+                LDY #(tReadKey / 256)
+                LDX #Gen.uPas
+                Gen.Call();
             }
-            Gen.FileCall();
+            else
+            {
+                LDA #(tFReadInt % 256)
+                LDY #(tFReadInt / 256)
+                LDX Expr.exType
+                CPX #Gen.tChar
+                if (Z)
+                {
+                    LDA #(tFReadChar % 256)
+                    LDY #(tFReadChar / 256)
+                }
+                Gen.FileCall();
+            }
         }
         LDA #(tFPullIdy % 256)
         LDY #(tFPullIdy / 256)

@@ -686,6 +686,37 @@ public class PasTests
     }
 
     /// <summary>
+    /// What Pascal-P4 needs (stage 2): a local array bigger than a frame (in the data area, as Turbo
+    /// Pascal 3's {$A+}); an outer routine's variable as an index into an array of records with a set;
+    /// a subrange of more than 32767 values; a goto from a routine to a label of the program's
+    /// statements; and Read of reals.
+    /// </summary>
+    [Fact]
+    public void P4Stage2()
+    {
+        var m = Board(("usr/src/pas/p4s2.pas",
+            "program P4s2;\nlabel 9;\n" +
+            "type datatype = (undef, int, reel, sett); settype = set of 0..47; address = -1..2001;\n" +
+            "     bit20 = -26143..26143;\n" +
+            "var store : array[0..9] of record case datatype of int: (vi: integer); sett: (vs: settype) end;\n" +
+            "    f : text; r : real; i : integer; b : bit20;\n" +
+            "procedure Big;\nvar a : array[0..199] of integer; k : integer; s : integer;\n" +
+            "begin for k := 0 to 199 do a[k] := k; s := 0; for k := 0 to 199 do s := s + a[k]; WriteLn(s) end;\n" +
+            "procedure L;\nvar k : address;\n  procedure N;\n  var j : integer;\n" +
+            "  begin j := 8; store[k].vi := j; WriteLn(store[k].vi) end;\nbegin k := 2; N end;\n" +
+            "procedure Out(d : integer);\n  procedure Inner;\n  begin if d = 3 then begin WriteLn('out'); goto 9 end end;\n" +
+            "begin Inner; Out(d + 1) end;\n" +
+            "begin\n  Big; L;\n  b := -26000; WriteLn(b);\n" +
+            "  Assign(f, 'nums.txt'); Rewrite(f); WriteLn(f, '1.5 -2.25e1 3E-2 +7 1234567 0.000125'); Close(f);\n" +
+            "  Reset(f); for i := 1 to 6 do begin Read(f, r); WriteLn(r:0:6) end;\n" +
+            "  Out(0);\n  WriteLn('not here');\n9:\n  WriteLn('end')\nend.\n"));
+        string built = Compile(m, "p4s2");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/p4s2"), built);
+        Assert.Equal("19900\n8\n-26000\n1.500000\n-22.500000\n0.030000\n7.000000\n1234567.000000\n0.000125\nout\nend\n",
+            m.Command("p4s2", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// DirEntry(folder, n) lists a folder: the current one ('') and one named by a string
     /// variable, a folder's name with '/' after it, '' past the last; asked again from 0 it starts
     /// over. IsBreak is false while no Ctrl+C came.
@@ -737,8 +768,8 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 364 constants compile (the
-    /// limit with pas's start in pas.003: 322 before); far too many say so.
+    /// The names that fit: 4 routines (both overlays loaded for each) and 354 constants compile (the
+    /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
     public void NamesAtTheLimit()
@@ -752,7 +783,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(364)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(354)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));
