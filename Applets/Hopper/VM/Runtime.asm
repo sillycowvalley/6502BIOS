@@ -401,9 +401,9 @@ unit Runtime
     // The element at O1 + 6 (Z set: a word) pushed
     pushElement() inline
     {
-        LDY #6
         if (Z)
         {
+            LDY #6
             DEX
             LDA [O1], Y
             STA VSLO, X
@@ -413,6 +413,7 @@ unit Runtime
         }
         else
         {
+            LDY #6
             DEX
             LDA [O1], Y
             STA VSLO, X
@@ -423,9 +424,9 @@ unit Runtime
     // The value on top popped into the element at O1 + 6 (Z set: a word)
     popElement() inline
     {
-        LDY #6
         if (Z)
         {
+            LDY #6
             LDA VSLO, X
             STA [O1], Y
             INY
@@ -434,6 +435,7 @@ unit Runtime
         }
         else
         {
+            LDY #6
             LDA VSLO, X
             STA [O1], Y
         }
