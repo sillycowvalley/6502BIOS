@@ -552,10 +552,16 @@ unit Parse
             STA Gen.FmtLabelH
             INY
             LDA [ZP.IDX], Y
-            PHA                             // how many
+            PHA                             // how many (0: a case's rest of arms)
+            INY
+            LDA [ZP.IDX], Y
+            PHA                             // the case's selector: address
+            INY
+            LDA [ZP.IDX], Y
+            PHA                             // and type
             CLC
             LDA Gen.qLow
-            ADC #10
+            ADC #12
             STA Gen.qLow
             if (C) { INC Gen.qLow+1 }
             LDA #(tDeferHead % 256)
@@ -565,6 +571,10 @@ unit Parse
             STZ Gen.lines
             STZ Gen.lines+1
             Scanner.BackTo();
+            PLA
+            TAY
+            PLA
+            TAX
             PLA
 #ifdef PAS_OVERLAY
             JSR PasSym.Pas_Run                 // pas.002, through pas's stub
@@ -2804,7 +2814,7 @@ unit Parse
     const byte deferAt = 2;
     const byte[] defer = { 0, 0 };          // not 0: the statement tried may not be put off; the statements put off
     const byte[] dHere = { 0, 0, 0, 0, 0, 0, 0 };   // Deferred's: where the source was (pas has it)
-    const byte[] dSlot = { 0, 0, 0, 0 };    // deferTry's: the place kept (2), the most, how many
+    const byte[] dSlot = { 0, 0, 0, 0, 0, 0 };   // deferTry's: the place kept (2), the most, how many, a case's selector (2)
     const string tDeferCall = "d%l();|";
 
     // statements at Tok put off (A: up to so many, separated by ';', some 256 lines of them)?
@@ -2817,10 +2827,11 @@ unit Parse
         ORA Loops.trCount
         if (NZ) { CLC return; }
         STX dSlot+2                         // the most
-        // 10 bytes below the queue (Mark, the method's label, how many), a page above the strings at least
+        // 12 bytes below the queue (Mark, the method's label, how many, a case's selector), a page
+        // above the strings at least
         SEC
         LDA Gen.qLow
-        SBC #10
+        SBC #12
         STA dSlot
         STA ZP.IDXL
         LDA Gen.qLow+1
@@ -2852,12 +2863,31 @@ unit Parse
         PHA
         STZ Gen.lines
         STZ Gen.lines+1
+        LDA dSlot+4
+        PHA
+        LDA dSlot+5
+        PHA
+        LDA GlobNext
+        PHA
         // the trial: compiled with nothing written, its lines counted
         INC Gen.mute
         STZ defer
-        STZ dSlot+3                         // how many
+        STZ dSlot+3                         // how many (0: a case's rest of arms)
+        LDA dSlot+2
+        if (Z)
+        {
+            LDA dSlot+4                     // the selector: address, type
+            PHA
+            LDA dSlot+5
+            PHA
+            caseArms();
+            PLA
+            PLA
+        }
         loop
         {
+            LDA dSlot+2
+            if (Z) { break; }
             Statement();
             INC dSlot+3
             LDA dSlot+3
@@ -2871,6 +2901,27 @@ unit Parse
             Scanner.Next();
         }
         DEC Gen.mute
+        // zero page the trial took, given back (a slot it kept for later: let go)
+        PLA
+        STA GlobNext
+        CMP Gen.widthAt+1
+        if (NC) { STZ Gen.widthAt+1 }
+        LDX #8
+        loop
+        {
+            LDA display, X
+            if (NZ)
+            {
+                CMP GlobNext
+                if (C) { STZ display, X }
+            }
+            DEX
+            if (Z) { break; }
+        }
+        PLA
+        STA dSlot+5
+        PLA
+        STA dSlot+4
         LDA Gen.lines+1
         if (Z)
         {
@@ -2916,6 +2967,12 @@ unit Parse
         INY
         LDA dSlot+3
         STA [ZP.IDX], Y
+        INY
+        LDA dSlot+4
+        STA [ZP.IDX], Y
+        INY
+        LDA dSlot+5
+        STA [ZP.IDX], Y
         LDA ZP.IDXL
         STA Gen.qLow
         LDA ZP.IDXH
@@ -2927,9 +2984,20 @@ unit Parse
         SEC
     }
 
-    // A statements, separated by ';' (pas.002's second entry: Deferred's)
+    // A statements, separated by ';', or (A = 0) a case's rest of arms on the selector at X
+    // (its address), Y (its type): pas.002's second entry, Deferred's
     Run()
     {
+        CMP #0
+        if (Z)
+        {
+            PHX
+            PHY
+            caseArms();
+            PLA
+            PLA
+            return;
+        }
         loop
         {
             PHA
@@ -3987,6 +4055,16 @@ unit Parse
         PHA                                 // and type
         LDA #Scanner.kOf
         Expect();
+        caseArms();
+        PLA
+        PLA
+    }
+
+    // a case's arms, [else statements] end (the selector's address and type on the 6502 stack,
+    // under this call): each arm's labels compared in turn. Past the method's lines, the rest go
+    // in a method of their own (deferTry), a case of them on the same selector
+    caseArms()
+    {
         Gen.NewLabel();                     // E: the end
         Gen.PushLabel();
         loop
@@ -3996,6 +4074,25 @@ unit Parse
             if (Z) { break; }
             CMP #Scanner.kEnd
             if (Z) { break; }
+            LDA Gen.lines+1
+            CMP #deferAt
+            if (C)
+            {
+                // the rest of the arms (and else, end) put off: a case of them in its own method
+                TSX
+                LDA 0x0106, X               // the selector (under E and this call)
+                STA dSlot+4
+                LDA 0x0105, X
+                STA dSlot+5
+                LDA #0
+                deferTry();
+                if (C)
+                {
+                    Gen.PullLabel();
+                    Gen.PlaceLabel();       // E:
+                    return;
+                }
+            }
             Gen.NewLabel();                 // N: the next arm
             Gen.PushLabel();
             Gen.NewLabel();                 // A: this arm's statement
@@ -4005,10 +4102,10 @@ unit Parse
                 caseLabel();
                 // L = the selector (under A, N and E on the 6502 stack)
                 TSX
-                LDA 0x0108, X
+                LDA 0x010A, X
                 STA Gen.lVal0
                 STZ Gen.lVal1
-                LDA 0x0107, X
+                LDA 0x0109, X
                 STA Gen.lType
                 LDA #Gen.kVar
                 STA Gen.lKind
@@ -4046,9 +4143,9 @@ unit Parse
                     LDA #Scanner.tGe
                     Expr.Compare();
                     TSX
-                    LDA 0x010A, X
+                    LDA 0x010C, X
                     STA Gen.lVal0
-                    LDA 0x0109, X
+                    LDA 0x010B, X
                     STA Gen.lType
                     LDA #Gen.kVar
                     STA Gen.lKind
@@ -4121,8 +4218,6 @@ unit Parse
         Expect();
         Gen.PullLabel();
         Gen.PlaceLabel();                   // E:
-        PLA
-        PLA
     }
 
     // a case label: cLo, and cHi with cRange if it is a range a..b (constants)

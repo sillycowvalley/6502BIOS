@@ -857,9 +857,9 @@ public class PasTests
         var b = new System.Text.StringBuilder("program Split;\nlabel 9;\nvar s : integer; c : char;\n");
         b.Append("procedure Long(n : integer);\nvar t, k, j : integer;\nbegin\n  t := n;\n");
         for (int k = 1; k <= 100; k++) b.Append($"  if t > 30000 then t := 1 else t := t + {k};\n");
-        // a case of 8 arms, in a loop, some arms blocks with a block in them
-        b.Append("  for j := 0 to 7 do\n    case j of\n");
-        for (int k = 0; k < 8; k++)
+        // a case of 40 arms (the rest of its arms put off: a case of them in a method), in a loop, some arms blocks with a block in them
+        b.Append("  for j := 0 to 39 do\n    case j of\n");
+        for (int k = 0; k < 40; k++)
             b.Append(k % 4 == 0
                 ? $"      {k}: begin t := t + {k}; if t > 0 then begin t := t - 1; t := t + 2 end end;\n"
                 : $"      {k}: t := t + {k} * 2 + Ord(c) - 65;\n");   // (a char widened: Gen.Fmt keeps X)
@@ -882,12 +882,12 @@ public class PasTests
         Assert.InRange(longest, 1, 600);
         Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/split.asm"), m.Disk.Read("usr/src/pas/split"));
         int t = 5 + 5050;
-        for (int j = 0; j < 8; j++) t += j % 4 == 0 ? j + 1 : j * 2;
+        for (int j = 0; j < 40; j++) t += j % 4 == 0 ? j + 1 : j * 2;
         Assert.Equal($"{t + 6}\nok\n11325\n", m.Command("split", 200_000_000).Replace("\r", ""));
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 329 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 326 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -902,7 +902,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(329)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(326)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));
