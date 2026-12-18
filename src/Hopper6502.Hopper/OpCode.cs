@@ -29,6 +29,12 @@ public enum Operand
     AddressByteRelative,
     /// <summary>Three bytes (locals' slots), a word (a constant), a signed byte (a jump).</summary>
     ByteByteByteWordRelative,
+    /// <summary>A byte (a local's slot), then a signed byte (a jump).</summary>
+    ByteRelative,
+    /// <summary>A byte (a local's slot), then an address (a method).</summary>
+    ByteAddress,
+    /// <summary>Three bytes: three locals' slots.</summary>
+    ByteByteByte,
 }
 
 /// <summary>
@@ -45,10 +51,10 @@ public enum OpCode : ushort
     PUSHG = 0x1E, STG = 0x20, PUSHGL = 0x22, STGL = 0x24,
     PUSHLR = 0x26, STLR = 0x28, PUSHGR = 0x2A, STGR = 0x2C, DROPR = 0x2E, RELL = 0x30,
     PUSHLA = 0x32, PUSHRL = 0x34, STRL = 0x36,
-    ADDLW = 0x3A, FMULL = 0x3C, FADDL = 0x3E,
-    ADD = 0x40, SUB = 0x42, MUL = 0x44,
+    STLJMPB = 0x38, ADDLW = 0x3A, FMULL = 0x3C, FADDL = 0x3E,
+    ADD = 0x40, SUB = 0x42, MUL = 0x44, PUSHLCALL = 0x46, RET0 = 0x48, ADDSTL = 0x4A,
     ADDU = 0x4C, SUBU = 0x4E, MULU = 0x50, DIVU = 0x52, MODU = 0x54,
-    AND = 0x56, OR = 0x58, RETL = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
+    AND = 0x56, OR = 0x58, STLPUSHL2 = 0x5A, RETL = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
     ADDI = 0x64, ADDUI = 0x66, CHKB = 0x68, CHK15 = 0x6A,
     FSUBL = 0x6C, FGT = 0x6E,
     // typed: a byte array's (bool, byte, char) element by a local index, no test of the element's size
@@ -165,11 +171,14 @@ public static class OpCodes
         OpCode.ASETGLI or OpCode.ASETGLIB or OpCode.ASETGLIBU => Operand.ByteAddressByte,
         OpCode.AGETGLBJZB or OpCode.AGETGLBJZBU => Operand.AddressByteRelative,
         OpCode.ADDLWINCJLELI => Operand.ByteByteByteWordRelative,
+        OpCode.STLJMPB => Operand.ByteRelative,
+        OpCode.PUSHLCALL => Operand.ByteAddress,
+        OpCode.STLPUSHL2 => Operand.ByteByteByte,
         OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
-            or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
+            or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.RET0 or OpCode.ADDSTL or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
             or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
             or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL or OpCode.PUSHRLL or OpCode.STRLL
             or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR
@@ -192,6 +201,9 @@ public static class OpCodes
         Operand.ByteWord => new[] { Operand.Byte, Operand.Word },
         Operand.AddressByteRelative => new[] { Operand.Address, Operand.Byte, Operand.Relative },
         Operand.ByteByteByteWordRelative => new[] { Operand.Byte, Operand.Byte, Operand.Byte, Operand.Word, Operand.Relative },
+        Operand.ByteRelative => new[] { Operand.Byte, Operand.Relative },
+        Operand.ByteAddress => new[] { Operand.Byte, Operand.Address },
+        Operand.ByteByteByte => new[] { Operand.Byte, Operand.Byte, Operand.Byte },
         _ => new[] { operand },
     };
 
