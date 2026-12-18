@@ -1263,10 +1263,13 @@ lineEnd:
     {
         LDA AZ.fMode
         if (Z) { tokenise(); return; }        // one pass: all of it
+        LDA bgReading
+        if (NZ) { tokenise(); return; }       // big: a body read back, all of it
         LDA AZ.tokWL
         STA AZ.tokL
         LDA AZ.tokWH
         STA AZ.tokH
+        bigMark();
         tokenise();
         LDA AZ.tokL                          // AZ.q writes what is kept
         STA AZ.qL
@@ -1308,6 +1311,7 @@ lineEnd:
         STA AZ.tokWL
         LDA AZ.qH
         STA AZ.tokWH
+        bigRelease();
     }
 
     // ---- big (AZ.fMode 3; Docs/Asm.md, "Memory") ----
@@ -1333,16 +1337,80 @@ lineEnd:
     const uint rbFile     = 0xDFD8;          // of this file
     const uint readBuf    = 0xC700;          // what was read back (2 KB: 8 chunks at a time)
     const uint bigBelow   = 0xB700;          // symStart less the piece buffer and readBuf
+    const uint bgMark     = 0xDFDC;          // AZ.symTop before the line, or the method (Opt.Start) (2)
+    const uint bgKeep     = 0xDFDE;          // 0: the names the line makes are given back (bigRelease)
+
+    // Before a line is tokenised: bgKeep = 0 if it starts inside a body that is cut (big: read
+    // back later, so every token in it but line marks goes), and bgMark = AZ.symTop.
+    bigMark()
+    {
+        LDA #1
+        STA bgKeep
+        LDA AZ.fBody
+        if (Z) { return; }
+        LDA AZ.fDrop
+        CMP #2
+        if (NZ) { return; }
+        STZ bgKeep
+        LDA AZ.symTopL
+        STA bgMark
+        LDA AZ.symTopH
+        STA bgMark+1
+    }
+
+    // After the line: the name entries it made are given back (a label's, say: pas writes
+    // hundreds), unless the body ended on it or it made a mnemonic's (Names.Intern: made once,
+    // not on every line that uses it).
+    bigRelease()
+    {
+        LDA bgKeep
+        if (NZ) { return; }
+        LDA AZ.symTopL
+        CMP bgMark
+        if (Z) { return; }                   // none (or 256: kept)
+        BigPop();
+        LDA bgMark
+        STA AZ.symTopL
+        LDA bgMark+1
+        STA AZ.symTopH
+    }
+
+    // The name entries made below bgMark leave their buckets (new entries are at the heads).
+    // Opt.Done also gives back the names a body read back made. Munts: A, X, Y, AZ.p
+    BigPop()
+    {
+        LDX #0
+        loop
+        {
+            loop
+            {
+                LDA AZ.bucketHi, X
+                if (Z) { break; }
+                STA AZ.pH
+                LDA AZ.bucketLo, X
+                STA AZ.pL
+                CMP bgMark                   // the entry below bgMark: made since
+                LDA AZ.pH
+                SBC bgMark+1
+                if (C) { break; }
+                LDY # Names.oNext
+                LDA [AZ.p], Y
+                STA AZ.bucketLo, X
+                INY
+                LDA [AZ.p], Y
+                STA AZ.bucketHi, X
+            }
+            INX
+            if (Z) { break; }
+        }
+    }
 
     // Driver.Build in big mode: the names and declarations start below the two buffers
     BigBegin()
     {
         LDA #(bigBelow / 256)
         STA AZ.symTopH
-        STZ bgInject
-        STZ bgInline
-        STZ bgReading
-        STZ bgMethod
+        STZ bgInline                         // (bgReading and bgInject: Driver.Build)
         STZ bgMethod+1
         STZ Driver.bgOut                     // no pieces yet (Driver.Stop deletes them)
         STZ rbBytes
@@ -1460,6 +1528,37 @@ lineEnd:
         if (C) { INC AZ.qH }
     }
 
+    // pathBuf = the path of file X (as it was opened)
+    FilePath()
+    {
+        LDA AZ.fileLo, X
+        STA AZ.nameL
+        LDA AZ.fileHi, X
+        STA AZ.nameH
+        LDY # Names.oLen
+        LDA [AZ.name], Y
+        TAX
+        LDY # Names.oChars
+        loop
+        {
+            LDA [AZ.name], Y
+            PHX
+            PHA
+            TYA
+            SEC
+            SBC # Names.oChars
+            TAX
+            PLA
+            STA AZ.pathBuf, X
+            INX
+            STZ AZ.pathBuf, X
+            PLX
+            INY
+            DEX
+            if (Z) { break; }
+        }
+    }
+
     // Gen, at AZ.method's body (AZ.tok at its '{'): if it was not kept (big), it is read back
     // after the token store and AZ.tok goes to its '{' there.
     BodyBack()
@@ -1513,32 +1612,7 @@ lineEnd:
             STZ rbBytes                      // readBuf holds another file's
             STZ rbBytes+1
         }
-        LDA AZ.fileLo, X
-        STA AZ.nameL
-        LDA AZ.fileHi, X
-        STA AZ.nameH
-        LDY # Names.oLen
-        LDA [AZ.name], Y
-        TAX
-        LDY # Names.oChars
-        loop
-        {
-            LDA [AZ.name], Y
-            PHX
-            PHA
-            TYA
-            SEC
-            SBC # Names.oChars
-            TAX
-            PLA
-            STA AZ.pathBuf, X
-            INX
-            STZ AZ.pathBuf, X
-            PLX
-            INY
-            DEX
-            if (Z) { break; }
-        }
+        FilePath();
         // read it: from the chunk, the line's place in it
         LDA bgStoreEnd
         STA AZ.tokWL
@@ -1552,9 +1626,8 @@ lineEnd:
         STZ AZ.condSP
         LDA #1
         STA AZ.active
-        STA bgReading
+        STA bgReading                        // (tokeniseLine keeps every token)
         STA AZ.rdEmpty
-        STZ AZ.fMode                         // (tokeniseLine keeps every token)
         nextChunk();
         PLA
         STA AZ.rdPos
@@ -1622,8 +1695,10 @@ lineEnd:
         LDA # Store.Tk.Eof                   // (a stop after the body)
         Store.Put();
         STZ bgReading
-        LDA #3
-        STA AZ.fMode
+        LDA AZ.symTopL                       // the names it made stay above Opt's list
+        STA Opt.base
+        LDA AZ.symTopH
+        STA Opt.base+1
         LDA bgStart
         STA AZ.tokL
         LDA bgStart+1
@@ -1688,6 +1763,7 @@ lineEnd:
             if (NZ) { keepBrace(); return; }
             STZ AZ.fBody                     // the body's end
             STZ AZ.fDrop
+            STA bgKeep                       // (A = 1) the line's names are kept (bigRelease)
             SEC
             return;
         }

@@ -41,9 +41,9 @@ unit Driver
     {
 #ifndef MKU
         LDA Decls.reachedLines
+        ASL A
         STA AZ.t0
         LDA Decls.reachedLines+1
-        ASL AZ.t0
         ROL A
         ASL AZ.t0
         ROL A
@@ -52,7 +52,6 @@ unit Driver
         CLC
         LDA AZ.tokWL
         ADC AZ.t0
-        STA AZ.t0
         LDA AZ.tokWH
         ADC AZ.t1
         if (C) { BigRetry(); }
@@ -84,13 +83,15 @@ unit Driver
     // two passes can keep (its bodies are the program's own): BigRetry.
     bigBySize()
     {
-        LDA AZ.argPathL
+        LDX #0                                // the program's file, as it was opened
+        Source.FilePath();
+        LDA #(AZ.pathBuf % 256)
         STA ZP.STRL
-        LDA AZ.argPathH
+        LDA #(AZ.pathBuf / 256)
         STA ZP.STRH
         LDA # File.FileType.Any
         File.Size();
-        if (NC) { return; }                   // (".asm" left off: two passes, as before)
+        if (NC) { return; }
         LDA ZP.TOP3
         ORA ZP.TOP2
         if (NZ) { BigRetry(); }
@@ -271,6 +272,20 @@ unit Driver
         FailAY();
     }
 
+    // File.StartSave, or "cannot write"
+    startSave()
+    {
+        File.StartSave();
+        if (NC) { cannotWrite(); }
+    }
+
+    // File.AppendStream, or "cannot write"
+    appendStream()
+    {
+        File.AppendStream();
+        if (NC) { cannotWrite(); }
+    }
+
     // "cannot write <path>", and stops.
     cannotWrite()
     {
@@ -341,8 +356,7 @@ unit Driver
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
         STA ZP.STRH
-        File.StartSave();
-        if (NC) { cannotWrite(); }
+        startSave();
     }
 
 #ifndef MKU
@@ -399,8 +413,7 @@ unit Driver
         if (Z) { return; }
         LDX bgOut
         bigName();
-        File.StartSave();
-        if (NC) { cannotWrite(); }
+        startSave();
         LDA #(bgPiece % 256)
         STA File.SectorSourceL
         LDA #(bgPiece / 256)
@@ -409,8 +422,7 @@ unit Driver
         STA File.TransferLengthL
         LDA bgFill+1
         STA File.TransferLengthH
-        File.AppendStream();
-        if (NC) { cannotWrite(); }
+        appendStream();
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
@@ -440,8 +452,7 @@ unit Driver
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
         STA ZP.STRH
-        File.StartSave();
-        if (NC) { cannotWrite(); }
+        startSave();
         LDX #0
         loop
         {
@@ -467,8 +478,7 @@ unit Driver
             STA File.TransferLengthL
             LDA ZP.ACCH
             STA File.TransferLengthH
-            File.AppendStream();
-            if (NC) { cannotWrite(); }
+            appendStream();
             PLX
             INX
         }
@@ -523,8 +533,7 @@ unit Driver
         STA File.TransferLengthH
         LDA AZ.outLen
         STA File.TransferLengthL
-        File.AppendStream();
-        if (NC) { cannotWrite(); }
+        appendStream();
         STZ AZ.outLen
     }
 
