@@ -7,7 +7,7 @@ and disk space, then shows the prompt: the current folder, then ` $ `. The disk 
 (here a 32 MB card):
 
 ```
-system ready 1.9
+system ready 1.10
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin

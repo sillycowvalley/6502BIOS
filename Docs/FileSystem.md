@@ -127,7 +127,7 @@ directory's end, if the new entry moves it). `FileEndSave` then writes, in this 
 4. the replaced file's chain freed in the table, then the header again (only when a file was replaced).
 
 A save that fails (disk full, the 16 MB limit, a card error), is abandoned (another
-FileStartLoad, FileStartSave, FileLoad, FileDelete, Close) or is cut off by a power failure
+FileStartLoad, FileStartSave, FileDelete, Close) or is cut off by a power failure
 leaves its chain recorded in the header; the next file call (at boot, the `MEM` line) frees
 the sectors whose links reached the card (the others are still free there) and clears the
 record. The directory never points to a half-saved file.
@@ -148,7 +148,7 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 | `0x0800`-`0x09FF` | `SectorBuffer`: one table or directory sector (a write-back cache of one sector) |
 | `0x0200`-`0x02FF` | The directory filter ([above](#directory-filter)) |
 | `0x0300`-`0x03FF` | `StreamBuffer`: the other half of the data sector being loaded or saved |
-| `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector); during FileLoad, half a table sector |
+| `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector); during FileLoad, half a table sector (not while a save is open) |
 | `0x0600`-`0x063B` | The save in progress (name, entry, its folder, first sector, replaced file), the buffer's state, a copy of the header, the live free count, the current folder, FileLoad's table half |
 | `0x063C`-`0x0641` | The last disk error: why, the command, the sector, the card's status and error registers (`Address.DiskError`; `diskerr` prints it, [Errors.md](Errors.md#disk-errors-v2)) |
 | `0x06C0`-`0x06F1` | FileLoad's read loop, copied from the ROM at reset and patched per page |
@@ -163,7 +163,10 @@ FileNextStream copies it. A save's first 256 bytes of a sector are copied into S
 go to the card with the second 256. Only one load or save is open at a time, so they share
 StreamBuffer, and no other call uses it. The table sector a save is linking stays in SectorBuffer
 between sectors. The header (sector 0) is written straight from its RAM copy. FileLoad reads
-each sector once, straight into place.
+each sector once, straight into place. A FileLoad leaves a save open: it keeps the save's place
+and length (`sectorL` ... `length2`) on the stack, does not touch FileDataBuffer or StreamBuffer,
+and reads its chain's table through SectorBuffer (which writes back the save's table sector first).
+So a program can load a file (an overlay, a tree) while it writes another (`FileSystemTests.LoadWhileSaving`).
 
 # v3: flash
 
