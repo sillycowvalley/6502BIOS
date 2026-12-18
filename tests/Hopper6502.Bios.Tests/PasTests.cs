@@ -669,6 +669,30 @@ public class PasTests
     }
 
     /// <summary>
+    /// DirEntry(folder, n) lists a folder: the current one ('') and one named by a string
+    /// variable, a folder's name with '/' after it, '' past the last; asked again from 0 it starts
+    /// over. IsBreak is false while no Ctrl+C came.
+    /// </summary>
+    [Fact]
+    public void DirEntryAndIsBreak()
+    {
+        var m = Board(("usr/src/pas/dir.pas",
+            "program Dir;\nvar n : integer; s, f : string;\n" +
+            "begin\n  n := 0; s := DirEntry('', n);\n  while s <> '' do begin WriteLn(s); n := n + 1; s := DirEntry('', n) end;\n" +
+            "  WriteLn(n);\n  WriteLn(DirEntry('', 0));\n  f := '/usr';\n  WriteLn(DirEntry(f, 0), ' ', DirEntry(f, 1), '.');\n" +
+            "  WriteLn(DirEntry(f, 9), '.');\n  WriteLn(IsBreak)\nend.\n"));
+        string built = Compile(m, "dir");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/dir"), built);
+        var names = m.Disk.AllEntries().Where(f => f.Path.StartsWith("/usr/src/pas/", StringComparison.Ordinal) && f.Path.Count(c => c == '/') == 4)
+            .OrderBy(f => f.Entry).Select(f => f.Name).ToList();
+        var usr = m.Disk.AllEntries().Where(f => f.Path.StartsWith("/usr/", StringComparison.Ordinal) && f.Path.Count(c => c == '/') == 2)
+            .OrderBy(f => f.Entry).Select(f => f.Name + (f.Folder ? "/" : "")).ToList();
+        string expected = string.Concat(names.Select(n => n + "\n")) + names.Count + "\n" + names[0] + "\n" +
+            usr[0] + " " + usr[1] + ".\n.\nFALSE\n";
+        Assert.Equal(expected, m.Command("dir", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

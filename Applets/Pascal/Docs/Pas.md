@@ -103,7 +103,12 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   constant such as `$C000`); `Millis` is the milliseconds since the board started, a longint. `KeyPressed` is
   true while a key waits, and `Read(Kbd, c)` reads keys into chars without showing them.
   `ParamCount` is the words after the program's name on its command line, `ParamStr(i)` word i
-  (0: the name as typed; past the last, '').
+  (0: the name as typed; past the last, ''). `DirEntry(folder, n)` is the name of a folder's
+  entry n (`''` the current folder; 0 the first; a folder's name with `/` after it; past the
+  last, ''): asking for n + 1 after n carries on from n, so a listing from 0 up is quick.
+  `IsBreak` is true once for each Ctrl+C (or NMI) since it was last asked, for a program that
+  sets `Mem[$0644] := 0` (no break handler: [API.md](../../../Docs/API.md#break-handler)) to
+  keep running.
 - Comments are `{ }` and `(* *)`. `{$S+}` makes the code that follows small, `{$S-}` fast again
   (the default; see [Small code](#small-code-s)). `{$I-}` keeps a file's error (a `Reset` of a file
   that is not there: 1; a file that cannot be written at `Close`: 2) for `IOResult`, which gives the
@@ -318,9 +323,9 @@ pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` a
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 26,160 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 26,383 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,515 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,437 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,445 |
 
 The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
 loaded from beside `pas` as typed or from `/bin`: pas calls `pas.001` once, and the declarations
@@ -330,7 +335,7 @@ program, so each routine loads both once more (about 17 cycles a byte: 2-8% of a
 `pas` has them. An overlay is loaded while the `.asm` is being written: that needs BIOS 1.10 (a
 `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,807 bytes (0x0B00-0x92F7, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 35,071 bytes (0x0B00-0x93FF, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 440 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
