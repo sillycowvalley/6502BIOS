@@ -1,0 +1,320 @@
+<!doctype html>
+<!--
+  Source of GIBL_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over GIBL_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>GIBL — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  .grp td:first-child { width: 96px; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  .tight td { padding-top: 2px; padding-bottom: 2px; }
+  table.pri td:first-child { width: 70px; color: var(--muted); }
+  .bar { height: 12px; background: var(--accent); border-radius: 3px; }
+  .bar.n { background: #15803d; }
+  td.r { text-align: right; white-space: nowrap; }
+  td.w { width: 150px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>GIBL <span>· quick reference</span></h1>
+    <div class="sub"><b>gibl</b>: Gordon Henderson's Interactive Basic Language, release 4, a Tiny BASIC after NIBL · typed at the BIOS <b>/ $</b> prompt</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>gibl</b></div>
+    <div class="chip"><b>gibl</b> name</div>
+    <div class="chip"><b>&gt;</b> the prompt</div>
+    <div class="chip">16-bit whole numbers</div>
+    <div class="chip">five builds</div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Starting and leaving</h2>
+        <table>
+          <tr><th>Type at / $</th><th>What happens</th></tr>
+          <tr><td class="k"><code>gibl</code></td><td><code>GIBL: [v04]</code> and the <code>&gt;</code> prompt</td></tr>
+          <tr><td class="k"><code>gibl name</code></td><td>types the file in, runs it, back to the shell when it ends</td></tr>
+          <tr><td class="k"><code>gibl /usr/src/gibl/sieve</code></td><td>a sample (Install /usr puts them there)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+D</span></td><td>on an empty line: back to the shell</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px"><code>.bas</code> is added to a name with no dot. A name runs to a space, a colon or the end of the line.</div>
+      </section>
+
+      <section class="panel">
+        <h2>At the &gt; prompt</h2>
+        <table class="tight">
+          <tr><td class="k"><code>10 PRINT 1</code></td><td>a number first: stored as line 10 (same number: replaced)</td></tr>
+          <tr><td class="k"><code>10</code></td><td>the number alone: deletes line 10</td></tr>
+          <tr><td class="k"><code>PRINT 1</code></td><td>no number: runs at once</td></tr>
+          <tr><td class="k"><span class="kbd">Backspace</span> <span class="kbd">Del</span></td><td>takes back a character</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+C</span> typing</td><td>abandons the line (prints <code>\</code>)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+C</span> running</td><td>stops: <code>BRK AT 20</code> (checked at GOTO, GOSUB, NEXT, UNTIL)</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>Keywords in <b>upper case</b> only. Lines up to 120 characters.</li>
+          <li>Join statements with <code>:</code>. At the prompt a colon <b>ends</b> the line: <code>PRINT 7:PRINT 8</code> prints 7 only.</li>
+          <li><code>FOR</code> <code>NEXT</code> <code>DO</code> <code>UNTIL</code> <code>INPUT</code> work only in a program.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Commands</h2>
+        <table class="tight">
+          <tr><td class="k"><code>LIST</code></td><td>the whole program (no part); sets <code>@</code> to 4</td></tr>
+          <tr><td class="k"><code>RUN</code></td><td>clears the variables and stacks, runs from the first line</td></tr>
+          <tr><td class="k"><code>NEW</code> · <code>OLD</code></td><td>deletes the program · brings it back after NEW</td></tr>
+          <tr><td class="k"><code>CLEAR</code></td><td>clears the variables and stacks only</td></tr>
+          <tr><td class="k"><code>SV name</code></td><td>saves the program as text</td></tr>
+          <tr><td class="k"><code>LD name</code></td><td>types the file in: numbered lines stored, others run</td></tr>
+          <tr><td class="k"><code>CH name</code></td><td><code>LD name</code>, then <code>RUN</code></td></tr>
+          <tr><td class="k"><code>DIR</code></td><td>the current folder, one name a line (folders end in <code>/</code>)</td></tr>
+          <tr><td class="k"><code>GOTO n</code> · <code>GOSUB n</code></td><td>at the prompt: run from line n, variables kept</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">There is no renumber: leave gaps of 10 between lines. A saved file is plain text that <code>cat</code> and <code>edit</code> read.</div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>A short session</h2>
+<pre class="crt">/ $ <b>gibl</b>
+GIBL: [v04]
+
+&gt;<b>10 A=TOP : $A="HOPPER"</b>
+&gt;<b>20 FOR I=1 TO 4</b>
+&gt;<b>30 PRINT I, " ", I*I</b>
+&gt;<b>40 NEXT I</b>
+&gt;<b>50 PRINT $A, " ", ?A, " ", ~255</b>
+&gt;<b>60 END</b>
+&gt;<b>RUN</b>
+<i>1 1</i>
+<i>2 4</i>
+<i>3 9</i>
+<i>4 16</i>
+<i>HOPPER 72 00FF</i>
+
+&gt;<b>SV SQUARES</b>           <span class="gap">writes SQUARES.bas</span>
+
+&gt;<span class="gap">Ctrl+D</span>
+/ $</pre>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Statements</h2>
+        <table class="tight">
+          <tr><td class="k"><code>[LET] V = expr</code></td><td>assigns; <code>LET</code> may be left out</td></tr>
+          <tr><td class="k"><code>PRINT items</code> · <code>PR</code></td><td>items joined by <code>,</code> (no spaces added) · <code>;</code> at the end: no new line</td></tr>
+          <tr><td class="k"><code>PRINT "text", $A, ~V</code></td><td>a string · the string at A · V as 4 hex digits</td></tr>
+          <tr><td class="k"><code>INPUT V</code> · <code>INPUT $A</code></td><td>one number · one line of text, to address A</td></tr>
+          <tr><td class="k"><code>IF expr [THEN] stmt</code></td><td>runs the rest of the line if not 0</td></tr>
+          <tr><td class="k"><code>IF expr GOTO n</code></td><td>no THEN before GOTO or GOSUB; <code>THEN 100</code> is not allowed</td></tr>
+          <tr><td class="k"><code>GOTO expr</code> · <code>GO TO</code></td><td>the line may be worked out: <code>GOTO 100+S*10</code></td></tr>
+          <tr><td class="k"><code>GOSUB expr</code> · <code>RETURN</code></td><td>call and come back (8 deep)</td></tr>
+          <tr><td class="k"><code>FOR V = a TO b [STEP s]</code></td><td>a loop (8 deep), step 1 if none</td></tr>
+          <tr><td class="k"><code>NEXT V</code></td><td>the variable must be named</td></tr>
+          <tr><td class="k"><code>DO</code> · <code>UNTIL expr</code></td><td>round again until expr is not 0 (8 deep)</td></tr>
+          <tr><td class="k"><code>?addr = v</code> · <code>!addr = v</code></td><td>writes a byte · a 16-bit word</td></tr>
+          <tr><td class="k"><code>$A = "text"</code> · <code>$B = $A</code></td><td>stores a string at address A · copies one</td></tr>
+          <tr><td class="k"><code>RND = n</code></td><td>seeds the random numbers</td></tr>
+          <tr><td class="k"><code>VDU n [, n …]</code></td><td>sends bytes to the console: <code>VDU 12</code> clears, <code>VDU 7</code> beeps</td></tr>
+          <tr><td class="k"><code>CALL addr</code></td><td>runs machine code at addr; it ends with <code>RTS</code></td></tr>
+          <tr><td class="k"><code>REM text</code></td><td>a remark: the rest of the line</td></tr>
+          <tr><td class="k"><code>END</code></td><td>stops; back to the prompt</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Operators <small>highest priority first</small></h2>
+        <table class="pri tight">
+          <tr><td>1</td><td><code>NOT</code> · <code>?</code> <code>!</code> · <code>TOP</code> <code>PAGE</code> <code>RND</code> <code>GET</code> · <code>( )</code> · <code>&amp;</code>hex</td></tr>
+          <tr><td>2</td><td><code>*</code> <code>/</code> <code>%</code> (remainder) <code>AND</code></td></tr>
+          <tr><td>3</td><td><code>+</code> <code>-</code> <code>OR</code> <code>EOR</code></td></tr>
+          <tr><td>4</td><td><code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> (one in an expression)</td></tr>
+        </table>
+        <table class="tight" style="margin-top:6px">
+          <tr><th>Typed</th><th>Gives</th><th>Why</th></tr>
+          <tr><td class="k"><code>2+3*4</code></td><td>14</td><td><code>*</code> first</td></tr>
+          <tr><td class="k"><code>1+2 AND 3</code></td><td>3</td><td><code>AND</code> binds like <code>*</code></td></tr>
+          <tr><td class="k"><code>-5/2</code> · <code>7%3</code></td><td>-2 · 1</td><td>whole numbers, cut toward 0</td></tr>
+          <tr><td class="k"><code>5 EOR 3</code> · <code>5 OR 3</code></td><td>6 · 7</td><td>bit by bit, 16 bits</td></tr>
+          <tr><td class="k"><code>NOT 5</code> · <code>NOT 0</code></td><td>0 · 1</td><td>true is anything not 0</td></tr>
+          <tr><td class="k"><code>256 AND 0</code></td><td>256</td><td>his AND keeps the left high byte</td></tr>
+          <tr><td class="k"><code>&amp;FF</code> · <code>~255</code></td><td>255 · <code>00FF</code></td><td>hex in · hex out (PRINT)</td></tr>
+          <tr><td class="k"><code>32767+1</code></td><td><code>VALU ERROR</code></td><td><code>+ - *</code> check overflow</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">Comparisons give 1 or 0. <code>?</code> and <code>!</code> take a factor: write <code>?(A+5)</code>, not <code>?A+5</code>.</div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Functions and memory</h2>
+        <table class="tight">
+          <tr><td class="k"><code>RND</code></td><td>a random number, 0 to 32767: <code>RND%6+1</code> a dice throw</td></tr>
+          <tr><td class="k"><code>GET</code></td><td>waits for a key, no echo: its code</td></tr>
+          <tr><td class="k"><code>TOP</code></td><td>the first free byte after the program</td></tr>
+          <tr><td class="k"><code>PAGE</code></td><td>where the program starts</td></tr>
+          <tr><td class="k"><code>?a</code> · <code>!a</code></td><td>the byte · the 16-bit word at address a</td></tr>
+          <tr><td class="k"><code>!160</code></td><td>the timer: write to start it; read: hundredths of a second (wraps at 655 s)</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">No DIM: memory above <code>TOP</code> is yours. <code>A=TOP : B=A+10</code>, then <code>?(A+I)</code> is a byte array, <code>!(B+2*I)</code> a word array. Nothing checks the end of RAM.</div>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Variables and limits</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Variables</b></td><td><code>A</code> to <code>Z</code> and <code>@</code>: 27, one letter each</td></tr>
+          <tr><td class="k"><b>Numbers</b></td><td>16 bits: <code>-32767</code> to <code>32767</code> typed; <code>&amp;8000</code> is <code>-32768</code></td></tr>
+          <tr><td class="k"><b><code>@</code></b></td><td>the print width: a number takes <code>@</code>+1 places. RUN sets 0, LIST sets 4</td></tr>
+          <tr><td class="k"><b>Strings</b></td><td>no string variables: <code>$A</code> is the text at address A, up to 255</td></tr>
+          <tr><td class="k"><b>Lines</b></td><td>numbers 0 to 32767 · 120 characters typed</td></tr>
+          <tr><td class="k"><b>Nesting</b></td><td>8 GOSUBs · 8 FORs · 8 DOs</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Five builds <small>the same GIBL, the same sessions</small></h2>
+        <table class="tight">
+          <tr><th>Run</th><th>Written in</th><th>Built by</th><th>Not as gibl</th></tr>
+          <tr><td class="k"><code>gibl</code></td><td>his 6502 code</td><td>in <code>/bin</code></td><td>the reference</td></tr>
+          <tr><td class="k"><code>giblc</code></td><td>C, <code>giblc.c</code></td><td><code>cc giblc</code></td><td><code>!160</code> writes no memory</td></tr>
+          <tr><td class="k"><code>giblp</code></td><td>Pascal, <code>giblp.pas</code></td><td><code>pas giblp</code></td><td>no CALL · <code>?</code> <code>!</code> in its own 16K</td></tr>
+          <tr><td class="k"><code>giblv</code></td><td>VM, <code>giblv.vma</code></td><td><code>vasm giblv</code></td><td>no CALL (<code>STMT ERROR</code>)</td></tr>
+          <tr><td class="k"><code>hvm gibl</code></td><td>Hopper, <code>gibl.hs</code></td><td>the IDE</td><td>CALL does nothing · <code>?</code> <code>!</code> in its own 10K</td></tr>
+        </table>
+        <div class="sub2" style="margin-top:8px">Mandelbrot.bas · seconds at 14.7456 MHz</div>
+        <table class="tight">
+          <tr><td class="k"><code>gibl</code></td><td class="r">86.5</td><td class="r"><b>1 x</b></td><td class="w"><div class="bar n" style="width:6%"></div></td></tr>
+          <tr><td class="k"><code>giblc</code></td><td class="r">453.4</td><td class="r"><b>5.2 x</b></td><td class="w"><div class="bar" style="width:29%"></div></td></tr>
+          <tr><td class="k"><code>giblp</code></td><td class="r">674.3</td><td class="r"><b>7.8 x</b></td><td class="w"><div class="bar" style="width:43%"></div></td></tr>
+          <tr><td class="k"><code>giblv</code></td><td class="r">1,170.6</td><td class="r"><b>13.5 x</b></td><td class="w"><div class="bar" style="width:75%"></div></td></tr>
+          <tr><td class="k"><code>hvm gibl</code></td><td class="r">1,561.6</td><td class="r"><b>18.1 x</b></td><td class="w"><div class="bar" style="width:100%"></div></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">Lower is faster. Cycles counted on the emulated board. The program prints <code>!160/10</code>: ten times the seconds, and it wraps after 655 s.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Errors <small><code>DIV0 ERROR</code> · in a program <code>DIV0 ERROR AT 20</code></small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>STMT</code></td><td>not a statement, or FOR NEXT DO UNTIL INPUT at the prompt</td></tr>
+          <tr><td class="k"><code>CHAR</code></td><td>something left after a statement: <code>PRINT 1 X</code></td></tr>
+          <tr><td class="k"><code>SNTX</code></td><td>a wrong expression: <code>PRINT (1</code></td></tr>
+          <tr><td class="k"><code>VALU</code></td><td>over 32767: a number typed, <code>+ - *</code></td></tr>
+          <tr><td class="k"><code>END</code></td><td>a string with no closing <code>"</code></td></tr>
+          <tr><td class="k"><code>NOGO</code></td><td>GOTO or GOSUB to a missing line</td></tr>
+          <tr><td class="k"><code>RTRN</code> · <code>UNTL</code></td><td>RETURN with no GOSUB · UNTIL with no DO</td></tr>
+          <tr><td class="k"><code>NEXT</code> · <code>FOR</code></td><td>NEXT with no FOR · NEXT names another variable</td></tr>
+          <tr><td class="k"><code>NEST</code></td><td>a 9th GOSUB, FOR or DO; too deep an expression</td></tr>
+          <tr><td class="k"><code>DIV0</code></td><td><code>/</code> or <code>%</code> by 0</td></tr>
+          <tr><td class="k"><code>BRK</code></td><td>Ctrl+C stopped it: <code>BRK AT 20</code> (no ERROR)</td></tr>
+          <tr><td class="k"><code>BAD</code> · <code>FILE</code></td><td>OLD found no program · LD, SV or CH could not</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>The samples <small>on gibl · in <code>/usr/src/gibl</code></small></h2>
+        <table class="tight">
+          <tr><th>Program</th><th>What it does</th><th style="text-align:right">Seconds</th></tr>
+          <tr><td class="k"><code>Mandelbrot.bas</code></td><td>the integer Mandelbrot</td><td class="r">86.5</td></tr>
+          <tr><td class="k"><code>byte.bas</code></td><td>the BYTE sieve: 8191 flags, 10 times</td><td class="r">414.0</td></tr>
+          <tr><td class="k"><code>sieve.bas</code></td><td>the primes to 2261 as dots and stars</td><td class="r">10.1</td></tr>
+          <tr><td class="k"><code>nrl.bas</code></td><td>ten passes of 1000 additions</td><td class="r">4.5</td></tr>
+          <tr><td class="k"><code>prime.bas</code></td><td>the primes to 100 (typed at its INPUT)</td><td class="r">0.9</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">GIBL reads the program text as it runs and finds each GOTO line from the first line: keep hot loops near the top.</div>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>His manual: <span class="mono">Applets/GIBL/MANUAL.TXT</span> · the port: <span class="mono">Applets/GIBL/Docs/GIBL.md</span> · the samples: <span class="mono">Applets/GIBL/Samples</span> · times: <span class="mono">Benchmarks/README.md</span></span>
+  <span>GIBL © Gordon Henderson: Source Available, use and change it for yourself, do not sell it</span>
+</footer>
+</body>
+</html>

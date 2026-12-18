@@ -62,6 +62,7 @@ public sealed class BoardView : UserControl
             ("VM and vasm", "VM_Quick_Reference.png"),
             ("asm on the board", "Board_Assembler_Quick_Reference.png"),
             ("Integer BASIC", "Integer_BASIC_Quick_Reference.png"),
+            ("GIBL", "GIBL_Quick_Reference.png"),
             ("Pascal compiler", "Pascal_Quick_Reference.png"),
             ("turbo", "Turbo_Quick_Reference.png"),
             ("Hopper Assembly", "Hopper_Assembly_Quick_Reference.png"),
