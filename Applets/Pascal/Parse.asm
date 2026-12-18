@@ -4689,6 +4689,16 @@ unit Parse
             if (Z) { PLA bothSkip(); SEC return; }
             CMP #Symbols.bInput
             if (Z) { PLA bothSkip(); SEC return; }
+            CMP #Symbols.bKbd
+            if (Z)
+            {
+                PLA
+                if (Z) { Fail.ErrorType(); }   // Write(Kbd, ...)
+                STA kbdRead
+                bothSkip();
+                SEC
+                return;
+            }
             PLA
             CLC
             return;
@@ -4920,6 +4930,7 @@ unit Parse
     readStatement()
     {
         PHA
+        STZ kbdRead
         LDA Scanner.Tok
         CMP #Scanner.tLParen
         if (Z)
@@ -4962,6 +4973,9 @@ unit Parse
         }
     }
 
+    const byte[] kbdRead = { 0 };         // not 0 in Read(Kbd, ...): each v a key, not shown
+    const string tReadKey = "PRuntime.ReadKey();|";
+
     // Read's v: its address waits on the 6502 stack while PFile reads its value into TOP
     readItem()
     {
@@ -4978,16 +4992,30 @@ unit Parse
         PHA
         Gen.Width();
         PHA
-        LDA #(tFReadInt % 256)
-        LDY #(tFReadInt / 256)
-        LDX Expr.exType
-        CPX #Gen.tChar
-        if (Z)
+        LDA kbdRead
+        if (NZ)
         {
-            LDA #(tFReadChar % 256)
-            LDY #(tFReadChar / 256)
+            LDA Expr.exType
+            CMP #Gen.tChar
+            if (NZ) { Fail.ErrorType(); }  // Read(Kbd, ...): chars
+            LDA #(tReadKey % 256)
+            LDY #(tReadKey / 256)
+            LDX #Gen.uPas
+            Gen.Call();
         }
-        Gen.FileCall();
+        else
+        {
+            LDA #(tFReadInt % 256)
+            LDY #(tFReadInt / 256)
+            LDX Expr.exType
+            CPX #Gen.tChar
+            if (Z)
+            {
+                LDA #(tFReadChar % 256)
+                LDY #(tFReadChar / 256)
+            }
+            Gen.FileCall();
+        }
         LDA #(tFPullIdy % 256)
         LDY #(tFPullIdy / 256)
         Gen.Fmt();

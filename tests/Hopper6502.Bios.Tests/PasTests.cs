@@ -555,6 +555,63 @@ public class PasTests
     }
 
     /// <summary>
+    /// KeyPressed and Read(Kbd, c) (TP3's, GIBL's gap 4): the program waits for a key without
+    /// reading it, then reads keys that are not shown.
+    /// </summary>
+    [Fact]
+    public void KeyPressedAndKbd()
+    {
+        var m = Board(("usr/src/pas/keys.pas",
+            "program Keys;\nvar c, d : char; waited : boolean;\nbegin\n  WriteLn('wait');\n  waited := false;\n" +
+            "  while not KeyPressed do waited := true;\n" +
+            "  Read(Kbd, c, d);\n" +
+            "  WriteLn('got ', c, d, ' ', waited, ' ', KeyPressed)\nend.\n"));
+        string built = Compile(m, "keys");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/keys"), built);
+        m.Mark();
+        m.Type("keys\r");
+        m.WaitFor("wait", 50_000_000);
+        m.Run(5_000_000);                                   // it waits
+        m.Type("xY");
+        string text = m.WaitFor("$ ", 100_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.StartsWith("\ngot xY TRUE FALSE\n", text);   // the keys were not shown
+    }
+
+    /// <summary>ParamCount and ParamStr (TP3's, GIBL's gap 5): the command line's words.</summary>
+    [Fact]
+    public void ParamCountAndParamStr()
+    {
+        var m = Board(("usr/src/pas/par.pas",
+            "program Par;\nvar s : string[20]; i : integer;\nbegin\n  WriteLn(ParamCount);\n" +
+            "  for i := 0 to ParamCount do WriteLn(i, ' ', ParamStr(i));\n" +
+            "  s := ParamStr(2);\n  WriteLn(Length(s), ' [', ParamStr(9), ']')\nend.\n"));
+        string built = Compile(m, "par");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/par"), built);
+        Assert.Equal("2\n0 par\n1 alpha\n2 beta\n4 []\n", m.Command("par alpha beta", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// {$I-} and IOResult (TP3's, GIBL's gap 6): a Reset of a file that is not there is kept for
+    /// IOResult instead of stopping the program; IOResult clears it; {$I+} checks again.
+    /// </summary>
+    [Fact]
+    public void IoChecksOff()
+    {
+        var m = Board(("usr/src/pas/io.pas",
+            "program Io;\nvar f : text; e : integer; c : char;\nbegin\n" +
+            "  Assign(f, 'none.txt');\n  {$I-}\n  Reset(f);\n  {$I+}\n  e := IOResult;\n  WriteLn(e, ' ', IOResult);\n" +
+            "  Assign(f, 'ok.txt');\n  Rewrite(f);\n  WriteLn(f, 'hi');\n  Close(f);\n" +
+            "  {$I-} Reset(f); {$I+}\n  WriteLn(IOResult);\n  Read(f, c);\n  WriteLn(c);\n" +
+            "  Assign(f, 'none.txt');\n  Reset(f);\n  WriteLn('not here')\nend.\n"));
+        string built = Compile(m, "io");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/io"), built);
+        string text = m.Command("io", 200_000_000).Replace("\r", "");
+        Assert.StartsWith("1 0\n0\nh\n", text);
+        Assert.DoesNotContain("not here", text);            // {$I+} again: it stops
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>

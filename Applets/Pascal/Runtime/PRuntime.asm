@@ -13,6 +13,10 @@ unit PRuntime
     const byte sysPrintChar   = 0x24;
     const byte sysLongPrint   = 0x3E;
     const byte sysTimeMillis  = 0x30;
+    const byte sysWaitChar    = 0x1C;
+    const byte sysIsAvailable = 0x1E;
+    const byte sysArgCount    = 0x6C;
+    const byte sysArgGet      = 0x6E;
 
     const byte prSlots  = 0x66;
     const byte prWidth  = prSlots+0;      // a field's width
@@ -42,6 +46,60 @@ unit PRuntime
     {
         LDX #sysTimeMillis
         JMP [ZP.BIOSDISPATCH]
+    }
+
+    // TOP = 1 if a key is waiting, else 0 (KeyPressed)
+    KeyPressed()
+    {
+        LDX #sysIsAvailable
+        bios();
+        LDA #0
+        ROL A
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    // TOP = the words after the program's name on its command line (ParamCount)
+    ParamCount()
+    {
+        LDX #sysArgCount
+        bios();
+        DEC A
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    const string noWord = "";
+
+    // A (low), Y (high) = word A of the command line, a C string (ParamStr: 0 the program's name;
+    // past the last, ''), for PStr.Lit
+    ParamPtr()
+    {
+        PHA
+        LDX #sysArgCount
+        bios();
+        STA prMag0
+        PLA
+        CMP prMag0
+        if (C)
+        {
+            LDA #(noWord % 256)
+            LDY #(noWord / 256)
+            return;
+        }
+        LDX #sysArgGet
+        bios();
+        LDA ZP.STRL
+        LDY ZP.STRH
+    }
+
+    // TOP = the next key, not shown (Read(Kbd, c))
+    ReadKey()
+    {
+        LDX #sysWaitChar
+        bios();
+        STA ZP.TOP0
+        STZ ZP.TOP1
     }
 
     // TOP2-3 = TOP1's sign: an integer becomes a longint
