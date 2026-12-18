@@ -361,6 +361,8 @@ unit Scanner
                 if (Z)
                 {
                     LDA sTemp
+                    CMP #kPacked
+                    if (Z) { Next(); return; }      // packed is read and not used
                     STA Tok
                     return;
                 }
