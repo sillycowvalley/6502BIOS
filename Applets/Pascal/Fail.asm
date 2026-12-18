@@ -5,7 +5,7 @@ unit Fail
     // With the names' and strings' buffers: in a unit of their own (not pas.asm, a program) so
     // that pas's overlays (pas.001, pas.002) reach them too.
 
-    friend Pas;
+    friend Pas, Start;
 
     const byte savedSP = 0x5C;            // the stack as Hopper() found it: an error goes back to it
     const byte outOpen = 0x5D;            // not 0 once the output is open
@@ -22,6 +22,12 @@ unit Fail
     const byte[] outName   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
+    // the source's name (Start.arguments) and the chain to asm: pas's, kept while the overlays come and go
+    const byte[] srcName   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] chainLine = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0, 0, 0 };
     const string msgLine     = "line ";
     const string msgColon    = ": ";
 

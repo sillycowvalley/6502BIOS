@@ -11,7 +11,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Symbols, Loops, Types, Desig, Scanner;
+    friend Expr, Parse, Pas, Start, Symbols, Loops, Types, Desig, Scanner;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;

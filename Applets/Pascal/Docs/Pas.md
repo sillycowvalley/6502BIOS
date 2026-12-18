@@ -319,25 +319,27 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Desig` | Designators of any type: `.f`, `[i]`, `^`; `with`; `New`, `Dispose`, `Mark`, `Release` |
 | `Fail` | The errors ("line N: message"), the names' and strings' buffers |
 
-pas is in three parts, built together by the IDE from `pas.asm`, `pas.001.asm` and `pas.002.asm`:
+pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm` to `pas.003.asm`:
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 26,595 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part | 6,496 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,694 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm) | 6,894 |
 | `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,445 |
+| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,135 |
 
-The two overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
-loaded from beside `pas` as typed or from `/bin`: pas calls `pas.001` once, and the declarations
-call `pas.002` (through pas's stub `Compound`) for the statements of each routine and of the
-program, so each routine loads both once more (about 17 cycles a byte: 2-8% of a compile, with asm).
-`pas.asm`'s `Keep()`, never run, names what the overlays call and the data they change, so that
-`pas` has them. An overlay is loaded while the `.asm` is being written: that needs BIOS 1.10 (a
-`FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
+The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
+loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.003` (`Begin`), then
+`pas.001` (`ParseProgram`, then `Finish`); the declarations call `pas.002` (through pas's stub
+`Compound`) for the statements of each routine and of the program, so each routine loads both
+`pas.001` and `pas.002` once more (about 170K cycles a load). `Overlay.Done` after `Begin` says
+`pas.003` is not wanted back. `pas.asm`'s `Keep()`, never run, names what the overlays call and
+the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
+written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 35,071 bytes (0x0B00-0x93FF, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 33,279 bytes (0x0B00-0x8CFF, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
-about 440 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
+about 500 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -395,12 +397,13 @@ Compiling (pas alone, asm not counted; 14.7456 MHz):
 
 | Source | Cycles | Time | Where the time goes |
 |---|---:|---:|---|
-| The 13 programs in `tests/TestData/Pascal` | 99.4M | 6.7 s | Loading the overlays 27%, the BIOS (files) 22%, AsmOut 25% |
-| giblp (40 KB, 200 routines, 6 files) | 138.4M | 9.4 s | Loading the overlays 24%, the BIOS 17%, finding names 14% |
+| The 13 programs in `tests/TestData/Pascal` | 99.7M | 6.8 s | Loading the overlays 22%, the BIOS (files) 21%, AsmOut 25% |
+| giblp (40 KB, 200 routines, 6 files) | 139.5M | 9.5 s | Loading the overlays 27%, finding names 14% |
 
 A keyword is looked up among those with its first letter (`kwStart`, `kwToken`), a name from
 the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop.
-Each routine loads both overlays again (about 15 KB): the largest cost left.
+Each routine loads `pas.001` and `pas.002` again (about 15 KB): the largest cost left. Copies kept in
+the heap would not help: beside the names there is room for one at most, and only in small programs.
 
 ## Open issues
 
