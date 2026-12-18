@@ -418,7 +418,7 @@ unit Parser
     }
     
     
-    // Parse array initializer and convert to string: { 'H', 'e', 32, 0x00 } -> StringLit
+    // Parse array initializer into bytes: { 'H', 'e', 32, 0x00 } -> StringLit (StringType.Hex, its count at iOffset)
     // Output: IDY = StringLit node, C set on success
     parseArrayInitializer()
     {
@@ -481,30 +481,20 @@ unit Parser
                         // Integer literal - get its value from TokenBuffer
                         LDA [Lexer.TokenBuffer] // LSB of IntegerLiteral
                         STA [ZP.IDX]
-                        LDY #1
-                        LDA [Lexer.TokenBuffer], Y
-                        if (NZ)
+                        LDY #3                  // its other three bytes: 0
+                        loop
                         {
-                            LDA # Error.ByteExpected
-                            Errors.ShowLine();
-                            break;
+                            LDA [Lexer.TokenBuffer], Y
+                            if (NZ)
+                            {
+                                LDA # Error.ByteExpected
+                                Errors.ShowLine();
+                                break;
+                            }
+                            DEY
+                            if (Z) { SEC break; }
                         }
-                        INY
-                        LDA [Lexer.TokenBuffer], Y
-                        if (NZ)
-                        {
-                            LDA # Error.ByteExpected
-                            Errors.ShowLine();
-                            break;
-                        }
-                        INY
-                        LDA [Lexer.TokenBuffer], Y
-                        if (NZ)
-                        {
-                            LDA # Error.ByteExpected
-                            Errors.ShowLine();
-                            break;
-                        }
+                        if (NC) { break; }
                     }
                     else
                     {
@@ -546,6 +536,10 @@ unit Parser
             } // char loop
             
             if (NC) { break; }
+            LDA ZP.IDYL
+            STA bufferSizeL             // now the count of bytes
+            LDA ZP.IDYH
+            STA bufferSizeH
             
             // Expect '}'
             LDA #Token.RightBrace
@@ -559,6 +553,12 @@ unit Parser
             
             LDY # AST.iStrFlags
             LDA # StringType.Hex
+            STA [ZP.IDX], Y
+            LDY # AST.iOffset           // its bytes' count (cc2 writes a byte[], 0s and all)
+            LDA bufferSizeL
+            STA [ZP.IDX], Y
+            INY
+            LDA bufferSizeH
             STA [ZP.IDX], Y
             
             // Set string pointer as data
