@@ -41,7 +41,8 @@ unit Desig
 
     const string tIdyAbs    = "LDA %w|STA ZP.IDYL|";
     const string tIdyAbs2   = "LDA %w|STA ZP.IDYH|";
-    const string tIdyFrame  = "LDY #%n|PFrame.FrameIdy();|";
+    const string tIdyFrame  = "LDY #%n|LDA [CRuntime.FP], Y|STA ZP.IDYL|INY|LDA [CRuntime.FP], Y|STA ZP.IDYH|";
+    const string tIdyFrameS = "LDY #%n|PFrame.FrameIdy();|";
     const string tAddIdyA   = "LDA #%n|PFrame.AddIdy();|";
     const string tLoadIdyW  = "LDY #%n|PFrame.IdyTop();|";
     const string tIdyIdy    = "LDY #%n|LDA [ZP.IDYL], Y|TAX|DEY|LDA [ZP.IDYL], Y|STA ZP.IDYL|STX ZP.IDYH|";
@@ -310,9 +311,13 @@ unit Desig
                 CLC
                 ADC Gen.FpShift
                 STA Gen.FmtNumL
+                LDA #(tIdyFrameS % 256)
+                STA Gen.alt
+                LDA #(tIdyFrameS / 256)
+                STA Gen.alt+1
                 LDA #(tIdyFrame % 256)
                 LDY #(tIdyFrame / 256)
-                Gen.FrameFmt();
+                Gen.Either();
                 STZ dz+dOffL
                 STZ dz+dOffH
                 LDA #mIdy
@@ -552,9 +557,13 @@ unit Desig
                 CLC
                 ADC Gen.FpShift
                 STA Gen.FmtNumL
+                LDA #(tIdyFrameS % 256)
+                STA Gen.alt
+                LDA #(tIdyFrameS / 256)
+                STA Gen.alt+1
                 LDA #(tIdyFrame % 256)
                 LDY #(tIdyFrame / 256)
-                Gen.FrameFmt();
+                Gen.Either();
             }
             default:
             {
@@ -811,7 +820,9 @@ unit Desig
         if (Z) { return; }
         LDA dz+dOffL
         STA Gen.FmtNumL
-        LDA dz+dOffH
+        LDA Gen.small
+        EOR #1
+        ORA dz+dOffH                      // 0: small code, and no high byte
         if (Z)
         {
             LDA #(tAddIdyA % 256)
@@ -938,7 +949,7 @@ unit Desig
                     }
                 }
                 STA Gen.genWidth
-                CMP #2
+                Gen.Word2();
                 if (Z)
                 {
                     LDA dz+dOffL

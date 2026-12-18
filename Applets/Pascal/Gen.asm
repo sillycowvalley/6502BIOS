@@ -11,7 +11,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Symbols, Loops, Types, Desig;
+    friend Expr, Parse, Pas, Symbols, Loops, Types, Desig, Scanner;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;
@@ -517,7 +517,44 @@ unit Gen
 
     const byte[] setUsed = { 0 };         // not 0 once the program uses PSet
     const byte[] fileUsed = { 0 };        // and PFile
-    const byte[] frameUsed = { 0 };       // and PFrame (so does a program with frames: uRuntime)
+    const byte[] frameUsed = { 0 };       // and PFrame ({$S+})
+
+    const byte[] small = { 0 };           // 1 under {$S+}: small code (calls into PFrame)
+    const byte[] alt = { 0, 0 };          // Either's small template
+
+    // A = a width. Out: Z set if it is a word and the code is small ({$S+})
+    Word2()
+    {
+        CMP #2
+        if (NZ) { return; }
+        LDA small
+        EOR #1
+    }
+
+    // A, Y: the template for fast code; alt: the one for small code ({$S+}, calls PFrame)
+    Either()
+    {
+        LDX small
+        if (NZ)
+        {
+            LDA alt
+            LDY alt+1
+            FrameFmt();
+            return;
+        }
+        Fmt();
+    }
+
+    // As Either, X: the units its code uses
+    CallEither()
+    {
+        PHA
+        TXA
+        ORA Uses
+        STA Uses
+        PLA
+        Either();
+    }
 
     // A, Y: a template that calls PFrame
     FrameFmt()
@@ -593,7 +630,7 @@ unit Gen
                 ADC FpShift
                 STA FmtNumL
                 LDA genWidth
-                CMP #2
+                Word2();
                 if (Z)
                 {
                     LDA #(tFrameTopW % 256)
@@ -1043,7 +1080,7 @@ unit Gen
             ADC FpShift
             STA FmtNumL
             LDA genWidth
-            CMP #2
+            Word2();
             if (Z)
             {
                 LDA #(tTopFrameW % 256)
@@ -1090,7 +1127,7 @@ unit Gen
                     STA genWidth
                 }
                 LDA genWidth
-                CMP #2
+                Word2();
                 if (Z)
                 {
                     LDA #(tTopElemW % 256)

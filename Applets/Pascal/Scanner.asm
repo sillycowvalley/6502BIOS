@@ -152,15 +152,19 @@ unit Scanner
             CMP #'{'
             if (Z)
             {
+                advance();
+                peek();
+                CMP #'$'
+                if (Z) { directive(); }
                 loop
                 {
-                    advance();
                     peek();
                     if (Z) { Pas.ErrorComment(); }
                     CMP #0x0A
-                    if (Z) { newLine(); continue; }
+                    if (Z) { newLine(); advance(); continue; }
                     CMP #'}'
                     if (Z) { break; }
+                    advance();
                 }
                 advance();
                 continue;
@@ -189,6 +193,24 @@ unit Scanner
             advance();
             advance();
         }
+    }
+
+    // At a comment's $: {$S+} makes the code small (Gen.small: frames and words through
+    // calls to PFrame), {$S-} fast again (the default). Others are ignored
+    directive()
+    {
+        advance();
+        peek();
+        AND #0xDF
+        CMP #'S'
+        if (NZ) { return; }
+        advance();
+        peek();
+        LDX #1
+        CMP #'+'
+        if (Z) { STX Gen.small return; }
+        CMP #'-'
+        if (Z) { STZ Gen.small }
     }
 
     const byte markPos   = 0xA8;          // Mark's place (2 bytes) and line (2 bytes)

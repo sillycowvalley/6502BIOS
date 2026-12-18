@@ -206,9 +206,7 @@ unit Parse
             LDY #(tUsesSet / 256)
             Gen.Fmt();
         }
-        LDA Gen.Uses
-        AND #Gen.uRuntime
-        ORA Gen.frameUsed
+        LDA Gen.frameUsed
         if (NZ)
         {
             LDA #(tUsesFrame % 256)
@@ -1971,7 +1969,8 @@ unit Parse
     }
 
     const string tMethod   = "%m()|{|";
-    const string tLeave    = "LDA #%n|PFrame.Leave();|";
+    const string tLeave    = "CLC|LDA CRuntime.FPL|ADC #%n|STA CRuntime.FPL|BCC +2|INC CRuntime.FPH|";
+    const string tLeaveS   = "LDA #%n|PFrame.Leave();|";
 
     // procedure name [(parameters)]; block;   function name [(parameters)] : type; block;
     routine()
@@ -2255,10 +2254,14 @@ unit Parse
         if (NZ)
         {
             STA Gen.FmtNumL
+            LDA #(Expr.tEnterS % 256)
+            STA Gen.alt
+            LDA #(Expr.tEnterS / 256)
+            STA Gen.alt+1
             LDA #(Expr.tEnter % 256)
             LDY #(Expr.tEnter / 256)
             LDX #Gen.uRuntime
-            Gen.Call();
+            Gen.CallEither();
         }
         // a routine inside it uses its variables: its frame in the display while it runs
         LDA Level
@@ -2319,10 +2322,14 @@ unit Parse
         if (NZ)
         {
             STA Gen.FmtNumL
+            LDA #(tLeaveS % 256)
+            STA Gen.alt
+            LDA #(tLeaveS / 256)
+            STA Gen.alt+1
             LDA #(tLeave % 256)
             LDY #(tLeave / 256)
             LDX #Gen.uRuntime
-            Gen.Call();
+            Gen.CallEither();
         }
         endMethod();
         PLA

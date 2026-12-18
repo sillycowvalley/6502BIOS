@@ -633,7 +633,8 @@ unit Expr
         STZ Gen.dVal0
     }
 
-    const string tRefIdy = "LDY #%n|PFrame.FrameIdy();|";
+    const string tRefIdy = "LDY #%n|LDA [CRuntime.FP], Y|STA ZP.IDYL|INY|LDA [CRuntime.FP], Y|STA ZP.IDYH|";
+    const string tRefIdyS = "LDY #%n|PFrame.FrameIdy();|";
 
     // ZP.IDY = the address the var parameter at SymPtr holds
     RefToIdy()
@@ -644,9 +645,13 @@ unit Expr
         CLC
         ADC Gen.FpShift
         STA Gen.FmtNumL
+        LDA #(tRefIdyS % 256)
+        STA Gen.alt
+        LDA #(tRefIdyS / 256)
+        STA Gen.alt+1
         LDA #(tRefIdy % 256)
         LDY #(tRefIdy / 256)
-        Gen.FrameFmt();
+        Gen.Either();
     }
 
     // D = the value of type dType at ZP.IDY: [ZP.IDYL] for a byte, else loaded into TOP
@@ -663,7 +668,7 @@ unit Expr
             return;
         }
         STA Gen.genWidth
-        CMP #2
+        Gen.Word2();
         if (Z)
         {
             STZ Gen.FmtNumL
@@ -961,7 +966,7 @@ unit Expr
         }
         // a wider element goes into TOP
         STA Gen.genWidth
-        CMP #2
+        Gen.Word2();
         if (Z)
         {
             STZ Gen.FmtNumL
@@ -1007,7 +1012,8 @@ unit Expr
 
     const string tPtrIdy  = "LDA %d|STA ZP.IDYL|";
     const string tPtrIdy2 = "LDA %d|STA ZP.IDYH|";
-    const string tAddIdy  = "LDA #%n|PFrame.AddIdy();|";
+    const string tAddIdy  = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|BCC +2|INC ZP.IDYH|";
+    const string tAddIdyS = "LDA #%n|PFrame.AddIdy();|";
 
     // Tok is a record's name (SymPtr: a record, a var record or an array of records): ZP.IDY =
     // its address, then a field's if `.field` follows. exType = the field's type, or tRec and
@@ -1103,9 +1109,13 @@ unit Expr
         if (NZ)
         {
             STA Gen.FmtNumL
+            LDA #(tAddIdyS % 256)
+            STA Gen.alt
+            LDA #(tAddIdyS / 256)
+            STA Gen.alt+1
             LDA #(tAddIdy % 256)
             LDY #(tAddIdy / 256)
-            Gen.FrameFmt();
+            Gen.Either();
         }
         Scanner.Next();
         SEC
@@ -1266,7 +1276,8 @@ unit Expr
 
     // ---- calls and builtins ---------------------------------------
 
-    const string tEnter = "LDA #%n|PFrame.Enter();|";
+    const string tEnter = "SEC|LDA CRuntime.FPL|SBC #%n|STA CRuntime.FPL|BCS +2|DEC CRuntime.FPH|";
+    const string tEnterS = "LDA #%n|PFrame.Enter();|";
     const string tCall  = "%m();|";
 
     // A call of the routine at SymPtr (Tok is its name): its arguments go in the frame below
@@ -1281,10 +1292,14 @@ unit Expr
         if (NZ)
         {
             STA Gen.FmtNumL
+            LDA #(tEnterS % 256)
+            STA Gen.alt
+            LDA #(tEnterS / 256)
+            STA Gen.alt+1
             LDA #(tEnter % 256)
             LDY #(tEnter / 256)
             LDX #Gen.uRuntime
-            Gen.Call();
+            Gen.CallEither();
             PLA
             PHA
             CLC
