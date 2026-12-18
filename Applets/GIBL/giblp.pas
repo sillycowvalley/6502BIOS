@@ -138,6 +138,7 @@ begin
       msg := 'FILE ERROR';
       putMsg;
       newLine;
+      Mem[1] := 2;                     { ZP.LastError: Failed, said why (the shell says no more) }
       Halt
     end;
     feedRun := 1;
@@ -150,5 +151,6 @@ begin
     newLine
   end;
   pc := ilBegin;
-  ilExec
+  ilExec;
+  Mem[1] := 0                          { ZP.LastError: GIBL's own errors are not the shell's }
 end.

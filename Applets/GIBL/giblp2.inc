@@ -38,10 +38,16 @@ end;
 
 procedure pokeWord;
 begin
-    pokeCommon;
-    poke((regC + 1), hi(regB));
-    if (regC = 160) then
-      timerBase := (centiSeconds - regB)
+    if (rd(((arith + ap) - 4)) = 160) then
+    begin
+      ap := ap - 4;
+      timerBase := (centiSeconds - rd(((arith + ap) + 2)));
+    end
+    else
+    begin
+      pokeCommon;
+      poke((regC + 1), hi(regB));
+    end
 end;
 
 procedure peekCommon;
@@ -57,11 +63,13 @@ begin
 end;
 
 procedure peekWord;
+var t : integer;
 begin
     peekCommon;
     if (regC = 160) then
     begin
-      wr(((arith + ap) - 2), (centiSeconds - timerBase));
+      t := (centiSeconds - timerBase);
+      wr(((arith + ap) - 2), t);
       Exit;
     end;
     ram[arith + (ap - 1)] := Chr(peek((regC + 1)))
