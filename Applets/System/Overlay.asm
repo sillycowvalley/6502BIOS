@@ -59,7 +59,7 @@ unit Overlay
         INX
         INX
         INX
-        STX st+sSP                          // (the caller's: past this call and A)
+        STX st+sSP      // (the caller's: past this call and A)
         STZ st+sCur
         STZ st+sMax
         STZ st+sMax+1
@@ -84,12 +84,13 @@ unit Overlay
         STA zSTR
         LDA #(path / 256)
         STA zSTR+1
-        LDA #2                              // DirWalkAction.FindFile
+        LDA #2          // DirWalkAction.FindFile
         LDX #sysFileSize
         bios();
         if (NC)
         {
             // in /bin, then
+            STZ 0x01                        // LastError: none (not an error)
             LDY st+sDigit
             loop
             {
@@ -228,7 +229,7 @@ unit Overlay
         LDX #sysPrintString
         bios();
         LDA #0x0A
-        LDX #0x24                           // PrintChar
+        LDX #0x24       // PrintChar
         bios();
         LDX st+sSP
         TXS

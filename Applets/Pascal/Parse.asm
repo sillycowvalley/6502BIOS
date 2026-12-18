@@ -356,12 +356,114 @@ unit Parse
             PLX
             INX
         }
+        exitStart();
 #ifdef PAS_OVERLAY
         JSR PasSym.Pas_Compound            // the statements: pas.002, through pas's stub
 #else
         Compound();
 #endif
+        exitEnd();
         endMethod();
+    }
+
+    // Exit's and Break's labels: Exit's (its label and whether an Exit went there), the loops'
+    // (Break's) innermost last
+    const byte maxBreaks = 8;
+    const byte[] exitLbl  = { 0, 0, 0 };
+    const byte[] brkLo    = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] brkHi    = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] brkUsed  = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] brkCount = { 0 };
+
+    // a routine's (or the program's) statements: Exit's label, a new one
+    exitStart()
+    {
+        Gen.NewLabel();
+        LDA Gen.FmtLabelL
+        STA exitLbl
+        LDA Gen.FmtLabelH
+        STA exitLbl+1
+        STZ exitLbl+2
+    }
+
+    // after them: Exit's label, if an Exit went there
+    exitEnd()
+    {
+        LDA exitLbl+2
+        if (Z) { return; }
+        LDA exitLbl
+        STA Gen.FmtLabelL
+        LDA exitLbl+1
+        STA Gen.FmtLabelH
+        Gen.PlaceLabel();
+    }
+
+    // a loop's way out (FmtLabel) for Break, until breakEnd
+    breakTo()
+    {
+        LDX brkCount
+        CPX #maxBreaks
+        if (C) { Fail.ErrorTooMany(); }
+        LDA Gen.FmtLabelL
+        STA brkLo, X
+        LDA Gen.FmtLabelH
+        STA brkHi, X
+        STZ brkUsed, X
+        INC brkCount
+    }
+
+    // the loop's end: FmtLabel = its way out; NZ if a Break went there
+    breakEnd()
+    {
+        DEC brkCount
+        LDX brkCount
+        LDA brkLo, X
+        STA Gen.FmtLabelL
+        LDA brkHi, X
+        STA Gen.FmtLabelH
+        LDA brkUsed, X
+    }
+
+    const string tHalt = "PRuntime.Break();|";
+
+    // Exit, Break or Halt (A): a jump out of the routine or the loop, or the program's end
+    wayOut()
+    {
+        CMP #Symbols.bHalt
+        if (Z)
+        {
+            LDA #(tHalt % 256)
+            LDY #(tHalt / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+        }
+        else
+        {
+            CMP #Symbols.bExit
+            if (Z)
+            {
+                LDA #1
+                STA exitLbl+2
+                LDA exitLbl
+                STA Gen.FmtLabelL
+                LDA exitLbl+1
+                STA Gen.FmtLabelH
+            }
+            else
+            {
+                LDX brkCount
+                if (Z) { Fail.ErrorExpected(); }   // Break outside a loop
+                DEX
+                LDA #1
+                STA brkUsed, X
+                LDA brkLo, X
+                STA Gen.FmtLabelL
+                LDA brkHi, X
+                STA Gen.FmtLabelH
+            }
+            Gen.Jump();
+        }
+        Scanner.Next();
     }
 
     // "}" and the method's strings
@@ -2402,11 +2504,13 @@ unit Parse
             LDY #(tDisplayIn / 256)
             Gen.Fmt();
         }
+        exitStart();
 #ifdef PAS_OVERLAY
         JSR PasSym.Pas_Compound            // the statements: pas.002, through pas's stub
 #else
         Compound();
 #endif
+        exitEnd();
         LDA CurFunc
         LDX CurFuncH
         Symbols.At();
@@ -2914,6 +3018,8 @@ unit Parse
                 if (Z) { write(); return; }
                 CMP #Symbols.bNew
                 if (Z) { Desig.New(); return; }
+                CMP #Symbols.bExit
+                if (C) { wayOut(); return; }
                 CMP #Symbols.bAssign
                 if (C)
                 {
@@ -3755,10 +3861,12 @@ unit Parse
         Gen.PushLabel();
         Gen.NewLabel();                     // F: the end
         Gen.PushLabel();
+        breakTo();
         Expr.Cond();
         LDA #Scanner.kDo
         Expect();
         Statement();
+        breakEnd();
         Gen.PullLabel();
         LDA Gen.FmtLabelL
         STA pTemp
@@ -3776,6 +3884,8 @@ unit Parse
     repeatStatement()
     {
         Scanner.Next();
+        Gen.NewLabel();                     // E: past the loop (Break)
+        breakTo();
         Gen.NewLabel();                     // T: the top
         Gen.PlaceLabel();
         Gen.PushLabel();
@@ -3791,6 +3901,8 @@ unit Parse
         Expect();
         Gen.PullLabel();
         Expr.Cond();                        // false: back to the top
+        breakEnd();
+        if (NZ) { Gen.PlaceLabel(); }       // E:
     }
 
     // forOther's: the variable's descriptor (6 bytes), the limit's (6), the direction, the
@@ -3878,6 +3990,7 @@ unit Parse
         Expect();
         // the first test: to E unless v <= b (>=)
         Gen.NewLabel();                     // E
+        breakTo();
         LDA Gen.FmtLabelL
         STA forVars+foE
         LDA Gen.FmtLabelH
@@ -3905,6 +4018,7 @@ unit Parse
             if (Z) { break; }
         }
         Statement();
+        breakEnd();
         LDX #(foSize - 1)
         loop
         {
@@ -4152,6 +4266,7 @@ unit Parse
         // the stack: the variable, its type, the direction, the limit's kind and value (2)
         forOperands();
         Gen.NewLabel();                     // E: the end
+        breakTo();
         LDA fSkip
         if (Z)
         {
@@ -4170,6 +4285,7 @@ unit Parse
         Gen.PlaceLabel();
         Gen.PushLabel();
         Statement();
+        breakEnd();
         Gen.PullLabel();
         LDA Gen.FmtLabelL
         STA fT
@@ -4689,6 +4805,16 @@ unit Parse
             if (Z) { PLA bothSkip(); SEC return; }
             CMP #Symbols.bInput
             if (Z) { PLA bothSkip(); SEC return; }
+            CMP #Symbols.bKbd
+            if (Z)
+            {
+                PLA
+                if (Z) { Fail.ErrorType(); }   // Write(Kbd, ...)
+                STA kbdRead
+                bothSkip();
+                SEC
+                return;
+            }
             PLA
             CLC
             return;
@@ -4920,6 +5046,7 @@ unit Parse
     readStatement()
     {
         PHA
+        STZ kbdRead
         LDA Scanner.Tok
         CMP #Scanner.tLParen
         if (Z)
@@ -4962,6 +5089,9 @@ unit Parse
         }
     }
 
+    const byte[] kbdRead = { 0 };         // not 0 in Read(Kbd, ...): each v a key, not shown
+    const string tReadKey = "PRuntime.ReadKey();|";
+
     // Read's v: its address waits on the 6502 stack while PFile reads its value into TOP
     readItem()
     {
@@ -4978,16 +5108,30 @@ unit Parse
         PHA
         Gen.Width();
         PHA
-        LDA #(tFReadInt % 256)
-        LDY #(tFReadInt / 256)
-        LDX Expr.exType
-        CPX #Gen.tChar
-        if (Z)
+        LDA kbdRead
+        if (NZ)
         {
-            LDA #(tFReadChar % 256)
-            LDY #(tFReadChar / 256)
+            LDA Expr.exType
+            CMP #Gen.tChar
+            if (NZ) { Fail.ErrorType(); }  // Read(Kbd, ...): chars
+            LDA #(tReadKey % 256)
+            LDY #(tReadKey / 256)
+            LDX #Gen.uPas
+            Gen.Call();
         }
-        Gen.FileCall();
+        else
+        {
+            LDA #(tFReadInt % 256)
+            LDY #(tFReadInt / 256)
+            LDX Expr.exType
+            CPX #Gen.tChar
+            if (Z)
+            {
+                LDA #(tFReadChar % 256)
+                LDY #(tFReadChar / 256)
+            }
+            Gen.FileCall();
+        }
         LDA #(tFPullIdy % 256)
         LDY #(tFPullIdy / 256)
         Gen.Fmt();

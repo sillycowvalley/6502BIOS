@@ -236,12 +236,21 @@ unit Loops
             case Scanner.kFor:
             case Scanner.kCase:
             case Scanner.kWith:  { INC sc+scNoY return; }
+            case Scanner.kGoto:  { INC sc+scFail return; }   // a way out, past the loop
             case Scanner.tIdent:
             {
                 Symbols.Find();
                 if (NC) { return; }
                 CMP #Symbols.sBuiltin
-                if (Z) { INC sc+scNoY return; }
+                if (Z)
+                {
+                    INC sc+scNoY
+                    LDY #Symbols.eAddr
+                    LDA [Symbols.SymPtr], Y
+                    CMP #Symbols.bExit
+                    if (C) { INC sc+scFail }  // Exit, Break, Halt: a way out, past the loop
+                    return;
+                }
                 CMP #Symbols.sVar
                 if (NZ) { return; }
                 LDY #Symbols.eStore

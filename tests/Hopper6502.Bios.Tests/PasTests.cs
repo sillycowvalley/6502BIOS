@@ -73,6 +73,7 @@ public class PasTests
         m.Command("cd /usr/src/pas");
         string text = (m.Command("pas " + name, 8_000_000_000) + m.FollowChain()).Replace("\r", "");
         log.WriteLine($"$ pas {name}\n{text}");
+        if (text.Contains("Wrote ")) Assert.DoesNotMatch("(?m)^file not found\\s*$", text);   // pas.001 not beside pas as typed is no error
         return text;
     }
 
@@ -552,6 +553,89 @@ public class PasTests
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/memt"), built);
         Assert.Equal("12 27 6\n44 Z\nTRUE TRUE\n", m.Command("memt", 200_000_000).Replace("\r", ""));
         Assert.Equal(44, m.Sbc.PeekRam(0xC000));
+    }
+
+    /// <summary>
+    /// KeyPressed and Read(Kbd, c) (TP3's, GIBL's gap 4): the program waits for a key without
+    /// reading it, then reads keys that are not shown.
+    /// </summary>
+    [Fact]
+    public void KeyPressedAndKbd()
+    {
+        var m = Board(("usr/src/pas/keys.pas",
+            "program Keys;\nvar c, d : char; waited : boolean;\nbegin\n  WriteLn('wait');\n  waited := false;\n" +
+            "  while not KeyPressed do waited := true;\n" +
+            "  Read(Kbd, c, d);\n" +
+            "  WriteLn('got ', c, d, ' ', waited, ' ', KeyPressed)\nend.\n"));
+        string built = Compile(m, "keys");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/keys"), built);
+        m.Mark();
+        m.Type("keys\r");
+        m.WaitFor("wait", 50_000_000);
+        m.Run(5_000_000);                                   // it waits
+        m.Type("xY");
+        string text = m.WaitFor("$ ", 100_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.StartsWith("\ngot xY TRUE FALSE\n", text);   // the keys were not shown
+    }
+
+    /// <summary>ParamCount and ParamStr (TP3's, GIBL's gap 5): the command line's words.</summary>
+    [Fact]
+    public void ParamCountAndParamStr()
+    {
+        var m = Board(("usr/src/pas/par.pas",
+            "program Par;\nvar s : string[20]; i : integer;\nbegin\n  WriteLn(ParamCount);\n" +
+            "  for i := 0 to ParamCount do WriteLn(i, ' ', ParamStr(i));\n" +
+            "  s := ParamStr(2);\n  WriteLn(Length(s), ' [', ParamStr(9), ']')\nend.\n"));
+        string built = Compile(m, "par");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/par"), built);
+        Assert.Equal("2\n0 par\n1 alpha\n2 beta\n4 []\n", m.Command("par alpha beta", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// {$I-} and IOResult (TP3's, GIBL's gap 6): a Reset of a file that is not there is kept for
+    /// IOResult instead of stopping the program; IOResult clears it; {$I+} checks again.
+    /// </summary>
+    [Fact]
+    public void IoChecksOff()
+    {
+        var m = Board(("usr/src/pas/io.pas",
+            "program Io;\nvar f : text; e : integer; c : char;\nbegin\n" +
+            "  Assign(f, 'none.txt');\n  {$I-}\n  Reset(f);\n  {$I+}\n  e := IOResult;\n  WriteLn(e, ' ', IOResult);\n" +
+            "  Assign(f, 'ok.txt');\n  Rewrite(f);\n  WriteLn(f, 'hi');\n  Close(f);\n" +
+            "  {$I-} Reset(f); {$I+}\n  WriteLn(IOResult);\n  Read(f, c);\n  WriteLn(c);\n" +
+            "  Assign(f, 'none.txt');\n  Reset(f);\n  WriteLn('not here')\nend.\n"));
+        string built = Compile(m, "io");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/io"), built);
+        string text = m.Command("io", 200_000_000).Replace("\r", "");
+        Assert.StartsWith("1 0\n0\nh\n", text);
+        Assert.DoesNotContain("not here", text);            // {$I+} again: it stops
+    }
+
+    /// <summary>
+    /// Exit leaves a procedure, a function (with its value) and the program; Break leaves the
+    /// innermost while, repeat, for (integer and char) and a loop over an array (no pointer then);
+    /// Halt ends the program.
+    /// </summary>
+    [Fact]
+    public void ExitBreakHalt()
+    {
+        var m = Board(("usr/src/pas/way.pas",
+            "program Way;\nvar i, j, n : integer; c : char; a : array[1..10] of char;\n" +
+            "procedure P(k : integer);\nbegin\n  if k > 2 then Exit;\n  Write('p', k, ' ')\nend;\n" +
+            "function F(k : integer) : integer;\nbegin\n  F := k * 10;\n  if k > 2 then Exit;\n  F := k\nend;\n" +
+            "begin\n  P(1); P(3); WriteLn(F(2), ' ', F(5));\n" +
+            "  i := 0;\n  while true do begin i := i + 1; if i = 4 then Break end;\n  WriteLn('w', i);\n" +
+            "  i := 0;\n  repeat i := i + 1; if i = 6 then Break until i > 100;\n  WriteLn('r', i);\n" +
+            "  n := 0;\n  for i := 1 to 10 do begin\n    for j := 1 to 10 do begin if j > 2 then Break; n := n + 1 end;\n" +
+            "    if i = 5 then Break\n  end;\n  WriteLn('f', i, ' ', n);\n" +
+            "  for c := 'a' to 'z' do if c = 'e' then Break;\n  WriteLn('c', c);\n" +
+            "  for i := 1 to 10 do a[i] := 'x';\n  a[7] := 'y';\n" +
+            "  for i := 1 to 10 do if a[i] = 'y' then Break;\n  WriteLn('a', i);\n" +
+            "  if n = 10 then begin WriteLn('halt'); Halt end;\n  WriteLn('not here')\nend.\n"));
+        string built = Compile(m, "way");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/way"), built);
+        Assert.Equal("p1 2 50\nw4\nr6\nf5 10\nce\na7\nhalt\n", m.Command("way", 200_000_000).Replace("\r", ""));
     }
 
     /// <summary>

@@ -553,11 +553,27 @@ unit Gen
         Fmt();
     }
 
-    // A, Y: a template that calls PFile
+    const byte[] ioOff = { 0 };           // 1 under {$I-}: PFile's I/O errors are kept for IOResult
+    const string tIoOff = "STZ PFile.IoCheck|";
+    const string tIoOn  = "LDA #1|STA PFile.IoCheck|";
+
+    // A, Y: a template that calls PFile (under {$I-}, with PFile.IoCheck 0 around it)
     FileCall()
     {
         LDX #1
         STX fileUsed
+        LDX ioOff
+        if (Z) { Fmt(); return; }
+        PHA
+        PHY
+        LDA #(tIoOff % 256)
+        LDY #(tIoOff / 256)
+        Fmt();
+        PLY
+        PLA
+        Fmt();
+        LDA #(tIoOn % 256)
+        LDY #(tIoOn / 256)
         Fmt();
     }
 

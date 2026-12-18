@@ -196,21 +196,37 @@ unit Scanner
     }
 
     // At a comment's $: {$S+} makes the code small (Gen.small: frames and words through
-    // calls to PFrame), {$S-} fast again (the default). Others are ignored
+    // calls to PFrame), {$S-} fast again (the default); {$I-} keeps I/O errors for IOResult
+    // (Gen.ioOff), {$I+} stops on them again (the default). Others are ignored
     directive()
     {
         advance();
         peek();
         AND #0xDF
         CMP #'S'
-        if (NZ) { return; }
+        if (Z) { LDX #0 }
+        else
+        {
+            CMP #'I'
+            if (NZ) { return; }
+            LDX #1
+        }
+        STX sTemp                           // 0: S, 1: I
         advance();
         peek();
-        LDX #1
-        CMP #'+'
-        if (Z) { STX Gen.small return; }
+        LDY #1                              // 1 for +, 0 for -
         CMP #'-'
-        if (Z) { STZ Gen.small }
+        if (Z) { LDY #0 }
+        else
+        {
+            CMP #'+'
+            if (NZ) { return; }
+        }
+        LDA sTemp
+        if (Z) { STY Gen.small return; }
+        TYA
+        EOR #1
+        STA Gen.ioOff
     }
 
     const byte markPos   = 0xA8;          // Mark's place (2 bytes) and line (2 bytes)

@@ -77,11 +77,20 @@ in the current folder; when
 .B edit
 ends,
 .B folio
-.I name
+.I image
 .B -e
+.I name
 takes it back, compiles it (or says
 .BR "no change" )
 and deletes the file.
+A new name on its first line renames the function.
+If the new name is taken, or another function still calls or starts the old one,
+nothing changes and
+.B folio
+says
+.BI "name taken: " new
+or
+.BI "still called: " name .
 .TP
 .B run
 Saves, then the shell runs
@@ -184,6 +193,8 @@ Messages while compiling start with the function's name and the line:
 .IB f ", line " N ": did not expect " x ,
 .BI "no such name: " x ,
 .BI "name taken: " x ,
+.BI "still called: " f
+(a rename in EDIT),
 .BI "wrong number of arguments for " f ,
 .BI "gives no value: " f
 (a function without a type in an expression),

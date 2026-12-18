@@ -375,6 +375,12 @@ program Pas exports
         LDA Parse.recVars
         LDA Parse.forVars
         LDA Parse.fileVars
+        LDA Parse.kbdRead
+        LDA Parse.exitLbl
+        LDA Parse.brkLo
+        LDA Parse.brkHi
+        LDA Parse.brkUsed
+        LDA Parse.brkCount
         LDA Expr.paramNo
         LDA Expr.setVars
         LDA Desig.withs
@@ -398,6 +404,7 @@ program Pas exports
         LDA Gen.frameUsed
         LDA Gen.small
         LDA Gen.alt
+        LDA Gen.ioOff
         LDA Symbols.SymCountH
         LDA Symbols.ScopeStartH
         LDA Symbols.SymIndexH
