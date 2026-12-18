@@ -34,6 +34,7 @@ unit Compile
         STZ HaveName
         STZ StepLen
         STZ StoreOn
+        STZ Push2On
         Lexer.Next();                 // def or task
         STZ IsTask
         LDA TokKw
@@ -749,6 +750,7 @@ unit Compile
         LDA CodeLenH
         STA MarkH
         STZ StoreOn                   // this push may be taken back
+        STZ Push2On
         LDA AsgKind                   // x, e, ADDB or ADDW (SUBB, SUBW), x
         INC A
         STA VKind
@@ -839,6 +841,7 @@ unit Compile
         LDA CodeLenH
         STA MarkH
         STZ StoreOn                   // this push may be taken back
+        STZ Push2On
         LDA #2
         Push();
         LDA #']'

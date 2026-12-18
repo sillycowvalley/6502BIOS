@@ -136,6 +136,19 @@ public class AppletTests
         Assert.DoesNotContain("x", RunVm(source, "stlw"));
     }
 
+    [Fact]
+    public void VmPushTwoLocals()
+    {
+        // PUSH2LW a b pushes a, then b: popped back, b comes first (B), then a (A)
+        const string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.MAIN\n    ENTER 8\n" +
+            "    PUSHW 0x0041\n    POPLW 0\n    PUSHW 0x0042\n    POPLW -2\n" +
+            "    PUSH2LW 0 -2\n    POPLW -4\n    POPLW -6\n" +
+            "    PUSHLB -4\n    POPA\n    SYSCALL Print.Char\n    PUSHLB -6\n    POPA\n    SYSCALL Print.Char\n" +
+            "    SYSCALL Print.NewLine\n    DROPW\n    DROPW\n    DROPW\n    DROPW\n    LEAVE\n    HALT\n";
+        Assert.Contains("BA\n", RunVm(source, "push2"));
+    }
+
     /// <summary>Assembles a VM program with vasm on the board and returns what it prints.</summary>
     private string RunVm(string source, string name = "prog")
     {

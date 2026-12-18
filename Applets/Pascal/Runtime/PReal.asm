@@ -17,6 +17,14 @@ unit PReal
         swap();
     }
 
+    // TOP = Trunc(the real in TOP): its integer part toward zero (the low 16 bits)
+    Trunc()
+    {
+        swap();
+        Float.ToLong();
+        swap();
+    }
+
     // TOP and NEXT change places
     swap()
     {

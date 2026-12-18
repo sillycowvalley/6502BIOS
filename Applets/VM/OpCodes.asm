@@ -184,6 +184,7 @@ unit OpCodes
         NEXTLW   = 0xF2,  // local[i]++, then branch back if local[i] <= local[n] (words): INCLW and BLELR in one
         STEPLL   = 0xF4,  // local[i] += local[s], then branch back if local[i] <= local[n]: ADDLL and BLELR in one
         STLW     = 0xF6,  // local[offset] = the word on top, which stays: POPLW and PUSHLW of the same local in one
+        PUSH2LW  = 0x96,  // Push local[a] then local[b] (words): two PUSHLW in one
 #ifdef DEMAND
         // vmd's own (never in a program, and vasm has no names for them): CALL, RET, START and PUSHF
         // when the program is too big for memory and its functions are read when called
@@ -357,6 +358,7 @@ unit OpCodes
         OpCode.NEXTLW,   Arguments.CharCharByte, 6, 'N','E','X','T','L','W',     // NEXTLW + i + n + byte
         OpCode.STEPLL,   Arguments.CharCharCharByte, 6, 'S','T','E','P','L','L', // STEPLL + i + s + n + byte
         OpCode.STLW,     Arguments.Char, 4, 'S','T','L','W',                     // STLW + char
+        OpCode.PUSH2LW,  Arguments.CharChar, 7, 'P','U','S','H','2','L','W', // PUSH2LW + char + char
         
         // End marker
         0xFF

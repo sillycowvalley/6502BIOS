@@ -168,20 +168,16 @@ unit Driver
         LDA #(AZ.pathBuf2 % 256)
         LDY #(AZ.pathBuf2 / 256)
         Driver.PrintAY();
-        LDA #':'
-        Print.Char();
-        LDA #' '
-        Print.Char();
+        colonSpace();
         SEC
         LDA AZ.endAddrL
         SBC Gen.Origin16
-        STA ZP.TOP0
+        PHA
         LDA AZ.endAddrH
         SBC Gen.Origin16+1
-        STA ZP.TOP1
-        STZ ZP.TOP2
-        STZ ZP.TOP3
-        Long.Print();
+        TAX
+        PLA
+        printAX();
         LDA #(msgBytes % 256)
         LDY #(msgBytes / 256)
         Driver.PrintAY();
@@ -207,6 +203,25 @@ unit Driver
         STA ZP.STRL
         STY ZP.STRH
         Print.String();
+    }
+
+    // A, X = a number (low, high): prints it
+    printAX()
+    {
+        STA ZP.TOP0
+        STX ZP.TOP1
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        Long.Print();
+    }
+
+    // ": "
+    colonSpace()
+    {
+        LDA #':'
+        Print.Char();
+        LDA #' '
+        Print.Char();
     }
 
     // A, Y = a message: prints "path:line: " and the message, and stops.
@@ -243,16 +258,9 @@ unit Driver
             Print.Char();
         }
         LDA AZ.lineL
-        STA ZP.TOP0
-        LDA AZ.lineH
-        STA ZP.TOP1
-        STZ ZP.TOP2
-        STZ ZP.TOP3
-        Long.Print();
-        LDA #':'
-        Print.Char();
-        LDA #' '
-        Print.Char();
+        LDX AZ.lineH
+        printAX();
+        colonSpace();
         PLY
         PLA
         PrintAY();
@@ -277,6 +285,16 @@ unit Driver
     {
         File.StartSave();
         if (NC) { cannotWrite(); }
+    }
+
+    // A, X = bytes (low, high) from page Y (outBuf, or the piece): appended, or "cannot write"
+    appendPage()
+    {
+        STA File.TransferLengthL
+        STX File.TransferLengthH
+        STZ File.SectorSourceL
+        STY File.SectorSourceH
+        appendStream();
     }
 
     // File.AppendStream, or "cannot write"
@@ -352,6 +370,12 @@ unit Driver
         CMP #3
         if (Z) { return; }                    // big: the program goes to temporary files first
 #endif
+        saveOutput();
+    }
+
+    // Starts saving the program (pathBuf2), or "cannot write"
+    saveOutput()
+    {
         LDA #(AZ.pathBuf2 % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
@@ -414,15 +438,10 @@ unit Driver
         LDX bgOut
         bigName();
         startSave();
-        LDA #(bgPiece % 256)
-        STA File.SectorSourceL
-        LDA #(bgPiece / 256)
-        STA File.SectorSourceH
         LDA bgFill
-        STA File.TransferLengthL
-        LDA bgFill+1
-        STA File.TransferLengthH
-        appendStream();
+        LDX bgFill+1
+        LDY #(bgPiece / 256)
+        appendPage();
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
@@ -448,11 +467,7 @@ unit Driver
     bigClose()
     {
         bigPiece();                           // the last
-        LDA #(AZ.pathBuf2 % 256)
-        STA ZP.STRL
-        LDA #(AZ.pathBuf2 / 256)
-        STA ZP.STRH
-        startSave();
+        saveOutput();
         LDX #0
         loop
         {
@@ -470,15 +485,10 @@ unit Driver
             LDA # File.FileType.Any
             File.Load();
             if (NC) { cannotWrite(); }
-            LDA #(bgPiece % 256)
-            STA File.SectorSourceL
-            LDA #(bgPiece / 256)
-            STA File.SectorSourceH
             LDA ZP.ACCL
-            STA File.TransferLengthL
-            LDA ZP.ACCH
-            STA File.TransferLengthH
-            appendStream();
+            LDX ZP.ACCH
+            LDY #(bgPiece / 256)
+        appendPage();
             PLX
             INX
         }
@@ -526,14 +536,10 @@ unit Driver
         CPX #3
         if (Z) { bigFlush(); return; }
 #endif
-        LDX #(AZ.outBuf % 256)
-        STX File.SectorSourceL
-        LDX #(AZ.outBuf / 256)
-        STX File.SectorSourceH
-        STA File.TransferLengthH
+        TAX                                   // (1: 256 bytes, outLen 0)
         LDA AZ.outLen
-        STA File.TransferLengthL
-        appendStream();
+        LDY #(AZ.outBuf / 256)
+        appendPage();
         STZ AZ.outLen
     }
 

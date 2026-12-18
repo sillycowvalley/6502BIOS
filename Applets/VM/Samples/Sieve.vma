@@ -96,16 +96,14 @@ fillLoop:
 scanLoop:
     READBL -4           ; if (flags[i])
     BZF nextI
-    PUSHLW -4           ; prime = i + i + 3, i = p - flags
-    PUSHLW 0
+    PUSH2LW -4 0        ; prime = i + i + 3, i = p - flags
     SUBW
     DUPW
     ADDW
     PUSHW 3
     ADDW
     POPLW -8
-    PUSHLW -4           ; kp = p + prime
-    PUSHLW -8
+    PUSH2LW -4 -8       ; kp = p + prime
     ADDW
     POPLW -6
     BGTLF -6 -11 struck ; while (k <= size)

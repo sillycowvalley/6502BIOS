@@ -52,8 +52,7 @@ nLoop:
     PUSHW 2             ; for (k = 2; k <= 500; k++)
     POPLW -2
 kLoop:
-    PUSHLW 0            ; l = n / k
-    PUSHLW -2
+    PUSH2LW 0 -2        ; l = n / k
     DIVW
     DUPW                ; if (l == 0) break: printed
     PUSHW0

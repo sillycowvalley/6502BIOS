@@ -154,7 +154,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 17,150 bytes, from 0x0B00 to 0x4DFE (2 bytes short of the next page). Its arena (the source's tokens, names and
+asm's code is 17,144 bytes, from 0x0B00 to 0x4DF8 (8 bytes short of the next page). Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -193,7 +193,10 @@ reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). B
    (0xB700-0xCEFF). A line inside a body makes name entries for nothing that is kept, so they
    are given back after it (`Source.bigRelease`: they are the newest, at the heads of their hash
    buckets): a program's labels take no room (pas writes hundreds). A line that makes a
-   mnemonic's entry keeps its names, so that each mnemonic is made once.
+   mnemonic's entry keeps its names, so that each mnemonic is made once. After a unit (a `uses`
+   line), the file it was in goes on from the chunk it was in with `FileReadAt` (`readBack`, as
+   in 2), not by opening it again and reading up to there: after a 339 KB file that took about
+   8 M cycles a `uses` line. (In one pass and two, it is opened again and read up to there.)
 2. As Gen sizes a method, and again as it writes it, `Source.BodyBack` reads its lines back
    with `FileReadAt` (2 KB at a time, into `readBuf`: each read walks the file's chain from its
    start, so fewer and larger reads are faster) and tokenises them after the token store; Gen

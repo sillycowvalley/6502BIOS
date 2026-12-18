@@ -169,6 +169,8 @@ program Folio
     const byte StepEnd   = 0xDA;   // CodeLenL after it
     const byte StoreOn   = 0xDB;   // 1: the code ends with an assignment's POPLW, which a PUSHLW of it can make STLW
     const byte StoreEnd  = 0xDC;   // CodeLenL after it
+    const byte Push2On   = 0xDD;   // 1: the code ends with a PUSHLW, which a second PUSHLW can make PUSH2LW
+    const byte Push2End  = 0xDE;   // CodeLenL after it
 
     // ---- Limits --------------------------------------------------------------------------------
 

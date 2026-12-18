@@ -273,6 +273,7 @@ BLELR        0xD2  + char + char + byte // Branch reverse if local[a] <= local[b
 BGTLF        0xD4  + char + char + byte // Branch forward if local[a] > local[b] (unsigned words)
 NEXTLW       0xF2  + char + char + byte // local[i]++, then branch reverse if local[i] <= local[n] (INCLW and BLELR in one)
 STLW         0xF6  + char           // local[offset] = the word on top, which stays (POPLW and PUSHLW of the same local in one)
+PUSH2LW      0x96  + char + char    // Push local[a], then local[b] (words): two PUSHLW in one
 STEPLL       0xF4  + char + char + char + byte // local[i] += local[s], then branch reverse if local[i] <= local[n] (ADDLL and BLELR in one)
 ```
 

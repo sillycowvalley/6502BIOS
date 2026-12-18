@@ -95,6 +95,15 @@ unit PRuntime
         LDY ZP.STRH
     }
 
+    // A = a char's field width: A - 1 spaces first (none for 0 or 1)
+    PadOne()
+    {
+        CMP #2
+        if (NC) { return; }
+        DEC A
+        Spaces();
+    }
+
     // TOP = 1 if Ctrl+C or the NMI button came since the last look (IsBreak; the BIOS clears it)
     IsBreak()
     {
