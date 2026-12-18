@@ -1,6 +1,6 @@
 unit Decls
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // The declaration pass: walks the token store once and makes a declaration for every unit,
     // constant, string, array, enum member and method (as the IDE's DeclarationParser does).
@@ -9,11 +9,61 @@ unit Decls
     const string msgDecl   = "declaration expected\n";
     const string msgTable  = "label tables are not supported\n";
 
+    // The program's header: "at" (its expression's token, 0: none; its file and line) and "exports"
+    const byte[] Header = { 0, 0, 0, 0, 0, 0, 0 };
+    const byte hAtTok   = 0;
+    const byte hAtFile  = 2;
+    const byte hAtLine  = 3;
+    const byte hExports = 5;
+    const byte hCount   = 6;              // methods exported so far
+
+    // an exporting program's own methods, in the order they are declared, go in AZ.usedM from
+    // index 1 (Gen.Run assembles them all after Hopper: an overlay may call one the program does
+    // not), and their names are reached (Reach)
+    const byte maxExported = 127;
+    const string msgExports = "too many methods to export\n";
+
+    // the method just declared (AZ.decl, AZ.name), in the exporting program's own unit: noted
+    exported()
+    {
+        LDA AZ.unitL
+        CMP AZ.progUnitL
+        if (NZ) { return; }
+        LDA AZ.unitH
+        CMP AZ.progUnitH
+        if (NZ) { return; }
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        ORA # Names.Reached
+        STA [AZ.name], Y
+        LDX Header+hCount
+        CPX #maxExported
+        if (C)
+        {
+            LDA #(msgExports % 256)
+            LDY #(msgExports / 256)
+            Driver.FailAY();
+        }
+        INX
+        STX Header+hCount
+        LDA AZ.declL
+        STA AZ.usedMLo, X
+        LDA AZ.declH
+        STA AZ.usedMHi, X
+    }
+
     // Out: AZ.progUnit = the program's unit.
     Parse()
     {
         STZ AZ.progUnitL
         STZ AZ.progUnitH
+        LDX #6
+        loop
+        {
+            STZ Header, X
+            DEX
+            if (MI) { break; }
+        }
         Store.Start();
         parseFile();
     }
@@ -73,6 +123,38 @@ unit Decls
             Writer.Bank();                    // the unit mku builds must not be one
 #endif
             Store.Advance();
+        }
+        // a program's "at origin" and "exports" (Docs/Asm.md: overlays)
+        loop
+        {
+            LDA # Names.Kw.At
+            Store.IsKw();
+            if (Z)
+            {
+                Store.Advance();
+                LDA AZ.tokL
+                STA Header+hAtTok
+                LDA AZ.tokH
+                STA Header+hAtTok+1
+                LDA AZ.file
+                STA Header+hAtFile
+                LDA AZ.lineL
+                STA Header+hAtLine
+                LDA AZ.lineH
+                STA Header+hAtLine+1
+                Expr.Skip();
+                continue;
+            }
+            LDA # Names.Kw.Exports
+            Store.IsKw();
+            if (Z)
+            {
+                Store.Advance();
+                LDA #1
+                STA Header+hExports
+                continue;
+            }
+            break;
         }
         LDA # Store.Tk.LBrace
         Store.Expect();
@@ -433,6 +515,8 @@ unit Decls
         expectName();
         LDA # Names.Kind.Method
         Names.NewDecl();
+        LDA Header+hExports
+        if (NZ) { exported(); }
         Store.Parens();
         LDA # Names.Kw.Inline
         Store.IsKw();

@@ -1,6 +1,6 @@
 unit Opt
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // asm's optimiser: the IDE's per-method rules (BoardOptimiser.cs, the same as
     // Optimiser.Optimise) on a list of the method's labels, branches, jumps, calls and returns.

@@ -140,9 +140,19 @@ What the IDE does that asm does not, and what it would give:
 - Instructions after a jump or `RTS` other than branches, jumps, calls and returns, and an
   `inline` method's code, are kept as written (it may come from a pre-built image).
 
+## Overlays
+
+asm builds a program with overlays ([Assembler.md](Assembler.md#overlays-exports-and-at)) in steps:
+the program first (`program Demo exports`), which also writes `demo.sym`; then each overlay,
+named as its file (`asm ov1.asm demo.001`), which `uses "demo.sym"` and is assembled `at
+DemoSym.Overlays`. An overlay is written as data, and its size is printed from its start. Each
+step has asm's whole arena, so a program and its overlays together may be much bigger than one
+program. The bytes and the symbols are the IDE's (`OverlayTests`). asm exports at most 127 of the
+program's own methods (`too many methods to export`); the IDE has no limit.
+
 ## Memory
 
-asm's code is 14,571 bytes, from 0x0B00 to 0x43EA. Its arena (the source's tokens, names and
+asm's code is 15,434 bytes, from 0x0B00 to 0x4749. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -176,13 +186,13 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 32,388 | 31,910 | 32,148 | 31,702 |
-| `sieve.c` | 29,871 | 29,387 | 29,631 | 29,179 |
-| `snake.c` (and the OLED unit) | 9,377 | 10,706 | 12,672 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 3,529 | not measured | 8,058 | not measured |
+| `hello.c` | 31,342 | 31,910 | 31,102 | 31,702 |
+| `sieve.c` | 28,825 | 29,387 | 28,585 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,331 | 10,706 | 11,626 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,483 | not measured | 7,012 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
-`CMath32`, from a larger asm and from 17-byte declarations (19 for a member); they have not
+`CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
 been measured again.
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
