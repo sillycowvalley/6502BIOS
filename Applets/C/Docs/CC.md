@@ -94,11 +94,11 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,061,369 | 0.21 s | 7% | 12% | 51% | 30% | 66% |
-| `sieve.c` | 8,842,085 | 0.60 s | 12% | 22% | 56% | 10% | 37% |
-| `mandel.c` | 13,010,531 | 0.88 s | 10% | 24% | 58% | 7% | 34% |
-| `fmandel.c` | 34,501,475 | 2.34 s | 4% | 9% | 84% | 3% | 29% |
-| `snake.c` | 40,844,549 | 2.77 s | 12% | 29% | 57% | 2% | 28% |
+| `hello.c` | 3,055,805 | 0.21 s | 7% | 12% | 51% | 30% | 66% |
+| `sieve.c` | 8,836,013 | 0.60 s | 12% | 22% | 56% | 10% | 37% |
+| `mandel.c` | 13,008,452 | 0.88 s | 10% | 24% | 58% | 7% | 34% |
+| `fmandel.c` | 34,492,409 | 2.34 s | 4% | 9% | 84% | 3% | 29% |
+| `snake.c` | 40,837,376 | 2.77 s | 12% | 29% | 57% | 2% | 28% |
 
 Where it goes, for `snake.c`:
 
@@ -611,7 +611,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   global, a `while` loop's counter and `v += 1` stay signed.
 - `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,195 bytes, of which
   `cmain` is 635). asm reads all of `CMath`'s source, so `Div16T` and `Mod16T` take about 200
-  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 2,421 bytes left,
+  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 3,529 bytes left,
   [Asm.md](../../../Docs/Asm.md#memory)). The `long` routines are a unit of their own (`CMath32`), so a program without
   a `long` `*`, `/` or `%` does not have asm read them, and Install /usr gives both units pre-built
   images ([AsmUnits.md](../../../Docs/AsmUnits.md)).

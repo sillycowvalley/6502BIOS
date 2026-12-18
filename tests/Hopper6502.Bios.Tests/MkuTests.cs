@@ -82,14 +82,14 @@ public class MkuTests
     }
 
     [Theory]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 20_961_993)]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 20_661_903)]
-    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_941_265)]
-    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_401_605)]
-    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_080_962)]
-    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 6_140_597)]
-    [InlineData("Applets/C/Runtime/CMath32.asm", "usr/include/c/cmath32", false, 5_260_498)]
-    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_400_854)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 20_301_865)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 19_941_838)]
+    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_781_295)]
+    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_241_626)]
+    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_041_002)]
+    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 6_320_591)]
+    [InlineData("Applets/C/Runtime/CMath32.asm", "usr/include/c/cmath32", false, 5_180_491)]
+    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_360_855)]
     public void MakesTheIdesImage(string repoPath, string boardPath, bool images, long recorded)
     {
         byte[] expected = IdeImage(repoPath);
@@ -277,11 +277,11 @@ public class MkuTests
         var m = Card(false);
         var (text, cycles) = Run(m, "mku");
         Assert.Equal(Images(Card(true)), Images(m));
-        Assert.True(cycles <= 78_007_298L * 11 / 10, $"{cycles:N0} cycles");
+        Assert.True(cycles <= 76_927_253L * 11 / 10, $"{cycles:N0} cycles");
         // then every image is up to date: nothing is built again
         var (again, checkedCycles) = Run(m, "mku");
         Assert.Equal(7, again.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
-        Assert.True(checkedCycles <= 13_701_557L * 11 / 10, $"{checkedCycles:N0} cycles");
+        Assert.True(checkedCycles <= 13_981_628L * 11 / 10, $"{checkedCycles:N0} cycles");
         Assert.Equal(Images(Card(true)), Images(m));
     }
 

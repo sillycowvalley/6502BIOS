@@ -15,20 +15,21 @@ unit Names
     //   +6 the characters
     //   then, for a mnemonic, its opcode record (2)
     //
-    // A declaration (17 bytes, a member 19), chained from its name entry in the order they
-    // were declared:
+    // A declaration (13 bytes, a member's 17; in mku 15, a member's 17),
+    // chained from its name entry in the order they were declared:
     //   +0 next (2)    the next declaration of the same name
     //   +2 kind (1)    Kind
-    //   +3 unit (2)    the unit it belongs to (a Unit declaration; a unit points at itself)
-    //   +5 tok (2)     Const, Member: its expression (0: a member without one); Method: its
+    //   +3 file (1)    the file it is in; its unit is that file's (AZ.fileUnitLo/Hi: a unit
+    //                  belongs to itself)
+    //   +4 line (2)    its line
+    //   +6 tok (2)     Const, Member: its expression (0: a member without one); Method: its
     //                  body's '{'; String: its first string; Array: its '{'
-    //   +7 value (4)   Const, Member: the value once known; Method, String, Array: the address (2)
+    //   +8 value (4)   Const, Member: the value once known; Method, String, Array: the address (2)
     //                  then the size (2)
-    //   +11 state (1)  Const, Member: State; Method: Flag; String, Array: Flag
-    //   +12 name (2)   its name entry (Member: its enum's name entry)
-    //   +14 file (1)   the file it is in
-    //   +15 line (2)   its line
-    //   +17 extra (2)  Member only: the member before it (0: the first)
+    //   +12 state (1)  Const, Member: State; Method: Flag; String, Array: Flag
+    //   +13 name (2)   Member: its enum's name entry (mku: every declaration's name entry,
+    //                  a member's its enum's)
+    //   +15 extra (2)  Member only: the member before it (0: the first)
 
     enum Kind
     {
@@ -73,15 +74,14 @@ unit Names
 
     const byte dNext  = 0;
     const byte dKind  = 2;
-    const byte dUnit  = 3;
-    const byte dTok   = 5;
-    const byte dValue = 7;
-    const byte dState = 11;
-    const byte dName  = 12;
-    const byte dFile  = 14;
-    const byte dLine  = 15;
-    const byte dExtra = 17;
-    const byte declSize = 17;     // a member's is 19
+    const byte dFile  = 3;
+    const byte dLine  = 4;
+    const byte dTok   = 6;
+    const byte dValue = 8;
+    const byte dState = 12;
+    const byte dName  = 13;
+    const byte dExtra = 15;
+    const byte declSize = 13;     // a member's is 17 (mku: 15, a member's 17)
 
     // Keyword numbers: Names.Is(k) compares the name entry in AZ.name with keyword k.
     enum Kw
@@ -447,22 +447,27 @@ unit Names
         STA AZ.opRecH                         // not 0: Z clear
     }
 
-    // Makes a declaration of kind A for the name entry AZ.name, in unit AZ.unit, at the end of
-    // the name's chain. Out: AZ.decl = it (zeroed but for kind, unit, name, file and line).
+    // Makes a declaration of kind A for the name entry AZ.name, in file AZ.file (so in its
+    // unit), at the end of the name's chain. Out: AZ.decl = it (zeroed but for kind, file and
+    // line; mku's has its name).
     NewDecl()
     {
         STA AZ.kind
-        LDY # declSize
+#ifdef MKU
+        LDX #(declSize + 2)
+#else
+        LDX # declSize
+#endif
         CMP # Kind.Member
-        if (Z) { LDY #(declSize + 2) }
-        PHY
-        TYA
-        Store.AllocSym();
+        if (Z) { LDX #(declSize + 4) }
+        TXA
+        Store.AllocSym();                    // (X kept)
         LDA AZ.pL
         STA AZ.declL
         LDA AZ.pH
         STA AZ.declH
-        PLY
+        TXA
+        TAY
         DEY
         LDA #0
         loop
@@ -474,27 +479,23 @@ unit Names
         LDY # dKind
         LDA AZ.kind
         STA [AZ.decl], Y
-        LDY # dUnit
-        LDA AZ.unitL
-        STA [AZ.decl], Y
-        INY
-        LDA AZ.unitH
-        STA [AZ.decl], Y
-        LDY # dName
-        LDA AZ.nameL
-        STA [AZ.decl], Y
-        INY
-        LDA AZ.nameH
-        STA [AZ.decl], Y
-        LDY # dFile
+        INY                                  // dFile
         LDA AZ.file
         STA [AZ.decl], Y
-        INY
+        INY                                  // dLine
         LDA AZ.lineL
         STA [AZ.decl], Y
         INY
         LDA AZ.lineH
         STA [AZ.decl], Y
+#ifdef MKU
+        LDY # dName                          // (Writer: a declaration's name)
+        LDA AZ.nameL
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.nameH
+        STA [AZ.decl], Y
+#endif
         // append to the name's chain: AZ.p walks its links (the name's decls, then each next;
         // a declaration is never below 0x4000, so a link is 0 when its high byte is)
         CLC
