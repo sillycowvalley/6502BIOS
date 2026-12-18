@@ -31,7 +31,6 @@ program GIBL
     //   - CALL does nothing (there is no machine code to call);
     //   - Ctrl+C: the VM's break handler is disarmed, so that GIBL sees the break as his does;
     //   - a routine is a Hopper method, called through a table of delegates.
-    #define UNCHECKED
 
     uses "/Source/System/System"
     uses "/Source/System/IO"
@@ -626,10 +625,10 @@ program GIBL
         uint address = arith[arithPtr];
         uint value = arith[arithPtr + 1];
         pokeMem(address, value);
-        pokeMem(address + 1, value >> 8);
+        pokeMem(wAdd(address, 1), value >> 8);
         if (address == timerWord)
         {
-            timerBase = centiSeconds() - value;     // !160 = n starts the timer at n
+            timerBase = wSub(centiSeconds(), value);     // !160 = n starts the timer at n
         }
     }
 
@@ -643,10 +642,10 @@ program GIBL
         uint address = arith[arithPtr - 1];
         if (address == timerWord)
         {
-            arith[arithPtr - 1] = centiSeconds() - timerBase;
+            arith[arithPtr - 1] = wSub(centiSeconds(), timerBase);
             return;
         }
-        arith[arithPtr - 1] = uint(peekMem(address)) | (uint(peekMem(address + 1)) << 8);
+        arith[arithPtr - 1] = uint(peekMem(address)) | (uint(peekMem(wAdd(address, 1))) << 8);
     }
 
     comment()
@@ -862,7 +861,7 @@ program GIBL
         }
         arithPtr--;
         uint step = forStep[f];
-        uint value = variables[index] + step;
+        uint value = wAdd(variables[index], step);
         variables[index] = value;
         uint limit = forLimit[f];
         if ((step & 0x8000) != 0)
@@ -957,7 +956,7 @@ program GIBL
     {
         uint b = arith[arithPtr - 1];
         uint a = arith[arithPtr - 2];
-        uint r = (a + b) & 0xFFFF;
+        uint r = wAdd(a, b);
         if ((((a ^ b) & 0x8000) == 0) && (((a ^ r) & 0x8000) != 0))
         {
             progErr(eVALU);
@@ -971,7 +970,7 @@ program GIBL
     {
         uint b = arith[arithPtr - 1];
         uint a = arith[arithPtr - 2];
-        uint r = (a - b) & 0xFFFF;
+        uint r = wSub(a, b);
         if ((((a ^ b) & 0x8000) != 0) && (((a ^ r) & 0x8000) != 0))
         {
             progErr(eVALU);
@@ -981,6 +980,25 @@ program GIBL
         arith[arithPtr - 1] = r;
     }
 
+    // 16-bit arithmetic that wraps, as his: the rest is checked, for the VM's fused forms
+    uint wAdd(uint a, uint b)
+    {
+        if (a > 0xFFFF - b) { return a - (0xFFFF - b) - 1; }
+        return a + b;
+    }
+
+    uint wSub(uint a, uint b)
+    {
+        if (a >= b) { return a - b; }
+        return (0xFFFF - b) + a + 1;
+    }
+
+    uint wNeg(uint a)
+    {
+        if (a == 0) { return 0; }
+        return (0xFFFF - a) + 1;
+    }
+
     // the top two made positive; the count of negatives
     byte fixSigns()
     {
@@ -988,13 +1006,13 @@ program GIBL
         uint b = arith[arithPtr - 1];
         if ((b & 0x8000) != 0)
         {
-            arith[arithPtr - 1] = (0 - b) & 0xFFFF;
+            arith[arithPtr - 1] = wNeg(b);
             negatives++;
         }
         uint a = arith[arithPtr - 2];
         if ((a & 0x8000) != 0)
         {
-            arith[arithPtr - 2] = (0 - a) & 0xFFFF;
+            arith[arithPtr - 2] = wNeg(a);
             negatives++;
         }
         return negatives;
@@ -1013,25 +1031,24 @@ program GIBL
             c = c >> 1;
             if (bit)
             {
-                uint sum = product + b;
-                if (sum < product)              // a carry out of 16 bits
+                if (b > 0xFFFF - product)       // a carry out of 16 bits
                 {
                     progErr(eVALU);
                     return;
                 }
-                product = sum;
+                product = product + b;
             }
             b = (b << 1) & 0xFFFF;
             if (b == 0) { break; }
         }
-        if ((negatives & 1) != 0) { product = (0 - product) & 0xFFFF; }
+        if ((negatives & 1) != 0) { product = wNeg(product); }
         arithPtr--;
         arith[arithPtr - 1] = product;
     }
 
     NEG()
     {
-        arith[arithPtr - 1] = (0 - arith[arithPtr - 1]) & 0xFFFF;
+        arith[arithPtr - 1] = wNeg(arith[arithPtr - 1]);
     }
 
     DIV()
@@ -1044,7 +1061,7 @@ program GIBL
             return;
         }
         uint q = arith[arithPtr - 2] / b;
-        if ((negatives & 1) != 0) { q = (0 - q) & 0xFFFF; }
+        if ((negatives & 1) != 0) { q = wNeg(q); }
         arithPtr--;
         arith[arithPtr - 1] = q;
     }
@@ -1059,7 +1076,7 @@ program GIBL
             return;
         }
         uint r = arith[arithPtr - 2] % b;
-        if ((negatives & 1) != 0) { r = (0 - r) & 0xFFFF; }
+        if ((negatives & 1) != 0) { r = wNeg(r); }
         arithPtr--;
         arith[arithPtr - 1] = r;
     }
@@ -1102,7 +1119,7 @@ program GIBL
     // fEQ 1, fLT 2: from s[1] - s[0], its sign the less-than
     byte multiCmp()
     {
-        uint r = (arith[arithPtr - 2] - arith[arithPtr - 1]) & 0xFFFF;
+        uint r = wSub(arith[arithPtr - 2], arith[arithPtr - 1]);
         byte cmp = 0;
         if (r == 0) { cmp = 1; }
         if ((r & 0x8000) != 0) { cmp = cmp | 2; }
@@ -1167,7 +1184,7 @@ program GIBL
                 return;
             }
             pokeMem(to, c);
-            to = (to + 1) & 0xFFFF;
+            to = wAdd(to, 1);
         }
         pokeMem(to, CR);
     }
@@ -1179,8 +1196,8 @@ program GIBL
         arithPtr = arithPtr - 2;
         for (uint y = 0; y < 256; y++)
         {
-            byte c = peekMem(from + y);
-            pokeMem(to + y, c);
+            byte c = peekMem(wAdd(from, y));
+            pokeMem(wAdd(to, y), c);
             if (c == CR) { break; }
         }
     }
@@ -1191,7 +1208,7 @@ program GIBL
         loop
         {
             byte c = mem[cursor + y];
-            pokeMem(regA + y, c);
+            pokeMem(wAdd(regA, y), c);
             if (c == CR) { break; }
             y++;
         }
@@ -1223,7 +1240,7 @@ program GIBL
         uint v = regA;
         if ((v & 0x8000) != 0)
         {
-            v = (0 - v) & 0xFFFF;
+            v = wNeg(v);
             putChar(byte('-'));
         }
         int num = int(variables[0] & 0x7F);
@@ -1272,7 +1289,7 @@ program GIBL
     {
         for (uint y = 0; y < 256; y++)
         {
-            byte c = peekMem(regA + y);
+            byte c = peekMem(wAdd(regA, y));
             if ((c == 0) || (c == CR)) { break; }
             putChar(c);
         }
