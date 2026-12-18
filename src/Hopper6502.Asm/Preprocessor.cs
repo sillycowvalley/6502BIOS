@@ -305,8 +305,9 @@ public sealed class Preprocessor
     {
         string dir = Path.GetDirectoryName(fromFile) ?? ".";
         string candidate = Path.Combine(dir, relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar));
-        if (!candidate.EndsWith(".asm", StringComparison.OrdinalIgnoreCase)) candidate += ".asm";
-        return ResolvePath(candidate);
+        if (candidate.EndsWith(".asm", StringComparison.OrdinalIgnoreCase)) return ResolvePath(candidate);
+        // as the board's asm does: name.asm, else the name as it is (uses "demo.sym")
+        return ResolvePath(candidate + ".asm") ?? (Path.HasExtension(candidate) ? ResolvePath(candidate) : null);
     }
 
     /// <summary>

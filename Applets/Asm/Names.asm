@@ -1,6 +1,6 @@
 unit Names
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // Names and declarations, in the arena's upper part (growing down from AZ.symStart).
     //
@@ -91,6 +91,7 @@ unit Names
         A, X, Y, Z, NZ, C, NC, MI, PL, V, NV,
         String, Uint, Int, Word, Hopper, Defined, True, False,
         Define, Undef, Ifdef, Ifndef, Endif, Error, Applet, Release, EmulatorPCL, ZP,
+        At, Exports,
     }
 
     // the keywords, in Kw order: length, characters
@@ -103,6 +104,7 @@ unit Names
         6, "string", 4, "uint", 3, "int", 4, "word", 6, "Hopper", 7, "defined", 4, "true", 5, "false",
         6, "define", 5, "undef", 5, "ifdef", 6, "ifndef", 5, "endif", 5, "error",
         18, "HOPPER_BIOS_APPLET", 7, "RELEASE", 11, "EmulatorPCL", 2, "ZP",
+        2, "at", 7, "exports",
         0
     };
 

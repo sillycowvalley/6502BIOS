@@ -48,6 +48,17 @@ A large unit there may have a pre-built image in the same folder of
 (listed in
 .BR /usr/lib/images ),
 which is read in its place while the source is unchanged.
+.PP
+A
+.B program
+declared with
+.B exports
+also gets
+.IR program .sym
+beside it: a unit of its symbols, which its overlays use; one declared
+.B at
+an address is assembled to run there and written as data (an overlay; see
+.BR Asm.md ).
 .TP
 .B \-r
 Then run the program, if it assembled: asm chains its name as a quiet line (see

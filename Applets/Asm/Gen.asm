@@ -1,6 +1,6 @@
 unit Gen
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // Compiles methods into 65C02S code, as the IDE's MethodCompiler and Linker do with only
     // the optimisations asm makes (AssemblerOptions.AsTheBoard): every used method in order of
@@ -115,6 +115,21 @@ unit Gen
         STZ AZ.nUsedM
         STZ AZ.nUsedD
         MethodUsed();
+        // an exporting program: all its own methods (in the order they are declared)
+        LDX #0
+        loop
+        {
+            CPX Decls.Header+Decls.hCount
+            if (Z) { break; }
+            INX
+            LDA AZ.usedMLo, X
+            STA AZ.declL
+            LDA AZ.usedMHi, X
+            STA AZ.declH
+            PHX
+            MethodUsed();
+            PLX
+        }
         // compile every used method (finding more as it goes), then look in the used arrays
         STZ AZ.t0                             // methods compiled
         loop
@@ -176,8 +191,10 @@ unit Gen
     // The addresses: methods from 0x0B00 in order, then the data.
     layout()
     {
-        STZ AZ.addrL
-        LDA #0x0B
+        Origin();
+        LDA Origin16
+        STA AZ.addrL
+        LDA Origin16+1
         STA AZ.addrH
         LDX #0
         loop
@@ -207,14 +224,52 @@ unit Gen
         STA AZ.endAddrL
         LDA AZ.addrH
         STA AZ.endAddrH
-        // a BIOS file holds at most 32767 bytes: the end may be 0x8AFF
-        CMP #0x8B
-        if (C)
+        // a BIOS file holds at most 32767 bytes
+        SEC
+        LDA AZ.endAddrL
+        SBC Origin16
+        LDA AZ.endAddrH
+        SBC Origin16+1
+        if (MI)
         {
             LDA #(msgTooBig % 256)
             LDY #(msgTooBig / 256)
             Driver.FailAY();
         }
+    }
+
+    // where the program starts: 0x0B00, or the value of its header's "at"
+    const byte[] Origin16 = { 0x00, 0x0B };
+
+    // Origin16 = the program's origin
+    Origin()
+    {
+        STZ Origin16
+        LDA #0x0B
+        STA Origin16+1
+        LDA Decls.Header+Decls.hAtTok+1
+        if (Z) { return; }
+        Expr.SaveCursor();
+        LDA Decls.Header+Decls.hAtTok
+        STA AZ.tokL
+        LDA Decls.Header+Decls.hAtTok+1
+        STA AZ.tokH
+        LDA Decls.Header+Decls.hAtFile
+        STA AZ.file
+        LDA Decls.Header+Decls.hAtLine
+        STA AZ.lineL
+        LDA Decls.Header+Decls.hAtLine+1
+        STA AZ.lineH
+        LDA AZ.progUnitL
+        STA AZ.unitL
+        LDA AZ.progUnitH
+        STA AZ.unitH
+        Expr.Eval();
+        LDA AZ.val0
+        STA Origin16
+        LDA AZ.val1
+        STA Origin16+1
+        Expr.RestoreCursor();
     }
 
     // AZ.decl's address = AZ.addr; AZ.addr += its size

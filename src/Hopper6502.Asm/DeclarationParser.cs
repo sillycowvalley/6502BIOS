@@ -48,6 +48,23 @@ public sealed class DeclarationParser
             {
                 if (model.Program != null) throw new AsmException(kind, "only one 'program' is allowed");
                 model.Program = unit;
+                // "at origin" and "exports", in either order (Docs/Asm.md, Overlays)
+                while (true)
+                {
+                    if (cursor.Current.IsWord("at"))
+                    {
+                        cursor.Advance();
+                        model.ProgramAt = new ExpressionParser(cursor).Parse();
+                        continue;
+                    }
+                    if (cursor.Current.IsWord("exports"))
+                    {
+                        cursor.Advance();
+                        model.Exports = true;
+                        continue;
+                    }
+                    break;
+                }
             }
             cursor.Expect("{");
             while (!cursor.Current.Is("}"))

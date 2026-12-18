@@ -1,6 +1,6 @@
 unit Expr
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // Constant expressions (32-bit, signed), as the IDE's ExpressionParser and NameResolver:
     // + - * / % << >> & | ^ && || == != < > <= >=, unary - ~ ! +, parentheses, numbers and names.
