@@ -7,8 +7,9 @@ unit Buffers
     const uint SectorBuffer     = Address.FileSystemBuffers;        // v2: 512 bytes: one table, directory or header sector
     const uint DirBuffer        = Address.FileSystemBuffers + 256;  // 256 bytes: one directory sector
     const uint FileDataBuffer   = Address.FileSystemBuffers + 512;  // 256 bytes: one data sector (load / save)
+    const uint StreamBuffer     = Address.StackPage2;               // 256 bytes (0x0300-0x03FF): the other half of a streamed sector
 
-    const uint DirFilter        = Address.StackPage1;             // 512 bytes (0x0200-0x03FF): the directory filter (File.filterTest)
+    const uint DirFilter        = Address.StackPage1;             // 256 bytes (0x0200-0x02FF): the directory filter (File.seekEntry)
 
     const uint ChainBuffer      = 0x0648;                           // 120 bytes: the queue of chained lines (Args.Chain)
     const byte ChainSize        = 120;

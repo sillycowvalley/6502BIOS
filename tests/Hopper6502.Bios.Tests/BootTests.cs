@@ -29,7 +29,7 @@ public class BootTests
         string text = m.Boot();
         log.WriteLine(text);
         Assert.StartsWith("\x1b[2J\x1b[H", text);
-        Assert.Contains("system ready 1.7\n", text);
+        Assert.Contains("system ready 1.8\n", text);
         Assert.Contains("memory 54526 bytes free\n", text);   // 0x0B00-0xDFFF, one 2-byte header
         Assert.Contains("disk 33389568 bytes free\n", text);  // 65214 data sectors of 512 bytes
         Assert.EndsWith("\n/ $ ", text);                    // the root, then Ken's "$"

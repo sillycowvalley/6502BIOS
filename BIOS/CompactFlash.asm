@@ -294,6 +294,37 @@ unit CompactFlash
         JMP fastLoop
     }
 
+    // 256 bytes from the card to Buffers.StreamBuffer (FileNextStream's second half), so the
+    // loop in RAM stays patched for FileDataBuffer: about 16 cycles a byte.
+    readStreamPage()
+    {
+        CLC                             // stays clear until Y wraps
+        LDY #0
+        loop
+        {
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 0, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 1, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 2, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 3, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 4, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 5, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 6, Y
+            LDA ZP.CFDATA
+            STA Buffers.StreamBuffer + 7, Y
+            TYA
+            ADC #8
+            TAY
+            if (Z) { break; }
+        }
+    }
+
     // A = n: reads 256 bytes from the card, keeping the first n at [buffer] (n = 0 keeps none)
     readLimited()
     {

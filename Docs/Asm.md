@@ -219,9 +219,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,161,330 | 0.35 s | 5,271,307 | 0.36 s |
-| `snake.asm` (31.5 KB, from `snake.c`) | 30,763,789 | 2.09 s | 23,671,271 | 1.61 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 38,377,573 | 2.60 s | 29,392,858 | 1.99 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,106,233 | 0.35 s | 5,217,470 | 0.35 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 30,208,056 | 2.05 s | 23,034,817 | 1.56 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,598,095 | 2.55 s | 28,488,362 | 1.93 s |
 
 The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 

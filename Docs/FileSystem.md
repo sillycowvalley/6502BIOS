@@ -79,13 +79,12 @@ quick to search. A new file takes the first free entry below the end, else the e
 
 A lookup that fails would read every directory sector up to the end (about 9 sectors with
 `/bin` and `/usr` installed, 130 entries). The BIOS keeps a filter in RAM (a Bloom filter,
-4096 bits at `0x0200`-`0x03FF`) so that most failed lookups read nothing:
+2048 bits at `0x0200`-`0x02FF`) so that most failed lookups read nothing:
 
 - Each entry sets two bits, chosen by a hash of its name (up to its first zero) and its folder
   number (low byte, then high). The hash keeps three bytes a, b, c, all zero at first; for each
   byte x: a = a + x, b = (b xor a) rotated left one bit, c = c + b, a = a xor c. The first bit is
-  bit (c and 7) of byte a, the second bit ((c >> 4) and 7) of byte b; bit 3 of c (bit 7 for the
-  second) picks the page, `0x0200` or `0x0300`.
+  bit (c and 7) of byte a, the second bit ((c >> 4) and 7) of byte b.
 - A name whose two bits are not both set is not in that folder: the lookup (every file call's
   path, each folder on the way, FileRename's new name) answers "not found" without reading the
   card. When both are set the directory is read as before.
@@ -94,15 +93,15 @@ A lookup that fails would read every directory sector up to the end (about 9 sec
   folders) or FileRename writes sets its bits before it goes to the card. A delete leaves its
   bits: a later lookup of that name only reads the card, as it would without the filter. A reset
   rebuilds it.
-- On the card that Install /bin and Install /usr make (144 entries) 273 bits are set and 0.66%
+- On the card that Install /bin and Install /usr make (154 entries) 282 bits are set and 2.3%
   of the names it is likely to be asked for and does not hold (each name in every other folder,
   each with `.u` added) still read the card. A failed FileExists of `/usr/src/c/nosuch.c`
-  takes 103,286 cycles instead of 195,378 (the three folders on the way are still found by
-  reading), a command that is not there 42,493 instead of 441,269, and `pwd` typed in
-  `/usr/src/c` (looked for there first) 77,034 instead of 307,275 (`DirFilterTests`, which also times
-  `ls -l /bin` on this card: 1,194,622).
-- Programs must leave `0x0200`-`0x03FF` alone: a filter changed behind the BIOS's back could
-  hide a file until the next reset.
+  takes 103,041 cycles instead of 195,378 (the three folders on the way are still found by
+  reading), a command that is not there 42,257 instead of 441,269, and `pwd` typed in
+  `/usr/src/c` (looked for there first) 67,308 instead of 307,275 (`DirFilterTests`, which also times
+  `ls -l /bin` on this card: 1,194,268).
+- Programs must leave `0x0200`-`0x03FF` alone (the filter, then StreamBuffer): a filter changed
+  behind the BIOS's back could hide a file until the next reset.
 
 
 ## Folders and paths
@@ -118,7 +117,8 @@ A lookup that fails would read every directory sector up to the end (about 9 sec
 ## How the BIOS writes
 
 The allocation table does not fit in RAM, so a save links its chain into the table as it
-goes. On its first sector it writes the header with that sector as "save in progress" (and the
+goes: in SectorBuffer, which reaches the card when the buffer is needed for another sector, and
+at the latest before the directory entry (step 2). On its first sector it writes the header with that sector as "save in progress" (and the
 directory's end, if the new entry moves it). `FileEndSave` then writes, in this order:
 
 1. for a save with no data (an empty file or a folder), the header with the directory's end;
@@ -128,8 +128,9 @@ directory's end, if the new entry moves it). `FileEndSave` then writes, in this 
 
 A save that fails (disk full, the 16 MB limit, a card error), is abandoned (another
 FileStartLoad, FileStartSave, FileLoad, FileDelete, Close) or is cut off by a power failure
-leaves its sectors allocated and recorded in the header; the next file call (at boot, the
-`MEM` line) frees them and clears the record. The directory never points to a half-saved file.
+leaves its chain recorded in the header; the next file call (at boot, the `MEM` line) frees
+the sectors whose links reached the card (the others are still free there) and clears the
+record. The directory never points to a half-saved file.
 A power cut between steps 3 and 4 can leave sectors allocated to no file; `format` recovers
 them. Replacing a file needs room for the old and the new copy at once.
 
@@ -145,7 +146,8 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 | Address | Use |
 |---------|-----|
 | `0x0800`-`0x09FF` | `SectorBuffer`: one table or directory sector (a write-back cache of one sector) |
-| `0x0200`-`0x03FF` | The directory filter ([above](#directory-filter)) |
+| `0x0200`-`0x02FF` | The directory filter ([above](#directory-filter)) |
+| `0x0300`-`0x03FF` | `StreamBuffer`: the other half of the data sector being loaded or saved |
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector); during FileLoad, half a table sector |
 | `0x0600`-`0x063B` | The save in progress (name, entry, its folder, first sector, replaced file), the buffer's state, a copy of the header, the live free count, the current folder, FileLoad's table half |
 | `0x063C`-`0x0641` | The last disk error: why, the command, the sector, the card's status and error registers (`Address.DiskError`; `diskerr` prints it, [Errors.md](Errors.md#disk-errors-v2)) |
@@ -154,11 +156,14 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 | Zero page `M5`-`M7`, `M10`-`M14`, `M17` | Working values during a file call (a path walk's folder and position, a chain being allocated or freed, the filter's hash in `M10`, `M11`, `M14`) |
 
 Every card transfer ends within the system call that starts it (a real card took the first
-byte of a write's second half twice when the write was held open between calls).
-FileNextStream reads the whole sector and keeps the half it wants. A save's first 256 bytes of a
-sector wait in SectorBuffer (written there with garbage behind them if the buffer is needed
-meanwhile) and go to the card with the second 256. The header (sector 0) is written straight
-from its RAM copy. FileLoad reads each sector once, straight into place.
+byte of a write's second half twice when the write was held open between calls), and every data
+sector goes to or from the card once. FileNextStream reads the whole sector when it wants its
+first half: that half into FileDataBuffer, the second into StreamBuffer, from where the next
+FileNextStream copies it. A save's first 256 bytes of a sector are copied into StreamBuffer and
+go to the card with the second 256. Only one load or save is open at a time, so they share
+StreamBuffer, and no other call uses it. The table sector a save is linking stays in SectorBuffer
+between sectors. The header (sector 0) is written straight from its RAM copy. FileLoad reads
+each sector once, straight into place.
 
 # v3: flash
 

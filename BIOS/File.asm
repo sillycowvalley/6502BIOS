@@ -225,12 +225,16 @@ unit File
     //   sectors 321-    file data
     //
     // Table, directory and header sectors pass through SectorBuffer (0x0800-0x09FF), a
-    // write-back cache of one sector. Data moves 256 bytes at a time through FileDataBuffer,
-    // so a save fills it twice per sector; the first half waits in SectorBuffer (and goes to
-    // the card if something else needs the buffer meanwhile).
-    // A save links its chain into the table as it goes and records its first sector in the
-    // header; EndSave writes the directory entry, then the header without it. A save that is
-    // abandoned, fails, or is cut off by a power failure is freed by the next file call.
+    // write-back cache of one sector. Data moves 256 bytes at a time through FileDataBuffer;
+    // the other half of a data sector waits in StreamBuffer (0x0300-0x03FF), so each data
+    // sector goes to or from the card once: NextStream reads the whole sector for its first
+    // half and copies the second from StreamBuffer; a save copies its first half there and
+    // writes the sector with the second. One load or save is open at a time, so they share it.
+    // A save links its chain into the table as it goes (in SectorBuffer, written when the
+    // buffer is needed for another sector) and records its first sector in the header;
+    // EndSave writes the directory entry (the table first), then the header without it. A save
+    // that is abandoned, fails, or is cut off by a power failure is freed by the next file call:
+    // a link that never reached the card leaves its sector free there.
 
     const byte mode        = ZP.FS4;    // FileMode
     const byte sectorL     = ZP.FS5;    // load: the sector being read; save: the sector being filled
@@ -317,7 +321,6 @@ unit File
         Empty = 0,
         Clean = 1,      // a sector as it is on the card
         Dirty = 2,      // a sector changed in RAM, not yet written
-        Half  = 3,      // the first half of the save's sector
     }
 
     const string signature = "HF4";
@@ -562,43 +565,21 @@ unit File
         STA bufferState
     }
 
-    // Writes SectorBuffer to the card if it must be kept: a dirty sector to its own place,
-    // the first half of the save's sector to that sector (the second half follows later).
-    // lbaL/lbaH are kept. Out: C clear on a disk error.
+    // Writes SectorBuffer to its sector if it is dirty. lbaL/lbaH are kept.
+    // Out: C clear on a disk error.
     evict()
     {
         LDA bufferState
         CMP # BufferState.Dirty
-        if (NC) { SEC return; }         // empty or clean
-        if (NZ)                         // Half
-        {
-            LDA mode
-            CMP # FileMode.Saving
-            if (NZ)
-            {
-                STZ bufferState         // the save was abandoned: drop its data
-                SEC
-                return;
-            }
-        }
+        if (NZ) { SEC return; }         // empty or clean
         LDA CompactFlash.lbaL
         PHA
         LDA CompactFlash.lbaH
         PHA
-        LDA bufferState
-        CMP # BufferState.Half
-        if (Z)
-        {
-            LDA sectorL
-            LDX sectorH
-        }
-        else
-        {
-            LDA bufferTagL
-            LDX bufferTagH
-        }
+        LDA bufferTagL
         STA CompactFlash.lbaL
-        STX CompactFlash.lbaH
+        LDA bufferTagH
+        STA CompactFlash.lbaH
         setBuffer();
         CompactFlash.WriteSector();
         if (C) { tag(); }               // the sector now holds exactly SectorBuffer
@@ -1079,26 +1060,51 @@ unit File
             CLC
             return;
         }
-        LDA sectorL
-        LDX sectorH
-        isData();
-        if (NC)
-        {
-            STZ mode                    // the chain ends early: corrupt
-            badChain();
-            return;
-        }
-        STA CompactFlash.lbaL
-        STX CompactFlash.lbaH
-        STZ CompactFlash.bufferL
-        LDA #(Buffers.FileDataBuffer / 256)
-        STA CompactFlash.bufferH
         LDA half
-        CompactFlash.ReadHalf();
-        if (NC)
+        if (Z)                          // the first half: the whole sector, read once
         {
-            STZ mode
-            return;
+            LDA sectorL
+            LDX sectorH
+            isData();
+            if (NC)
+            {
+                STZ mode                // the chain ends early: corrupt
+                badChain();
+                return;
+            }
+            STA CompactFlash.lbaL
+            STX CompactFlash.lbaH
+            STZ CompactFlash.bufferL
+            LDA #(Buffers.FileDataBuffer / 256)
+            STA CompactFlash.bufferH
+            CompactFlash.startRead();
+            if (NC)
+            {
+                STZ mode
+                return;
+            }
+            CompactFlash.readPage();
+            CompactFlash.readStreamPage();  // the second half waits in StreamBuffer
+        }
+        else                            // the second half, from StreamBuffer
+        {
+            LDX #0
+            loop
+            {
+                LDA Buffers.StreamBuffer, X
+                STA Buffers.FileDataBuffer, X
+                LDA Buffers.StreamBuffer + 1, X
+                STA Buffers.FileDataBuffer + 1, X
+                LDA Buffers.StreamBuffer + 2, X
+                STA Buffers.FileDataBuffer + 2, X
+                LDA Buffers.StreamBuffer + 3, X
+                STA Buffers.FileDataBuffer + 3, X
+                INX
+                INX
+                INX
+                INX
+                if (Z) { break; }
+            }
         }
         STZ TransferLengthL
         STZ TransferLengthH
@@ -1484,7 +1490,7 @@ unit File
         SEC
     }
 
-    // FileDataBuffer is full: the first half of a sector waits in SectorBuffer, the second
+    // FileDataBuffer is full: the first half of a sector waits in StreamBuffer, the second
     // is written with it.
     flushHalf()
     {
@@ -1493,18 +1499,23 @@ unit File
         {
             newSector();
             if (NC) { return; }
-            evict();
-            if (NC) { return; }
-            LDY #0
+            LDX #0
             loop
             {
-                LDA Buffers.FileDataBuffer, Y
-                STA Buffers.SectorBuffer, Y
-                INY
+                LDA Buffers.FileDataBuffer, X
+                STA Buffers.StreamBuffer, X
+                LDA Buffers.FileDataBuffer + 1, X
+                STA Buffers.StreamBuffer + 1, X
+                LDA Buffers.FileDataBuffer + 2, X
+                STA Buffers.StreamBuffer + 2, X
+                LDA Buffers.FileDataBuffer + 3, X
+                STA Buffers.StreamBuffer + 3, X
+                INX
+                INX
+                INX
+                INX
                 if (Z) { break; }
             }
-            LDA # BufferState.Half
-            STA bufferState
             INC half
             SEC
             return;
@@ -1513,23 +1524,16 @@ unit File
         STZ half
     }
 
-    // Writes the save's sector: the first half (in SectorBuffer, or read back from the card),
-    // then FileDataBuffer.
+    // Writes the save's sector: the first half from StreamBuffer, then FileDataBuffer.
     writeData()
     {
         LDA sectorL
         STA CompactFlash.lbaL
         LDA sectorH
         STA CompactFlash.lbaH
-        LDA bufferState
-        CMP # BufferState.Half
-        if (NZ)
-        {
-            bufferSector();             // it went to the card meanwhile
-            if (NC) { return; }
-        }
-        STZ bufferState                 // SectorBuffer is no longer a copy of any sector
-        setBuffer();
+        STZ CompactFlash.bufferL
+        LDA #(Buffers.StreamBuffer / 256)
+        STA CompactFlash.bufferH
         LDA #(Buffers.FileDataBuffer / 256)
         STA CompactFlash.buffer2H
         CompactFlash.WriteSector();
@@ -2301,7 +2305,7 @@ unit File
         }
     }
 
-    // The directory filter (Docs/FileSystem.md): 4096 bits in Buffers.DirFilter, two for each
+    // The directory filter (Docs/FileSystem.md): 2048 bits in Buffers.DirFilter, two for each
     // directory entry, chosen by a hash of its name and its folder. A name whose two bits are not
     // both set is not in that folder, and a lookup says so without reading the card. Every entry
     // written (EndSave, Rename) sets its bits first; a delete leaves them. Built from the
@@ -2362,8 +2366,8 @@ unit File
         STA ptrL
     }
 
-    // X = 0: the hash's first bit (byte hashA; bit, page: hashC bits 0-2, 3), X = 1: its second
-    // (byte hashB; hashC bits 4-6, 7). Out: ptr = its page, Y = its byte, A = its mask. X kept.
+    // X = 0: the hash's first bit (byte hashA, bit hashC bits 0-2), X = 1: its second
+    // (byte hashB, bit hashC bits 4-6). Out: ptr = the filter, Y = its byte, A = its mask. X kept.
     filterBit()
     {
         LDA hashC
@@ -2375,21 +2379,13 @@ unit File
             LSR A
             LSR A
         }
-        PHA
         AND #7
         TAY
-        LDA GPIO.bitMask, Y
-        STA ZP.TEMP
-        PLA
-        LSR A
-        LSR A
-        LSR A
-        AND #1
-        ORA #(Buffers.DirFilter / 256)
+        LDA #(Buffers.DirFilter / 256)
         STA ptrH
         STZ ptrL
+        LDA GPIO.bitMask, Y
         LDY hashA, X
-        LDA ZP.TEMP
     }
 
     // A = the byte every filter byte is set to (0: empty, 0xFF: every lookup reads the card).
@@ -2399,7 +2395,6 @@ unit File
         loop
         {
             STA Buffers.DirFilter, X
-            STA Buffers.DirFilter + 256, X
             INX
             if (Z) { break; }
         }
