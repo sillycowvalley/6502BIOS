@@ -34,6 +34,33 @@ unit Driver
         Build();
     }
 
+    // After pass 1: pass 2 keeps what pass 1 kept and the rest of the reached methods' bodies,
+    // about 4 bytes a line more (Decls.reachedLines). If that is more than the arena holds,
+    // pass 2 would run out of memory too: big at once (Docs/Asm.md, "Memory").
+    passTwoFits()
+    {
+#ifndef MKU
+        LDA Decls.reachedLines
+        STA AZ.t0
+        LDA Decls.reachedLines+1
+        ASL AZ.t0
+        ROL A
+        ASL AZ.t0
+        ROL A
+        if (C) { BigRetry(); }
+        STA AZ.t1                             // t0-t1: 4 x the lines
+        CLC
+        LDA AZ.tokWL
+        ADC AZ.t0
+        STA AZ.t0
+        LDA AZ.tokWH
+        ADC AZ.t1
+        if (C) { BigRetry(); }
+        CMP AZ.symTopH                        // past the declarations' end: it cannot fit
+        if (C) { BigRetry(); }
+#endif
+    }
+
     // Out of memory in one pass (Store.noRoom): starts again with two, keeping only the
     // methods reached from Hopper() (Docs/Asm.md, "Memory").
     Retry()
@@ -45,11 +72,37 @@ unit Driver
 #else
         LDX AZ.savedSP
         TXS
+        bigBySize();                          // big at once, for a file far past the arena
         LDA #1
         STA AZ.fMode
         Build();
 #endif
     }
+
+#ifndef MKU
+    // After one pass ran out: a program file over 64 KB, or over twice the arena, holds more than
+    // two passes can keep (its bodies are the program's own): BigRetry.
+    bigBySize()
+    {
+        LDA AZ.argPathL
+        STA ZP.STRL
+        LDA AZ.argPathH
+        STA ZP.STRH
+        LDA # File.FileType.Any
+        File.Size();
+        if (NC) { return; }                   // (".asm" left off: two passes, as before)
+        LDA ZP.TOP3
+        ORA ZP.TOP2
+        if (NZ) { BigRetry(); }
+        SEC
+        LDA #(AZ.ramStart / 256)
+        SBC AZ.baseH                          // the arena's pages
+        ASL A
+        if (C) { return; }
+        CMP ZP.TOP1
+        if (NC) { BigRetry(); }
+    }
+#endif
 
     // Assembles the program (AZ.fMode: 0 in one pass, 1 in two) and says how big it is.
     Build()
@@ -69,6 +122,8 @@ unit Driver
         STZ AZ.symTopL                        // AZ.symStart
         LDA #(AZ.symStart / 256)
         STA AZ.symTopH
+        STZ Source.bgReading                  // (fixed RAM: not cleared when asm starts)
+        STZ Source.bgInject
         LDA AZ.fMode
         CMP #3
         if (Z) { Source.BigBegin(); }        // big: bodies read back (Source.BodyBack)
@@ -87,6 +142,7 @@ unit Driver
             STA AZ.symTop1+1
             Decls.Parse();
             Decls.Reach();
+            passTwoFits();                    // else big at once (BigRetry)
             // pass 2: again, keeping the bodies of the methods reached; pass 1's declarations go
             LDA AZ.symTop1
             STA AZ.symTopL

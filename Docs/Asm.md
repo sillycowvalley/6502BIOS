@@ -154,7 +154,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 16,782 bytes, from 0x0B00 to 0x4C8E. Its arena (the source's tokens, names and
+asm's code is 17,036 bytes, from 0x0B00 to 0x4D8C. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -182,15 +182,19 @@ program is the same either way (`AsmTests.KeepsOnlyWhatIsReached`): the IDE's bu
 emits only the methods used, and every one of them is among those reached.
 
 If the two passes do not fit either, asm starts a third time ("big", `AZ.fMode` 3) and keeps
-no method's body (but an inline method's):
+no method's body (but an inline method's). It does not try what cannot work: when one pass ran
+out and the program file is over 64 KB or twice the arena, it goes from one pass straight to
+big (`Driver.bigBySize`); after pass 1, if what pass 1 kept and 4 bytes for each line of the
+reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). Big mode:
 
 1. It reads every file once; after each body's `{` a `Body` token says where the line with the
    `{` starts in its file, and on what line (`Source.inject`). Declarations, constants, arrays
    and strings are kept as in one pass. The names and declarations start below two buffers
    (0xBF00-0xCFFF).
 2. As Gen sizes a method, and again as it writes it, `Source.BodyBack` reads its lines back
-   with `FileReadAt` (a 256-byte chunk at a time, through `readBuf`) and tokenises them after the
-   token store; Gen reads the body there. The method's room is taken back by the next.
+   with `FileReadAt` (2 KB at a time, into `readBuf`: each read walks the file's chain from its
+   start, so fewer and larger reads are faster) and tokenises them after the token store; Gen
+   reads the body there. The method's room is taken back by the next.
 3. The program cannot be written while files are read (one file open at a time), so it goes
    into 4 KB pieces, each written whole as a temporary file (`/.asm0`, `/.asm1` ...); at the end
    asm opens the program and copies each piece in with `FileLoad` (which BIOS 1.10 allows while a
@@ -199,9 +203,10 @@ no method's body (but an inline method's):
 The program is the IDE's, byte for byte (`AsmTests.ReadsBodiesBack`; every C sample and test
 assembles to the same program with asm started in big mode). Each body is read back from the
 card twice (or more while a method's branches are being sized: the body stays after the store
-until another is read), so it is slower: about twice the one pass for the C samples, and GIBL in
-C (`giblc.c`, a 171.9 KB `.asm`, 9,287 lines) takes 348 M cycles (23.6 s) in big mode alone, for a
-17,899-byte program.
+until another is read), so it is slower: about twice the one pass for the C samples. GIBL in C
+(`giblc.c`, 2,169 lines; a 171.9 KB `.asm` of 9,287 lines) builds on the board in 412.5 M cycles
+(28.0 s): `cc` and `cc2` 148.8 M (10 batches of its tree), asm 263.6 M, of which the one pass that
+runs out first is 17 M; the program is 17,899 bytes, the IDE's byte for byte.
 
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
 free in one pass, with and without pre-built units ([AsmUnits.md](AsmUnits.md)); it fails if a
@@ -210,10 +215,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 30,062 | 31,910 | 29,822 | 31,702 |
-| `sieve.c` | 27,545 | 29,387 | 27,305 | 29,179 |
-| `snake.c` (and the OLED unit) | 7,008 | 10,706 | 10,303 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,160 | not measured | 5,689 | not measured |
+| `hello.c` | 29,806 | 31,910 | 29,566 | 31,702 |
+| `sieve.c` | 27,289 | 29,387 | 27,049 | 29,179 |
+| `snake.c` (and the OLED unit) | 6,752 | 10,706 | 10,047 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 904 | not measured | 5,433 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
@@ -243,7 +248,7 @@ expression at most 32 values waiting.
 - Big mode: a body is read back with the `#define`s as they are at the end of the program, not
   where the body is (a `#define` or `#undef` after a method that tests it inside its body would
   change it; no unit does). A line holds at most 255 bytes of tokens after a body's `{`. Its code
-  (1 KB: reading bodies back, the pieces) costs every program's arena four pages.
+  (1.2 KB: reading bodies back, the pieces) costs every program's arena five pages.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
   /usr/include/interface/zeropage.asm`.

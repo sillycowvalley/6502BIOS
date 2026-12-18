@@ -93,7 +93,7 @@ program Asm
             Driver.Stop();
         }
         LDA startMode
-        STA AZ.fMode                          // one pass (AsmTests.Big makes it 3 in the image)
+        STA AZ.fMode                          // one pass (CcTests.AsmReadsBodiesBack: 3 in the image)
         STZ AZ.noImg                          // with pre-built units
         Driver.Build();
     }

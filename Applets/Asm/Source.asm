@@ -482,11 +482,30 @@ unit Source
         SEC
     }
 
-    // Big: chunk rdChunks of pathBuf's file into FileDataBuffer, by FileReadAt (through
-    // readBuf: FileReadAt uses FileDataBuffer itself). Out: C clear at its end; TransferLength
-    // = the bytes, as NextStream leaves it.
+    // Big: chunk rdChunks of pathBuf's file into FileDataBuffer, from readBuf, which is filled
+    // 2 KB at a time by FileReadAt (each one walks the file's chain from its start: fewer, larger
+    // reads). Out: C clear at its end; TransferLength = the bytes, as NextStream leaves it.
     readBack()
     {
+        // in readBuf? chunk - rbFirst below its chunks
+        SEC
+        LDA AZ.rdChunksL
+        SBC rbFirst
+        TAX
+        LDA AZ.rdChunksH
+        SBC rbFirst+1
+        if (NZ) { LDX #8 }                   // (far: not in it)
+        if (NC) { LDX #8 }                   // (before it)
+        CPX #8
+        if (C) { LDX #8 }
+        TXA
+        CMP rbBytes+1                        // whole chunks held (8 at most), and a part
+        if (NC) { fromBuffer(); return; }
+        if (Z)
+        {
+            LDA rbBytes
+            if (NZ) { fromBuffer(); return; }
+        }
         LDA #(AZ.pathBuf % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf / 256)
@@ -494,31 +513,58 @@ unit Source
         STZ ZP.TOP0
         LDA AZ.rdChunksL
         STA ZP.TOP1
+        STA rbFirst
         LDA AZ.rdChunksH
         STA ZP.TOP2
+        STA rbFirst+1
         LDA #(readBuf % 256)
         STA ZP.IDXL
         LDA #(readBuf / 256)
         STA ZP.IDXH
         STZ ZP.ACCL
-        LDA #1
+        LDA #8
         STA ZP.ACCH
         LDA # File.FileType.Any
         File.ReadAt();
         if (NC) { return; }
         LDA ZP.ACCL
-        STA File.TransferLengthL
+        STA rbBytes
         LDA ZP.ACCH
-        STA File.TransferLengthH
+        STA rbBytes+1
+        ORA rbBytes
+        if (Z) { CLC return; }               // past the end
+        LDX #0
+        fromBuffer();
+    }
+
+    // X = the chunk's place in readBuf: it into FileDataBuffer, TransferLength = its bytes
+    fromBuffer()
+    {
+        TXA
+        CLC
+        ADC #(readBuf / 256)
+        STA AZ.pH
+        STZ AZ.pL
         LDY #0
         loop
         {
-            LDA readBuf, Y
+            LDA [AZ.p], Y
             STA File.FileDataBuffer, Y
             INY
             if (Z) { break; }
         }
-        SEC
+        STZ File.TransferLengthH
+        CPX rbBytes+1
+        if (NC)
+        {
+            STZ File.TransferLengthL         // a whole chunk: 256
+            INC File.TransferLengthH
+            SEC
+            return;
+        }
+        LDA rbBytes                          // the last, a part (0: none, the end)
+        STA File.TransferLengthL
+        CMP #1
     }
 
     // Reads a line into lineBuf (no CR or LF). Out: C clear at the end of the file.
@@ -1282,8 +1328,11 @@ lineEnd:
     const uint bgDepth    = 0xDFCC;          // braces open in the body read back
     const uint bgFound    = 0xDFCD;          // its '{' is found
     const uint bgScan     = 0xDFCE;          // the next token to look at (2)
-    const uint readBuf    = 0xCF00;          // a chunk read back (256)
-    const uint bigBelow   = 0xBF00;          // symStart less the chunk buffer and readBuf
+    const uint rbFirst    = 0xDFD4;          // readBuf holds chunks rbFirst ... (2)
+    const uint rbBytes    = 0xDFD6;          // its bytes (2; 0: none)
+    const uint rbFile     = 0xDFD8;          // of this file
+    const uint readBuf    = 0xC700;          // what was read back (2 KB: 8 chunks at a time)
+    const uint bigBelow   = 0xB700;          // symStart less the piece buffer and readBuf
 
     // Driver.Build in big mode: the names and declarations start below the two buffers
     BigBegin()
@@ -1296,6 +1345,8 @@ lineEnd:
         STZ bgMethod
         STZ bgMethod+1
         STZ Driver.bgOut                     // no pieces yet (Driver.Stop deletes them)
+        STZ rbBytes
+        STZ rbBytes+1
     }
 
     // bgLine = where the next line starts: the chunk being read (rdChunks less one) and rdPos,
@@ -1455,6 +1506,13 @@ lineEnd:
         LDY #2
         LDA [AZ.tok], Y
         TAX
+        CPX rbFile
+        if (NZ)
+        {
+            STX rbFile
+            STZ rbBytes                      // readBuf holds another file's
+            STZ rbBytes+1
+        }
         LDA AZ.fileLo, X
         STA AZ.nameL
         LDA AZ.fileHi, X
