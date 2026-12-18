@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 11.7 KB (11,966 bytes), `cc2` 20.8 KB (21,248).
+`.asm` it writes can be read and changed. `cc` is 11.4 KB (11,700 bytes), `cc2` 20.8 KB (21,248).
 
 ## Two programs
 
