@@ -44,6 +44,9 @@ unit Parse
     const byte[] arrList = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };  // what Hopper() sets up
 
+    const byte[] withVars = { 0, 0 };     // the routine's with slots: the next, the end
+    const byte withNext  = 0;
+    const byte withEnd   = 1;
     const byte[] recVars = { 0, 0, 0 };   // recordDef's: the record's entry, its size so far, 1 while flat
     const byte recOwner  = 0;
     const byte recMax    = 1;
@@ -2120,6 +2123,15 @@ unit Parse
             STA FrameNext
         }
         Declarations();
+        // the with records' slots after the locals (its routines are compiled by now)
+        LDA FrameNext
+        STA withVars+withNext
+        withRecords();
+        CLC
+        ADC FrameNext
+        if (C) { Pas.ErrorTooMany(); }
+        STA FrameNext
+        STA withVars+withEnd
         // the locals are known: the parameters lie after them
         TSX
         LDA 0x0104, X
@@ -2272,8 +2284,110 @@ unit Parse
             case Scanner.kFor:     { forStatement(); }
             case Scanner.kCase:    { caseStatement(); }
             case Scanner.kGoto:    { Pas.ErrorUnsupported(); }
-            case Scanner.kWith:    { Pas.ErrorUnsupported(); }
+            case Scanner.kWith:    { withStatement(); }
         }
+    }
+
+    // with r, ... do statement: the records' fields are names in the statement
+    withStatement()
+    {
+        LDA Desig.withState+Desig.WithDepth
+        PHA
+        loop
+        {
+            Scanner.Next();
+            LDA Scanner.Tok
+            CMP #Scanner.tIdent
+            if (NZ) { Pas.ErrorExpected(); }
+            Symbols.Find();
+            if (NC) { Pas.ErrorUnknown(); }
+            Desig.variableKind();
+            Desig.WithRecord();
+            LDA Scanner.Tok
+            CMP #Scanner.tComma
+            if (NZ) { break; }
+        }
+        LDA #Scanner.kDo
+        Expect();
+        Statement();
+        PLA
+        STA Desig.withState+Desig.WithDepth
+    }
+
+    // A = a slot of 2 bytes for a with's record's address: C set: at that frame offset (the
+    // routine's, which counted its with records before its statements), else in zero page
+    WithSlot()
+    {
+        LDA Level
+        if (Z)
+        {
+            LDA #2
+            Temp();
+            CLC
+            return;
+        }
+        LDA withVars+withNext
+        CMP withVars+withEnd
+        if (C) { Pas.ErrorInternal(); }
+        PHA
+        CLC
+        ADC #2
+        STA withVars+withNext
+        PLA
+        SEC
+    }
+
+    // A = 2 bytes for each record in the with statements of the routine's statements (Tok its
+    // begin): read ahead and back
+    withRecords()
+    {
+        Scanner.Mark();
+        STZ pTemp                           // begin / case ... end depth
+        LDA #0
+        PHA                                 // the count
+        loop
+        {
+            LDA Scanner.Tok
+            CMP #Scanner.tEof
+            if (Z) { break; }
+            CMP #Scanner.kBegin
+            if (Z) { INC pTemp }
+            CMP #Scanner.kCase
+            if (Z) { INC pTemp }
+            CMP #Scanner.kEnd
+            if (Z)
+            {
+                DEC pTemp
+                if (Z) { break; }
+            }
+            CMP #Scanner.kWith
+            if (Z)
+            {
+                PLA
+                INC A
+                PHA
+                loop
+                {
+                    Scanner.Next();
+                    LDA Scanner.Tok
+                    CMP #Scanner.kDo
+                    if (Z) { break; }
+                    CMP #Scanner.tEof
+                    if (Z) { break; }
+                    CMP #Scanner.tComma
+                    if (Z)
+                    {
+                        PLA
+                        INC A
+                        PHA
+                    }
+                }
+            }
+            Scanner.Next();
+        }
+        Scanner.Back();
+        PLA
+        ASL A
     }
 
     // an assignment or a call
@@ -2284,6 +2398,7 @@ unit Parse
         switch (A)
         {
             case Symbols.sVar:  { assignment(); }
+            case Symbols.sWithField: { Desig.WithAssign(); }
             case Symbols.sProc: { Expr.CallRoutine(); }
             case Symbols.sFunc:
             {
@@ -2311,6 +2426,10 @@ unit Parse
                 if (Z) { write(); return; }
                 CMP #Symbols.bWriteln
                 if (Z) { write(); return; }
+                CMP #Symbols.bNew
+                if (Z) { Desig.New(); return; }
+                CMP #Symbols.bDispose
+                if (C) { Desig.Heap(); return; }   // Dispose, Mark, Release
                 Pas.ErrorExpected();
             }
             default: { Pas.ErrorExpected(); }

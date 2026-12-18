@@ -339,6 +339,14 @@ unit Expr
             {
                 name();
             }
+            case Scanner.kNil:
+            {
+                LDA #0
+                LDY #0
+                LDX #Gen.tInt
+                Gen.ConstD();
+                Scanner.Next();
+            }
             default:
             {
                 Pas.ErrorExpression();
@@ -413,6 +421,10 @@ unit Expr
             case Symbols.sVar:
             {
                 variable();
+            }
+            case Symbols.sWithField:
+            {
+                Desig.WithValue();
             }
             case Symbols.sFunc:
             {
@@ -667,6 +679,8 @@ unit Expr
         if (NZ) { Pas.ErrorArguments(); }
         Symbols.Find();
         if (NC) { Pas.ErrorUnknown(); }
+        CMP #Symbols.sWithField
+        if (Z) { Desig.WithAddress(); return; }
         CMP #Symbols.sVar
         if (NZ) { Pas.ErrorArguments(); }
         Desig.Takes();
