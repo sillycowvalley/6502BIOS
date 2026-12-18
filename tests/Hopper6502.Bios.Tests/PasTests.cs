@@ -356,6 +356,33 @@ public class PasTests
             "edcb\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/enums.pas: enumerated types (named and unnamed), Ord, Succ, Pred and
+    /// the relations on them, an enumeration as a for variable, a parameter, a function's result
+    /// and a case selector, subranges (of integers, chars and an enumeration) as types and as
+    /// array indexes, and arrays indexed by an enumeration, char and boolean.
+    /// </summary>
+    [Fact]
+    public void EnumsAndSubranges()
+    {
+        var m = Board(("usr/src/pas/enums.pas", File.ReadAllText(TestPaths.TestData("Pascal/enums.pas")).Replace("\r", "")));
+        string built = Compile(m, "enums");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/enums"), built);
+        string text = m.Command("enums", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "1 2 3 TRUE FALSE TRUE\n" +
+            "0 10 20 30\n" +
+            "1 11 22 32 0\n" +
+            "red\n" +
+            "9 81\n" +
+            "TRUE FALSE FALSE\n" +
+            "78\n" +
+            "rg 1\n" +
+            "fast 2\n" +
+            "8 QR\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()
