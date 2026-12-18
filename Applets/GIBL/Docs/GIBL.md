@@ -11,7 +11,7 @@ and modify for your own use; do not sell it).
 | `gibl.asm` | The port: his files as sections, in his Makefile's order, with his comments |
 | `giblv.vma` | GIBL in VM assembly: his IL and routines for `vm` ([below](#giblv-gibl-in-vm-assembly)) |
 | `giblc.c` | GIBL in C: his IL and routines for `cc` ([below](#giblc-gibl-in-c)) |
-| `giblp.pas`, `giblp1.inc` ... `giblp5.inc` | GIBL in Pascal: his IL and routines for `pas` ([below](#giblp-gibl-in-pascal)) |
+| `giblp.pas`, `giblp1.inc` ... `giblp8.inc` | GIBL in Pascal: his IL and routines for `pas` ([below](#giblp-gibl-in-pascal)) |
 | `MANUAL.TXT`, `LICENSE` | His, unchanged |
 | `examples/*.tb` | His examples, unchanged |
 | `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
@@ -141,13 +141,13 @@ builds it in batches (cc and cc2) and asm's big mode.
 `giblp.pas` is the same GIBL in Pascal for the board's `pas`: his IL table (typed constants), run
 by an IL interpreter in Pascal, and each of his machine code routines as a procedure; an IL word
 names a handler by its number. GIBL's memory is one 16K array, `ram`: an address is an index in
-it. The routines are in `giblp1.inc` to `giblp5.inc` (`{$I name}`), each under 8K, since pas holds
+it. The IL is in `giblp1.inc` and the routines in `giblp2.inc` to `giblp8.inc` (`{$I name}`), each under 6K, since pas holds
 the file it reads whole. It prints what `gibl` prints, errors included, and the tests run the same
 sessions on both.
 
 | Typed at `/ $ ` | What happens |
 |---|---|
-| `pas giblp` (with the six files in the folder) | Builds `giblp` (pas, then asm's big mode: about 25 seconds) |
+| `pas giblp` (with its nine files in the folder) | Builds `giblp` (pas, then asm's big mode: about 25 seconds) |
 | `giblp`, `giblp name` | As `gibl`, `gibl name` |
 
 | Differs from `gibl` | Why |
