@@ -13,9 +13,13 @@ public class HopperTests
 
     public HopperTests(ITestOutputHelper log) { this.log = log; }
 
+    /// <summary>When set (by OpcodeAuditTests), each program's text Compile is given is kept here.</summary>
+    internal static List<string>? Captured;
+
     /// <summary>Compiles the program's text against the library in Applets/Hopper.</summary>
     internal static HopperResult Compile(string source)
     {
+        lock (typeof(HopperTests)) { Captured?.Add(source); }
         string path = Path.Combine(TestPaths.Repo("Applets/Hopper"), "Probe.hs");
         var result = HopperCompiler.Compile(path, new HopperOptions
         {
@@ -910,6 +914,33 @@ public class HopperTests
 
         Assert.Contains("|57461 59509 113 true 0 385 24609 false\n", text);
         Assert.Equal(5, m.Sbc.PeekRam(0x0642));                                                    // Address.ExitStatus
+    }
+
+    /// <summary>
+    /// A constant array (const byte[] X = { ... }) is a byte array the entry fills before Hopper():
+    /// read by index, counted, passed as a byte[]; a constant string can be
+    /// written as its bytes.
+    /// </summary>
+    [Fact]
+    public void ConstantArraysAndStringsOfBytes()
+    {
+        Assert.Equal("4 17 6 AB! 65 4\n", Run("""
+            uint sum = 0;
+            for (uint i = 0; i < CELLS.Count; i++) { sum = sum + CELLS[i]; }
+            IO.WriteLn(CELLS.Count.ToString() + " " + sum.ToString() + " " + Sum(EDGES).ToString() + " " + WORD + " " + byte(LETTERS[0]).ToString() + " " + LETTERS.Count.ToString());
+            """, """
+                const byte[] CELLS = { 1, 2, 0x04, 10, };
+                const byte[] EDGES = { 3, 3 };
+                const char[] LETTERS = { 'A', 'B', 'C', 'D' };
+                const string WORD = { 0x41, 0x42, '!' };
+                uint Sum(byte[] values)
+                {
+                    uint total = 0;
+                    foreach (var v in values) { total = total + v; }
+                    return total;
+                }
+
+            """));
     }
 
     /// <summary>A list's object element removed, then one appended: the removed one is let go once.</summary>

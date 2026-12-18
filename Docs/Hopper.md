@@ -44,6 +44,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | Feature | State |
 |---|---|
 | `program`, `unit`, `uses`, `const`, globals, methods, functions, overloads, `ref` parameters | In, of every type: a `ref` of an object reads the caller's variable (the stack one more holder) and stores into it (the old object let go); a list's or dictionary's changes go through the reference in place; a record member or an array element stored through a `ref` goes by way of a hidden local, copied out, changed and stored back |
+| Constant arrays and strings of bytes | In: `const byte[] X = { 1, 0x02, 'c' };` (or `char[]`) is a byte array the entry fills before `Hopper()` runs, from a string of its bytes: read by index, counted, passed as a `byte[]`, named from other units as `Unit.X`; no statement may change it. `const string S = { 0x41, 0x42 };` is a string written as its bytes. Each value is a constant byte (0 to 255) |
 | `if`, `while`, `loop`, `for`, `switch` (on one-word values), `break`, `continue`, `return` | In |
 | `foreach` over a string, an array, a list and a dictionary | In (built): the collection as the loop starts, held while it runs; over a dictionary, a pair at a time in its keys' order |
 | Properties (`Unit.P` read, `=` written) | In: `T P { get { ... } set { ... } }`, the `set` optional and after the `get`, a method of its own taking `value`; `=`, `op=` and `++` on a property call its `set` (`op=` its `get` first). A value type's property (`s.Length`) has no `set` |

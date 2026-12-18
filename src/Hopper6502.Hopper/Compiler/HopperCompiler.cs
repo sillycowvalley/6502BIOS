@@ -82,6 +82,8 @@ public sealed partial class HopperCompiler
         public required FileSyntax File { get; init; }
         public Dictionary<string, ConstInfo> Consts { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, GlobalInfo> Globals { get; } = new(StringComparer.Ordinal);
+        /// <summary>The constant arrays (const byte[] X = { ... }): each a global the entry fills, read only.</summary>
+        public Dictionary<string, GlobalInfo> ConstArrays { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<MethodInfo>> Methods { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, TypeInfo> Types { get; } = new(StringComparer.Ordinal);
     }
@@ -139,6 +141,8 @@ public sealed partial class HopperCompiler
         public required GlobalDecl Decl { get; init; }
         public required HType Type { get; init; }
         public required string Label { get; init; }
+        /// <summary>A constant array's bytes (the entry fills the global from them), or null for a global.</summary>
+        public string? Bytes { get; init; }
     }
 
     private sealed record ParamInfo(string Name, HType Type, bool IsRef);
@@ -313,12 +317,39 @@ public sealed partial class HopperCompiler
         throw Error(place, $"uses \"{usePath}\": no such file");
     }
 
+    /// <summary>
+    /// const byte[] X = { ... }: a global byte[N] (X its label), filled by the entry from a string of
+    /// its bytes before Hopper() runs, which no statement may change.
+    /// </summary>
+    private void DeclareConstArray(UnitInfo unit, ConstDecl c)
+    {
+        if (c.Value is not ListLiteral list) throw Error(c.Value.Place, "a constant array's value is a list: { ... }");
+        if (c.Type.Size != null) throw Error(c.Type.Place, "a constant array's size is its list's: T[], without a size");
+        var element = Simple(c.Type.Name);
+        if (element?.Kind is not (TypeKind.Byte or TypeKind.Char))
+            throw Error(c.Type.Place, "a constant array's elements are byte or char");
+        var saved = currentUnit;
+        currentUnit = unit;
+        string bytes = ListBytes(list);
+        currentUnit = saved;
+        var size = new IntLiteral(c.Place, bytes.Length);
+        var decl = new GlobalDecl(c.Place, c.Name, c.Type with { Size = size }, null);
+        var info = new GlobalInfo { Unit = unit, Decl = decl, Type = TypeOf(decl.Type, unit, allowSize: true), Label = unit.Name + "." + c.Name, Bytes = bytes };
+        unit.ConstArrays[c.Name] = info;
+        globals.Add(info);
+    }
+
     private void Declare(UnitInfo unit)
     {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var c in unit.File.Decls.OfType<ConstDecl>())
         {
-            if (unit.Consts.ContainsKey(c.Name)) throw Error(c.Place, $"'{c.Name}' is already declared");
+            if (unit.Consts.ContainsKey(c.Name) || unit.ConstArrays.ContainsKey(c.Name)) throw Error(c.Place, $"'{c.Name}' is already declared");
+            if (c.Type.IsArray)
+            {
+                DeclareConstArray(unit, c);
+                continue;
+            }
             unit.Consts[c.Name] = new ConstInfo { Unit = unit, Decl = c };
         }
         foreach (var t in unit.File.Decls.OfType<EnumDecl>())
