@@ -30,7 +30,8 @@
 ; The variables are signed words (int) in zero page, the program's own (applets have
 ; 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division the listing
 ; writes is signed (truncated toward zero, as TinyBasic's / is): MULIB or DIVIB by a constant
-; under 256, MULI or DIVI otherwise; 2 * is an add. The loops end on x == 30 and y == 13, which needs no signed compare.
+; under 256, MULI or DIVI otherwise; 2 * is an add. The loops end on x == 30 and y == 13,
+; which needs no signed compare.
 .CONST
     Print.Char      0x24
     Print.NewLine   0x28
