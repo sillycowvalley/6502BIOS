@@ -36,7 +36,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - `program name;` (a `(input, output)` list is read and not used), then `const`, `type`, `var`,
   `procedure` and `function` sections in any order, then `begin ... end.`
 - Types may be named (`type`): another name for a type, a record, an array type, an
-  enumeration, a subrange.
+  enumeration, a subrange (of up to 65535 values: `-26143..26143`).
 - Enumerations `(Red, Green, Blue)`: their names are constants 0, 1, 2 ... (a byte); `Ord`,
   `Succ`, `Pred`, the relations, `for` and `case` take them; `Write` does not. Subranges
   `lo..hi` of integers, chars or an enumeration (`0..9`, `'A'..'Z'`, `Red..Blue`) are their
@@ -62,11 +62,14 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   >=`, byte by byte: `PRuntime.CompareN`).
 - Text files: `var f : text`, `Assign(f, name)` (a string or a string variable), `Reset(f)`,
   `Rewrite(f)`, `Close(f)`; `Write(f, ...)` and `WriteLn(f, ...)` (chars, strings, arrays of
-  char, integers, booleans, with widths); `Read([f,] v, ...)` (chars and integers), `ReadLn`,
+  char, integers, booleans, with widths); `Read([f,] v, ...)` (chars, integers and reals: `[sign] digits [. digits] [e [sign] digits]`), `ReadLn`,
   `Eof[(f)]`, `Eoln[(f)]`. Without a file (or with `input`, `output`) they are the console's: a
   line typed (echoed, backspace) is read from. A file is read whole when it is reset and written
   when it is closed (below).
-- `label 1, 2;`, `1: statement` and `goto 1`, inside one routine (or the program's statements).
+- `label 1, 2;`, `1: statement` and `goto 1`, inside one routine (or the program's statements);
+  from a routine to a label of the program's statements that is not inside a structured
+  statement (pas starts a method `goL...` there; the stack goes back to the program's, and the
+  routines' frames it leaves are not given back).
 - `Exit` leaves the routine (a function with the value it has) or the program's statements;
   `Break` leaves the innermost `while`, `repeat` or `for` (8 deep at most); `Halt` ends the
   program.
@@ -119,7 +122,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
-value parameters, a string function), arrays of strings, strings in records, `file of`, `Read` of a longint, real or string, a `goto` out of its routine, overlays, real literals (`1.5`; an integer becomes
+value parameters, a string function), arrays of strings, strings in records, `file of`, `Read` of a longint or string, a `goto` to an outer routine's label, overlays, real literals (`1.5`; an integer becomes
 a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
@@ -232,7 +235,9 @@ pointer's type name's entry (so `^T` may come before `T`). Entries 1-8 are the f
 
 `Desig` reads a designator (a variable, then `.f`, `[i, j]`, `^` in any order) for the variables
 the first pas does not work on: those whose type is not one of its kinds, a routine's arrays and
-records, a pointer followed by `^`, and a first pas's array or record whole. Where it is so far
+records, a pointer followed by `^`, and a first pas's array or record whole. A routine's array or
+record that its frame (256 bytes) has no room for is in the data area instead, as Turbo Pascal 3
+puts every local by default (`{$A+}`): a routine that calls itself shares it. Where it is so far
 is a fixed address (the data area, zero page), a frame offset, or `ZP.IDY` and an offset; code
 is written only for what is not known when compiling: a pointer's value (into `ZP.IDY`), an
 index that is not a constant (times the element's size, by shifts or `CMath.Mul16`, added to the
@@ -290,6 +295,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 |---|---|---|
 | `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
+| `PRead` | `Read` of a real (`ReadReal`: digits as a longint, then times or divided by 10) | It reads a real |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PFile` | Text files and the console's input: `IoCheck` and `IOResult` ({$I-}), `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
@@ -323,9 +329,9 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,732 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm) | 6,894 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,513 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,744 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm) | 6,948 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops` | 8,919 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,135 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
@@ -337,7 +343,7 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 33,347 bytes (0x0B00-0x8D43, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
+pas takes 33,753 bytes (0x0B00-0x8ED9, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 2 KB string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 500 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,

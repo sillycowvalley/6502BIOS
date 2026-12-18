@@ -612,11 +612,24 @@ unit Desig
                     INC dz+dPushed
                 }
             }
-            LDA dz+dPushed
-            PHA
+            LDX #7                          // this designator, kept: the index may be one too
+            loop
+            {
+                LDA dz, X
+                PHA
+                DEX
+                if (MI) { break; }
+            }
             Expr.Inner();                   // the index: D
-            PLA
-            STA dz+dPushed
+            LDX #0
+            loop
+            {
+                PLA
+                STA dz, X
+                INX
+                CPX #8
+                if (Z) { break; }
+            }
             element();
             LDA Scanner.Tok
             CMP #Scanner.tComma
