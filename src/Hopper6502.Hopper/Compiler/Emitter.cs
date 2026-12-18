@@ -361,18 +361,19 @@ public sealed class Emitter
     private static int SizeOf(Item item) => item switch
     {
         OpItem o => OpCodes.SizeOf(o.Op),
-        JumpItem { Kind: JumpKind.CompareLocal, Long: false } => 5,
-        JumpItem { Kind: JumpKind.CompareLocal } => 5 + 3,                  // the inverse over a JMP
+        JumpItem { Kind: JumpKind.CompareLocal, Long: false } j => OpCodes.SizeOf(j.Compare),
+        JumpItem { Kind: JumpKind.CompareLocal } j => OpCodes.SizeOf(Inverse(j.Compare)) + 3,     // the inverse over a JMP
         JumpItem { Kind: JumpKind.IncrementCompareLocal, Long: false } => 5,
         JumpItem { Kind: JumpKind.IncrementCompareLocal } => 5 + 2 + 3,      // to a JMP beside it, a JMPB round it
         JumpItem { Kind: JumpKind.AddCompareLocal, Long: false } => 7,
         JumpItem { Kind: JumpKind.AddCompareLocal } => 7 + 2 + 3,
         JumpItem { Kind: JumpKind.AddWideIncrementCompareLocal, Long: false } => 7,
         JumpItem { Kind: JumpKind.AddWideIncrementCompareLocal } => 3 + 5 + 2 + 3,      // ADDLW, then INCJLELI's island
-        JumpItem { Kind: JumpKind.ArrayIfZero, Long: false } => 5,
-        JumpItem { Kind: JumpKind.ArrayIfZero } => 4 + 3,                            // AGETGLB, then JZ
-        JumpItem { Long: false } => 2,
-        JumpItem { Kind: JumpKind.Compare } => 2 + 3,                       // the inverse over a JMP
+        JumpItem { Kind: JumpKind.ArrayIfZero, Long: false } j => OpCodes.SizeOf(j.Compare),
+        JumpItem { Kind: JumpKind.ArrayIfZero } => OpCodes.SizeOf(OpCode.AGETGLB) + OpCodes.SizeOf(OpCode.JZ),
+        JumpItem { Long: false } j => OpCodes.SizeOf(ShortOf(j)),
+        JumpItem { Kind: JumpKind.Compare } j => OpCodes.SizeOf(WordInverse(j.Compare)) + 3,   // the inverse over a JMP
+        JumpItem { Kind: JumpKind.IfNotZero } => OpCodes.SizeOf(OpCode.JNZ),
         JumpItem => 3,
         _ => 0,
     };

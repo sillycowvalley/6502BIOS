@@ -34,16 +34,12 @@ unit OpCodes
         PUSHLA   = 0x32,
         PUSHRL   = 0x34,
         STRL     = 0x36,
-        DROP     = 0x38,
         ADDLW    = 0x3A,         // fused: long local += int local
         FMULL    = 0x3C,         // the float part's (hvmf): PUSHLL and FMUL
         FADDL    = 0x3E,         // and FADD
         ADD      = 0x40,
         SUB      = 0x42,
         MUL      = 0x44,
-        DIV      = 0x46,
-        MOD      = 0x48,
-        NEG      = 0x4A,
         ADDU     = 0x4C,
         SUBU     = 0x4E,
         MULU     = 0x50,
@@ -51,7 +47,6 @@ unit OpCodes
         MODU     = 0x54,
         AND      = 0x56,
         OR       = 0x58,
-        XOR      = 0x5A,
         RETL     = 0x5C,         // fused: PUSHL and RET1 (a local returned)
         NOT      = 0x5E,
         SHL      = 0x60,
@@ -65,14 +60,10 @@ unit OpCodes
         AGETGLB  = 0x70,         // typed: a byte array's (bool, byte, char) element, no test of the element's size
         ASETGLB  = 0x72,
         ASETGLIB = 0x74,
-        AGETLLB  = 0x76,
-        ASETLLB  = 0x78,
         MOVL     = 0x7A,         // fused: a local copied into a local
-        AGETGLBJZB = 0x7C,       // fused: AGETGLB and JZB
         ADDLWINCJLELI = 0x7E,    // fused: ADDLW and INCJLELI (a long sum's loop)
         JMP      = 0x80,
         JZ       = 0x82,
-        JNZ      = 0x84,
         JMPB     = 0x86,
         JZB      = 0x88,
         JNZB     = 0x8A,
@@ -102,7 +93,6 @@ unit OpCodes
         JGE      = 0xE8,
         JLTU     = 0xEA,
         JLEU     = 0xEC,
-        JGTU     = 0xEE,
         JGEU     = 0xF0,
         CNVB     = 0xF2,
         JEQLI    = 0x96,
@@ -116,17 +106,14 @@ unit OpCodes
         JGTULI   = 0xA6,
         JGEULI   = 0xA8,
         ADDLL    = 0xAA,
-        ADDULL   = 0xAC,
         AGETGL   = 0xAE,
         ASETGL   = 0xB0,
-        AGETLL   = 0xB2,
         ASETLL   = 0xB4,
         PUSHL2   = 0xCE,
         SUBI     = 0xD0,
         SUBUI    = 0xD2,
         PADDI    = 0xD4,
         PADDUI   = 0xD6,
-        PSUBI    = 0xD8,
         PSUBUI   = 0xDA,
         MULLL    = 0xF4,
         DIVLL    = 0xF6,
@@ -229,7 +216,20 @@ unit OpCodes
         PUSHIM1  = 0xB8,
         ANEW     = 0xBA,
         RET2     = 0xBC,
-        COM      = 0xBE,         // (the last: Runtime copies the handlers up to it)
+        COM      = 0xBE,
+        AGETGLBJZB = 0xC0,       // cold in the opcode audit (ordinary programs and benchmarks), behind EXT:
+        AGETLL   = 0xC2,         // fused and typed forms no program ran, then the rarely run
+        AGETLLB  = 0xC4,
+        ASETLLB  = 0xC6,
+        XOR      = 0xC8,
+        NEG      = 0xCA,
+        DIV      = 0xCC,
+        ADDULL   = 0xCE,
+        MOD      = 0xD0,
+        JGTU     = 0xD2,
+        JNZ      = 0xD4,
+        DROP     = 0xD6,
+        PSUBI    = 0xD8,         // (the last: Runtime copies the handlers up to it)
     }
 
 }
