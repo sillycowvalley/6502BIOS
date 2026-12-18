@@ -523,7 +523,7 @@ public class FolioTests
     /// <summary>load compiles every def and task of a sample, each reported; the program then runs as typed in.</summary>
     [Theory]
     [InlineData("sieve", "main: 167 bytes\n", "10 iterations\n\n1899 primes\n")]
-    [InlineData("fibo", "fibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
+    [InlineData("fibo", "sum: var\nfibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
     [InlineData("crunch", "main: 134 bytes\n", null)]
     [InlineData("mandel", "main: 221 bytes\n", null)]
     public void LoadCompilesASample(string name, string sizes, string? output)
@@ -534,7 +534,8 @@ public class FolioTests
         string expected = output ?? (name == "crunch"
             ? "Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n"
             : RegularBenchmarkTests.MandelbrotPicture());
-        Assert.Equal(expected + $"folio: {name}, {sizes.Split('\n').Length - 1} function{(sizes.Count(c => c == '\n') == 1 ? "" : "s")}\n",
+        int functions = sizes.Split('\n').Count(l => l.EndsWith(" bytes"));
+        Assert.Equal(expected + $"folio: {name}, {functions} function{(functions == 1 ? "" : "s")}\n",
             Line(m, "run", "> ", 4_000_000_000));
         Quit(m);
         m.Disk.Check();
@@ -544,13 +545,13 @@ public class FolioTests
     public void LoadReportsEachAndGoesOnAfterAnError()
     {
         var m = UsrBoard(("bad.fol",
-            "; two good, one bad, one with no end\nvar n : word\ndef a\n  x := 1\nend\n\ndef b\n  n := 2\nend\ntask t\n  yield\nend\ndef c\n  print 1\n"));
+            "; two good, one bad, one with no end; vars: one good, two bad, two good\nvar n : word\nvar p, q : bogus\nvar n : byte\nvar i, j : byte\ndef a\n  x := 1\nend\n\ndef b\n  n := 2\nend\ntask t\n  yield\nend\ndef c\n  print 1\n"));
         Start(m, "mix");
-        Assert.Equal("a, line 2: no such name: x\nb: 9 bytes\nt: 2 bytes\nmissing end\n", Line(m, "load bad.fol", "> ", 2_000_000_000));
-        Assert.Equal("var n : word\ndef b\ntask t\n", Line(m, "list"));
+        Assert.Equal("n: var\np, line 1: did not expect bogus\nn, line 1: name taken: n\ni: var\nj: var\na, line 2: no such name: x\nb: 9 bytes\nt: 2 bytes\nmissing end\n", Line(m, "load bad.fol", "> ", 2_000_000_000));
+        Assert.Equal("var n : word\nvar i : byte\nvar j : byte\ndef b\ntask t\n", Line(m, "list"));
         Assert.Equal("no such file: none.fol\n", Line(m, "load none.fol"));
         Assert.Equal("tasks.fol", m.Disk.AllFiles().Select(f => f.Path).Where(p => p.EndsWith("tasks.fol")).Select(Path.GetFileName).Single());
-        Assert.Equal("blink: 29 bytes\necho: 20 bytes\ncounter: 29 bytes\nmain: 13 bytes\n", Line(m, "load tasks.fol", "> ", 2_000_000_000));
+        Assert.Equal("presses: var\nblink: 29 bytes\necho: 20 bytes\ncounter: 29 bytes\nmain: 13 bytes\n", Line(m, "load tasks.fol", "> ", 2_000_000_000));
         Quit(m);
         m.Disk.Check();
     }
@@ -704,7 +705,7 @@ public class FolioTests
         Start(m, "big");
         string sizes = Line(m, "load big.fol", "> ", 8_000_000_000);
         log.WriteLine(sizes);
-        Assert.Equal(35, sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(36, sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.DoesNotContain(",", sizes);                     // no errors
         Quit(m);
         string expected = $"{first}\n{x}\nkept across calls\ntask\n";
