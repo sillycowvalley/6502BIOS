@@ -2908,6 +2908,8 @@ unit Parse
                 LDA [Symbols.SymPtr], Y
                 CMP #Symbols.bWrite
                 if (Z) { write(); return; }
+                CMP #Symbols.bMem
+                if (Z) { memWrite(); return; }
                 CMP #Symbols.bWriteln
                 if (Z) { write(); return; }
                 CMP #Symbols.bNew
@@ -2924,6 +2926,36 @@ unit Parse
             }
             default: { Fail.ErrorExpected(); }
         }
+    }
+
+    const string tPushAddr = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
+    const string tMemWrite = "PLA|STA ZP.IDYH|PLA|STA ZP.IDYL|LDA ZP.TOP0|STA [ZP.IDYL]|";
+
+    // Mem[address] := value (Tok is MEM): the value's low byte there (an integer, char, boolean
+    // or enumeration)
+    memWrite()
+    {
+        Expr.MemAddress();
+        LDA #(tPushAddr % 256)
+        LDY #(tPushAddr / 256)
+        Gen.Fmt();
+        LDA #Scanner.tAssign
+        Expect();
+        Expr.Expression();
+        LDA Gen.dType
+        Gen.Width();
+        CMP #1
+        if (NZ)
+        {
+            CMP #2
+            if (NZ) { Fail.ErrorType(); }
+        }
+        LDX #Gen.D
+        LDA Gen.dType
+        Gen.LoadTop();
+        LDA #(tMemWrite % 256)
+        LDY #(tMemWrite / 256)
+        Gen.Fmt();
     }
 
     // function name := expression: its result (frame offset 0)

@@ -12,6 +12,7 @@ unit PRuntime
     const byte sysPrintString = 0x22;
     const byte sysPrintChar   = 0x24;
     const byte sysLongPrint   = 0x3E;
+    const byte sysTimeMillis  = 0x30;
 
     const byte prSlots  = 0x66;
     const byte prWidth  = prSlots+0;      // a field's width
@@ -35,6 +36,13 @@ unit PRuntime
     const string sTrue      = "TRUE";
     const string sFalse     = "FALSE";
     const string noMemory   = "out of memory\n";
+
+    // TOP = the milliseconds since the board started (Millis: a longint)
+    Millis()
+    {
+        LDX #sysTimeMillis
+        JMP [ZP.BIOSDISPATCH]
+    }
 
     // TOP2-3 = TOP1's sign: an integer becomes a longint
     WidenTop()
