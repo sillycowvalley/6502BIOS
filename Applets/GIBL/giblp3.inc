@@ -1,91 +1,5 @@
 { giblp3.inc: part of giblp.pas (giblp.pas has the notes) }
 
-procedure MUL;
-var b : longint; c : longint; p : longint;
-begin
-    fixSigns;
-    b := (rd(((arith + ap) - 4)) and 65535);
-    c := (rd(((arith + ap) - 2)) and 65535);
-    p := 0;
-    wr(((arith + ap) - 4), 0);
-    while (c <> 0) do
-    begin
-      if ((c and 1) <> 0) then
-      begin
-        p := (p + b);
-        if (p > 65535) then
-        begin
-          wr(((arith + ap) - 4), p);
-          progErr(eVALU);
-          Exit;
-        end;
-        wr(((arith + ap) - 4), p);
-      end;
-      c := (c div 2);
-      b := (((b * 2)) and 65535);
-      if (b = 0) then
-        Break;
-    end;
-    ap := ap - 2;
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
-end;
-
-procedure NEG;
-begin
-    flipSign(((arith + ap) - 2))
-end;
-
-procedure divOp;
-begin
-    if (remDiv <> 0) then
-      wr(((arith + ap) - 2), quot);
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
-end;
-
-procedure modOp;
-begin
-    if (remDiv <> 0) then
-      wr(((arith + ap) - 2), rem);
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
-end;
-
-procedure getRnd;
-var t : integer; c : integer; y : integer;
-begin
-    t := (17 + rndX);
-    rndX := ((t and 255)) and 255;
-    c := 0;
-    if (t > 255) then
-      c := 1;
-    t := ((rndX + rndY) + c);
-    rndY := ((t and 255)) and 255;
-    c := 0;
-    if ((rndY and 128) <> 0) then
-      c := 1;
-    t := ((((((rndY * 2)) and 255)) + rndX) + c);
-    y := (t and 255);
-    ram[arith + ap] := Chr((y xor rndX));
-    ram[arith + (ap + 1)] := Chr((y and 127));
-    ap := ap + 2
-end;
-
-procedure seedRnd;
-begin
-    rndX := ((regA and 255)) and 255;
-    rndY := (hi(regA)) and 255
-end;
-
-procedure pushResult;
-begin
-    ram[arith + (ap - 4)] := Chr(r);
-    ram[arith + (ap - 3)] := Chr(0);
-    ap := ap - 2;
-    ilReturn
-end;
-
 function testEq;
 begin
     if (Ord(ram[arith + (ap - 4)]) <> Ord(ram[arith + (ap - 2)])) then
@@ -420,4 +334,74 @@ begin
   end;
   ap := ap - 2;
   remDiv := 1
+end;
+
+{ MUL: the magnitudes multiplied, unsigned (VALU past 16 bits), then the sign. The product is
+  kept on the stack as it grows, as his code does, so VALU leaves the low 16 bits there. }
+procedure MUL;
+var b, c, p, q, sgn : integer;
+begin
+  fixSigns;
+  b := rd(arith + ap - 4);
+  c := rd(arith + ap - 2);
+  sgn := -32767 - 1;
+  p := 0;
+  wr(arith + ap - 4, 0);
+  while c <> 0 do
+  begin
+    if (c and 1) <> 0 then
+    begin
+      q := p + b;
+      wr(arith + ap - 4, q);
+      if (q xor sgn) < (p xor sgn) then      { a carry out of 16 bits }
+      begin
+        progErr(eVALU);
+        Exit
+      end;
+      p := q
+    end;
+    c := (c shr 1) and 32767;
+    b := b shl 1;
+    if b = 0 then Break
+  end;
+  ap := ap - 2;
+  if (num and 1) <> 0 then
+    flipSign(arith + ap - 2)
+end;
+
+{ NEXT v, after the checks: v + step, then v and the limit on the stack for GTR (both inverted
+  for a negative step). In two, so that each is a small method for asm. }
+procedure nextStep(f, y : integer);
+var k : integer;
+begin
+  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) * 256 + Ord(ram[f + 3]) + Ord(ram[f + 4]) * 256;
+  ram[vL + y] := Chr(regB and 255);
+  ram[vH + y] := Chr(hi(regB));
+  ram[arith + ap] := ram[vL + y];
+  ram[arith + ap + 1] := ram[vH + y];
+  ram[arith + ap + 2] := ram[f + 1];
+  ram[arith + ap + 3] := ram[f + 2];
+  ap := ap + 4;
+  if (Ord(ram[f + 4]) and 128) <> 0 then
+    for k := 1 to 4 do
+      ram[arith + ap - k] := Chr(255 - Ord(ram[arith + ap - k]))
+end;
+
+procedure nextV;
+var f, y : integer;
+begin
+  if forPtr = 0 then
+  begin
+    progErr(eNEXT);
+    Exit
+  end;
+  f := ws + wsFor + forPtr - 7;
+  y := Ord(ram[arith + ap - 1]);
+  if y <> Ord(ram[f]) then
+  begin
+    progErr(eFOR);
+    Exit
+  end;
+  ap := ap - 1;
+  nextStep(f, y)
 end;
