@@ -449,6 +449,10 @@ a window before it writes them, and rewrites them there. Any other line (`{`, `}
 label, a call, a branch, a long line) writes the window out first, so a rule never looks past one,
 and the line after a branch over it is never changed (`BVC +2` skips it).
 
+The window's 240 bytes and the 256-byte output buffer are one heap block. When there is room (cc2
+always: 752 bytes) each starts a page, so no `[ptr], Y` on them crosses one; otherwise (pas, whose
+symbol table leaves 576 bytes) the window follows the buffer wherever the block is.
+
 | Lines | Become | When |
 |---|---|---|
 | `STA x`, `LDA x` | `STA x` | A set the flags before the `STA` (`LDA`, `ADC`, `PLA` ...); not through a pointer |
