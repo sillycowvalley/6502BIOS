@@ -138,6 +138,27 @@ Each program stops on Ctrl+C or the NMI button wherever it is, with no check in 
 sets a break handler, which the BIOS calls ([Pas.md](../Applets/Pascal/Docs/Pas.md)). The tests are
 `tests/Hopper6502.Bios.Tests/PasTests.cs` (10% guard).
 
+## GIBL
+
+Gordon Henderson's GIBL (a Tiny BASIC for the 6502, release 4), ported to the BIOS as `gibl`
+([GIBL.md](../Applets/GIBL/Docs/GIBL.md)), runs his programs unchanged: `Applets/GIBL/Samples/*.bas`,
+which Install /usr puts in `/usr/src/gibl` (`gibl /usr/src/gibl/mandelbrot.bas`). Measured as
+above, from the Enter after `gibl file` to the next prompt (typing the file in is included).
+Gordon's `Mandelbrot.bas` on his own interpreter is the reference row for the other GIBLs.
+
+| Program | What it does | Cycles | Seconds at 14.7456 MHz | Against assembly |
+|---|---|---:|---:|---:|
+| `Mandelbrot.bas` | The integer Mandelbrot, the same picture as `Mandelbrot.asm` | 1,275,732,287 | 86.52 | 30 x |
+| `byte.bas` | The BYTE sieve: 8191 flags, 10 iterations, `1899 Primes` | 6,104,452,509 | 413.99 | 576 x |
+| `sieve.bas` | Gordon's screen sieve: the primes to 2261 as dots and stars | 148,762,538 | 10.09 | |
+| `nrl.bas` | Ten passes of 1000 additions, prints 10000 | 65,591,413 | 4.45 | |
+| `prime.bas` | The primes to 100 (typed at its INPUT), five columns each | 13,299,460 | 0.90 | |
+
+`byte.bas` here reads `?(F+I)` where the Hopper repository's copy has Tigger BASIC's `@(F,I)`,
+which GIBL does not have. GIBL is the slowest BASIC here: it reads the program text as it runs,
+through the IL, and finds each GOTO and GOSUB line by walking the lines from the first. The tests are
+`tests/Hopper6502.Bios.Tests/GiblTests.cs` (10% guard on Mandelbrot).
+
 ## The same work in three languages
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
