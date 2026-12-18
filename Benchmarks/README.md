@@ -204,15 +204,17 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 85,504,472 |
-| Against assembly | 1 x | 0.84 x | 2.0 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.98 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 73,488,072 | 85,504,472 |
+| Against assembly | 1 x | 0.84 x | 1.7 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero); Hopper's with its
 checked `MUL` and `DIV` (`MULLL` and `DIVLL` on two locals, `DIVIB` by a byte). These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
-below 256 (50 and 100 here) divides a byte at a time.
+below 256 (50 and 100 here) divides a byte at a time. The VM's are cc's `CMath` routines
+([CC.md](../Applets/C/Docs/CC.md#the-runtime)): two bytes multiply 8 x 8 unrolled, and a divisor
+under 128 takes 8 unrolled passes when the dividend's high byte is under it.
 
 **Interface Age** (`crunch`): the Prime Number Cruncher, N to 1000, K to 500, 60,195 trials, in
 whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
@@ -220,9 +222,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 3.2 x | 2.5 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.77 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 70,373,077 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.4 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with
