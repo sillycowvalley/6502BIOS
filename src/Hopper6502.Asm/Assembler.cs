@@ -132,6 +132,7 @@ public static class Assembler
             catch (DeferredValueException) { Report(messages, new AsmException(null, "'at' needs a constant")); return result; }
         }
         var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet, Origin = origin };
+        if (result.IsAt) ResidentOf(model, context);
         var entries = new List<MethodInfo> { hopper };
         foreach (string handler in new[] { "IRQ", "NMI" })
         {
@@ -203,6 +204,22 @@ public static class Assembler
     /// overlays run (the heap's first block's data, on the page after the program) and each
     /// method, string and array placed, as Unit_Name (Docs/Asm.md, Overlays).
     /// </summary>
+    /// <summary>
+    /// A program `at` an exporting program's symbols: the unit with the constant <c>Overlays</c>
+    /// (its .sym) gives each of that program's methods and data (<c>Unit_Name</c>) its address.
+    /// </summary>
+    private static void ResidentOf(Model model, CompileContext context)
+    {
+        var sym = model.Constants.Values.FirstOrDefault(c => !c.IsData && c.Unit != model.Program && c.FullName == c.Unit.Name + ".Overlays")?.Unit;
+        if (sym == null) return;
+        var resolver = new NameResolver(model, sym);
+        foreach (var c in model.Constants.Values.Where(c => c.Unit == sym && !c.IsData && c.Value != null))
+        {
+            string name = c.FullName[(sym.Name.Length + 1)..];
+            if (name != "Overlays") context.Resident[name] = (int)c.Value!.Evaluate(resolver);
+        }
+    }
+
     private static string SymbolUnit(CompileContext context, AssemblyResult result, Model model)
     {
         var sb = new System.Text.StringBuilder();

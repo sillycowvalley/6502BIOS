@@ -90,6 +90,11 @@ unit Gen
             LDY #(msgNoApplet / 256)
             Driver.FailAY();
         }
+#ifndef MKU
+        // a program "at" an exporting program's symbols: what that program has is not assembled again
+        LDA Decls.Header+Decls.hAtTok+1
+        if (NZ) { Exports.Resident(); }
+#endif
         // Hopper() in the program
         LDA # Names.Kw.Hopper
         Names.KwName();

@@ -28,6 +28,22 @@ public class FileSystemTests
         return text;
     }
 
+    [Fact]
+    public void LoadWhileSaving()
+    {
+        // a FileLoad (src, 1300 bytes: three sectors, its chain read through the table) between two
+        // pieces of a save (out: 300 bytes, then 700): the save goes on, and both are whole
+        var src = Enumerable.Range(0, 1300).Select(i => (byte)(i * 7 + 3)).ToArray();
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("saveload", Builds.Plain("tests/TestData/Applets/SaveLoad/saveload.asm").Image, true);
+        m.Disk.Write("src", src, false);
+        m.Boot();
+        Assert.Equal("ok\n", Run(m, "saveload"));
+        Assert.Equal(Enumerable.Range(0, 1000).Select(i => (byte)(i % 251)).ToArray(), m.Disk.Read("out"));
+        Assert.Equal(src, Enumerable.Range(0, src.Length).Select(i => m.Sbc.PeekRam((ushort)(0x5000 + i))).ToArray());
+        m.Disk.Check();
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

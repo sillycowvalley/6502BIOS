@@ -208,9 +208,10 @@ answer both with `InvalidSystemCall`.
 
 `FileLoad` loads a whole file in one call, straight from the card to `IDX`
 (about 17 cycles a byte on the v2 board, against about 50 through FileNextStream and a copy). A file longer
-than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
-progress and may change `FileDataBuffer` (it reads the file's chain through it). FileSize keeps a
-load or save in progress.
+than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load in
+progress but keeps a save in progress (an overlay or a table can be loaded while a file is
+written); with no save open it may change `FileDataBuffer` (it reads the file's chain through it).
+FileSize keeps a load or save in progress.
 
 **Behaviour**
 - A file holds at most 16 MB - 1 (24-bit length). FileAppendStream fails with `EEPROMFull`
@@ -225,7 +226,7 @@ load or save in progress.
   was, so a reader comparing its position with `TransferLength` keeps getting C clear.
 - FileExists returns C clear for a missing file without setting `LastError`; a bad name or
   a disk problem sets `LastError`.
-- FileExists, FileEntry, DirName and DiskFree may be called during a save; FileStartLoad,
+- FileExists, FileEntry, DirName, DiskFree, FileSize and FileLoad may be called during a save; FileStartLoad,
   FileStartSave, FileDelete, FileRename and FileFormat abandon it.
 - An applet runs in the folder it was started in, and the folder it changes to stays current
   when it returns.

@@ -656,10 +656,19 @@ internal sealed class CompileContext
     /// <summary>Data addresses once laid out.</summary>
     public Dictionary<ConstInfo, int> DataAddresses { get; } = new();
 
+    /// <summary>
+    /// A program assembled `at` an exporting program's symbols (Docs/Assembler.md, overlays): the
+    /// methods and data that program has, by <c>Unit_Name</c>, and their addresses. They are not
+    /// assembled again: a use of one is its address there.
+    /// </summary>
+    public Dictionary<string, int> Resident { get; } = new(StringComparer.Ordinal);
+
     public void MethodUsed(MethodInfo m)
     {
         if (m.IsInline) return;
-        if (usedSet.Add(m)) Used.Add(m);
+        if (!usedSet.Add(m)) return;
+        if (Resident.TryGetValue(m.FullName.Replace('.', '_'), out int at)) { m.Address = at; return; }
+        Used.Add(m);
     }
 
     /// <summary>Drops the methods not in <paramref name="keep"/> (keeping the order of the rest).</summary>
@@ -671,7 +680,9 @@ internal sealed class CompileContext
 
     public void DataUsed(ConstInfo c)
     {
-        if (dataSet.Add(c)) DataUsedList.Add(c);
+        if (!dataSet.Add(c)) return;
+        if (Resident.TryGetValue(c.FullName.Replace('.', '_'), out int at)) { DataAddresses[c] = at; return; }
+        DataUsedList.Add(c);
     }
 
     /// <summary>UnitImage: called with each constant or enum member whose value is taken (<see cref="NameResolver.ValueFrom"/>).</summary>

@@ -390,7 +390,7 @@ public sealed class GiblLongFactAttribute : FactAttribute
 /// </summary>
 public class HopperGiblLongTests
 {
-    public const long Recorded = 32_738_037_255;
+    public const long Recorded = 27_616_944_863;
     private readonly ITestOutputHelper log;
 
     public HopperGiblLongTests(ITestOutputHelper log) { this.log = log; }
@@ -404,7 +404,9 @@ public class HopperGiblLongTests
         log.WriteLine($"Mandelbrot.bas: {cycles:N0} cycles, {cycles / HopperGiblTests.Hz:F3} s at 14.7456 MHz");
         string head = "\n\n\fMandelbrot - Gordon's TinyBasic - Integers\nStart\n";
         Assert.StartsWith(head + RegularBenchmarkTests.MandelbrotPicture() + "Finished\nTime: ", text);
-        Assert.Matches("Time: [0-9]+\\.[0-9] seconds\n\n$", text);
+        // !160 is centiseconds in 16 bits: past 655.36 s it wraps, as on his GIBL, and Q%10 can be
+        // negative (VDU 41, ')', for -7)
+        Assert.Matches("Time: -?[0-9]+\\.. seconds\n\n$", text);
         Assert.True(cycles <= Recorded * 11 / 10, $"Mandelbrot.bas: {cycles} cycles, recorded {Recorded}");
     }
 
