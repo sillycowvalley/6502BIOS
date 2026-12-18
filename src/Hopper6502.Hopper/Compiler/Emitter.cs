@@ -304,7 +304,8 @@ public sealed class Emitter
     /// <summary>
     /// The fused forms the opcode audit found common in ordinary programs, made last from instructions
     /// next to each other (no label between): ADD STL (ADDSTL), STL PUSHL2 (STLPUSHL2), STL and an
-    /// unconditional jump (STLJMPB, or STL and JMP out of reach), PUSHL CALL (PUSHLCALL), PUSHI0 RET1 (RET0).
+    /// unconditional jump (STLJMPB, or STL and JMP out of reach), PUSHL CALL (PUSHLCALL), PUSHI0 RET1 (RET0);
+    /// and from GIBL in Hopper's census, PUSHG AGETG (AGETGG) and PUSHL PUSHI AND (PANDI).
     /// </summary>
     private void FuseNeighbours()
     {
@@ -332,6 +333,15 @@ public sealed class Emitter
                 case OpItem { Op: OpCode.PUSHI0 } zero when next is OpItem { Op: OpCode.RET1 } ret:
                     items[i] = zero with { Op = OpCode.RET0, Operand = ret.Operand };
                     items.RemoveAt(i + 1);
+                    break;
+                case OpItem { Op: OpCode.PUSHG } index when next is OpItem { Op: OpCode.AGETG } get:
+                    items[i] = get with { Op = OpCode.AGETGG, Operand = get.Operand + " " + index.Operand };
+                    items.RemoveAt(i + 1);
+                    break;
+                case OpItem { Op: OpCode.PUSHL } local when next is OpItem { Op: OpCode.PUSHI or OpCode.PUSHIB or OpCode.PUSHI1 } constant
+                    && i + 2 < items.Count && items[i + 2] is OpItem { Op: OpCode.AND }:
+                    items[i] = local with { Op = OpCode.PANDI, Operand = local.Operand + " " + (constant.Op == OpCode.PUSHI1 ? "1" : constant.Operand) };
+                    items.RemoveRange(i + 1, 2);
                     break;
             }
         }

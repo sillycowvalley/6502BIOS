@@ -23,7 +23,7 @@ public enum Operand
     ByteAddressByte,
     /// <summary>Two bytes (two locals' slots), a word (a constant), a signed byte (a jump).</summary>
     ByteByteWordRelative,
-    /// <summary>A byte, then a word: BOX's type number and its exact type's id.</summary>
+    /// <summary>A byte, then a word: BOX's type number and its exact type's id; PANDI's local and constant.</summary>
     ByteWord,
     /// <summary>An address (a global), a byte (a local's slot), a signed byte (a jump).</summary>
     AddressByteRelative,
@@ -35,6 +35,8 @@ public enum Operand
     ByteAddress,
     /// <summary>Three bytes: three locals' slots.</summary>
     ByteByteByte,
+    /// <summary>Two addresses (globals).</summary>
+    AddressAddress,
 }
 
 /// <summary>
@@ -59,6 +61,10 @@ public enum OpCode : ushort
     FSUBL = 0x6C, FGT = 0x6E,
     // typed: a byte array's (bool, byte, char) element by a local index, no test of the element's size
     AGETGLB = 0x70, ASETGLB = 0x72, ASETGLIB = 0x74,
+    // a global int or uint ++ and -- (checked), its address the operand
+    INCG = 0x76, INCGU = 0x78, DECG = 0x7C, DECGU = 0x84,
+    // fused: a global array's element at a global index (PUSHG AGETG); a local and a constant (PUSHL PUSHI AND)
+    AGETGG = 0xAC, PANDI = 0xB2,
     // fused: a local copied into a local (PUSHL STL); ADDLW and INCJLELI
     MOVL = 0x7A, ADDLWINCJLELI = 0x7E,
     // ASETGLIB and AGETGLBJZB without the bounds test: a for loop's index the compiler proved in range
@@ -157,9 +163,10 @@ public static class OpCodes
     public static Operand OperandOf(OpCode op) => op switch
     {
         OpCode.PUSHI or OpCode.LINE or OpCode.UNBOX => Operand.Word,
-        OpCode.BOX => Operand.ByteWord,
+        OpCode.BOX or OpCode.PANDI => Operand.ByteWord,
+        OpCode.AGETGG => Operand.AddressAddress,
         OpCode.PUSHA or OpCode.PUSHC or OpCode.PUSHG or OpCode.STG or OpCode.PUSHGL or OpCode.STGL or OpCode.PUSHGR
-            or OpCode.STGR or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.CALL or OpCode.AGETG
+            or OpCode.STGR or OpCode.INCG or OpCode.INCGU or OpCode.DECG or OpCode.DECGU or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.CALL or OpCode.AGETG
             or OpCode.ASETG or OpCode.RNEW => Operand.Address,
         OpCode.JMPB or OpCode.JZB or OpCode.JNZB or OpCode.JEQ or OpCode.JNE or OpCode.JLT or OpCode.JLE
             or OpCode.JGT or OpCode.JGE or OpCode.JLTU or OpCode.JLEU or OpCode.JGTU or OpCode.JGEU => Operand.Relative,
@@ -204,6 +211,7 @@ public static class OpCodes
         Operand.ByteRelative => new[] { Operand.Byte, Operand.Relative },
         Operand.ByteAddress => new[] { Operand.Byte, Operand.Address },
         Operand.ByteByteByte => new[] { Operand.Byte, Operand.Byte, Operand.Byte },
+        Operand.AddressAddress => new[] { Operand.Address, Operand.Address },
         _ => new[] { operand },
     };
 
