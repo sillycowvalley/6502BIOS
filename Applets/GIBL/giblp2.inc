@@ -1,454 +1,254 @@
 { giblp2.inc: part of giblp.pas (giblp.pas has the notes) }
 
-procedure restoreCursor;
+{ GIBL's memory: ? and ! reach RAM, the address taken modulo its size }
+function peek(a : integer) : integer;
 begin
-    cursor := svCursor
+  peek := Ord(ram[a and memMask])
 end;
 
-procedure popAE;
+procedure poke(a, v : integer);
 begin
-    ap := ap - 2;
-    regA := rd((arith + ap))
+  ram[a and memMask] := Chr(v and 255)
 end;
 
-procedure push1;
+{ the high byte of a 16-bit value }
+function hi(v : integer) : integer;
 begin
-    push(1)
+  hi := (v shr 8) and 255
 end;
+
+function rd(p : integer) : integer;
+begin
+  rd := Ord(ram[p]) + Ord(ram[p + 1]) shl 8
+end;
+
+procedure wr(p, v : integer);
+begin
+  ram[p] := Chr(v and 255);
+  ram[p + 1] := Chr(hi(v))
+end;
+
+{ system: his putChar, newLine, getChar, putStr, checkInt (gibl.asm's system-hopper) }
+
+procedure putChar(c : integer);
+begin
+  if saving <> 0 then
+    Write(outFile, Chr(c))
+  else
+    Write(Chr(c))
+end;
+
+procedure newLine;
+begin
+  putChar(10)
+end;
+
+{ putStr: MSG }
+procedure putMsg;
+var i : integer;
+begin
+  for i := 1 to Length(msg) do
+    putChar(Ord(msg[i]))
+end;
+
+{ a key, not shown; Ctrl+C (the BIOS's break, which is not a key) as 3 }
+function getChar : integer;
+var ch : char;
+begin
+  getChar := 3;
+  while not KeyPressed do
+    if IsBreak then Exit;
+  Read(Kbd, ch);
+  getChar := Ord(ch)
+end;
+
+function checkInt : integer; forward;
+
+{ !160: the BIOS's clock in hundredths of a second }
+function centiSeconds : integer;
+begin
+  centiSeconds := Millis div 10
+end;
+
+procedure progErr(e : integer); forward;
+procedure testNum; forward;
+procedure pDec; forward;
+procedure getName; forward;
+function loadText : integer; forward;
+procedure doSv; forward;
+procedure doDir; forward;
+procedure ml(n : integer); forward;
+function feedLine : integer; forward;
+procedure callML; forward;
+function remDiv : integer; forward;
+procedure MUL; forward;
+procedure nextV; forward;
+
+procedure getLine(prompt : integer); forward;
+procedure push(v : integer); forward;
+procedure skipSpaces; forward;
+procedure testFail; forward;
+procedure ilReturn; forward;
+procedure testVar; forward;
+procedure testStr(v : integer); forward;
+procedure ilExec; forward;
+procedure clear; forward;
+procedure storeV; forward;
+procedure loadV; forward;
+procedure resetCursor; forward;
+procedure saveCursor; forward;
+procedure restoreCursor; forward;
+procedure popAE; forward;
+procedure push1; forward;
+procedure newProg; forward;
+procedure oldProg; forward;
+procedure pokeCommon; forward;
+procedure pokeByte; forward;
+procedure pokeWord; forward;
+procedure peekCommon; forward;
+procedure peekByte; forward;
+procedure peekWord; forward;
+procedure comment; forward;
+procedure getTop; forward;
+procedure getPage; forward;
+procedure getHex; forward;
+procedure runMode; forward;
+procedure stmtDone; forward;
+procedure progFin; forward;
+procedure stmtNext; forward;
+procedure progStart; forward;
+procedure doGoto; forward;
+procedure saveDo; forward;
+procedure untilOp; forward;
+procedure saveSub; forward;
+procedure returnSub; forward;
+procedure saveFor; forward;
+procedure nextV1; forward;
+procedure doIF; forward;
+procedure findLine; forward;
+procedure syntaxErr; forward;
+procedure ADD; forward;
+procedure SUB; forward;
+procedure flipSign(p : integer); forward;
+procedure fixSigns; forward;
+procedure NEG; forward;
+procedure divOp; forward;
+procedure modOp; forward;
+procedure getRnd; forward;
+procedure seedRnd; forward;
+procedure pushResult(r : integer); forward;
+function testEq : integer; forward;
+function multiCmp : integer; forward;
+procedure NEQ; forward;
+procedure EQ; forward;
+procedure LSS; forward;
+procedure LEQ; forward;
+procedure GTR; forward;
+procedure GEQ; forward;
+procedure andOP; forward;
+procedure orOP; forward;
+procedure eorOP; forward;
+procedure notOP; forward;
+procedure putString; forward;
+procedure moveString; forward;
+procedure iString; forward;
+procedure doGetChar; forward;
+procedure doGetLine; forward;
+procedure oHex4(v : integer); forward;
+procedure pHex; forward;
+procedure pStringV; forward;
+procedure pStringP; forward;
+procedure vdu; forward;
+procedure listProg; forward;
+procedure editor; forward;
+procedure insertNew(x : integer); forward;
+procedure deleteLine; forward;
+procedure doLd; forward;
+procedure doCh; forward;
 
 {$S+}
-procedure newProg;
+procedure getLine;
+var iLen : integer; c : integer;
 begin
-    resetCursor;
-    ram[cursor] := Chr(255);
-    top := cursor
-end;
-{$S-}
-
-{$S+}
-procedure oldProg;
-var y : integer;
-begin
-    resetCursor;
-    y := (((Ord(ram[cursor + 2]) + 255)) and 255);
-    if (Ord(ram[cursor + y]) <> 13) then
+    if (feeding <> 0) then
     begin
-      progErr(eBAD);
+      if (feedLine <> 0) then
+        Exit;
+    end
+    else if ((feedExit = 2) and (runMod = 0)) then
+    begin
+      quit := 1;
       Exit;
     end;
-    ram[cursor] := Chr(0);
-    regA := (-1);
-    findLine;
-    top := cursor
-end;
-{$S-}
-
-procedure pokeCommon;
-begin
-    regB := rd(((arith + ap) - 2));
-    regC := rd(((arith + ap) - 4));
-    ap := ap - 4;
-    poke(regC, (regB and 255))
-end;
-
-procedure pokeByte;
-begin
-    pokeCommon
-end;
-
-procedure pokeWord;
-begin
-    if (rd(((arith + ap) - 4)) = 160) then
-    begin
-      ap := ap - 4;
-      timerBase := (centiSeconds - rd(((arith + ap) + 2)));
-    end
-    else
-    begin
-      pokeCommon;
-      poke((regC + 1), hi(regB));
-    end
-end;
-
-procedure peekCommon;
-begin
-    regC := rd(((arith + ap) - 2));
-    ram[arith + (ap - 2)] := Chr(peek(regC))
-end;
-
-procedure peekByte;
-begin
-    peekCommon;
-    ram[arith + (ap - 1)] := Chr(0)
-end;
-
-procedure peekWord;
-var t : integer;
-begin
-    peekCommon;
-    if (regC = 160) then
-    begin
-      t := (centiSeconds - timerBase);
-      wr(((arith + ap) - 2), t);
-      Exit;
-    end;
-    ram[arith + (ap - 1)] := Chr(peek((regC + 1)))
-end;
-
-procedure comment;
-begin
-    while (Ord(ram[cursor]) <> 13) do
-      cursor := cursor + 1
-end;
-
-procedure getTop;
-begin
-    push(((top) + 1))
-end;
-
-procedure getPage;
-begin
-    push((page))
-end;
-
-procedure getHex;
-var c : integer; d : integer;
-begin
-    num := 0;
-    regB := 0;
+    putChar(prompt);
+    iLen := 0;
     while true do
     begin
-      c := Ord(ram[cursor]);
-      if ((c >= 65) and (c <= 70)) then
-        d := (c - 55)
-      else if ((c >= 48) and (c <= 57)) then
-        d := (c and 15)
-      else
+      c := getChar;
+      if (c = 3) then
       begin
-        if (num = 0) then
+        putChar(92);
+        newLine;
+        putChar(prompt);
+        iLen := 0;
+      end
+      else if (c = 4) then
+      begin
+        if (iLen = 0) then
         begin
-          progErr(eSNTX);
+          quit := 1;
           Exit;
         end;
-        push(regB);
-        Exit;
-      end;
-      regB := ((regB * 16) + d);
-      num := num + 1;
-      cursor := cursor + 1;
-    end
-end;
-
-procedure runMode;
-begin
-    if (runMod = 0) then
-      progErr(eSTMT)
-end;
-
-procedure stmtDone;
-var c : integer;
-begin
-    skipSpaces;
-    c := Ord(ram[cursor]);
-    if (c = 13) then
-      Exit;
-    if (c = 58) then
-    begin
-      cursor := cursor + 1;
-      Exit;
-    end;
-    progErr(eCHAR)
-end;
-
-procedure progFin;
-begin
-    runMod := 0;
-    pc := ilStart
-end;
-
-procedure stmtNext;
-var h : integer;
-begin
-    if (runMod = 0) then
-    begin
-      progFin;
-      Exit;
-    end;
-    if (Ord(ram[cursor]) = 13) then
-    begin
-      h := Ord(ram[cursor + 1]);
-      if ((h and 128) <> 0) then
+      end
+      else if ((c = 8) or (c = 127)) then
       begin
-        progFin;
+        if (iLen <> 0) then
+        begin
+          putChar(8);
+          putChar(32);
+          putChar(8);
+          iLen := iLen - 1;
+        end;
+      end
+      else if ((c = 13) or (c = 10)) then
+      begin
+        ram[lineInput + iLen] := Chr(13);
+        newLine;
         Exit;
+      end
+      else if ((c >= 32) and (c < 127)) then
+      begin
+        if (iLen <> (maxLen - 1)) then
+        begin
+          ram[lineInput + iLen] := Chr(c);
+          putChar(c);
+          iLen := iLen + 1;
+        end;
       end;
-      line := ((h shl 8) + Ord(ram[cursor + 2]));
-      cursor := cursor + 4;
-    end;
-    pc := ilStatement
-end;
-
-{$S+}
-procedure progStart;
-var h : integer;
-begin
-    resetCursor;
-    h := Ord(ram[cursor]);
-    if ((h and 128) <> 0) then
-    begin
-      progFin;
-      Exit;
-    end;
-    line := ((h shl 8) + Ord(ram[cursor + 1]));
-    cursor := cursor + 3;
-    runMod := 1
+    end
 end;
 {$S-}
 
-procedure doGoto;
+procedure push;
 begin
-    if (checkInt <> 0) then
-      Exit;
-    if ((findlFlag and 128) <> 0) then
-    begin
-      progErr(eNOGO);
-      Exit;
-    end;
-    line := ((Ord(ram[cursor]) shl 8) + Ord(ram[cursor + 1]));
-    runMod := 1;
-    cursor := cursor + 3;
-    pc := ilStatement
-end;
-
-procedure saveDo;
-begin
-    if (doPtr = 16) then
-    begin
-      progErr(eNEST);
-      Exit;
-    end;
-    wr(((ws + wsDo) + doPtr), (cursor));
-    doPtr := doPtr + 2
-end;
-
-procedure untilOp;
-begin
-    if (checkInt <> 0) then
-      Exit;
-    if (doPtr = 0) then
-    begin
-      progErr(eUNTL);
-      Exit;
-    end;
-    if (regA <> 0) then
-    begin
-      doPtr := doPtr - 2;
-      Exit;
-    end;
-    cursor := (rd((((ws + wsDo) + doPtr) - 2)))
-end;
-
-procedure saveSub;
-var p : integer;
-begin
-    if (sbrPtr = 16) then
-    begin
-      progErr(eNEST);
-      Exit;
-    end;
-    p := ((ws + wsSbr) + sbrPtr);
-    ram[p] := Chr(((cursor) and 255));
-    if (runMod = 0) then
-      ram[p + 1] := Chr(255)
-    else
-      ram[p + 1] := Chr(hi((cursor)));
-    sbrPtr := sbrPtr + 2
-end;
-
-procedure returnSub;
-var p : integer;
-begin
-    if (sbrPtr = 0) then
-    begin
-      progErr(eRTRN);
-      Exit;
-    end;
-    sbrPtr := sbrPtr - 2;
-    p := ((ws + wsSbr) + sbrPtr);
-    cursor := (rd(p));
-    if ((Ord(ram[p + 1]) and 128) <> 0) then
-      runMod := 0
-end;
-
-procedure saveFor;
-var f : integer;
-begin
-    if (forPtr = 56) then
-    begin
-      progErr(eNEST);
-      Exit;
-    end;
-    f := ((ws + wsFor) + forPtr);
-    ram[f] := ram[arith + (ap - 7)];
-    ram[f + 1] := ram[arith + (ap - 4)];
-    ram[f + 2] := ram[arith + (ap - 3)];
-    ram[f + 3] := ram[arith + (ap - 2)];
-    ram[f + 4] := ram[arith + (ap - 1)];
-    wr((f + 5), (cursor));
-    forPtr := forPtr + 7;
-    ap := ap - 4
-end;
-
-procedure nextV1;
-begin
-    if (checkInt <> 0) then
-      Exit;
-    if (((regA and 255)) = 0) then
-    begin
-      cursor := (rd((((ws + wsFor) + forPtr) - 2)));
-      Exit;
-    end;
-    forPtr := forPtr - 7
-end;
-
-procedure doIF;
-begin
-    if (regA <> 0) then
-      Exit;
-    while (Ord(ram[cursor]) <> 13) do
-      cursor := cursor + 1;
-    stmtNext
-end;
-
-procedure findLine;
-var h : integer; ah : integer; al : integer;
-begin
-    ah := (hi(regA) and 255);
-    al := (regA and 255);
-    resetCursor;
-    while true do
-    begin
-      h := Ord(ram[cursor]);
-      if ((h and 128) <> 0) then
-      begin
-        findlFlag := 128;
-        Exit;
-      end;
-      if ((h = ah) and (Ord(ram[cursor + 1]) = al)) then
-      begin
-        findlFlag := 0;
-        Exit;
-      end;
-      if (ah < h) then
-      begin
-        findlFlag := 128;
-        Exit;
-      end;
-      if ((ah = h) and (al < Ord(ram[cursor + 1]))) then
-      begin
-        findlFlag := 128;
-        Exit;
-      end;
-      cursor := cursor + Ord(ram[cursor + 2]);
-    end
-end;
-
-procedure syntaxErr;
-begin
-    progErr(eSNTX)
-end;
-
-procedure ADD;
-var r : longint;
-begin
-    r := rd(((arith + ap) - 4));
-    r := (r + rd(((arith + ap) - 2)));
-    wr(((arith + ap) - 4), r);
-    if ((r > 32767) or (r < (-32768))) then
-    begin
-      progErr(eVALU);
-      Exit;
-    end;
-    ap := ap - 2
-end;
-
-procedure SUB;
-var r : longint;
-begin
-    r := rd(((arith + ap) - 4));
-    r := (r - rd(((arith + ap) - 2)));
-    wr(((arith + ap) - 4), r);
-    if ((r > 32767) or (r < (-32768))) then
-    begin
-      progErr(eVALU);
-      Exit;
-    end;
-    ap := ap - 2
-end;
-
-procedure flipSign;
-begin
-    wr(p, (0 - rd(p)))
-end;
-
-procedure fixSigns;
-begin
-    num := 0;
-    if ((Ord(ram[arith + (ap - 1)]) and 128) <> 0) then
-    begin
-      flipSign(((arith + ap) - 2));
-      num := num + 1;
-    end;
-    if ((Ord(ram[arith + (ap - 3)]) and 128) <> 0) then
-    begin
-      flipSign(((arith + ap) - 4));
-      num := num + 1;
-    end
-end;
-
-procedure NEG;
-begin
-    flipSign(((arith + ap) - 2))
-end;
-
-procedure divOp;
-begin
-    if (remDiv <> 0) then
-      wr(((arith + ap) - 2), quot);
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
-end;
-
-procedure modOp;
-begin
-    if (remDiv <> 0) then
-      wr(((arith + ap) - 2), rem);
-    if ((num and 1) <> 0) then
-      flipSign(((arith + ap) - 2))
-end;
-
-procedure getRnd;
-var t : integer; c : integer; y : integer;
-begin
-    t := (17 + rndX);
-    rndX := ((t and 255)) and 255;
-    c := 0;
-    if (t > 255) then
-      c := 1;
-    t := ((rndX + rndY) + c);
-    rndY := ((t and 255)) and 255;
-    c := 0;
-    if ((rndY and 128) <> 0) then
-      c := 1;
-    t := ((((((rndY * 2)) and 255)) + rndX) + c);
-    y := (t and 255);
-    ram[arith + ap] := Chr((y xor rndX));
-    ram[arith + (ap + 1)] := Chr((y and 127));
+    ram[arith + ap] := Chr((v and 255));
+    ram[arith + (ap + 1)] := Chr(hi(v));
     ap := ap + 2
 end;
 
-procedure seedRnd;
+procedure skipSpaces;
 begin
-    rndX := ((regA and 255)) and 255;
-    rndY := (hi(regA)) and 255
+    while (Ord(ram[cursor]) = 32) do
+      cursor := cursor + 1
+end;
+
+procedure testFail;
+begin
+    pc := (Ord(il[pc]) + (Ord(il[(pc + 1)]) shl 8))
+end;
+
+procedure ilReturn;
+begin
+    pcPtr := pcPtr - 2;
+    pc := rd(((ws + wsPc) + pcPtr))
 end;
