@@ -13,6 +13,33 @@ The C that `cc` compiles on the board: pointer operations, file I/O, dynamic mem
 - `char*` - 16-bit pointer to char (strings and buffers), unsigned
 - `float` - 32-bit IEEE 754 single precision (`Applets/System/Float.asm`: round to nearest,
   denormals flushed to zero); `double` is the same type (32 bits, not 64)
+- `void (*f)()` (`int (*f)()`, any return type) - a pointer to a function: a 16-bit address, as
+  a `char*` ([Function pointers](#function-pointers))
+
+### Function pointers
+A global or a local (not a parameter) can hold a function's address:
+
+```c
+void (*hook)();
+const char* handlers = { 0, 0, clear, run, list };   // addresses, 2 bytes each, low first
+
+void dispatch(int n) {
+    void (*f)();
+    f = rd(handlers + n + n);   // any int or char* is an address
+    f();
+}
+```
+
+- A function's name used as a value (not called) is its address (a `char*`): `hook = clear;`.
+- `f()` with `f` a variable calls the address it holds. Such a call takes no arguments (error
+  0x0D), so a function called this way should have no parameters; its value comes back as an
+  `int`. A machine-code routine at an address can be called the same way (`f = 0xC000; f();`).
+- A `const char*` byte array may name functions: each name is the function's address, two bytes,
+  low first.
+- `(*f)()` and `&f` are not taken; write `f()` and `f`.
+- cc counts a call through a pointer as a call to every function whose name is used as a value
+  (in code or in a byte array), so their variables in zero page stay apart from the caller's and a
+  recursion through a pointer saves what it needs, as a direct call's does.
 
 ### Type Conversion Rules
 - **Implicit promotion**: Narrower types promote to wider in binary operations

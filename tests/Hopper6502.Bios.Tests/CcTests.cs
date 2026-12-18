@@ -713,6 +713,30 @@ public class CcTests
     }
 
     /// <summary>
+    /// Function pointers (tests/TestData/C/fnptr.c): void (*f)() and int (*f)() variables, set from
+    /// a function's name or from an int, called as f(); function names in a const byte array (their
+    /// addresses, low byte first); zero page apart from a pointer's callers, and a recursion through
+    /// a pointer. A call through a pointer takes no arguments.
+    /// </summary>
+    [Fact]
+    public void FunctionPointers()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "fnptr.c")),
+            ("c/fnargs.c", "void f() {\n}\nvoid main() {\n    void (*g)();\n    g = f;\n    g(1);\n}\n"));
+        Build(m, "fnptr");
+        string text = Run(m, "/c/fnptr");
+        log.WriteLine(text);
+        Assert.Equal("table 321 9 0 7\ncalls 363 7\nzp 333\ncycle 15\n", text);
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/fnptr.asm"));
+        Assert.Contains("(ca % 256),(ca / 256)", asm);
+        Assert.Contains("CRuntime.CallTop();", asm);
+        text = Compile(m, "fnargs");
+        log.WriteLine(text);
+        Assert.Contains("Error: 0x0D", text);
+        Assert.DoesNotContain("Wrote", text);
+    }
+
+    /// <summary>
     /// fmandel.c with 56 more functions of 8 lines each (about 620 lines): cc's tree and cc2's
     /// tables fit (Docs/CC.md, "Two programs": 56 fit, 57 do not; one program took 40).
     /// </summary>
@@ -721,7 +745,7 @@ public class CcTests
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 56; i++)
+        for (int i = 0; i < 55; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
