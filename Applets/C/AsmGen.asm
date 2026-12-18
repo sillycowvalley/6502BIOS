@@ -78,7 +78,8 @@ unit AsmGen
     // The frame planner (planFrames): a function that can never be active twice at once (it is
     // not recursive) keeps its locals and parameters at fixed zero page addresses after the
     // globals; functions that can be active together get places that do not overlap.
-    const byte planL       = 0xD8;          // its block, for n functions: reach bits (n x 16), their nodes (n x 2), places (n)
+    const byte planL       = 0xD8;          // its block, for n functions: reach bits (n x 16; then the taken and
+                                            // pointer callers rows), their nodes (n x 2), places (n)
     const byte planH       = 0xD9;
     const byte fnCount     = 0xDA;
     const byte fI          = 0xDB;
@@ -92,8 +93,8 @@ unit AsmGen
     const byte rowB        = 0x66;
     const byte rowBL       = 0x66;
     const byte rowBH       = 0x67;
-    const byte maxFunctions = 127;
-    const byte[] planTable = { 0, 0 };      // the functions' nodes (planL/H + n x 16)
+    const byte maxFunctions = 126;
+    const byte[] planTable = { 0, 0 };      // the functions' nodes (planL/H + (n + 2) x 16)
     const byte[] planPlaces = { 0, 0 };     // their zero page places (planTable + n x 2)
     const byte zpEnd       = 0xE0;          // 0xE0-0xFF: the board's I/O
 
@@ -200,6 +201,7 @@ unit AsmGen
     const string tFrameUp  = "C) { INC 0x5B }";
     const string tFrameDown= "NC) { DEC 0x5B }";
     const string tLoad16   = "CRuntime.Load16";
+    const string tCallTop  = "CRuntime.CallTop";
     const string tLoad32   = "CRuntime.Load32";
     const string tStore16  = "CRuntime.Store16";
     const string tStore32  = "CRuntime.Store32";
@@ -1070,7 +1072,11 @@ unit AsmGen
                     tokenType();
                     return;
                 }
+                AST.PushIdx();
+                AST.FindFunction();         // a function's name: its address
+                AST.PopIdx();
                 LDA #CType.Int
+                if (C) { LDA #CType.Ptr }
             }
             case AST.NodeType.BinOp:
             {
@@ -2032,7 +2038,22 @@ unit AsmGen
         CMP #0
         if (Z)
         {
+            AST.FindFunction();
             AST.PopIdx();
+            if (C)
+            {
+                // a function: its address (its method's label)
+                idName();
+                LDA ZP.STRL
+                STA gNameL
+                LDA ZP.STRH
+                STA gNameH
+                LDA #1
+                STA gLabelKind
+                loadLabel();
+                LDA #CType.Ptr
+                return;
+            }
             LDA #Error.UndefinedIdentifier
             fail();
             LDA #CType.Int
@@ -4325,7 +4346,7 @@ unit AsmGen
         CMP #Builtin.None
         if (NZ) { AST.PopIdx(); LDA #0 return; }
         AST.FindFunction();
-        if (NC) { AST.PopIdx(); LDA #0 return; }
+        if (NC) { AST.FnToIdx(); }  // through a pointer: if this function reaches itself
         LDY #fnIndex
         LDA [ZP.IDX], Y
         reachRow();                 // the callee's
@@ -4615,6 +4636,46 @@ unit AsmGen
         callLine();
     }
 
+    // A call through a variable (the call is pushed, its caller's caller's): "f()" with f a
+    // variable that holds a function's address. No arguments; its value is an int in ZP.TOP.
+    callPointer()
+    {
+        TSX
+        LDA 0x0103, X
+        STA ZP.IDXH
+        LDA 0x0104, X
+        STA ZP.IDXL                 // the call
+        second();
+        isNull();
+        if (NZ)
+        {
+            LDA #Error.TooFewArguments  // a pointer's call takes none
+            fail();
+            return;
+        }
+        TSX
+        LDA 0x0103, X
+        STA ZP.IDXH
+        LDA 0x0104, X
+        STA ZP.IDXL
+        child();
+        AST.PushIdx();
+        findName();
+        CMP #1
+        if (NZ)
+        {
+            AST.PopIdx();
+            LDA #Error.UndefinedIdentifier
+            fail();
+            return;
+        }
+        AST.PopIdx();
+        genIdentifier();            // ZP.TOP = the address
+        LDA #(tCallTop % 256)
+        LDY #(tCallTop / 256)
+        callLine();
+    }
+
     // A call to one of the program's functions or a built-in one (IDX). Out: A = its type
     genCallTo()
     {
@@ -4635,9 +4696,8 @@ unit AsmGen
         AST.FindFunction();
         if (NC)
         {
+            callPointer();
             AST.PopIdx();
-            LDA #Error.UndefinedIdentifier
-            fail();
             LDA #CType.Int
             return;
         }
@@ -8757,7 +8817,10 @@ unit AsmGen
             failNI();               // too many functions
             return;
         }
-        reachRow();                 // rowA = n x 16 (planL/H are 0)
+        INC A
+        INC A
+        reachRow();                 // rowA = (n + 2) x 16 (planL/H are 0): the rows, then taken and
+                                    // pointer callers
         LDX #3
         loop
         {
@@ -8787,6 +8850,8 @@ unit AsmGen
         LDA ZP.IDXH
         STA planH
         LDA fnCount
+        INC A
+        INC A
         reachRow();
         LDA rowAL
         STA planTable
@@ -8857,6 +8922,7 @@ unit AsmGen
         }
         STZ functionNodeL
         STZ functionNodeH
+        pointerCalls();
 
         // what each can reach (Warshall): if i reaches k, i reaches what k reaches
         STZ fJ                      // k
@@ -9073,6 +9139,88 @@ unit AsmGen
         }
         STZ pBase
     }
+    // A call through a pointer can call any function whose name is used as a value: those
+    // (row fnCount) are added to the row of each function that makes one (row fnCount + 1).
+    pointerCalls()
+    {
+        LDA fnCount
+        INC A
+        reachRow();
+        LDY #15
+        LDA #0
+        loop
+        {
+            ORA [rowA], Y
+            DEY
+            if (MI) { break; }
+        }
+        CMP #0
+        if (Z) { return; }          // none
+        LDA fnCount
+        reachRow();                 // rowA: the taken row
+        AST.GetRoot();              // the names in the constants' byte arrays
+        child();
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            AST.PushIdx();
+            nodeType();
+            CMP #AST.NodeType.ConstDecl
+            if (Z)
+            {
+                second();
+                scanTaken();
+            }
+            AST.PopIdx();
+            next();
+        }
+        STZ fI
+        loop
+        {
+            LDA fI
+            CMP fnCount
+            if (Z) { break; }
+            fnNode();
+            second();               // past its name
+            scanTaken();
+            INC fI
+        }
+        LDA fnCount
+        reachRow();
+        LDA rowAL
+        STA rowBL
+        LDA rowAH
+        STA rowBH                   // rowB: taken
+        STZ fI
+        loop
+        {
+            LDA fI
+            CMP fnCount
+            if (Z) { break; }
+            LDA fnCount
+            INC A
+            reachRow();
+            LDA fI
+            testBit();
+            if (NZ)
+            {
+                LDA fI
+                reachRow();
+                LDY #15
+                loop
+                {
+                    LDA [rowA], Y
+                    ORA [rowB], Y
+                    STA [rowA], Y
+                    DEY
+                    if (MI) { break; }
+                }
+            }
+            INC fI
+        }
+    }
+
     const byte placesPtr = 0x68;    // 0x68-0x69: the places (planPlaces)
 
     // rowB = the table entry for function A
@@ -9166,6 +9314,75 @@ unit AsmGen
     const byte tailRetH  = 0x5E;
     const byte tailEndL  = 0x5F;    // the function's last statement
     const byte tailEndH  = 0x8F;
+
+    // Sets bit fI of row A (fnCount: the functions whose address is taken; fnCount + 1: those
+    // that call through a pointer). rowA is kept.
+    markRow()
+    {
+        LDX rowAL
+        PHX
+        LDX rowAH
+        PHX
+        reachRow();
+        LDA fI
+        setBit();
+        PLA
+        STA rowAH
+        PLA
+        STA rowAL
+    }
+
+    // The functions whose names the list in IDX (and all under it) uses as values, not
+    // calls: marked in their row (fnCount) by markRow's caller's way, with fI = each one.
+    scanTaken()
+    {
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            AST.PushIdx();
+            nodeType();
+            CMP #AST.NodeType.Identifier
+            if (Z)
+            {
+                idName();
+                AST.FindFunction();
+                if (C)
+                {
+                    LDY #fnIndex
+                    LDA [ZP.IDX], Y
+                    setBit();       // rowA: the taken row
+                }
+                AST.PeekIdx();
+            }
+            nodeType();
+            CMP #AST.NodeType.For
+            if (Z)
+            {
+                LDY #AST.iForInit
+                AST.FollowIDX();
+                scanTaken();
+                AST.PeekIdx();
+                LDY #AST.iForExit
+                AST.FollowIDX();
+                scanTaken();
+                AST.PeekIdx();
+                LDY #AST.iForNext
+                AST.FollowIDX();
+                scanTaken();
+                AST.PeekIdx();
+            }
+            nodeType();
+            CMP #AST.NodeType.CallExpr
+            PHP
+            child();
+            PLP
+            if (Z) { next(); }      // not the name it calls
+            scanTaken();
+            AST.PopIdx();
+            next();
+        }
+    }
 
     // Sets bit A of rowA. Munts: Y
     setBit()
@@ -9278,6 +9495,15 @@ unit AsmGen
                         LDY #fnIndex
                         LDA [ZP.IDX], Y
                         setBit();
+                    }
+                    else
+                    {
+                        // through a pointer (CRuntime.CallTop): fI is one of the callers
+                        LDA #0x01
+                        TSB unitsUsed
+                        LDA fnCount
+                        INC A
+                        markRow();
                     }
                 }
                 AST.PeekIdx();
@@ -9487,6 +9713,24 @@ unit AsmGen
         INY
         ADC [ZP.IDX], Y
         STA gTemp2                  // gTemp, gTemp2: the end
+        child();                    // the functions' names in it: their places made addresses
+        AST.PushIdx();
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            CLC
+            LDY #AST.iOffset
+            LDA [ZP.IDX], Y
+            ADC gPtrL
+            STA [ZP.IDX], Y
+            INY
+            LDA [ZP.IDX], Y
+            ADC gPtrH
+            STA [ZP.IDX], Y
+            next();
+        }
+        AST.PopIdx();
         LDX #0
         loop
         {
@@ -9504,10 +9748,56 @@ unit AsmGen
                 LDA #','
                 AsmOut.Char();
                 CPX #16
-                if (Z)
+                if (C)
                 {
                     AsmOut.NewLine();
                     LDX #0
+                }
+            }
+            isNull();
+            if (NZ)
+            {
+                LDY #AST.iOffset
+                LDA [ZP.IDX], Y
+                CMP gPtrL
+                if (Z)
+                {
+                    INY
+                    LDA [ZP.IDX], Y
+                    CMP gPtrH
+                    if (Z)
+                    {
+                        // a function's address: "(cname % 256),(cname / 256)"
+                        idName();
+                        LDA #'('
+                        AsmOut.Char();
+                        LDA #'c'
+                        AsmOut.Char();
+                        AsmOut.String();
+                        LDA #(tLow % 256)
+                        LDY #(tLow / 256)
+                        AsmOut.Text();
+                        LDA #','
+                        AsmOut.Char();
+                        LDA #'('
+                        AsmOut.Char();
+                        LDA #'c'
+                        AsmOut.Char();
+                        AsmOut.String();
+                        LDA #(tHigh % 256)
+                        LDY #(tHigh / 256)
+                        AsmOut.Text();
+                        next();
+                        INC gPtrL
+                        if (Z) { INC gPtrH }
+                        INC gPtrL
+                        if (Z) { INC gPtrH }
+                        INX
+                        INX
+                        INX
+                        INX
+                        continue;
+                    }
                 }
             }
             LDA [gPtr]

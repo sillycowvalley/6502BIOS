@@ -74,6 +74,13 @@ unit CRuntime
         TXS
     }
 
+    // A call through a pointer (cc's f() for a variable f): to the address in ZP.TOP0-1, which
+    // returns to the caller.
+    CallTop()
+    {
+        JMP [ZP.TOP]
+    }
+
     // Frees the frames' block.
     Stop()
     {
