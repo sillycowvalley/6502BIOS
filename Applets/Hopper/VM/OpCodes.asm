@@ -65,6 +65,8 @@ unit OpCodes
         AGETGLB  = 0x70,         // typed: a byte array's (bool, byte, char) element, no test of the element's size
         ASETGLB  = 0x72,
         ASETGLIB = 0x74,
+        JLTULL   = 0x76,         // fused: PUSHL2 and JLTU (two locals compared, unsigned)
+        JLEULL   = 0x78,         // fused: PUSHL2 and JLEU
         MOVL     = 0x7A,         // fused: a local copied into a local
         ADDLWINCJLELI = 0x7E,    // fused: ADDLW and INCJLELI (a long sum's loop)
         JMP      = 0x80,

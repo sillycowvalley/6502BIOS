@@ -2113,6 +2113,32 @@ JGTU:
             INX
             if (NC) { JMP JMPB }
             JMP skipB
+JLTULL:
+            // fused: PUSHL2 a b and JLTU r: jumps if local a < local b (unsigned)
+            twoLocals();
+            STX SPX
+            LDX T2
+            LDA VSLO, X
+            CMP VSLO, Y
+            LDA VSHI, X
+            SBC VSHI, Y          // C: a >= b
+            LDX SPX
+            LDY PCY
+            if (NC) { JMP JMPB }
+            JMP skipB
+JLEULL:
+            // fused: PUSHL2 a b and JLEU r: jumps if local a <= local b (unsigned)
+            twoLocals();
+            STX SPX
+            LDX T2
+            LDA VSLO, Y
+            CMP VSLO, X
+            LDA VSHI, Y
+            SBC VSHI, X          // C: b >= a
+            LDX SPX
+            LDY PCY
+            if (C) { JMP JMPB }
+            JMP skipB
 JLEU:
             LDA VSLO, X
             CMP VSLO1, X

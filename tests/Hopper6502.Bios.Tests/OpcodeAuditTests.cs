@@ -135,6 +135,8 @@ public class OpcodeAuditTests
         ["RET0"] = ("fused", "PUSHI0|RET1 $1"),
         ["ADDSTL"] = ("fused", "ADD|STL $1"),
         ["STLPUSHL2"] = ("fused", "STL $1|PUSHL2 $2 $3"),
+        ["JLTULL"] = ("fused", "PUSHL2 $1 $2|JLTU $3"),
+        ["JLEULL"] = ("fused", "PUSHL2 $1 $2|JLEU $3"),
         ["FADDL"] = ("fused", "PUSHLL $1|FADD"),
         ["FSUBL"] = ("fused", "PUSHLL $1|FSUB"),
         ["FMULL"] = ("fused", "PUSHLL $1|FMUL"),

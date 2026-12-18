@@ -882,6 +882,40 @@ public class HopperTests
     }
 
     /// <summary>
+    /// JLTULL and JLEULL (two uint locals compared, past 32767 too) and RET0 and RETL before a
+    /// shared label compute as their parts, near and (a long loop body: PUSHL2 and the inverse over
+    /// a JMP) far.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LocalComparesAndSharedReturnsComputeAsTheirParts(bool far)
+    {
+        string filler = far ? string.Concat(Enumerable.Repeat("            spare = spare + 1;\n", 40)) : "";
+        Assert.Equal("5 6 40001 7 0 4 9 0\n", Run($$"""
+            int spare = 0;
+            uint i = 0;
+            uint n = 5;
+            while (i < n)
+            {
+                i++;
+            {{filler}}
+            }
+            uint a = i;
+            while (i <= n)
+            {
+                i++;
+            {{filler}}
+            }
+            uint big = 40000;
+            uint j = 39998;
+            while (j <= big) { j++; }
+            IO.WriteLn(a.ToString() + " " + i.ToString() + " " + j.ToString() + " " + Pick(true).ToString() + " " + Pick(false).ToString()
+                + " " + Other(true, 4, 9).ToString() + " " + Other(false, 4, 9).ToString() + " " + (spare % 40).ToString());
+            """, "    int Pick(bool b) { return b ? 7 : 0; }\n    int Other(bool b, int x, int y) { return b ? x : y; }\n"));
+    }
+
+    /// <summary>
     /// MOVL, AGETGLBJZB and ADDLWINCJLELI give what the instructions they fuse give, near and (a long
     /// body) far: a local copied, a byte array's element tested, a long sum's loop; and its overflow.
     /// </summary>

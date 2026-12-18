@@ -98,6 +98,27 @@ public class HopperCompilerTests
         Assert.Matches(@"RET0 \d+", hasm);
     }
 
+    /// <summary>
+    /// JLTULL and JLEULL (two locals compared and jumped on, unsigned), and RET0 and RETL before a
+    /// label that jumps reach with their own value (the RET1 kept after the label for them).
+    /// </summary>
+    [Fact]
+    public void LocalComparesAndSharedReturnsFuse()
+    {
+        string hasm = Compiles("""
+            uint i = 0;
+            uint n = 5;
+            while (i < n) { i++; }
+            while (i <= n) { i++; }
+            int p = Pick(true);
+            int q = Other(false, 4, 9);
+            """, "    int Pick(bool b) { return b ? 7 : 0; }\n    int Other(bool b, int x, int y) { return b ? x : y; }\n").Hasm;
+        Assert.Matches(@"JLTULL \d+ \d+ L\d+", hasm);
+        Assert.Matches(@"JLEULL \d+ \d+ L\d+", hasm);
+        Assert.Matches(@"RET0 \d+\nL\d+:\n    RET1 \d+", hasm);
+        Assert.Matches(@"RETL \d+ \d+\nL\d+:\n    RET1 \d+", hasm);
+    }
+
     private const string Marks = """
             bool[10] marks;
             bool[] other;

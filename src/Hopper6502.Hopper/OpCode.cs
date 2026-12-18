@@ -31,6 +31,8 @@ public enum Operand
     ByteByteByteWordRelative,
     /// <summary>A byte (a local's slot), then a signed byte (a jump).</summary>
     ByteRelative,
+    /// <summary>Two bytes (two locals' slots), then a signed byte (a jump).</summary>
+    ByteByteRelative,
     /// <summary>A byte (a local's slot), then an address (a method).</summary>
     ByteAddress,
     /// <summary>Three bytes: three locals' slots.</summary>
@@ -59,6 +61,8 @@ public enum OpCode : ushort
     FSUBL = 0x6C, FGT = 0x6E,
     // typed: a byte array's (bool, byte, char) element by a local index, no test of the element's size
     AGETGLB = 0x70, ASETGLB = 0x72, ASETGLIB = 0x74,
+    // fused: two locals compared and jumped on (PUSHL2 and JLTU, JLEU)
+    JLTULL = 0x76, JLEULL = 0x78,
     // fused: a local copied into a local (PUSHL STL); ADDLW and INCJLELI
     MOVL = 0x7A, ADDLWINCJLELI = 0x7E,
     // ASETGLIB and AGETGLBJZB without the bounds test: a for loop's index the compiler proved in range
@@ -172,6 +176,7 @@ public static class OpCodes
         OpCode.AGETGLBJZB or OpCode.AGETGLBJZBU => Operand.AddressByteRelative,
         OpCode.ADDLWINCJLELI => Operand.ByteByteByteWordRelative,
         OpCode.STLJMPB => Operand.ByteRelative,
+        OpCode.JLTULL or OpCode.JLEULL => Operand.ByteByteRelative,
         OpCode.PUSHLCALL => Operand.ByteAddress,
         OpCode.STLPUSHL2 => Operand.ByteByteByte,
         OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
@@ -202,6 +207,7 @@ public static class OpCodes
         Operand.AddressByteRelative => new[] { Operand.Address, Operand.Byte, Operand.Relative },
         Operand.ByteByteByteWordRelative => new[] { Operand.Byte, Operand.Byte, Operand.Byte, Operand.Word, Operand.Relative },
         Operand.ByteRelative => new[] { Operand.Byte, Operand.Relative },
+        Operand.ByteByteRelative => new[] { Operand.Byte, Operand.Byte, Operand.Relative },
         Operand.ByteAddress => new[] { Operand.Byte, Operand.Address },
         Operand.ByteByteByte => new[] { Operand.Byte, Operand.Byte, Operand.Byte },
         _ => new[] { operand },

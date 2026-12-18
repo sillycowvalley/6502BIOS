@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
-public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal, ArrayIfZero, AddWideIncrementCompareLocal, StoreAlways }
+public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal, IncrementCompareLocal, AddCompareLocal, ArrayIfZero, AddWideIncrementCompareLocal, StoreAlways, CompareLocals }
 
 /// <summary>
 /// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
@@ -306,6 +306,16 @@ public sealed class Emitter
     /// next to each other (no label between): ADD STL (ADDSTL), STL PUSHL2 (STLPUSHL2), STL and an
     /// unconditional jump (STLJMPB, or STL and JMP out of reach), PUSHL CALL (PUSHLCALL), PUSHI0 RET1 (RET0).
     /// </summary>
+    // the RET1 after the labels from k on, if that is what follows them
+    private OpItem? ReturnAfterLabels(int k)
+    {
+        while (k < items.Count && items[k] is LabelItem) k++;
+        return k < items.Count && items[k] is OpItem { Op: OpCode.RET1 } ret ? ret : null;
+    }
+
+    // JLTULL and JLEULL stand for PUSHL2 and these
+    private static OpCode WordCompareOf(OpCode fused) => fused == OpCode.JLTULL ? OpCode.JLTU : OpCode.JLEU;
+
     private void FuseNeighbours()
     {
         for (int i = 0; i + 1 < items.Count; i++)
@@ -331,6 +341,18 @@ public sealed class Emitter
                     break;
                 case OpItem { Op: OpCode.PUSHI0 } zero when next is OpItem { Op: OpCode.RET1 } ret:
                     items[i] = zero with { Op = OpCode.RET0, Operand = ret.Operand };
+                    items.RemoveAt(i + 1);
+                    break;
+                // 0 or a local returned through a label others jump to with their value: the
+                // fused return before the label, the RET1 kept after it for the jumps
+                case OpItem { Op: OpCode.PUSHI0 or OpCode.PUSHL } value when next is LabelItem && ReturnAfterLabels(i + 1) is { } shared:
+                    items[i] = value.Op == OpCode.PUSHI0
+                        ? value with { Op = OpCode.RET0, Operand = shared.Operand }
+                        : value with { Op = OpCode.RETL, Operand = value.Operand + " " + shared.Operand };
+                    break;
+                // two locals compared and jumped on, unsigned < and <=
+                case OpItem { Op: OpCode.PUSHL2 } two when next is JumpItem { Kind: JumpKind.Compare, Compare: OpCode.JLTU or OpCode.JLEU } test:
+                    items[i] = new JumpItem(JumpKind.CompareLocals, test.Compare == OpCode.JLTU ? OpCode.JLTULL : OpCode.JLEULL, test.Label, two.Place) { Local = two.Operand! };
                     items.RemoveAt(i + 1);
                     break;
             }
@@ -412,6 +434,7 @@ public sealed class Emitter
         JumpItem { Kind: JumpKind.Compare } j => OpCodes.SizeOf(WordInverse(j.Compare)) + 3,   // the inverse over a JMP
         JumpItem { Kind: JumpKind.IfNotZero } => OpCodes.SizeOf(OpCode.JNZ),
         JumpItem { Kind: JumpKind.StoreAlways } => OpCodes.SizeOf(OpCode.STL) + OpCodes.SizeOf(OpCode.JMP),
+        JumpItem { Kind: JumpKind.CompareLocals } j => OpCodes.SizeOf(OpCode.PUSHL2) + OpCodes.SizeOf(WordInverse(WordCompareOf(j.Compare))) + 3,
         JumpItem => 3,
         _ => 0,
     };
@@ -481,6 +504,15 @@ public sealed class Emitter
                     Instruction("ADDLW", j.Addend, j.Place);
                     Instruction("INCJLELI", $"{j.Local} {j.Constant} F{++islands}", j.Place);
                     Island(j, islands);
+                    break;
+                case JumpItem { Kind: JumpKind.CompareLocals, Long: false } j:
+                    Instruction(j.Compare.ToString(), $"{j.Local} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.CompareLocals } j:
+                    Instruction("PUSHL2", j.Local, j.Place);
+                    Instruction(WordInverse(WordCompareOf(j.Compare)).ToString(), $"F{++islands}", j.Place);
+                    Instruction("JMP", j.Label, j.Place);
+                    Label($"F{islands}");
                     break;
                 case JumpItem { Kind: JumpKind.StoreAlways, Long: false } j:
                     Instruction("STLJMPB", $"{j.Local} {j.Label}", j.Place);
