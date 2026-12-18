@@ -435,6 +435,28 @@ public class PasTests
     }
 
     /// <summary>
+    /// {$S+} (small code): struct.pas and a recursive function give the same output as without it,
+    /// through PFrame's calls, in less code.
+    /// </summary>
+    [Fact]
+    public void SmallCode()
+    {
+        string source = File.ReadAllText(TestPaths.TestData("Pascal/struct.pas")).Replace("\r", "");
+        const string fibo = "program F;\nfunction Fibo(n : integer) : integer;\nbegin\n  if n <= 1 then Fibo := n else Fibo := Fibo(n - 1) + Fibo(n - 2)\nend;\nbegin\n  WriteLn(Fibo(16))\nend.\n";
+        var m = Board(("usr/src/pas/fast.pas", source), ("usr/src/pas/small.pas", "{$S+}" + source),
+            ("usr/src/pas/fib.pas", "{$S+}\n" + fibo));
+        foreach (string name in new[] { "fast", "small", "fib" })
+            Assert.True(Compile(m, name).Contains(name + ": "), name);
+        Assert.Contains("PFrame.", System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/small.asm")));
+        Assert.DoesNotContain("pframe", System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/fast.asm")));
+        int fast = m.Disk.Read("usr/src/pas/fast").Length, small = m.Disk.Read("usr/src/pas/small").Length;
+        log.WriteLine($"struct.pas: {fast} bytes, {small} with {{$S+}}");
+        Assert.True(small < fast * 95 / 100, $"{small} against {fast}");
+        Assert.Equal(m.Command("fast", 200_000_000).Replace("\r", ""), m.Command("small", 200_000_000).Replace("\r", ""));
+        Assert.Equal("987\n", m.Command("fib", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// tests/TestData/Pascal/pointers.pas: a pointer type before its record (^Node), New, nil, a
     /// linked list built in a routine and walked (p^.next^.val), Dispose of a node in its
     /// middle, Mark and Release, a pointer to an integer, and with: on p^ in a routine (its
