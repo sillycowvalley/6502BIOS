@@ -165,7 +165,7 @@ unit Gen
     {
         STA fmtPtrL
         STY fmtPtrH
-        LDX mute
+        LDA mute                            // (X kept: callers use it after)
         if (NZ)
         {
             LDY #0                          // Parse.deferTry's trial: nothing written, its lines counted
