@@ -576,7 +576,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | 0 | BIOS: `FileReadAt` (0x86), reading from the middle of a file; BIOS 1.9 | BIOS +177 bytes (42 left in the 8K ROM) | `SysCallTests`: offsets across a half and a sector, at and past the end, a missing file |
 | 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, `STOP`) and `vasm`'s names for them | vm +472 bytes (measured), vasm +72 | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
 | 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +65 bytes (measured), vasm +20 | `AppletTests` cases |
-| 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls | about 5 KB | Programs typed at the prompt on the emulated board, run, saved, reloaded |
+| 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls ([Folio.md](../../Applets/Folio/Docs/Folio.md)) | 5,741 bytes (measured) | Programs typed at the prompt on the emulated board, run, saved, reloaded |
 | 4 | `folio`: loops, `if`, pointers, the fused forms | +4 KB | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
 | 5 | `folio`: tasks | +1 KB | The 3-task demo in Folio |
 | 6 | `folio`: `edit` through EDIT, `list`, error messages; man page, Install /usr | +1.5 KB | `ManualPagesTests`, a session in the tests |

@@ -1,0 +1,104 @@
+.TH FOLIO 1
+.SH NAME
+folio \- the Folio language, a function at a time
+.SH SYNOPSIS
+.B folio
+.I name
+.SH DESCRIPTION
+.B folio
+opens the image
+.I name
+(and makes it if it is not there), says how many functions it has, and shows its
+.B >
+prompt.
+The image is one file: a VM program that
+.BR vm (1)
+runs, with every function's source, the names and the globals after its code.
+Each function is compiled into its own page as soon as it is typed, and the image is saved at once.
+.PP
+At the prompt:
+.TP
+.BI "var " "a, b" " : " type
+Globals.
+The types are
+.BR byte ,
+.B char
+(8 bits),
+.BR word ,
+.B int
+(signed) and
+.B ptr
+(16 bits).
+.TP
+.BI "def " name ( "a : type, ..." ") : " type
+A function: its lines follow with the
+.B .
+prompt, up to its
+.BR end .
+The arguments and the type are optional.
+Folio prints
+.IB name ": " N " bytes"
+when it is compiled.
+A function with the name of one already there replaces it.
+.TP
+.BI list " name"
+Its source.
+.B list
+alone lists the globals and the first line of each function.
+.TP
+.B run
+Saves, then the shell runs
+.B vm
+.I name
+and then
+.B folio
+.I name
+again.
+.B main
+runs (else the first function).
+.TP
+.B quit
+Leaves.
+.PP
+In a function:
+.BI "var " "a, b" " : " type
+(locals),
+.IB x " := " e ,
+.IB x " += " e ,
+.IB x " -= " e ,
+.B print
+with strings in double quotes, expressions, and
+.BI char " e"
+for a character, separated by commas,
+.IB f "(a, b)"
+as a statement or in an expression, and
+.BI return " e" .
+Expressions have
+.BR + ,
+.BR - ,
+.BR * ,
+.B /
+and
+.B %
+with the usual precedence, brackets, numbers (decimal, or hexadecimal after
+.BR 0x ),
+characters in single quotes, variables and calls.
+A
+.B ;
+starts a comment.
+Backspace takes back a character; Ctrl-C abandons the line, or the function being typed.
+.SH "SEE ALSO"
+.BR vm (1),
+.BR vasm (1)
+.SH DIAGNOSTICS
+.BI "line " N ": syntax error" ,
+.BI "unknown name " x ,
+.BI "already defined: " x ,
+.BR "wrong number of arguments" ,
+.BI "no value: " f
+(a function without a type in an expression),
+.BR "too many names" ,
+and
+.IB name ": " N " bytes, too big for a page"
+(a function is at most 255 bytes: split it).
+A function that does not compile is not kept, and one it would replace stays.
