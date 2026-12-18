@@ -12,7 +12,7 @@ namespace Hopper6502.Bios.Tests;
 public class DirFilterTests
 {
     private const double V2Hz = HopperSbcV2.FastClockHz;
-    private const ushort Filter = 0x0200;      // Address.DirFilter: 4096 bits
+    private const ushort Filter = 0x0200;      // Buffers.DirFilter: 2048 bits
     private readonly ITestOutputHelper log;
 
     public DirFilterTests(ITestOutputHelper log) { this.log = log; }
@@ -128,8 +128,8 @@ public class DirFilterTests
 
     /// <summary>
     /// The 6502 hash (File.hash): a += byte, b = rotate left (b xor a), c += b, a ^= c, over the
-    /// name up to its first zero, then the folder (low, high). The two bits: byte a, bit c and 7,
-    /// page c bit 3; byte b, bit (c >> 4) and 7, page c bit 7.
+    /// name up to its first zero, then the folder (low, high). The two bits: byte a, bit c and 7;
+    /// byte b, bit (c >> 4) and 7.
     /// </summary>
     internal static (int, int) Bits(string name, int folder)
     {
@@ -145,8 +145,8 @@ public class DirFilterTests
         foreach (char ch in name) Step((byte)ch);
         Step((byte)folder);
         Step((byte)(folder >> 8));
-        int first = ((c & 0x08) != 0 ? 2048 : 0) + a * 8 + (c & 7);
-        int second = ((c & 0x80) != 0 ? 2048 : 0) + b * 8 + ((c >> 4) & 7);
+        int first = a * 8 + (c & 7);
+        int second = b * 8 + ((c >> 4) & 7);
         return (first, second);
     }
 
@@ -190,8 +190,8 @@ public class DirFilterTests
         var misses = entries.SelectMany(e => folders.Select(f => (e.Name, f)).Append((e.Name + ".u", ParentOf(m, e.Entry))))
             .Where(q => q.Item1.Length <= 15 && !there.Contains(q)).Distinct().ToList();
         int passed = misses.Count(q => { var (a, b) = Bits(q.Item1, q.Item2); return IsSet(m, a) && IsSet(m, b); });
-        int bits = Enumerable.Range(0, 4096).Count(b => IsSet(m, b));
-        log.WriteLine($"{entries.Count} entries, {bits} of 4096 bits set; {passed} of {misses.Count} missing names pass the filter ({100.0 * passed / misses.Count:F2}%)");
+        int bits = Enumerable.Range(0, 2048).Count(b => IsSet(m, b));
+        log.WriteLine($"{entries.Count} entries, {bits} of 2048 bits set; {passed} of {misses.Count} missing names pass the filter ({100.0 * passed / misses.Count:F2}%)");
         Assert.True(passed * 100 < misses.Count * 3, "more than 3% false positives");
     }
 
@@ -240,10 +240,10 @@ public class DirFilterTests
     /// <summary>The figures recorded in Docs/FileSystem.md.</summary>
     internal static class Recorded
     {
-        public const long ExistsMissing = 103_286;
-        public const long ExistsFound = 149_011;
-        public const long LsFull = 1_194_622;
-        public const long NoSuch = 42_493;
-        public const long PwdElsewhere = 77_034;
+        public const long ExistsMissing = 103_041;
+        public const long ExistsFound = 148_560;
+        public const long LsFull = 1_194_268;
+        public const long NoSuch = 42_257;
+        public const long PwdElsewhere = 67_308;
     }
 }
