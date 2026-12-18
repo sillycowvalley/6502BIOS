@@ -5670,99 +5670,80 @@ shiftBits:
         if (Z) { INC gPtrH }
     }
 
-    // One of printf's conversions: A = its letter, IDX = its argument (gLong, gWidth)
+    // printf's conversions: the letters, then each one's type and call; a long's (%ld, %lu,
+    // %lx) are 6, 7 and 8 (fmtLong)
+    const byte[] fmtLetters = { 'd', 'u', 'f', 's', 'c', 'x' };
+    const byte[] fmtLong    = { 6, 7, 2, 3, 4, 8 };
+    const byte[] fmtTypes   = { CType.Int, CType.Ptr, CType.Float, CType.Ptr, CType.Char, CType.Ptr,
+                                CType.Long, CType.Long, CType.Long };
+    const byte[] fmtCallsL  = { tPrintInt % 256, tPrintUns % 256, tFPrint % 256, tPrintStr % 256,
+                                tPrintChar % 256, tPrintHex % 256, tPrintLong % 256, tPrintUns % 256,
+                                tPrintHex % 256 };
+    const byte[] fmtCallsH  = { tPrintInt / 256, tPrintUns / 256, tFPrint / 256, tPrintStr / 256,
+                                tPrintChar / 256, tPrintHex / 256, tPrintLong / 256, tPrintUns / 256,
+                                tPrintHex / 256 };
+
+    // One of printf's conversions: A = its letter, IDX = its argument (gLong, gWidth): %f
+    // passes its precision, %c its byte, %x its width (an int's high bytes cleared)
     formatter()
     {
-        CMP #'d'
-        if (Z)
+        CMP #'X'
+        if (Z) { LDA #'x' }
+        LDX #5
+        loop
         {
-            LDA gLong
-            if (NZ)
+            CMP fmtLetters, X
+            if (Z) { break; }
+            DEX
+            if (MI)
             {
-                LDA #CType.Long
-                genAs();
-                LDA #(tPrintLong % 256)
-                LDY #(tPrintLong / 256)
-                callLine();
+                LDA #Error.UnsupportedFormatter
+                fail();
                 return;
             }
-            LDA #CType.Int
-            genAs();
-            LDA #(tPrintInt % 256)
-            LDY #(tPrintInt / 256)
-            callLine();
-            return;
         }
-        CMP #'u'
+        LDA gLong
+        if (NZ)
+        {
+            LDA fmtLong, X
+            TAX
+        }
+        PHX
+        LDA fmtTypes, X
+        genAs();
+        PLA
+        PHA
+        CMP #2
         if (Z)
         {
-            LDA gLong
-            if (NZ) { LDA #CType.Long } else { LDA #CType.Ptr }
-            genAs();
-            LDA #(tPrintUns % 256)
-            LDY #(tPrintUns / 256)
-            callLine();
-            return;
-        }
-        CMP #'f'
-        if (Z)
-        {
-            LDA #CType.Float
-            genAs();
             LDA gPrec
             ldaDec();
-            LDA #(tFPrint % 256)
-            LDY #(tFPrint / 256)
-            callLine();
-            return;
         }
-        CMP #'s'
-        if (Z)
+        else
         {
-            LDA #CType.Ptr
-            genAs();
-            LDA #(tPrintStr % 256)
-            LDY #(tPrintStr / 256)
-            callLine();
-            return;
-        }
-        CMP #'c'
-        if (Z)
-        {
-            LDA #CType.Char
-            genAs();
-            ldaTop0();
-            LDA #(tPrintChar % 256)
-            LDY #(tPrintChar / 256)
-            callLine();
-            return;
-        }
-        CMP #'x'
-        if (NZ) { CMP #'X' }
-        if (Z)
-        {
-            LDA gLong
-            if (NZ)
-            {
-                LDA #CType.Long
-                genAs();
-            }
+            CMP #4
+            if (Z) { ldaTop0(); }
             else
             {
-                LDA #CType.Ptr
-                genAs();
-                stzHigh();
+                CMP #5
+                if (Z)
+                {
+                    stzHigh();
+                    LDA #8
+                }
+                CMP #8
+                if (Z)
+                {
+                    TSX
+                    LDA 0x0106, X   // the width (formatter's caller's stack)
+                    ldaDec();
+                }
             }
-            TSX
-            LDA 0x0105, X           // the width (formatter's caller's stack)
-            ldaDec();
-            LDA #(tPrintHex % 256)
-            LDY #(tPrintHex / 256)
-            callLine();
-            return;
         }
-        LDA #Error.UnsupportedFormatter
-        fail();
+        PLX
+        LDA fmtCallsL, X
+        LDY fmtCallsH, X
+        callLine();
     }
 
     // ---------------------------------------------------------------- statements
