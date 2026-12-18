@@ -36,13 +36,13 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 9.2 KB (9,405 bytes), `cc2` 19.7 KB (20,202).
+`.asm` it writes can be read and changed. `cc` is 11.5 KB (11,762 bytes), `cc2` 20.0 KB (20,474).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5A00):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5B00):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -52,7 +52,9 @@ tables get the room the other half's code would take. They meet at `Tree.treePag
   ([below](#unsigned-arithmetic)), and makes each `f++` or `f--` on a `float` whose value is not
   used (a statement, a `for`'s next) the tree `f += 1.0` makes, `f = f + 1.0` (`- 1.0`), so cc2
   writes it as any float add; one whose value is used (`y = f++`) stays, and cc2 refuses it
-  (error 0x0C). This costs `cc` 0.45 KB (its `AST.FindVariable`) and `cc2` nothing.
+  (error 0x0C). This costs `cc` 0.45 KB (its `AST.FindVariable`) and `cc2` nothing. It also
+  gives each `switch`'s temporary the type of the value switched on, and marks a `>>` on a
+  `char*` (as an unsigned `*` is marked), so cc2 shifts it in logically ([switch](#switch)).
 - `cc2` loads `NAME.ast` back to the same address before it takes anything from the heap, so every
   pointer in the tree holds as it is, takes back the root and the free list, and gives the pages
   below `treePage` to the heap as one free block. It deletes `NAME.ast` when it is done, whether it
@@ -66,9 +68,9 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 (`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
 
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 58 more functions of 8 lines each compiles (59
+needs to be. The largest program: `fmandel.c` with 57 more functions of 8 lines each compiles (58
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
-40 (`CcTests.ALargeProgramFits` compiles 58).
+40 (`CcTests.ALargeProgramFits` compiles 57).
 `cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
@@ -94,18 +96,20 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,061,369 | 0.21 s | 7% | 12% | 51% | 30% | 66% |
-| `sieve.c` | 8,842,085 | 0.60 s | 12% | 22% | 56% | 10% | 37% |
-| `mandel.c` | 13,010,531 | 0.88 s | 10% | 24% | 58% | 7% | 34% |
-| `fmandel.c` | 34,501,475 | 2.34 s | 4% | 9% | 84% | 3% | 29% |
-| `snake.c` | 40,844,549 | 2.77 s | 12% | 29% | 57% | 2% | 28% |
+| `hello.c` | 3,095,707 | 0.21 s | 7% | 12% | 51% | 31% | 66% |
+| `sieve.c` | 8,803,277 | 0.60 s | 11% | 22% | 56% | 11% | 38% |
+| `mandel.c` | 12,934,892 | 0.88 s | 10% | 24% | 59% | 7% | 34% |
+| `fmandel.c` | 34,458,376 | 2.34 s | 3% | 10% | 84% | 3% | 30% |
+| `snake.c` | 40,562,775 | 2.75 s | 11% | 29% | 58% | 2% | 28% |
 
 Where it goes, for `snake.c`:
 
-- Loading `cc`, `cc2` and `asm` (44 KB) is 0.91 M cycles for any program: the BIOS reads the
+- Loading `cc`, `cc2` and `asm` (47 KB) is 0.95 M cycles for any program: the BIOS reads the
   card at about 17 cycles a byte (wait states on its data port).
-- cc (4.9 M): parsing is 2.7 M, spread over the lexer, parser and tree (no method over 0.6 M);
+- cc (4.6 M): parsing is 2.4 M, spread over the lexer, parser and tree (no method over 0.5 M);
   the BIOS 2.2 M, of which saving `snake.ast` is 1.3 M and the tree's nodes from the heap 0.6 M.
+  The lexer looks a name up only among the keywords of its length (`Tokens.keywordAt`), and
+  `Signs`' walks keep IDX on the stack themselves (12 cycles a node, not `AST.PushIdx`'s 59).
 - cc2 (11.7 M): AsmOut, the peephole window and the output, 3.8 M; looking names up in the
   tree (`AST.FindVariable`, `FindFunction`, `FindConstant`: lists walked from the start) 1.6 M;
   the BIOS 3.4 M, of which writing `snake.asm` (31.5 KB) is 2.8 M. AsmOut keeps the place of a
@@ -226,6 +230,18 @@ loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeep
   in A (low byte) and Y (high): `(a*a - b*b) / 50` is `LDA #0x32`, `LDY #0x00`, `CMath.Div16T()`
   (`Mod16T`), not a copy of `ZP.TOP` to `ZP.NEXT` and the divisor loaded into `ZP.TOP`. An
   [unsigned](#unsigned-arithmetic) one still makes the copy.
+- `^` is `EOR`, worked out as `&` and `|` are: on two simple operands where they are (`a ^ b` is
+  `LDA a`, `EOR b`, `STA ZP.TOP0` for each byte), and `x = x ^ y` straight into a zero page `x`.
+  `~x` is `x ^ -1` (cc makes it so): `EOR #0xFF` on each byte; `~` of a constant is worked out
+  when compiling, as `^` of two is.
+- `<<` and `>>` by a constant are inline, a bit at a time, with the top byte in A: an `int`'s
+  `x << 2` is `LDA x+1` ... `ASL ZP.TOP0`, `ROL A`, `ASL ZP.TOP0`, `ROL A`, `STA ZP.TOP1` (7
+  cycles a bit); `x >> 1` is `CMP #0x80`, `ROR A`, `ROR ZP.TOP0` (9 cycles a bit: the sign comes
+  in, as C's `>>` on a signed type; `LSR A` for a `char*`); a `long`'s rolls `ZP.TOP0-2` too. By
+  a variable they call the runtime (`CShift`, [below](#the-runtime)) with the value in `ZP.NEXT`
+  and the count in `ZP.TOP0`, which moves whole bytes first, then bits. The result has the left
+  side's type (a `char`'s is an `int`). `1 << 4` and other `<<` of constants are worked out when
+  compiling.
 - `p = "text"` (a zero page `char*`, as a statement, or an argument) stores the string's address
   straight in `p`, without `ZP.TOP`.
 - `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable. When `x = x + c`
@@ -299,6 +315,64 @@ and 2) and `l = n / k` are not negative: `n / k` is `Div16U` and `l * k` is `Mul
 is one or the other for the whole function: a second `for` that stores its counter in its body
 makes the counter signed everywhere. Anything unsure stays signed, which is always right
 (`tests/TestData/C/signs.c`). The look costs `cc` 0.85 KB.
+
+## switch
+
+cc2 has no `switch`: cc makes each one an `if` chain in a loop that runs once (`for (;;)`,
+`Parser.parseSwitch`), so `break` leaves it as it leaves a loop:
+
+```c
+switch (c) {                        {   f = 0;
+    case 'a':                           for (;;) {
+        r = r + 1;                          if (c == 'a') { f = 1; r = r + 1; }
+    default:                                if (f || !(c == 'b' || c == 'c')) { f = 1; r = r + 10; }
+        r = r + 10;                         if (f || c == 'b') { r = r + 100; break; }
+    case 'b':                               if (c == 'c') { r = 5; }
+        r = r + 100;                        break;
+        break;                          }
+    case 'c':                       }
+        r = 5;
+}
+```
+
+- A segment is a run of labels and the statements after them. Its test is its cases' values,
+  `||`ed (`t == 1 || t == 2`), in order: no jump table, so a switch with n cases tests up to n
+  values; a segment that ends with `break` (or `return`) leaves the loop when it ran, so the tests
+  after it do not run. A `default` last needs no test (it is reached only when nothing matched); a
+  `default` before other cases is `!(t == each case after it)`.
+- Fall-through: a segment that may run on into the next (it does not end with `break` or
+  `return`) sets a flag `f` first, and the next is tested as `f || ...`. Only a switch with such a
+  segment, or a `continue`, has `f` (a `char`).
+- `continue` (not in a loop in the switch) is `{ f = 2; break; }`, and the loop is followed by
+  `if (f == 2) continue;`, which goes to the loop around the switch (or does the same again for a
+  switch around this one).
+- The value is worked out once: a variable (or a constant) is tested where it is; anything else
+  goes into a temporary `t` first, of the value's type (`char`, `int`, or `long`, which `cc`'s
+  `Signs` works out after the parser). `t` and `f` are locals of the function, named `1t` and `1f`
+  and the switch's number in two letters (no C name starts with a digit), put first in its body:
+  in zero page with its other variables, or in its frame. In the example `c` is a parameter: no `t`.
+
+`kind()` in `tests/TestData/C/switch.c` (the example) has, for its default's test:
+
+```
+    LDA 0x8F        // f
+    BNE L10
+    LDA 0x92        // c
+    CMP #0x62
+    BEQ L0E
+    LDA 0x92
+    CMP #0x63
+    BEQ L0E
+    L10:
+    LDA #0x01       // f = 1
+    STA 0x8F
+```
+
+It costs `cc` 2.0 KB (the parser's `switch`, 1.6 KB, and its temporaries' types in `Signs`) and
+`cc2` nothing. Tests: `CcTests.Switch` (`tests/TestData/C/switch.c`: cases, a `default` last,
+first and in the middle, fall-through, `break` in an `if` in a case, `return`, on a `char`, an
+`int`, a `long`, an expression and a call, in a `for`, a `while` and a switch, a loop in a
+switch, a switch in a loop cc keeps a pointer for).
 
 ## Function calls
 
@@ -513,6 +587,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | `CRuntime` | The frames (`FP`, the frames' block, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
 | `CMath` | `int` `*`, `/`, `%`, native, on the sizes: unsigned (`Mul16U`, `Div16U`, `Mod16U`), the signed ones making the sizes positive around them; `Div16T` and `Mod16T` take the dividend in `ZP.TOP` and the divisor in A and Y (`Div16T` goes straight to `Div16U` when both are not negative); a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; a divisor of 256 or more 8 passes, those a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has an `int` `/`, `%`, or a `*` not made inline |
 | `CMath32` | `long` `*` (the smaller as the multiplier), `/` and `%` (a divisor under 256 a byte at a time; leading zero bytes of the dividend skipped), as `CMath32.Mul`, `Div`, `Mod` | It has a `long` `/`, `%`, or a `*` not made inline |
+| `CShift` | `<<` and `>>` by a variable: `Shl16`, `Shr16` (arithmetic), `Shr16U` (logical, for a `char*`), `Shl` and `Shr` (`long`); whole bytes, then bits | It has a `<<` or `>>` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
@@ -555,7 +630,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   samples' output 5 in `fmandel.c` (all in its inner loop: about 3% of its time, 80 bytes), 2 each
   in `snake.c` and `pong.c` (their `random()`: 32 bytes), none in `sieve.c`, `mandel.c`, `crunch.c`
   or `Fibo.c`. Loading the left side straight into `ZP.NEXT` takes about 40 bytes of `cc2`, which
-  has 24 to spare below `Tree.treePage`: it would move `treePage` up a page, 256 bytes less for
+  has 6 to spare below `Tree.treePage`: it would move `treePage` up a page, 256 bytes less for
   the tree.
 - `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time (13 bytes,
   20 cycles, then `LDA [ZP.TOP]`; with the high byte added and `Y` = the low byte it is no
@@ -570,7 +645,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   functions in `snake.c` and `pong.c` are called once (a `JSR` and `RTS` each: 4 bytes and 12
   cycles a call, none in a loop that matters); the benchmarks are one `main` (`sieve.c`, `mandel.c`,
   `crunch.c`) or recursive (`Fibo.c`). Inlining needs each argument mapped to the callee's
-  parameters in `cc2`, far more than its 24 spare bytes.
+  parameters in `cc2`, far more than its 6 spare bytes.
 - The peephole window sees only straight runs of plain instructions: nothing across a block,
   label or call. In the samples' output almost nothing would gain: a call takes A or may change
   what was stored, a label is always reached by a branch, and a block's end joins two ways in.
@@ -582,7 +657,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A Y loop that only stores a constant (`sieve.c`'s fill) loads the constant again for each byte
   (`LDA #0x01`, `STA [p], Y`: 13 cycles a byte, the assembly's 11). Keeping it in A (and testing
   the page with X) would take 1.4% off the sieve, but its code (about 200 bytes) does not fit
-  below `Tree.treePage` (`cc2` has 24 bytes to spare).
+  below `Tree.treePage` (`cc2` has 6 bytes to spare).
 - The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
   changes in the loop around it.
 - A value that goes to a frame variable (a large recursive function's) always passes through `ZP.TOP`.
@@ -595,13 +670,23 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   path writes it first. Only a one-parameter function's calls to itself work their argument out
   in place.
 - Saving around calls, working one argument out in place and the stack check take about 750 bytes
-  of cc2, which sets `treePage` (0x5A) and so the largest program.
+  of cc2, which sets `treePage` (0x5B) and so the largest program.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ..., a list of lengths and letters, so a name that differs is passed in one step), and `main`
   by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
 - Labels (`Lnn`, for conditions and loops) are numbered across the program in one byte, so a
   function with more than about 128 conditions and loops would use a number twice.
+- A `switch` is a chain of tests in order (no jump table): its last case is tested after all the
+  others, and a `default` before other cases tests them again. Duplicate case values are not
+  refused (the first wins). Each switch whose value is not a variable has a temporary, and one
+  that falls through or has a `continue` a flag: a byte or more of the function's variables each,
+  which can tip a recursive function past 8 bytes into a frame.
+- A shift by a constant is a bit at a time: an `int`'s `x >> 8` is 8 steps (78 cycles) where
+  moving a byte would be about 12; byte moves would take about 60 bytes of `cc2` (it has 6 to
+  spare). By a variable, `CShift` moves whole bytes first.
+- Only `+=`, `-=`, `<<=` and `>>=`: no `^=`, `&=`, `|=`, `*=` ... (cc makes `x op= e` into
+  `x = x op e`, so each would cost `cc` a token and a case, `cc2` nothing).
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
@@ -619,6 +704,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them), `ordered.c` (pointer loops tested in order, crossing pages and ending on every byte of one),
 `conds.c` (`&&`, `||` and `!` as branches and as values),
+`bits.c` (`^ ~ << >>` on `char`, `int` and `long`, by constants and variables, `<<=` and `>>=`),
+`switch.c` ([switch](#switch)),
 `mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
 and subtracts that carry into a high byte), `signs.c` (the unsigned routines only where both
 sides are known not negative), `fsteps.c` (`++` and `--` on floats, `double`),

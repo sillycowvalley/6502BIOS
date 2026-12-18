@@ -206,7 +206,7 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,978,919 cycles | 3,061,369 |
+| `cc hello` (cc, cc2, then asm) | 3,022,714 cycles | 3,095,707 |
 | asm `sieve.asm` | 5,161,330 (0.35 s) | 5,271,307 (0.36 s) |
 | asm `snake.asm` | 30,763,789 (2.09 s) | 23,671,271 (1.61 s) |
 | asm `fmandel.asm` | 38,377,573 (2.60 s) | 29,392,858 (1.99 s) |

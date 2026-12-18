@@ -25,6 +25,7 @@ Compiling and running never happen at once, so cc's slots overlap a program's.
 | 0x80-0x85 | AST | The root, the current node, a temporary node |
 | 0x86-0x8E | AsmOut | The output buffer, its count, the block depth, the line start, a failed write, the text pointer |
 | 0x90-0xAF | AsmGen | Frames, loops, string labels, the simple operand (`srcKind`, `srcOffset`, `srcValue0-3`), types, widths, printf; 0xA8-0xA9 is `AST.functionNode` |
+| 0x90-0xA3 | Parser (in cc) | `switch`: the one being parsed (its flag, the name it tests, its segments; kept on the stack for an outer one), the count of switches, the function's temporaries, building scratch ([CC.md](CC.md#switch)) |
 | 0xB0-0xBC | Parser | Its nodes and state (only while parsing) |
 | 0xBD-0xBF | AsmGen | OLED used; the innermost `for` (for `continue`) |
 | 0xC0-0xC6 | AsmGen | Label names and kinds, printf's width and `l` |

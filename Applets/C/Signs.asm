@@ -71,6 +71,7 @@ unit Signs
             {
                 LDY #AST.iVarType
                 LDA [ZP.IDX], Y
+                if (Z) { tempType(); }  // a switch's temporary (Parser.parseSwitch)
                 LDX #0
                 CMP #Token.Int
                 if (Z) { INX }
@@ -110,6 +111,146 @@ unit Signs
         }
     }
 
+    // A switch's temporary, the VarDecl in IDX (type 0, its bytes 7-8 the switch's expression):
+    // its type is the expression's (a char's, a long's, else an int). Out: A = it
+    tempType()
+    {
+        AST.PushIdx();
+        LDY #7
+        AST.FollowIDX();
+        exprType();
+        LDX #Token.Int
+        CMP #Token.Char
+        if (Z) { TAX }
+        CMP #Token.Long
+        if (Z) { TAX }
+        AST.PopIdx();
+        LDA #0
+        LDY #8
+        STA [ZP.IDX], Y             // (as CreateNode leaves a node's byte 8)
+        TXA
+        LDY #AST.iVarType
+        STA [ZP.IDX], Y
+    }
+
+    // A = the type of the expression in IDX as a Token (Char, Int, Long, CharPtr ...): a
+    // variable's, constant's or function's own, a literal's, an operation's wider side's (at
+    // least an int; a comparison's an int), *p a char. Preserves: IDX
+    exprType()
+    {
+        AST.PushIdx();
+        typeIn();
+        TAX
+        AST.PopIdx();
+        TXA
+    }
+    typeIn()    // Munts: IDX
+    {
+        nodeType();
+        switch (A)
+        {
+            case AST.NodeType.CharLit:
+            {
+                LDA #Token.Char
+            }
+            case AST.NodeType.IntLit:
+            {
+                literal();
+                if (NZ) { LDA #Token.Long } else { LDA #Token.Int }
+            }
+            case AST.NodeType.Identifier:
+            {
+                nameToStr();
+                AST.FindVariable();
+                if (C)
+                {
+                    LDY #AST.iVarType
+                    LDA [ZP.IDX], Y
+                    return;
+                }
+                AST.FindConstant();
+                if (C)
+                {
+                    LDY #AST.iConstType
+                    LDA [ZP.IDX], Y
+                    return;
+                }
+                LDA #Token.Int
+            }
+            case AST.NodeType.CallExpr:
+            {
+                child();
+                nameToStr();
+                AST.FindFunction();
+                if (C)
+                {
+                    LDY #AST.iReturnType
+                    LDA [ZP.IDX], Y
+                    return;
+                }
+                LDA #Token.Int          // a built-in
+            }
+            case AST.NodeType.BinOp:
+            {
+                LDY #AST.iBinOp
+                LDA [ZP.IDX], Y
+                CMP #AST.BinOpType.LT
+                if (C) { LDA #Token.Int return; }   // a comparison, && or ||
+                PHA
+                child();
+                exprType();
+                PLY
+                CMP #Token.Long
+                if (Z) { return; }
+                CPY #AST.BinOpType.Shl
+                if (C)
+                {
+                    CPY #AST.BinOpType.Mul
+                    if (NC) { LDA #Token.Int return; }  // << >>: the left side's
+                }
+                next();
+                typeIn();
+                CMP #Token.Long
+                if (Z) { return; }
+                LDA #Token.Int
+            }
+            case AST.NodeType.UnaryOp:
+            {
+                LDY #AST.iUnaryOp
+                LDA [ZP.IDX], Y
+                CMP #AST.UnaryOpType.Dereference
+                if (Z) { LDA #Token.Char return; }
+                CMP #AST.UnaryOpType.Minus
+                if (NZ) { LDA #Token.Int return; }   // !
+                child();
+                typeIn();
+                CMP #Token.Char
+                if (Z) { LDA #Token.Int }
+            }
+            case AST.NodeType.PostfixOp:
+            case AST.NodeType.Assign:
+            {
+                child();
+                typeIn();
+            }
+            default:
+            {
+                LDA #Token.Int
+            }
+        }
+    }
+
+    // STR = the name of the Identifier in IDX
+    nameToStr()
+    {
+        LDY #AST.iData
+        LDA [ZP.IDX], Y
+        STA ZP.STRL
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.STRH
+    }
+
     // ---- the tree
 
     nodeType()  // A = IDX's node type
@@ -119,12 +260,22 @@ unit Signs
     child()     // IDX = IDX's first child
     {
         LDY #AST.iChild
-        AST.FollowIDX();
+        LDA [ZP.IDX], Y                 // (AST.FollowIDX's, here: the walks' every step)
+        TAX
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.IDXH
+        STX ZP.IDXL
     }
     next()      // IDX = IDX's next sibling
     {
         LDY #AST.iNext
-        AST.FollowIDX();
+        LDA [ZP.IDX], Y                 // (AST.FollowIDX's, here: the walks' every step)
+        TAX
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.IDXH
+        STX ZP.IDXL
     }
     isNull()    // Z set if IDX is 0
     {
@@ -214,7 +365,10 @@ unit Signs
     // and next, then its children, until sStop. Preserves: IDX
     walk()
     {
-        AST.PushIdx();
+        LDA ZP.IDXL                     // (as AST.PushIdx: the walk's every node, so here
+        PHA                             // it is 12 cycles, not a call's 59)
+        LDA ZP.IDXH
+        PHA
         visit();                        // C set: not what is under it
         if (NC)
         {
@@ -240,7 +394,10 @@ unit Signs
     // Walks the children of the node in IDX. Preserves: IDX
     children()
     {
-        AST.PushIdx();
+        LDA ZP.IDXL                     // (as AST.PushIdx: the walk's every node, so here
+        PHA                             // it is 12 cycles, not a call's 59)
+        LDA ZP.IDXH
+        PHA
         child();
         loop
         {
@@ -260,7 +417,10 @@ unit Signs
     // Walks the node that byte Y of IDX points to (if not 0). Preserves: IDX
     field()
     {
-        AST.PushIdx();
+        LDA ZP.IDXL                     // (as AST.PushIdx: the walk's every node, so here
+        PHA                             // it is 12 cycles, not a call's 59)
+        LDA ZP.IDXH
+        PHA
         AST.FollowIDX();
         isNull();
         if (NZ) { walk(); }
@@ -305,6 +465,25 @@ unit Signs
         if (NZ) { CLC return; }
         LDY #AST.iBinOp
         LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Shr
+        if (Z)
+        {
+            // >> on a char*: logical (marked as an unsigned * / % is; cc2's CMath.Shr16U)
+            AST.PushIdx();
+            child();
+            exprType();
+            TAX
+            AST.PopIdx();
+            CPX #Token.CharPtr
+            if (Z)
+            {
+                LDA #1
+                LDY #AST.iUnsigned
+                STA [ZP.IDX], Y
+            }
+            CLC
+            return;
+        }
         CMP #AST.BinOpType.Mul
         if (NC) { return; }
         CMP #(AST.BinOpType.Mod + 1)

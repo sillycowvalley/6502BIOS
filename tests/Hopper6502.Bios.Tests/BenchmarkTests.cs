@@ -81,7 +81,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (9.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (11.5 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
         // others keep the card they were recorded on (ls and loads walk the whole directory)
@@ -217,10 +217,10 @@ public class BenchmarkTests
         public const long Ls20 = 465_061;
         public const long Ls100 = 2_171_215;
         public const long LsLong100 = 3_112_795;
-        public const long LoadCc = 217_587;
+        public const long LoadCc = 257_894;
         public const long Save32 = 900_491;
-        public const long CcHello = 2_978_919;
-        public const long CcHelloImages = 3_061_369;
+        public const long CcHello = 3_022_714;
+        public const long CcHelloImages = 3_095_707;
         public const long RunHello = 66_715;
         public const long Vasm = 310_121;
         public const long VasmSieve = 876_494;
@@ -239,10 +239,10 @@ public class BenchmarkTests
         public const long AsmSieveCImages = 5_271_307;
         public const long AsmSnakeCImages = 23_671_271;
         public const long AsmFmandelCImages = 29_392_858;
-        public const long CcHelloCompile = 3_061_369;
-        public const long CcSieve = 8_842_085;
-        public const long CcMandel = 13_010_531;
-        public const long CcFmandel = 34_501_475;
-        public const long CcSnake = 40_844_549;
+        public const long CcHelloCompile = 3_095_707;
+        public const long CcSieve = 8_803_277;
+        public const long CcMandel = 12_934_892;
+        public const long CcFmandel = 34_458_376;
+        public const long CcSnake = 40_562_775;
     }
 }
