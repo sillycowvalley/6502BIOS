@@ -90,10 +90,18 @@ written when its body is read; the program's statements are `Hopper()`. Its stri
 method that uses them as `const string sNNNN`, and a typed constant is a `const byte[] gNAME`
 (its length, then its characters).
 
-- **Globals in zero page**, from `0x70` to `0xDE`, as wide as their type. An array is a pointer
-  there: `Hopper()` first takes its memory from the heap (`PRuntime.Alloc`, cleared) and keeps its
-  address less its low bound's offset, so `a[i]` is that pointer plus `i` (times the element's
-  width) in `ZP.IDY`: `[ZP.IDYL]` for a byte, `[ZP.IDYL], Y` for a wider element.
+- **Globals in zero page**, from `0x70` to `0xDE`, as wide as their type, while it lasts (16
+  bytes stay for hidden variables). The first 16 arrays, records and strings are a pointer there:
+  `Hopper()` first takes their memory from the heap (`PRuntime.Alloc`, cleared) and keeps its
+  address (an array's less its low bound's offset), so `a[i]` is that pointer plus `i` (times
+  the element's width) in `ZP.IDY`: `[ZP.IDYL]` for a byte, `[ZP.IDYL], Y` for a wider element.
+- **The data area** holds the rest: the scalars that zero page has no room for, and the arrays,
+  records and strings after the first 16. pas gives each a fixed address, down from `0xDFF8`,
+  so a scalar there is `LDA 0xDF94` and an array's address is a constant (`LDA #0xCE`). The
+  area is the heap's top block: `Hopper()` claims it before anything else (`PRuntime.Claim`:
+  of the empty heap, first fit, it takes all but the top block, then the top block, cleared,
+  and gives the first back), and stops with `out of memory` if it cannot. A while's pointer loop
+  takes only an array with a pointer in zero page: low in the heap, `a + v` cannot pass `0xFFFF`.
 - **Frames for routines** (`CRuntime`'s: a 1 KB block of the heap, growing down): a function's
   result first, then the locals, then the parameters, at `[CRuntime.FP], Y`. A call moves `FP`
   down by the arguments' size, stores each argument there, and calls; the routine moves it down
@@ -183,7 +191,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
@@ -207,9 +215,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 25.7 KB (26,349 bytes, 0x0B00-0x71EC); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 26.2 KB (26,847 bytes, 0x0B00-0x73DE); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
-`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
+`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xDC`.
 
 ## Speed
 

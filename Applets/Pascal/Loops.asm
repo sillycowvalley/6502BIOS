@@ -64,6 +64,8 @@ unit Loops
         LDA Gen.dKind
         CMP #Gen.kVar
         if (NZ) { CLC return; }
+        LDA Gen.dVal1
+        if (NZ) { CLC return; }             // (a variable in the data area)
         LDX trCount
         loop
         {
@@ -461,17 +463,24 @@ unit Loops
     const string tClc     = "CLC|";
     const string tSec     = "SEC|";
 
-    // L = the array's pointer variable (SymPtr: the array)
+    // L = the array's address less its low bound's offset (SymPtr: the array): its pointer in
+    // zero page, or a constant in the data area
     baseL()
     {
-        LDA #Gen.kVar
-        STA Gen.lKind
         LDA #Gen.tInt
         STA Gen.lType
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
         STA Gen.lVal0
-        STZ Gen.lVal1
+        INY
+        LDA [Symbols.SymPtr], Y
+        STA Gen.lVal1
+        STZ Gen.lVal2
+        STZ Gen.lVal3
+        LDA #Gen.kVar
+        LDX Gen.lVal1
+        if (NZ) { LDA #Gen.kConst }
+        STA Gen.lKind
     }
 
     // the zero page integer A as the operand at X
@@ -807,6 +816,10 @@ unit Loops
         STA Scanner.markPos
         arrayOk();
         BCC notWhile
+        // the array's pointer in zero page: low in the heap, so p = a + v cannot pass 0xFFFF
+        LDY #(Symbols.eAddr + 1)
+        LDA [Symbols.SymPtr], Y
+        BNE notWhile
         // b and s must keep their values
         LDX assignedCount
         loop
@@ -942,17 +955,15 @@ unit Loops
         Gen.PlaceLabel();                   // F:
         // v = p - a
         PLA                                 // e
+        LDA sc+scArr
+        Symbols.At();
+        baseL();                            // the array's address (a constant) into D
+        Gen.LToD();
         PLA                                 // p
         LDX #Gen.L
         intVar();
         LDA sc+scVar
         LDX #Gen.T
-        intVar();
-        LDA sc+scArr
-        Symbols.At();
-        LDY #Symbols.eAddr
-        LDA [Symbols.SymPtr], Y
-        LDX #Gen.D
         intVar();
         LDA #1
         addLD();
@@ -962,6 +973,8 @@ unit Loops
     // for it, it is a step: p := p + s (or - s). C set if it was.
     Step()
     {
+        LDA Gen.dVal1
+        if (NZ) { CLC return; }             // (a variable in the data area)
         LDA Gen.dVal0
         findVar();
         if (NC) { return; }

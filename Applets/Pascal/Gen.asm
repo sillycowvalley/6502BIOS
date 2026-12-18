@@ -85,7 +85,7 @@ unit Gen
     const byte kFrame    = 6;             // value: its offset in the frame
     const byte kStr      = 7;             // a string: value: its number (2 bytes), its length
     const byte kStack    = 8;             // on the 6502 stack (low byte on top); a string: in PStr.Sb2
-    const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its pointer's address),
+    const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its entry: a global's),
                                           // smImage (val1: its entry), smRef (val1: its frame offset)
     const byte kSb       = 10;            // a string in PStr.Sb
 
@@ -1071,8 +1071,8 @@ unit Gen
 
     const string tStrPush    = "PStr.Push();|";
     const string tAddrLit    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
-    const string tAddrZp     = "LDA %n|LDY ";
-    const string tAddrZp2    = "%n|";
+    const string tAddrZp     = "LDA %d|LDY ";
+    const string tAddrZp2    = "%d|";
     const string tAddrImage  = "LDA #((%g + 1) %% 256)|LDY #((%g + 1) / 256)|";
     const string tAddrRef    = "LDY #%n|LDA [CRuntime.FP], Y|TAX|INY|LDA [CRuntime.FP], Y|TAY|TXA|";
     const string tStrLit     = "PStr.Lit();|";
@@ -1115,14 +1115,13 @@ unit Gen
         if (Z)
         {
             LDA 3, X
-            STA FmtNumL
+            Symbols.At();
+            Expr.baseT();                   // its pointer, or its address
+            STZ fmtK
             LDA #(tAddrZp % 256)
             LDY #(tAddrZp / 256)
             Fmt();
-            LDX fmtX
-            LDA 3, X
-            INC A
-            STA FmtNumL
+            INC fmtK
             LDA #(tAddrZp2 % 256)
             LDY #(tAddrZp2 / 256)
             Fmt();
