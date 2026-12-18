@@ -297,6 +297,67 @@ public class CcTests
     }
 
     /// <summary>
+    /// An int's or a char*'s shift by a constant 8 to 15 moves a byte, then shifts the rest a bit
+    /// at a time (cc2's shiftTo), on positive and negative values (>> is arithmetic on an int,
+    /// logical on a char*); an int's x * 2^n, n 8 to 14, on either side, is that shift (no
+    /// CMath.Mul16). A long's (by 8, 12, 16, 24 and 31, and by 2^8 ... 2^30) stays as it was.
+    /// Each value is C's, worked out here.
+    /// </summary>
+    [Fact]
+    public void ShiftsByWholeBytes()
+    {
+        int[] ints = { 0x1234, -4660, 0x7FFF, -1, 0x80, -32768 };
+        int[] longs = { 0x12345678, -0x12345678, -1, 0x80, int.MinValue };
+        var c = new StringBuilder("int gi;\nlong gl;\nchar* gp;\n");
+        var want = new StringBuilder();
+        int f = 0;
+        foreach (int v in ints)
+        {
+            c.Append($"void f{f++}() {{\n    gi = {v};\n    gp = {(ushort)v};\n");
+            for (int n = 8; n < 16; n++)
+            {
+                c.Append($"    printf(\"%d %d %x\\n\", gi << {n}, gi >> {n}, gp >> {n});\n");
+                int u = (ushort)v >> n;
+                want.Append($"{(short)(v << n)} {(short)v >> n} {(u > 0xFF ? u.ToString("X4") : u.ToString("X2"))}\n");
+            }
+            foreach (int n in new[] { 8, 9, 12, 14 })
+            {
+                c.Append($"    printf(\"%d %d\\n\", gi * {1 << n}, {1 << n} * gi);\n");
+                want.Append($"{(short)(v << n)} {(short)(v << n)}\n");
+            }
+            c.Append("}\n");
+        }
+        foreach (int v in longs)
+        {
+            c.Append($"void f{f++}() {{\n    gl = {(v == int.MinValue ? "0x80000000" : v.ToString())};\n");
+            foreach (int n in new[] { 8, 12, 16, 24, 31 })
+            {
+                c.Append($"    printf(\"%ld %ld\\n\", gl << {n}, gl >> {n});\n");
+                want.Append($"{v << n} {v >> n}\n");
+            }
+            c.Append($"}}\nvoid f{f++}() {{\n");
+            foreach (int n in new[] { 8, 16, 24, 30 })
+            {
+                c.Append($"    printf(\"%ld %ld\\n\", gl * {1L << n}, {1L << n} * gl);\n");
+                want.Append($"{v << n} {v << n}\n");
+            }
+            c.Append("}\n");
+        }
+        c.Append("void main() {\n");
+        for (int i = 0; i < f; i++) c.Append($"    f{i}();\n");
+        c.Append("}\n");
+        string dir = Path.Combine(Path.GetTempPath(), "CcTests", "shifts");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "shifts.c");
+        File.WriteAllText(file, c.ToString());
+        var m = Card(file);
+        string built = Build(m, "shifts");
+        Assert.DoesNotContain("CMath.Mul16", Encoding.ASCII.GetString(m.Disk.Read("c/shifts.asm")));
+        string text = Run(m, "/c/shifts");
+        Assert.Equal(want.ToString(), text);
+    }
+
+    /// <summary>
     /// tests/TestData/C/bits.c: ^ ~ << >> on char, int and long (a char's is an int), by
     /// constants (inline) and by variables (CShift.Shl16 ...), >> arithmetic on a negative value and
     /// logical on a char*, <<= and >>=, constants folded, and C's precedence for them.
