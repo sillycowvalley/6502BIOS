@@ -722,13 +722,14 @@ WRITEBL  0xCE a byte     ; Write byte to the address in local a
 ADDLL    0xD0 dst src    ; local dst += local src (words)
 BLELR    0xD2 a b label  ; Branch backward if local a <= local b (unsigned words)
 BGTLF    0xD4 a b label  ; Branch forward if local a > local b (unsigned words)
+NEXTLW   0xF2 i n label  ; local i++, then branch backward if local i <= local n (INCLW and BLELR in one)
+STEPLL   0xF4 i s n label ; local i += local s, then branch backward if local i <= local n (ADDLL and BLELR)
 ```
 Example (a loop over a buffer, p and last are word locals):
 ```asm
 fill:
     WRITEBL -4 1         ; *p = 1
-    INCLW -4             ; p++
-    BLELR -4 -15 fill    ; while (p <= last)
+    NEXTLW -4 -15 fill   ; p++, while (p <= last)
 ```
 
 ### Tasks (0xDA-0xE4)

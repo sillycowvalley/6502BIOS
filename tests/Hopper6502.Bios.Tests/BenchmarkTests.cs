@@ -224,7 +224,7 @@ public class BenchmarkTests
         public const long RunHello = 66_715;
         public const long Vasm = 306_653;
         public const long VasmSieve = 855_760;
-        public const long Vm = 158_822;
+        public const long Vm = 180_255;
         public const long Hvm = 389_582;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;

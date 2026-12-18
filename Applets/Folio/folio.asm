@@ -165,6 +165,8 @@ program Folio
     const byte RenameOf  = 0xD6;   // 1 + the function the next new name takes over (a rename in EDIT)
     const byte OldIdx    = 0xD7;   // the function edited, when renamed
     const byte FirstKw   = 0xD8;   // folio.tmp's first word
+    const byte StepLen   = 0xD9;   // a for's step (INCLW 2, ADDLL 3 bytes) just emitted, which its BLELR test can take in
+    const byte StepEnd   = 0xDA;   // CodeLenL after it
 
     // ---- Limits --------------------------------------------------------------------------------
 
