@@ -87,10 +87,10 @@ arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argum
 `ENTER` faults 0x07 unless 32 values stay free above the frame. Every method starts with `ENTER`
 (Hasm refuses a `.FUNC` that does not), so `CALL` and `CALLI` take its operand without testing for
 it: `ENTER 0` (no locals) they run themselves, the headroom check and `BP` = X; `ENTER n` they
-jump into without a dispatch. The 41 bytes that saved are kept as `NOP`s after `CALL` and `CALLI`,
-holding the handlers after them where they were: moved, their branches cross pages differently
-and Mandelbrot loses what Fibo gains. They are free to reclaim when a later change moves the
-layout anyway.
+jump into without a dispatch. 19 bytes of `NOP`s, after `CALL` and after `CALLI`, hold the
+handlers after them where they were: moved, their branches cross pages differently (IntMath's
+divide, whose unrolled loop straddles a page, decides Mandelbrot's figure). They are free to
+reclaim when a later change moves the layout anyway.
 
 ### Objects
 

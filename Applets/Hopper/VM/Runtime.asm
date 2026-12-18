@@ -2213,8 +2213,16 @@ JGTLI:
             LDX SPX
             if (C) { JMP JMPB }
             JMP skipB
+JLELI:
+            localX();
+            BRA jleTest
+ADDLWINCJLELI:
+            // ADDLW, then INCJLELI: NRL's loop, a sum and its step and test (falls into INCJLELI)
+            twoLocals();
+            addLongWord();
+            LDY PCY
 INCJLELI:
-            // INCL and JLELI on the same local: the for loop's step and test
+            // INCL and JLELI on the same local: the for loop's step and test (falls into the test)
             localX();
             INC VSLO, X
             if (Z)
@@ -2224,9 +2232,6 @@ INCJLELI:
                 CMP #0x80
                 if (Z) { STY PCY Overflow(); }
             }
-            BRA jleTest
-JLELI:
-            localX();
 jleTest:
             SEC
             LDA [CODE], Y
@@ -2238,8 +2243,19 @@ jleTest:
             ASL A                // C: the constant < the local
             stepY();
             LDX SPX
-            if (NC) { JMP JMPB }
-            JMP skipB
+            if (C) { JMP skipB }
+            // the loop again: its jump is back (JMPB's, here without the JMP to it)
+            LDA [CODE], Y
+            if (MI)
+            {
+                TYA
+                SEC
+                ADC [CODE], Y
+                TAY
+                if (NC) { DEC CODEH }
+                Next();
+            }
+            JMP JMPB
 JLTULI:
             localX();
             LDA VSLO, X
@@ -2455,12 +2471,6 @@ ADDLW:
             addLongWord();
             LDY PCY
             Next();
-ADDLWINCJLELI:
-            // ADDLW, then INCJLELI: NRL's loop, a sum and its step and test
-            twoLocals();
-            addLongWord();
-            LDY PCY
-            JMP INCJLELI
 ADDULL:
             twoLocals();
             STX SPX
@@ -3178,30 +3188,8 @@ CALLI:
             STA CODEH
             LDY T0
             JMP callEnter         // every method starts with ENTER
-            // the bytes this saved, kept: the handlers after it stay where they were (moved, their
-            // branches cross pages differently, and Mandelbrot loses what Fibo gains)
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
+            // one byte kept: with the for loop's handlers (jleTest), the handlers after it stay where
+            // they were (moved, their branches cross pages differently)
             NOP
 #ifdef FLOAT
 // ---- float (hvmf only): two values like a long, the low word on top; System/Float.asm's

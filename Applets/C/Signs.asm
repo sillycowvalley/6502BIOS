@@ -34,26 +34,11 @@ unit Signs
     const byte wStores  = 1;            // a store to sVar stops the walk
     const byte wMark    = 2;            // * / % with both sides known not negative marked
 
-    // Marks the program's * / % (the tree at AST.astRoot)
-    Plan()
+    // Marks the * / % of the Function node in IDX, once its body is parsed (Tree.BodyEnd).
+    // Preserves: IDX
+    PlanFunction()
     {
         STZ sStop
-        AST.GetRoot();
-        child();
-        loop
-        {
-            isNull();
-            if (Z) { break; }
-            nodeType();
-            CMP #AST.NodeType.Function
-            if (Z) { planFunction(); }
-            next();
-        }
-    }
-
-    // The Function node in IDX. Preserves: IDX
-    planFunction()
-    {
         LDA ZP.IDXL
         STA AST.functionNodeL
         LDA ZP.IDXH
@@ -553,7 +538,7 @@ unit Signs
                 LDA #4
                 STA ZP.ACCL
                 STZ ZP.ACCH
-                Memory.Allocate();
+                Tree.Alloc();
                 if (NC) { PLA PLA PLA PLA Errors.OutOfMemory(); return; }
                 LDA #0
                 STA [ZP.IDX]

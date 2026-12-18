@@ -23,11 +23,11 @@ public class BenchmarkTests
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/systest", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
-        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
         m.Disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
         m.Disk.Write("bin/ls", Builds.Applet("Commands/ls.asm").Image, true);
+        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);   // last: its size moves no other file
         m.Disk.Write("hello.c", Sample("C/Samples/hello.c"), false);
         m.Disk.Write("vhello.vma", Sample("VM/Samples/Hello.vma"), false);
         m.Disk.Write("vsieve.vma", Sample("VM/Samples/Sieve.vma"), false);

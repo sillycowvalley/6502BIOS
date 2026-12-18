@@ -207,6 +207,9 @@ at the end of the code.
 
 Folio's function n (from 0) is the program's function n + 1: its ID is 2n + 4.
 
+An image too big for memory still runs: `vm` hands it to `vmd`, which reads each function from the
+image when it is called ([VMOverview.md](../../VM/Docs/VMOverview.md#programs-too-big-for-memory-vmd)).
+
 A record (`Names.asm`):
 
 | Bytes | A global | A function |
@@ -275,3 +278,6 @@ A function that does not compile is not kept.
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
 | Reading a pin | Not yet: `wait pin` waits for a level |
 | Removing a global or a function | Not possible yet |
+| Renaming a function inside EDIT | It makes a new function; the old one stays |
+| `load` and `edit`'s return (`-e`) with `var` lines | The globals are made, but nothing is said for them (only for each `def` and `task`) |
+| A string's address kept in a variable, in a program too big for memory | Good only until the next call: `vmd` may reuse the page the string is in. A program that fits is not affected |

@@ -74,6 +74,9 @@ unit CRuntime
         TXS
     }
 
+    // cc's f(), f a pointer
+    CallTop() { JMP [ZP.TOP] }
+
     // Frees the frames' block.
     Stop()
     {

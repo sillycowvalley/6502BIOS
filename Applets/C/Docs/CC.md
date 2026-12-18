@@ -36,42 +36,67 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 11.5 KB (11,765 bytes), `cc2` 20.2 KB (20,734).
+`.asm` it writes can be read and changed. `cc` is 12.3 KB (12,600 bytes), `cc2` 21.3 KB (21,848).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5C00):
+(`Applets/C/Tree.asm`), the page after the larger program (0x6100).
 
-- `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
-  the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
-  the header of the heap's last free block, as `NAME.ast` beside the source (the block holds the
-  tree's root, the heap's free list and the name table, below), and chains to `cc2 NAME.c`.
-  Before it saves, it marks the `*`, `/` and `%` that can be unsigned
-  ([below](#unsigned-arithmetic)), and makes each `f++` or `f--` on a `float` whose value is not
-  used (a statement, a `for`'s next) the tree `f += 1.0` makes, `f = f + 1.0` (`- 1.0`), so cc2
-  writes it as any float add; one whose value is used (`y = f++`) stays, and cc2 refuses it
-  (error 0x0C). This costs `cc` 0.45 KB (its `AST.FindVariable`) and `cc2` nothing. It also
-  gives each `switch`'s temporary the type of the value switched on, and marks a `>>` on a
-  `char*` (as an unsigned `*` is marked), so cc2 shifts it in logically ([switch](#switch)).
-- `cc2` loads `NAME.ast` back to the same address before it takes anything from the heap, so every
-  pointer in the tree holds as it is, takes back the root and the free list, and gives the pages
-  below `treePage` to the heap as one free block. It deletes `NAME.ast` when it is done, whether it
-  wrote the `.asm` or not.
+**The tree's memory.** `cc` takes one block from `treePage * 256` to the top of RAM (0xE000), and
+gives the pages below `treePage` back to the heap for the lexer's and the parser's buffers. In
+the block `Tree.Alloc` hands out memory and nothing is freed: a node is 14 bytes (no heap header),
+a literal's value 4, a name its letters and 3. Each name is kept once, in the name table
+(`Tree.names`): 32 lists, chosen by the sum of the name's letters, of entries holding the next
+entry's address and the letters. `Parser.internName` gives an identifier the entry the program
+already has for its name, or adds one, and every Identifier node points to its entry's letters.
+So a name costs its entry once, not at each use, and two names are the same if their addresses
+are: cc2's lookups (`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the
+letters. The block starts with the root block: the root, the end of what was used, the name
+table and the batches (below).
 
-A node is 16 bytes of heap. Each name is kept once, in the name table (`Tree.names`): 32 lists,
-chosen by the sum of the name's letters, of heap blocks holding the next entry's address and the
-letters. `Parser.internName` gives an identifier the entry the program already has for its name,
-or adds one, and every Identifier node points to its entry's letters. So a name costs its block
-once, not at each use, and two names are the same if their addresses are: cc2's lookups
-(`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
+As each function's body is parsed, `cc` marks the `*`, `/` and `%` in it that can be unsigned
+([below](#unsigned-arithmetic)), and makes each `f++` or `f--` on a `float` whose value is not
+used (a statement, a `for`'s next) the tree `f += 1.0` makes, `f = f + 1.0` (`- 1.0`), so cc2
+writes it as any float add; one whose value is used (`y = f++`) stays, and cc2 refuses it
+(error 0x0C). It also gives each `switch`'s temporary the type of the value switched on, and
+marks a `>>` on a `char*` (as an unsigned `*` is marked), so cc2 shifts it in logically
+([switch](#switch)).
+
+**Passes.** cc keeps room for cc2's heap above the tree (`Tree.reserve`: 1 KB and 20 bytes a
+function: its output buffer and window, its strings' list, its plan of the functions).
+
+1. **Keep**: the whole tree, from `treePage * 256` up. If it fits (every program in the repository
+   does), `cc` saves that memory as `NAME.ast` beside the source and chains to `cc2 NAME.c`, which
+   loads it back to the same address with one `FileLoad`, so every pointer holds, and gives the
+   rest of RAM to its heap.
+2. **Measure**: if it does not fit, cc starts again. What every function needs (globals,
+   constants, the functions' nodes and parameters, names: the persistent part) grows up from
+   `treePage * 256`; each function's body grows down from the top, each starting at the top again,
+   and cc notes each body's size. If the persistent part, cc2's room and the largest body do not
+   fit together, it is out of memory (error 0x03).
+3. **Batch**: then once more. Bodies go down from the top one after another; before a body that
+   would not fit, the ones above it are written as a batch, `NAME.ba` (then `NAME.bb`, up to 26),
+   the memory from the lowest of them to the top, and the body starts at the top again. As only one
+   file may be open, cc then opens the source again and reads it up to where the lexer was
+   (`Lexer.refills`). The last batch is written too, and `NAME.ast` is the persistent part.
+
+cc2 loads `NAME.ast`, keeps its heap off it and off the batches' memory (from the lowest batch to
+the top), and loads a batch (`Tree.Body`, a `FileLoad` while `NAME.asm` is being written) when it
+plans or writes a function in it: it plans every function first (each one's calls, its variables,
+its pointer loops), so each batch is read twice. It deletes `NAME.ast` and the batches when it is
+done, whether it wrote the `.asm` or not.
+
+GIBL in C (`giblc.c`, 109 functions, 2,400 lines) is 10 batches: about 9 KB of persistent part and
+bodies of up to 5 KB.
 
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 56 more functions of 8 lines each compiles (57
-run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
-40 (`CcTests.ALargeProgramFits` compiles 56).
-`cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
+needs to be. `CcTests.Batches` makes cc's room for cc2 21,000 bytes (in cc's image), so that
+samples take the Measure and Batch passes, and checks that the `.asm` and the program are byte for
+byte those of the Keep pass. The largest program is limited by cc2's 126 functions
+(`AsmGen.maxFunctions`) and by asm (`CcTests.ALargeProgramFits`: `fmandel.c` with 120 more functions
+of 8 lines each; at 125 asm runs out of memory). Before the tree was its own, 56 fitted.
 
 ## Speed
 
@@ -139,8 +164,8 @@ caller's parameters and locals: `gcd(b, a % b)` swaps safely).
 
 Either way neither the 6502 stack nor the frames block grows, so a chain of tail calls can go any
 depth (`isEven` and `isOdd` calling each other 1000 deep). Another function in zero page needs none
-of this: asm already makes its last `JSR`, `RTS` a `JMP`. cc has no `&` and no function pointers, so
-no callee can hold a pointer into the frame that goes. Tests: `CcTests.TailCalls`
+of this: asm already makes its last `JSR`, `RTS` a `JMP`. cc has no `&` (a function pointer holds a
+function's address, never a variable's), so no callee can hold a pointer into the frame that goes. Tests: `CcTests.TailCalls`
 (`tests/TestData/C/tail.c`) and `CcTests.GeneralTailCalls` (`tail2.c`).
 
 ## Calls
@@ -152,6 +177,13 @@ How a function gets its arguments depends on where its variables are (planFrames
 | Not recursive | Fixed zero page after the globals, apart from those of every function that can be active with it | Works out the arguments (all but the last on the 6502 stack, the last in `ZP.TOP`), stores them into its parameters, `JSR` |
 | Recursive, at most 8 bytes of variables (`AsmGen.saveMax`), not `main` | Fixed zero page too, like the first | The same; the caller first saves what the call would destroy (below) |
 | Recursive with more, or `main` with parameters | A frame: `[CRuntime.FP], Y` | Arguments stored below the caller's frame, `CRuntime.Enter`, `JSR`; `CRuntime.Leave` on return |
+
+**Through a pointer.** `f()` with `f` a variable loads its value into `ZP.TOP` and calls
+`CRuntime.CallTop`, which is `JMP [ZP.TOP]`: the function returns to the caller. It passes no
+arguments. A function's name as a value is its method's label (`LDA #(cname % 256)` ...), which
+asm keeps as any method whose address is used. planFrames adds every function whose name is used
+as a value (in a body, or in a `const char*` byte array) to what each function that calls through
+a pointer can reach, so zero page and the saves around calls hold as for direct calls.
 
 **Saving around a call.** A recursive function in zero page uses the same bytes at every depth. So
 a call to a function in its cycle (itself, or one that can call it back) pushes, before the
@@ -632,9 +664,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   costs 16 bytes and 24 cycles, of about 780 for a float multiply and 390 for an add: in the
   samples' output 5 in `fmandel.c` (all in its inner loop: about 3% of its time, 80 bytes), 2 each
   in `snake.c` and `pong.c` (their `random()`: 32 bytes), none in `sieve.c`, `mandel.c`, `crunch.c`
-  or `Fibo.c`. Loading the left side straight into `ZP.NEXT` takes about 40 bytes of `cc2`, which
-  has 2 to spare below `Tree.treePage`: it would move `treePage` up a page, 256 bytes less for
-  the tree.
+  or `Fibo.c`. Loading the left side straight into `ZP.NEXT` takes about 40 bytes of `cc2` (it has
+  168 to spare below `Tree.treePage`).
 - `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time (13 bytes,
   20 cycles, then `LDA [ZP.TOP]`; with the high byte added and `Y` = the low byte it is no
   shorter). The samples, tools and tests have 16: `snake.c` 9, `HexDump.c` 4, `recursion.c` 2 and
@@ -648,7 +679,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   functions in `snake.c` and `pong.c` are called once (a `JSR` and `RTS` each: 4 bytes and 12
   cycles a call, none in a loop that matters); the benchmarks are one `main` (`sieve.c`, `mandel.c`,
   `crunch.c`) or recursive (`Fibo.c`). Inlining needs each argument mapped to the callee's
-  parameters in `cc2`, far more than its 2 spare bytes.
+  parameters in `cc2`, which has 168 bytes to spare below `Tree.treePage`.
 - The peephole window sees only straight runs of plain instructions: nothing across a block,
   label or call. In the samples' output almost nothing would gain: a call takes A or may change
   what was stored, a label is always reached by a branch, and a block's end joins two ways in.
@@ -660,7 +691,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A Y loop that only stores a constant (`sieve.c`'s fill) loads the constant again for each byte
   (`LDA #0x01`, `STA [p], Y`: 13 cycles a byte, the assembly's 11). Keeping it in A (and testing
   the page with X) would take 1.4% off the sieve, but its code (about 200 bytes) does not fit
-  below `Tree.treePage` (`cc2` has 2 bytes to spare).
+  below `Tree.treePage` (`cc2` has 168 bytes to spare).
 - The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
   changes in the loop around it.
 - A value that goes to a frame variable (a large recursive function's) always passes through `ZP.TOP`.
@@ -673,12 +704,17 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   path writes it first. Only a one-parameter function's calls to itself work their argument out
   in place.
 - Saving around calls, working one argument out in place and the stack check take about 750 bytes
-  of cc2, which sets `treePage` (0x5C) and so the largest program.
+  of cc2, which sets `treePage` (0x61).
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ..., a list of lengths and letters, so a name that differs is passed in one step), and `main`
   by its letters: they are not in the name table.
-- Programs with more than 127 functions are not taken (error 0x0C; `AsmGen.maxFunctions`). cc2's
-  table of them takes 19 bytes a function: which each can reach (16), its node (2), its place (1).
+- The batches (Tree's passes and cc2's loading) made `cc` 0.9 KB and `cc2` 0.6 KB larger, which
+  every compile loads: `cc hello` takes 28,700 cycles (0.9%) more for it, while the larger samples
+  compile faster with the tree's own memory (`snake.c` 1.1%). A size pass could win it back.
+- Programs with more than 126 functions are not taken (error 0x0C; `AsmGen.maxFunctions`). cc2's
+  table of them takes 19 bytes a function: which each can reach (16), its node (2), its place (1),
+  and two more rows of 16 (the functions whose names are used as values, and those that call
+  through a pointer).
 - Labels (`Lnn`, for conditions and loops) are numbered across the program in one byte, so a
   function with more than about 128 conditions and loops would use a number twice.
 - A `switch` is a chain of tests in order (no jump table): its last case is tested after all the
@@ -687,7 +723,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   that falls through or has a `continue` a flag: a byte or more of the function's variables each,
   which can tip a recursive function past 8 bytes into a frame.
 - A shift by a constant is a bit at a time: an `int`'s `x >> 8` is 8 steps (78 cycles) where
-  moving a byte would be about 12; byte moves would take about 60 bytes of `cc2` (it has 2 to
+  moving a byte would be about 12; byte moves would take about 60 bytes of `cc2` (it has 168 to
   spare). By a variable, `CShift` moves whole bytes first.
 - Only `+=`, `-=`, `<<=` and `>>=`: no `^=`, `&=`, `|=`, `*=` ... (cc makes `x op= e` into
   `x = x op e`, so each would cost `cc` a token and a case, `cc2` nothing).

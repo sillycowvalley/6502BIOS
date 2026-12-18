@@ -509,6 +509,7 @@ public class FolioTests
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/folio", Builds.Applet("Folio/folio.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/vmd", Builds.Applet("VM/vmd.asm").Image, true);
         m.Disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/folio" }) m.Disk.MakeFolder(folder);
         foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/Folio/Samples"), "*.fol"))
@@ -593,5 +594,63 @@ public class FolioTests
             m.Type(part);
             m.Run(35_000_000);
         }
+    }
+
+    /// <summary>
+    /// A program larger than free memory: 30 functions of about 234 bytes each (two 100-character
+    /// strings and a byte read from each), 3 that call 10 of them each, a task and main, made with
+    /// load. It runs as usual, then again with the top of RAM at 0x4000 (as on a board with less
+    /// memory), where vm hands it to vmd, which reads its functions from the image when they are
+    /// called, and again as its few pages are reused. The output is the same.
+    /// </summary>
+    [Fact]
+    public void AProgramLargerThanMemoryReadsItsPagesWhenCalled()
+    {
+        var text = new System.Text.StringBuilder();
+        long total = 0;
+        for (int k = 1; k <= 30; k++)
+        {
+            char c = (char)('A' + k % 26);
+            text.Append($"def f{k}(x : word) : word\n  var s, u : ptr\n  s := \"{new string(c, 100)}\"\n  u := \"{new string((char)(c + 1), 100)}\"\n  return x + [s + {k}] + [u + {k}]\nend\n");
+            total += c + c + 1;
+        }
+        for (int g = 1; g <= 3; g++)
+        {
+            text.Append($"def g{g}(x : word) : word\n");
+            for (int k = (g - 1) * 10 + 1; k <= g * 10; k++) text.Append($"  x := f{k}(x)\n");
+            text.Append("  return x\nend\n");
+        }
+        text.Append("task t\n  print \"task\\n\"\nend\n");
+        text.Append("def main\n  var x : word\n  x := 0\n");
+        for (int g = 1; g <= 3; g++) text.Append($"  x := g{g}(x)\n");
+        text.Append("  print x, \"\\n\"\n");
+        for (int g = 3; g >= 1; g--) text.Append($"  x := g{g}(x)\n");
+        text.Append("  print x, \"\\n\"\n  start t\nend\n");
+        var m = UsrBoard(("big.fol", text.ToString()));
+        Start(m, "big");
+        string sizes = Line(m, "load big.fol", "> ", 8_000_000_000);
+        Assert.Equal(35, sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.DoesNotContain(",", sizes);                     // no errors
+        Quit(m);
+        string expected = $"{total}\n{2 * total}\ntask\n";
+        long Run()
+        {
+            m.Mark();
+            m.Type("big\r");
+            m.WaitFor("\n", 50_000_000);
+            long start = m.LastMatchCycle;
+            string text;
+            try { text = m.WaitFor("$ ", 2_000_000_000); }
+            catch (TimeoutException) { log.WriteLine("STUCK:" + m.Output[^Math.Min(600, m.Output.Length)..]); throw; }
+            Assert.Equal(expected, BoardConsole.BeforePrompt(text).Replace("\r", ""));
+            return m.LastMatchCycle - start;
+        }
+        long inMemory = Run();
+        m.Sbc.Write(0x2B, 0x40);                                // RamTop: the heap ends at 0x4000
+        long onDemand = Run();
+        m.Sbc.Write(0x2B, 0xE0);
+        log.WriteLine($"big: {inMemory:N0} cycles in memory, {onDemand:N0} with its pages read when called");
+        Assert.True(onDemand > inMemory, "the pages were not read when called");
+        m.Disk.Check();
     }
 }
