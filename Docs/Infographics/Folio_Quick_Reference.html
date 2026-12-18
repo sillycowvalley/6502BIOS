@@ -268,7 +268,8 @@ total 51!</pre>
         <table class="tight">
           <tr><td class="k"><code>pin 0 out</code> · <code>pin 0 in</code></td><td>a pin's direction (pins 0-15)</td></tr>
           <tr><td class="k"><code>pin 0 := 1</code></td><td>sets it</td></tr>
-          <tr><td class="k"><code>wait pin 3 = 1</code></td><td>waits for a level (in a task) · a pin cannot be read yet</td></tr>
+          <tr><td class="k"><code>wait pin 3 = 1</code></td><td>waits for a level (in a task)</td></tr>
+          <tr><td class="k"><code>x := pin 3</code></td><td>its level, 0 or 1 · <code>if not pin 0</code> · <code>pin (i + 1)</code></td></tr>
           <tr><td class="k"><code>key</code></td><td>the next character typed (waits for one) · <code>wait key</code> in a task</td></tr>
           <tr><td class="k"><code>print char c</code></td><td>a character · <code>print "\n"</code> a new line</td></tr>
         </table>

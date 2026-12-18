@@ -476,6 +476,30 @@ unit Expr
             return;
         }
         LDA TokKw
+        CMP # Kw.Pin
+        if (Z)                        // pin P: its level, 0 or 1 (P a number or a bracket)
+        {
+            Lexer.Next();
+            LDA Ctx
+            PHA
+            LDA #1
+            STA Ctx
+            unary();
+            PLA
+            STA Ctx
+            LDA #1
+            Push();
+            LDA # OpCode.POPA
+            EmitByte();
+            LDA # OpCode.SYSCALL
+            LDX # SysCall.PinRead
+            Emit2();
+            LDA # OpCode.PUSHA
+            EmitByte();
+            byteOnStack();
+            return;
+        }
+        LDA TokKw
         CMP # Kw.Alloc
         if (Z)
         {

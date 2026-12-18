@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (12,454 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (12,501 bytes).
 
 | File | What it is |
 |---|---|
@@ -106,7 +106,7 @@ Only the words of the code count as a call: a name in a string, a character or a
 | Output | `print "text", n, char c`: strings, numbers in decimal (signed for `int` and `char`), characters |
 | Calls | `f(a, b)` as a statement, or in an expression when `f` has a type; `f` alone with no arguments |
 | Tasks | `start name` starts a task; in a task, `wait 500 ms`, `wait key`, `wait pin 3 = 1` and `yield` let the others run |
-| Keys and pins | `key` is the next character typed (it waits for one); `pin 0 out`, `pin 0 in` set a pin's direction, `pin 0 := 1` sets it |
+| Keys and pins | `key` is the next character typed (it waits for one); `pin 0 out`, `pin 0 in` set a pin's direction, `pin 0 := 1` sets it; `pin 3` in an expression is its level, 0 or 1 (`pin (i + 1)` for a pin worked out) |
 | Return | `return e` (a function with a type), `return` (one without) |
 | Expressions | `+ - * / %` with the usual precedence, `-e`, brackets; a string is its address (a `ptr`) |
 | Numbers | `42`, `0x2A`, `'A'`, `'\n'` (also `\t`, `\0`) |
@@ -173,6 +173,7 @@ A constant, a local or a global is not pushed until it is known how it is used.
 | `while n < 16` ... `end` | `BRAF` to the test, the body, then the test: `PUSHLB n`, `PUSHB 16`, `LTB`, `BNZR` |
 | `repeat 10` ... `end` | A hidden byte from 1: the body, `INCLB c`, `PUSHLB c`, `PUSHB 10`, `LEB`, `BNZR` |
 | `print "text"` | `PUSHF offset` (the text is after the function's code), `POPZW STR`, `SYSCALL PrintString` |
+| `x := pin 3` | `PUSHB 3`, `POPA`, `SYSCALL PinRead`, `PUSHA`, the store |
 | `print " "`, `print "\n"` | `PUSHB ' '`, `POPA`, `SYSCALL PrintChar`; `SYSCALL PrintNewLine` |
 | `print n` | n, `PUSHW0` (or the sign for an `int`), `POPZQ TOP`, `SYSCALL LongPrint` |
 | `f(a, b)` | `PUSHW0` (its value, if it has a type), a, b, `CALL f`, the arguments dropped |
@@ -307,5 +308,4 @@ A function that does not compile is not kept.
 | Issue | Now |
 |---|---|
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
-| Reading a pin | Not yet: `wait pin` waits for a level |
 | Removing a global or a function | Not possible yet |
