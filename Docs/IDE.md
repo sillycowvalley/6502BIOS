@@ -258,7 +258,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `xd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo` and `gibl` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -285,6 +285,7 @@ the board, to compile, assemble or read there:
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
+| `/usr/src/gibl` | Gordon Henderson's GIBL programs (`Applets\GIBL\Samples\*.bas`), for `gibl` ([GIBL.md](../Applets/GIBL/Docs/GIBL.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
@@ -402,7 +403,7 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.7`):
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.8`):
    compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:

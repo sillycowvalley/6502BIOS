@@ -334,6 +334,106 @@ public class PasTests
             "14\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/forward.pas: forward functions and procedures (the body without its
+    /// parameters, mutual recursion), shl and shr by constants (inline) and by variables
+    /// (PRuntime), worked out when compiling, and a packed array.
+    /// </summary>
+    [Fact]
+    public void ForwardShiftsPacked()
+    {
+        var m = Board(("usr/src/pas/forward.pas", File.ReadAllText(TestPaths.TestData("Pascal/forward.pas")).Replace("\r", "")));
+        string built = Compile(m, "forward");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/forward"), built);
+        string text = m.Command("forward", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "TRUE TRUE FALSE\n" +
+            "21 42\n" +
+            "16 32 40 15 0 2560 125\n" +
+            "5 0 0 1 13312 18\n" +
+            "81 80 2592 2\n" +
+            "edcb\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/enums.pas: enumerated types (named and unnamed), Ord, Succ, Pred and
+    /// the relations on them, an enumeration as a for variable, a parameter, a function's result
+    /// and a case selector, subranges (of integers, chars and an enumeration) as types and as
+    /// array indexes, and arrays indexed by an enumeration, char and boolean.
+    /// </summary>
+    [Fact]
+    public void EnumsAndSubranges()
+    {
+        var m = Board(("usr/src/pas/enums.pas", File.ReadAllText(TestPaths.TestData("Pascal/enums.pas")).Replace("\r", "")));
+        string built = Compile(m, "enums");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/enums"), built);
+        string text = m.Command("enums", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "1 2 3 TRUE FALSE TRUE\n" +
+            "0 10 20 30\n" +
+            "1 11 22 32 0\n" +
+            "red\n" +
+            "9 81\n" +
+            "TRUE FALSE FALSE\n" +
+            "78\n" +
+            "rg 1\n" +
+            "fast 2\n" +
+            "8 QR\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/data.pas: more globals than zero page holds. The first 16 arrays,
+    /// records and strings get a pointer in zero page; the rest of them, and the scalars once
+    /// zero page is full, are in the data area (PRuntime.Claim): arrays read in for and while
+    /// loops and passed by element, scalars read, written and passed as var, records copied
+    /// and passed as var, strings, and an array of records and one of chars.
+    /// </summary>
+    [Fact]
+    public void DataArea()
+    {
+        var m = Board(("usr/src/pas/data.pas", File.ReadAllText(TestPaths.TestData("Pascal/data.pas")).Replace("\r", "")));
+        string built = Compile(m, "data");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/data"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/data.asm"));
+        Assert.Contains("PRuntime.Claim();", asm);
+        string text = m.Command("data", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "10 30 4 175\n" +
+            "118 79 176 106 300079\n" +
+            "3 13 q 4 17\n" +
+            "Jello|hello, world|12 8\n" +
+            "afk TRUE\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/struct.pas: arrays and records of anything (Desig): an array of
+    /// arrays ([i, j] and [i][j]), a record with a packed array of char, a record, an array of
+    /// longints and a variant part in it, an array of those records, whole copies of arrays and
+    /// records, an array and a record by value (a copy) and by var, and a routine's own array
+    /// of records and record.
+    /// </summary>
+    [Fact]
+    public void Structures()
+    {
+        var m = Board(("usr/src/pas/struct.pas", File.ReadAllText(TestPaths.TestData("Pascal/struct.pas")).Replace("\r", "")));
+        string built = Compile(m, "struct");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/struct"), built);
+        string text = m.Command("struct", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "111 134 123\n" +
+            "1343 -5 122\n" +
+            "60\n" +
+            "ad 7 42 300000 1 513 z\n" +
+            "ad 7 42 300000 2 \x01\x02\n" +
+            "7 43 42 1 2\n" +
+            "400000\n" +
+            "4 16 25 20\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

@@ -192,9 +192,17 @@ public sealed class DeclarationParser
                 cursor.Expect("=");
                 cursor.Expect("{");
                 var elements = new List<Expr>();
+                var labels = new List<(Token Label, int Index)>();
                 var parser = new ExpressionParser(cursor);
                 while (!cursor.Current.Is("}"))
                 {
+                    while (cursor.Current.Kind == TokenKind.Identifier && cursor.Next.Is(":"))
+                    {
+                        // a label inside the array names the address of the element after it
+                        labels.Add((cursor.Advance(), elements.Count));
+                        cursor.Advance();
+                    }
+                    if (cursor.Current.Is("}")) break;
                     if (cursor.Current.Kind == TokenKind.String)
                     {
                         // a string inside a byte array contributes its characters
@@ -211,6 +219,21 @@ public sealed class DeclarationParser
                 cursor.Expect(";");
                 int elementSize = type is "uint" or "int" or "word" ? 2 : 1;
                 info = new ConstInfo { FullName = fullName, Unit = unit, Type = type, Token = name, IsData = true, Elements = elements, ElementSize = elementSize };
+                foreach (var (label, index) in labels)
+                {
+                    string labelName = unit.Name + "." + label.Text;
+                    if (model.Exists(labelName) || label.Text == name.Text)
+                        throw new AsmException(label, $"'{label.Text}' is already declared in {unit.Name}");
+                    Expr at = new BinaryExpr
+                    {
+                        Start = label,
+                        Op = "+",
+                        Left = new NameExpr { Start = name },
+                        Right = new NumberExpr { Start = label, Value = index * elementSize },
+                    };
+                    model.Constants[labelName] = new ConstInfo { FullName = labelName, Unit = unit, Type = "uint", Token = label, Value = at };
+                    model.AddShortName(label.Text, labelName);
+                }
             }
         }
         else if (type == "string")

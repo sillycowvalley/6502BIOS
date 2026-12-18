@@ -881,15 +881,14 @@ unit Expr
         INY
         LDA [AZ.decl], Y
         STA AZ.tokH
-        LDY # Names.dUnit
-        LDA [AZ.decl], Y
-        STA AZ.unitL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.unitH
-        LDY # Names.dFile
+        LDY # Names.dFile                     // its file, and that file's unit
         LDA [AZ.decl], Y
         STA AZ.file
+        TAX
+        LDA AZ.fileUnitLo, X
+        STA AZ.unitL
+        LDA AZ.fileUnitHi, X
+        STA AZ.unitH
         INY
         LDA [AZ.decl], Y
         STA AZ.lineL
@@ -1114,12 +1113,13 @@ unit Expr
     // Out: Z set if AZ.decl belongs to the unit AZ.r.
     unitIsR()
     {
-        LDY # Names.dUnit
+        LDY # Names.dFile                     // its file's unit
         LDA [AZ.decl], Y
+        TAX
+        LDA AZ.fileUnitLo, X
         CMP AZ.rL
         if (NZ) { return; }
-        INY
-        LDA [AZ.decl], Y
+        LDA AZ.fileUnitHi, X
         CMP AZ.rH
     }
 

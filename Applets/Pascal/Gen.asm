@@ -11,7 +11,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Symbols, Loops;
+    friend Expr, Parse, Pas, Symbols, Loops, Types, Desig;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;
@@ -65,14 +65,16 @@ unit Gen
     const uint poolSize  = 2048;
 
     // types
+    // (the ordinal types first: up to tEnum; tLong and above are not ordinal)
     const byte tInt      = 1;
     const byte tBool     = 2;
     const byte tChar     = 3;
-    const byte tLong     = 4;
-    const byte tReal     = 5;
-    const byte tStr      = 6;
-    const byte tRec      = 7;             // a record (no width: its size is its type's)
-    const byte[] widths  = { 0, 2, 1, 1, 4, 4, 0, 0 };
+    const byte tEnum     = 4;             // a value of an enumerated type: a byte
+    const byte tLong     = 5;
+    const byte tReal     = 6;
+    const byte tStr      = 7;
+    const byte tRec      = 8;             // a record (no width: its size is its type's)
+    const byte[] widths  = { 0, 2, 1, 1, 1, 4, 4, 0, 0 };
 
     // operand kinds
     const byte kConst    = 1;             // value: the number (4 bytes, sign extended)
@@ -83,7 +85,7 @@ unit Gen
     const byte kFrame    = 6;             // value: its offset in the frame
     const byte kStr      = 7;             // a string: value: its number (2 bytes), its length
     const byte kStack    = 8;             // on the 6502 stack (low byte on top); a string: in PStr.Sb2
-    const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its pointer's address),
+    const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its entry: a global's),
                                           // smImage (val1: its entry), smRef (val1: its frame offset)
     const byte kSb       = 10;            // a string in PStr.Sb
 
@@ -131,9 +133,19 @@ unit Gen
         SEC
     }
 
-    // A = the width of type A
+    // A = the width of type A (a structured one's, a string's: 0; a pointer's 2). Munts: X
     Width()
     {
+        CMP #9
+        if (C)
+        {
+            Types.At();
+            LDA [Types.TypPtr]
+            CMP #Types.kPtr
+            if (Z) { LDA #2 return; }
+            LDA #0
+            return;
+        }
         TAX
         LDA widths, X
     }
@@ -1069,8 +1081,8 @@ unit Gen
 
     const string tStrPush    = "PStr.Push();|";
     const string tAddrLit    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
-    const string tAddrZp     = "LDA %n|LDY ";
-    const string tAddrZp2    = "%n|";
+    const string tAddrZp     = "LDA %d|LDY ";
+    const string tAddrZp2    = "%d|";
     const string tAddrImage  = "LDA #((%g + 1) %% 256)|LDY #((%g + 1) / 256)|";
     const string tAddrRef    = "LDY #%n|LDA [CRuntime.FP], Y|TAX|INY|LDA [CRuntime.FP], Y|TAY|TXA|";
     const string tStrLit     = "PStr.Lit();|";
@@ -1113,14 +1125,13 @@ unit Gen
         if (Z)
         {
             LDA 3, X
-            STA FmtNumL
+            Symbols.At();
+            Expr.baseT();                   // its pointer, or its address
+            STZ fmtK
             LDA #(tAddrZp % 256)
             LDY #(tAddrZp / 256)
             Fmt();
-            LDX fmtX
-            LDA 3, X
-            INC A
-            STA FmtNumL
+            INC fmtK
             LDA #(tAddrZp2 % 256)
             LDY #(tAddrZp2 / 256)
             Fmt();

@@ -29,6 +29,12 @@ public enum Operand
     AddressByteRelative,
     /// <summary>Three bytes (locals' slots), a word (a constant), a signed byte (a jump).</summary>
     ByteByteByteWordRelative,
+    /// <summary>A byte (a local's slot), then a signed byte (a jump).</summary>
+    ByteRelative,
+    /// <summary>A byte (a local's slot), then an address (a method).</summary>
+    ByteAddress,
+    /// <summary>Three bytes: three locals' slots.</summary>
+    ByteByteByte,
 }
 
 /// <summary>
@@ -45,29 +51,29 @@ public enum OpCode : ushort
     PUSHG = 0x1E, STG = 0x20, PUSHGL = 0x22, STGL = 0x24,
     PUSHLR = 0x26, STLR = 0x28, PUSHGR = 0x2A, STGR = 0x2C, DROPR = 0x2E, RELL = 0x30,
     PUSHLA = 0x32, PUSHRL = 0x34, STRL = 0x36,
-    DROP = 0x38, ADDLW = 0x3A, FMULL = 0x3C, FADDL = 0x3E,
-    ADD = 0x40, SUB = 0x42, MUL = 0x44, DIV = 0x46, MOD = 0x48, NEG = 0x4A,
+    STLJMPB = 0x38, ADDLW = 0x3A, FMULL = 0x3C, FADDL = 0x3E,
+    ADD = 0x40, SUB = 0x42, MUL = 0x44, PUSHLCALL = 0x46, RET0 = 0x48, ADDSTL = 0x4A,
     ADDU = 0x4C, SUBU = 0x4E, MULU = 0x50, DIVU = 0x52, MODU = 0x54,
-    AND = 0x56, OR = 0x58, XOR = 0x5A, RETL = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
+    AND = 0x56, OR = 0x58, STLPUSHL2 = 0x5A, RETL = 0x5C, NOT = 0x5E, SHL = 0x60, SHR = 0x62,
     ADDI = 0x64, ADDUI = 0x66, CHKB = 0x68, CHK15 = 0x6A,
     FSUBL = 0x6C, FGT = 0x6E,
     // typed: a byte array's (bool, byte, char) element by a local index, no test of the element's size
-    AGETGLB = 0x70, ASETGLB = 0x72, ASETGLIB = 0x74, AGETLLB = 0x76, ASETLLB = 0x78,
-    // fused: a local copied into a local (PUSHL STL); AGETGLB and JZB; ADDLW and INCJLELI
-    MOVL = 0x7A, AGETGLBJZB = 0x7C, ADDLWINCJLELI = 0x7E,
+    AGETGLB = 0x70, ASETGLB = 0x72, ASETGLIB = 0x74,
+    // fused: a local copied into a local (PUSHL STL); ADDLW and INCJLELI
+    MOVL = 0x7A, ADDLWINCJLELI = 0x7E,
     // ASETGLIB and AGETGLBJZB without the bounds test: a for loop's index the compiler proved in range
     AGETGLBJZBU = 0xC0,
-    JMP = 0x80, JZ = 0x82, JNZ = 0x84, JMPB = 0x86, JZB = 0x88, JNZB = 0x8A,
+    JMP = 0x80, JZ = 0x82, JMPB = 0x86, JZB = 0x88, JNZB = 0x8A,
     CALL = 0x8C, ENTER = 0x8E, RET = 0x90, RET1 = 0x92, ASETGLIBU = 0x94,
     JEQLI = 0x96, JNELI = 0x98, JLTLI = 0x9A, JLELI = 0x9C, JGTLI = 0x9E, JGELI = 0xA0,
     JLTULI = 0xA2, JLEULI = 0xA4, JGTULI = 0xA6, JGEULI = 0xA8,
-    ADDLL = 0xAA, ADDULL = 0xAC, AGETGL = 0xAE, ASETGL = 0xB0, AGETLL = 0xB2, ASETLL = 0xB4,
+    ADDLL = 0xAA, AGETGL = 0xAE, ASETGL = 0xB0, ASETLL = 0xB4,
     SLEN = 0xB6, SGET = 0xB8, SCAT = 0xBA, SCATC = 0xBC, SEQ = 0xBE,
     AGETL = 0xC2, ASETL = 0xC4, AGETG = 0xC6, ASETG = 0xC8, ACNT = 0xCA,
     SYS = 0xCC, PUSHL2 = 0xCE, SUBI = 0xD0, SUBUI = 0xD2,
-    PADDI = 0xD4, PADDUI = 0xD6, PSUBI = 0xD8, PSUBUI = 0xDA, PUSHC = 0xDC,
+    PADDI = 0xD4, PADDUI = 0xD6, PSUBUI = 0xDA, PUSHC = 0xDC,
     JEQ = 0xDE, JNE = 0xE0, JLT = 0xE2, JLE = 0xE4, JGT = 0xE6, JGE = 0xE8,
-    JLTU = 0xEA, JLEU = 0xEC, JGTU = 0xEE, JGEU = 0xF0, CNVB = 0xF2,
+    JLTU = 0xEA, JLEU = 0xEC, JGEU = 0xF0, CNVB = 0xF2,
     MULLL = 0xF4, DIVLL = 0xF6, DIVIB = 0xF8, INCJLELI = 0xFA, ASETGLI = 0xFC,
     EXT = 0xFE,
 
@@ -106,6 +112,10 @@ public enum OpCode : ushort
     // the compares that give a bool, the stack's shuffles, -1, a new array
     EQ = 0x19E, NE = 0x1A0, LT = 0x1A2, LE = 0x1A4, GT = 0x1A6, GE = 0x1A8, LTU = 0x1AA, LEU = 0x1AC, GTU = 0x1AE, GEU = 0x1B0,
     SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA, RET2 = 0x1BC, COM = 0x1BE,
+    // cold in the opcode audit over the benchmarks and the ordinary programs: fused and typed forms no
+    // program ran, then the rarely run (ENTER stays: CALL looks for it at a method's start)
+    AGETGLBJZB = 0x1C0, AGETLL = 0x1C2, AGETLLB = 0x1C4, ASETLLB = 0x1C6, XOR = 0x1C8, NEG = 0x1CA, DIV = 0x1CC,
+    ADDULL = 0x1CE, MOD = 0x1D0, JGTU = 0x1D2, JNZ = 0x1D4, DROP = 0x1D6, PSUBI = 0x1D8,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -161,11 +171,14 @@ public static class OpCodes
         OpCode.ASETGLI or OpCode.ASETGLIB or OpCode.ASETGLIBU => Operand.ByteAddressByte,
         OpCode.AGETGLBJZB or OpCode.AGETGLBJZBU => Operand.AddressByteRelative,
         OpCode.ADDLWINCJLELI => Operand.ByteByteByteWordRelative,
+        OpCode.STLJMPB => Operand.ByteRelative,
+        OpCode.PUSHLCALL => Operand.ByteAddress,
+        OpCode.STLPUSHL2 => Operand.ByteByteByte,
         OpCode.ADDLLJLELI => Operand.ByteByteWordRelative,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
-            or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
+            or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.RET0 or OpCode.ADDSTL or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
             or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
             or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL or OpCode.PUSHRLL or OpCode.STRLL
             or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR
@@ -188,6 +201,9 @@ public static class OpCodes
         Operand.ByteWord => new[] { Operand.Byte, Operand.Word },
         Operand.AddressByteRelative => new[] { Operand.Address, Operand.Byte, Operand.Relative },
         Operand.ByteByteByteWordRelative => new[] { Operand.Byte, Operand.Byte, Operand.Byte, Operand.Word, Operand.Relative },
+        Operand.ByteRelative => new[] { Operand.Byte, Operand.Relative },
+        Operand.ByteAddress => new[] { Operand.Byte, Operand.Address },
+        Operand.ByteByteByte => new[] { Operand.Byte, Operand.Byte, Operand.Byte },
         _ => new[] { operand },
     };
 

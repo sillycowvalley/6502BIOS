@@ -6,6 +6,9 @@ unit PRuntime
     // pas program uses. On the board it is /usr/include/pas/pruntime.asm.
 
     const byte sysMemAllocate = 0x00;
+    const byte sysMemFree     = 0x02;
+    const byte sysMemMaximum  = 0x06;
+    const byte sysMemAllocateRaw = 0x82;
     const byte sysPrintString = 0x22;
     const byte sysPrintChar   = 0x24;
     const byte sysLongPrint   = 0x3E;
@@ -53,6 +56,46 @@ unit PRuntime
         if (C) { LDA #0xFF }
         STA ZP.NEXT2
         STA ZP.NEXT3
+    }
+
+    // TOP = NEXT shl TOP (integers; a count past 15 gives 0)
+    Shl()
+    {
+        LDX ZP.TOP0
+        LDA ZP.TOP1
+        if (NZ) { LDX #16 }
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            DEX
+        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+    }
+
+    // TOP = NEXT shr TOP (integers, 0s in from the left)
+    Shr()
+    {
+        LDX ZP.TOP0
+        LDA ZP.TOP1
+        if (NZ) { LDX #16 }
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            LSR ZP.NEXT1
+            ROR ZP.NEXT0
+            DEX
+        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
     }
 
     // A spaces
@@ -228,12 +271,81 @@ unit PRuntime
         }
     }
 
+    // The data area (pas's globals other than zero page ones): ACC bytes below 0xDFF8, which pas
+    // gave fixed addresses. They are the heap's top block, claimed first and cleared: of the
+    // empty heap (first fit, cut from the start) a block of all but the top t bytes is taken,
+    // then the top t, then the first is given back. Out: C set, or C clear (said so)
+    Claim()
+    {
+        // t = (ACC + 10 + 7) & ~7: the top block, header and all, so that its data starts at or
+        // below 0xDFF8 - ACC
+        CLC
+        LDA ZP.ACCL
+        ADC #17
+        AND #0xF8
+        STA prMag0
+        LDA ZP.ACCH
+        ADC #0
+        STA prMag1
+        LDX #sysMemMaximum
+        bios();                             // ACC = the largest request: the heap less 2
+        SEC
+        LDA ZP.ACCL
+        SBC prMag0
+        STA ZP.ACCL
+        LDA ZP.ACCH
+        SBC prMag1
+        STA ZP.ACCH
+        if (NC) { noRoom(); return; }
+        LDX #sysMemAllocateRaw
+        bios();                             // all but the top t
+        if (NC) { noRoom(); return; }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        SEC
+        LDA prMag0
+        SBC #2
+        STA ZP.ACCL
+        LDA prMag1
+        SBC #0
+        STA ZP.ACCH
+        LDX #sysMemAllocate
+        bios();                             // the top t, cleared: from 0xE000 - t + 2
+        if (NC) { PLA PLA noRoom(); return; }
+        SEC
+        LDA #0x02
+        SBC prMag0
+        STA prMag0
+        LDA #0xE0
+        SBC prMag1
+        CMP ZP.IDXH
+        if (NZ) { PLA PLA noRoom(); return; }
+        LDA prMag0
+        CMP ZP.IDXL
+        if (NZ) { PLA PLA noRoom(); return; }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDX #sysMemFree
+        bios();
+        SEC
+    }
+
     // An array's memory: ACC bytes, cleared. Out: C set and IDX = it, or C clear (said so)
     Alloc()
     {
         LDX #sysMemAllocate
         bios();
         if (C) { return; }
+        noRoom();
+    }
+
+    // "out of memory", C clear
+    noRoom()
+    {
         LDA #(noMemory % 256)
         STA ZP.STRL
         LDA #(noMemory / 256)
@@ -255,6 +367,29 @@ unit PRuntime
             LDA [ZP.IDYL], Y
             STA [ZP.IDXL], Y
         }
+    }
+
+    // ACC bytes from [ZP.IDY] to [ZP.IDX] (an array's or a big record's copy). Munts: IDX, IDY, ACC
+    MoveN()
+    {
+        LDY #0
+        loop
+        {
+            LDA ZP.ACCH
+            if (Z) { break; }
+            loop
+            {
+                LDA [ZP.IDYL], Y
+                STA [ZP.IDXL], Y
+                INY
+                if (Z) { break; }
+            }
+            INC ZP.IDYH
+            INC ZP.IDXH
+            DEC ZP.ACCH
+        }
+        LDA ZP.ACCL
+        Move();
     }
 
     // the BIOS call X

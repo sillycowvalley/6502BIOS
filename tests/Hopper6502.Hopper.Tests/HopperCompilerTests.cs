@@ -73,6 +73,31 @@ public class HopperCompilerTests
         Assert.Matches(@"ADDLWINCJLELI \d+ \d+ \d+ 100 L\d+", hasm);
     }
 
+    /// <summary>
+    /// The fused forms the opcode audit found common in ordinary programs: ADDSTL (a sum stored),
+    /// STLPUSHL2 (a store, then two locals pushed), STLJMPB (a loop's last store and its jump back),
+    /// PUSHLCALL (a call with one local argument) and RET0 (false returned).
+    /// </summary>
+    [Fact]
+    public void StoresCallsAndReturnsFuse()
+    {
+        string hasm = Compiles("""
+            int a = 7;
+            int b = 2;
+            int c = a + b;
+            int d = c * 2;
+            int e = d * b;
+            int g;
+            if (e > 30) { g = 1; } else { g = 2; }
+            bool f = Odd(a);
+            """, "    bool Odd(int n) { if ((n & 1) == 1) { return true; } return false; }\n").Hasm;
+        Assert.Matches(@"ADDSTL \d+", hasm);
+        Assert.Matches(@"STLPUSHL2 \d+ \d+ \d+", hasm);
+        Assert.Matches(@"STLJMPB \d+ L\d+", hasm);
+        Assert.Matches(@"PUSHLCALL \d+ Probe\.Odd", hasm);
+        Assert.Matches(@"RET0 \d+", hasm);
+    }
+
     private const string Marks = """
             bool[10] marks;
             bool[] other;

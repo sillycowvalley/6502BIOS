@@ -2207,11 +2207,12 @@ unit Writer
             }
             else
             {
-                LDY # Names.dUnit             // its unit's name
+                LDY # Names.dFile             // its unit's name (its file's unit)
                 LDA [AZ.r], Y
+                TAX
+                LDA AZ.fileUnitLo, X
                 STA AZ.pL
-                INY
-                LDA [AZ.r], Y
+                LDA AZ.fileUnitHi, X
                 STA AZ.pH
                 LDY # Names.dName
                 LDA [AZ.p], Y

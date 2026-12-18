@@ -7,15 +7,15 @@ NEW
 40  FOR L = 1 TO 10
 50  C = 0
 60  FOR I = 0 TO S
-70  @(F,I) = 1
+70  ?(F+I) = 1
 80  NEXT I
 90  FOR I = 0 TO S
-100 IF @(F,I) = 0 GOTO 180
+100 IF ?(F+I) = 0 GOTO 180
 110 P = I + I + 3
 115 REM PRINT P
 120 K = I + P
 130 IF K > S GOTO 170
-140 @(F,K) = 0
+140 ?(F+K) = 0
 150 K = K + P
 160 GOTO 130
 170 C = C + 1

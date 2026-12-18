@@ -8,7 +8,7 @@ unit Expr
     // `and`, `or` and `not` branch on each side in turn (left to right, as Turbo Pascal's
     // short-circuit code does).
 
-    friend Parse, Pas, Gen, Symbols, Loops;
+    friend Parse, Pas, Gen, Symbols, Loops, Desig, Types;
 
     const byte StopAndOr = 0x66;          // not 0: `and` and `or` end a simple expression (a condition's leaf)
     const byte exOp      = 0x67;
@@ -148,6 +148,10 @@ unit Expr
             if (Z) { termOp(); continue; }
             CMP #Scanner.kMod
             if (Z) { termOp(); continue; }
+            CMP #Scanner.kShl
+            if (Z) { termOp(); continue; }
+            CMP #Scanner.kShr
+            if (Z) { termOp(); continue; }
             CMP #Scanner.kAnd
             if (NZ) { break; }
             LDA StopAndOr
@@ -225,6 +229,8 @@ unit Expr
                     LDA [Symbols.SymPtr], Y
                     CMP #Symbols.stZp
                     if (Z) { INC exTemp }
+                    CMP #Symbols.stAbs
+                    if (Z) { INC exTemp }
                     CMP #Symbols.stFrame
                     if (Z) { INC exTemp }
                     CMP #Symbols.stString
@@ -240,6 +246,10 @@ unit Expr
             CMP #Scanner.tLBrack
             if (Z) { STZ exTemp }
             CMP #Scanner.tLParen
+            if (Z) { STZ exTemp }
+            CMP #Scanner.tCaret
+            if (Z) { STZ exTemp }
+            CMP #Scanner.tDot
             if (Z) { STZ exTemp }
             LDA exLevel
             CMP #lvSimple
@@ -271,6 +281,10 @@ unit Expr
                 CMP #Scanner.kDiv
                 if (Z) { STZ exTemp }
                 CMP #Scanner.kMod
+                if (Z) { STZ exTemp }
+                CMP #Scanner.kShl
+                if (Z) { STZ exTemp }
+                CMP #Scanner.kShr
                 if (Z) { STZ exTemp }
                 CMP #Scanner.kAnd
                 if (Z)
@@ -418,6 +432,8 @@ unit Expr
     // D = the variable at SymPtr (Tok is its name)
     variable()
     {
+        Desig.Takes();
+        if (C) { Desig.Value(); return; }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA Gen.dType
@@ -432,6 +448,20 @@ unit Expr
             LDA [Symbols.SymPtr], Y
             STA Gen.dVal0
             STZ Gen.dVal1
+            Scanner.Next();
+            return;
+        }
+        CMP #Symbols.stAbs
+        if (Z)
+        {
+            LDA #Gen.kVar
+            STA Gen.dKind
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            STA Gen.dVal0
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA Gen.dVal1
             Scanner.Next();
             return;
         }
@@ -498,9 +528,7 @@ unit Expr
         CMP #Symbols.stString
         if (Z)
         {
-            PLA
-            LDY #Symbols.eAddr
-            LDA [Symbols.SymPtr], Y
+            PLA                             // its entry
             LDX #Gen.smZp
             strVarD();
             return;
@@ -641,6 +669,8 @@ unit Expr
         if (NC) { Pas.ErrorUnknown(); }
         CMP #Symbols.sVar
         if (NZ) { Pas.ErrorArguments(); }
+        Desig.Takes();
+        if (C) { Desig.Address(); return; }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA exType
@@ -670,6 +700,21 @@ unit Expr
             LDY #(tFrameAddr / 256)
             Gen.Fmt();
             topInt();
+            Scanner.Next();
+            return;
+        }
+        CMP #Symbols.stAbs
+        if (Z)
+        {
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            PHA
+            INY
+            LDA [Symbols.SymPtr], Y
+            TAY
+            PLA
+            LDX #Gen.tInt
+            Gen.ConstD();
             Scanner.Next();
             return;
         }
@@ -708,15 +753,18 @@ unit Expr
         CMP #Symbols.stString
         if (Z)
         {
-            // a string: its pointer holds its address
-            LDY #Symbols.eAddr
-            LDA [Symbols.SymPtr], Y
-            STA Gen.dVal0
-            STZ Gen.dVal1
-            LDA #Gen.kVar
-            STA Gen.dKind
-            LDA #Gen.tInt
-            STA Gen.dType
+            // a string: its address (its pointer's value, or a constant)
+            baseT();
+            LDX #5
+            loop
+            {
+                LDA Gen.T, X
+                STA Gen.D, X
+                DEX
+                if (MI) { break; }
+            }
+            STZ Gen.dVal2
+            STZ Gen.dVal3
             Scanner.Next();
             LDA Scanner.Tok
             CMP #Scanner.tLBrack
@@ -907,8 +955,8 @@ unit Expr
         Gen.Width();
     }
 
-    const string tPtrIdy  = "LDA %n|STA ZP.IDYL|LDA ";
-    const string tPtrIdy2 = "%n|STA ZP.IDYH|";
+    const string tPtrIdy  = "LDA %d|STA ZP.IDYL|";
+    const string tPtrIdy2 = "LDA %d|STA ZP.IDYH|";
     const string tAddIdy  = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|BCC +2|INC ZP.IDYH|";
 
     // Tok is a record's name (SymPtr: a record, a var record or an array of records): ZP.IDY =
@@ -921,13 +969,12 @@ unit Expr
         CMP #Symbols.stRecord
         if (Z)
         {
-            LDY #Symbols.eAddr
-            LDA [Symbols.SymPtr], Y
-            STA Gen.FmtNumL
+            baseT();                        // its pointer, or its address
+            STZ Gen.fmtK
             LDA #(tPtrIdy % 256)
             LDY #(tPtrIdy / 256)
             Gen.Fmt();
-            INC Gen.FmtNumL
+            INC Gen.fmtK
             LDA #(tPtrIdy2 % 256)
             LDY #(tPtrIdy2 / 256)
             Gen.Fmt();
@@ -1149,17 +1196,22 @@ unit Expr
         Gen.LoadTop();
     }
 
-    // T = the array's address in zero page (a pointer)
+    // T = the array's address less its low bound's offset: its pointer in zero page (kVar), or
+    // a constant in the data area (SymPtr: an array, string or record)
     baseT()
     {
-        LDA #Gen.kVar
-        STA Gen.tKind
         LDA #Gen.tInt
         STA Gen.tType
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
         STA Gen.tVal0
-        STZ Gen.tVal1
+        INY
+        LDA [Symbols.SymPtr], Y
+        STA Gen.tVal1
+        LDA #Gen.kVar
+        LDX Gen.tVal1
+        if (NZ) { LDA #Gen.kConst }
+        STA Gen.tKind
     }
 
     // ---- calls and builtins ---------------------------------------
@@ -1206,6 +1258,30 @@ unit Expr
                 paramAt();
                 LDY #Symbols.eStore
                 LDA [Symbols.SymPtr], Y
+                CMP #Symbols.stGenFrame
+                if (Z)
+                {
+                    // an array or record by value: copied into its place
+                    LDY #Symbols.eType
+                    LDA [Symbols.SymPtr], Y
+                    TAX
+                    LDY #Symbols.eLo
+                    LDA [Symbols.SymPtr], Y
+                    Desig.ValueArgument();
+                    PLA
+                    INC A
+                    TSX
+                    CMP 0x0101, X
+                    if (Z) { break; }
+                    TAX
+                    LDA Scanner.Tok
+                    CMP #Scanner.tComma
+                    if (NZ) { Pas.ErrorArguments(); }
+                    TXA
+                    continue;
+                }
+                CMP #Symbols.stGenRef
+                if (Z) { LDA #Symbols.stRef }
                 CMP #Symbols.stRef
                 if (Z)
                 {
@@ -1216,7 +1292,7 @@ unit Expr
                     Address();
                     PLA
                     CMP exType
-                    if (NZ) { Pas.ErrorType(); }
+                    if (NZ) { sameType(); }
                 }
                 else
                 {
@@ -1230,6 +1306,8 @@ unit Expr
                 LDY #Symbols.eStore
                 LDA [Symbols.SymPtr], Y
                 CMP #Symbols.stRef
+                if (Z) { LDA #Gen.tInt STA Gen.tType }
+                CMP #Symbols.stGenRef
                 if (Z) { LDA #Gen.tInt STA Gen.tType }
                 LDA #Gen.kFrame
                 STA Gen.tKind
@@ -1273,6 +1351,35 @@ unit Expr
         STA Gen.dType
         LDA #Gen.kTop
         STA Gen.dKind
+    }
+
+    // A var argument of type exType for a parameter of type A: the same, or a type error. A
+    // first pas's record (tRec) and its entry in Types' table are the same type; so are two
+    // arrays of one size
+    sameType()
+    {
+        PHA
+        Types.Kind();
+        CMP #Gen.tRec
+        if (Z) { LDA #Types.kRec }
+        STA exTemp
+        LDA exType
+        Types.Kind();
+        CMP #Gen.tRec
+        if (Z) { LDA #Types.kRec }
+        CMP exTemp
+        if (NZ) { Pas.ErrorType(); }
+        CMP #Types.kRec
+        if (Z) { PLA return; }              // (a first pas's record and its entry in the table)
+        CMP #Types.kArr
+        if (Z)
+        {
+            PLA
+            Desig.SizesMatch();
+            return;
+        }
+        PLA
+        Pas.ErrorType();
     }
 
     // SymPtr = the parameter being passed (the routine and its number on the 6502 stack, under
@@ -1848,6 +1955,11 @@ unit Expr
                 if (NZ) { fold(); return; }
             }
         }
+        LDA exOp
+        CMP #Scanner.kShl
+        if (Z) { shiftOp(); return; }
+        CMP #Scanner.kShr
+        if (Z) { shiftOp(); return; }
         LDA exType
         CMP #Gen.tReal
         if (Z) { realOp(); return; }
@@ -2136,6 +2248,97 @@ unit Expr
         resultTop();
     }
 
+    const string tShrTop  = "LSR ZP.TOP1|ROR ZP.TOP0|";
+    const string tShlByte = "LDA ZP.TOP0|STA ZP.TOP1|STZ ZP.TOP0|";
+    const string tShrByte = "LDA ZP.TOP1|STA ZP.TOP0|STZ ZP.TOP1|";
+    const string tShlZero = "STZ ZP.TOP0|STZ ZP.TOP1|";
+    const string tShl     = "PRuntime.Shl();|";
+    const string tShr     = "PRuntime.Shr();|";
+
+    // integer shl and shr (shr fills with 0s): by a constant inline, else PRuntime
+    shiftOp()
+    {
+        LDA exType
+        CMP #Gen.tReal
+        if (Z) { Pas.ErrorType(); }
+        CMP #Gen.tLong
+        if (Z) { Pas.ErrorType(); }
+        LDA #Gen.tInt
+        STA exType
+        LDA Gen.dKind
+        CMP #Gen.kConst
+        if (NZ)
+        {
+            LDA #Gen.tInt
+            Gen.Arrange();
+            LDA #(tShl % 256)
+            LDY #(tShl / 256)
+            LDX exOp
+            CPX #Scanner.kShl
+            if (NZ)
+            {
+                LDA #(tShr % 256)
+                LDY #(tShr / 256)
+            }
+            LDX #Gen.uPas
+            Gen.Call();
+            resultTop();
+            return;
+        }
+        LDA Gen.dVal0
+        STA exCount
+        LDA Gen.dVal1
+        ORA Gen.dVal2
+        ORA Gen.dVal3
+        if (NZ) { LDA #16 STA exCount }
+        LDX #Gen.L
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA exCount
+        CMP #16
+        if (C)
+        {
+            LDA #(tShlZero % 256)
+            LDY #(tShlZero / 256)
+            Gen.Fmt();
+            resultTop();
+            return;
+        }
+        CMP #8
+        if (C)
+        {
+            SBC #8
+            STA exCount
+            LDA #(tShlByte % 256)
+            LDY #(tShlByte / 256)
+            LDX exOp
+            CPX #Scanner.kShl
+            if (NZ)
+            {
+                LDA #(tShrByte % 256)
+                LDY #(tShrByte / 256)
+            }
+            Gen.Fmt();
+        }
+        loop
+        {
+            LDA exCount
+            if (Z) { break; }
+            DEC exCount
+            LDA #(tShiftTop % 256)
+            LDY #(tShiftTop / 256)
+            LDX exOp
+            CPX #Scanner.kShl
+            if (NZ)
+            {
+                LDA #(tShrTop % 256)
+                LDY #(tShrTop / 256)
+            }
+            Gen.Fmt();
+        }
+        resultTop();
+    }
+
     // The constant at X: C set and A = n if it is 2^n (n = 1 to 7)
     power()
     {
@@ -2308,6 +2511,37 @@ unit Expr
                     STA ZP.NEXT0, X
                     DEX
                     if (MI) { break; }
+                }
+            }
+            case Scanner.kShl:
+            {
+                LDX ZP.TOP0
+                loop
+                {
+                    CPX #0
+                    if (Z) { break; }
+                    ASL ZP.NEXT0
+                    ROL ZP.NEXT1
+                    ROL ZP.NEXT2
+                    ROL ZP.NEXT3
+                    DEX
+                }
+            }
+            case Scanner.kShr:
+            {
+                LDA exType
+                CMP #Gen.tLong
+                if (NZ) { STZ ZP.NEXT2 STZ ZP.NEXT3 }   // an integer's 16 bits
+                LDX ZP.TOP0
+                loop
+                {
+                    CPX #0
+                    if (Z) { break; }
+                    LSR ZP.NEXT3
+                    ROR ZP.NEXT2
+                    ROR ZP.NEXT1
+                    ROR ZP.NEXT0
+                    DEX
                 }
             }
             default: { Pas.ErrorType(); }

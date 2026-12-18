@@ -71,7 +71,7 @@ public class OpcodeAuditTests
     private static readonly Dictionary<string, (string Name, string File)[]> Inputs = new()
     {
         ["basic"] = new[] { ("sieve.bas", "Applets/Hopper/Samples/Basic/sieve.bas") },
-        ["gibl"] = new[] { ("nrl.bas", "Applets/Hopper/Samples/Basic/GIBL/nrl.bas") },
+        ["gibl"] = new[] { ("nrl.bas", "Applets/GIBL/Samples/nrl.bas") },
     };
 
     /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames, so its trace is cut.</summary>
@@ -140,6 +140,11 @@ public class OpcodeAuditTests
         ["ASETGLIB"] = ("fused", "PUSHIB $1|ASETGLB $2 $3"),
         ["AGETGLBJZB"] = ("fused", "AGETGLB $1 $2|JZB $3"),
         ["RETL"] = ("fused", "PUSHL $1|RET1 $2"),
+        ["STLJMPB"] = ("fused", "STL $1|JMPB $2"),
+        ["PUSHLCALL"] = ("fused", "PUSHL $1|CALL $2"),
+        ["RET0"] = ("fused", "PUSHI0|RET1 $1"),
+        ["ADDSTL"] = ("fused", "ADD|STL $1"),
+        ["STLPUSHL2"] = ("fused", "STL $1|PUSHL2 $2 $3"),
         ["FADDL"] = ("fused", "PUSHLL $1|FADD"),
         ["FSUBL"] = ("fused", "PUSHLL $1|FSUB"),
         ["FMULL"] = ("fused", "PUSHLL $1|FMUL"),
