@@ -147,6 +147,30 @@ unit Names
         {
             Lexer.Next();
             Lexer.NameToken();
+            LDA FeedOn
+            if (NZ)                   // from a file: an error names the first variable, line 1
+            {
+                LDA NewCount
+                CMP GCount
+                if (Z)
+                {
+                    LDY #15
+                    loop
+                    {
+                        LDA NameBuf, Y
+                        STA Backup, Y
+                        DEY
+                        if (MI) { break; }
+                    }
+                    LDA #(Backup % 256)
+                    STA FRecL
+                    LDA #(Backup / 256)
+                    STA FRecH
+                    LDA #1
+                    STA LineNo
+                    STA HaveName
+                }
+            }
             Lookup();
             if (C) { defined(); }
             LDA NewCount
@@ -191,6 +215,27 @@ unit Names
             if (C) { tooMany(); }     // the page is full
             STA Tmp2
             INC Op
+        }
+        LDA FeedOn
+        if (NZ)                       // from a file: "name: var" for each
+        {
+            LDA GCount
+            STA Op
+            loop
+            {
+                LDA Op
+                CMP NewCount
+                if (Z) { break; }
+                LDX # GTab
+                Point();
+                LDA RecL
+                LDY RecH
+                Text();
+                LDA #(MsgVar % 256)
+                LDY #(MsgVar / 256)
+                Text();
+                INC Op
+            }
         }
         LDA Tmp2
         STA GUsed
