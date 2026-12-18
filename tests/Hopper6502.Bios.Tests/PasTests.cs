@@ -529,6 +529,32 @@ public class PasTests
     }
 
     /// <summary>
+    /// Mem[address] read and written (TP3's, a byte as an integer; a value's low byte is stored,
+    /// a char too), and Millis, the board's milliseconds since it started (GIBL's gaps).
+    /// </summary>
+    [Fact]
+    public void MemAndMillis()
+    {
+        var m = Board(("usr/src/pas/memt.pas",
+            "program MemT;\nvar a, i : integer; t0, t1 : longint;\nbegin\n" +
+            "  a := $C000;\n" +
+            "  for i := 0 to 9 do Mem[a + i] := i * 3;\n" +
+            "  WriteLn(Mem[a + 4], ' ', Mem[a] + Mem[a + 9], ' ', Mem[$C002]);\n" +
+            "  Mem[a] := 300;\n" +
+            "  Mem[a + 1] := 'Z';\n" +
+            "  WriteLn(Mem[a], ' ', Chr(Mem[a + 1]));\n" +
+            "  t0 := Millis;\n" +
+            "  for i := 1 to 3000 do a := a + 1;\n" +
+            "  t1 := Millis;\n" +
+            "  WriteLn(t1 > t0, ' ', t0 >= 0)\n" +
+            "end.\n"));
+        string built = Compile(m, "memt");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/memt"), built);
+        Assert.Equal("12 27 6\n44 Z\nTRUE TRUE\n", m.Command("memt", 200_000_000).Replace("\r", ""));
+        Assert.Equal(44, m.Sbc.PeekRam(0xC000));
+    }
+
+    /// <summary>
     /// A typed string constant longer than one line of asm's (GIBL's): its bytes are written 16 to
     /// a line.
     /// </summary>
