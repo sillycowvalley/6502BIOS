@@ -422,8 +422,7 @@ program GIBL
             if (w < testBit)
             {
                 // a routine
-                Routine r = routines[w];
-                r();
+                routines[w]();
                 if (quit) { break; }
                 continue;
             }
@@ -490,7 +489,7 @@ program GIBL
 
     testVar()
     {
-        skipSpaces();
+        while (mem[cursor] == 32) { cursor++; }
         byte c = mem[cursor];
         if ((c < byte('@')) || (c > byte('Z'))) { testFail(); return; }
         byte next = mem[cursor + 1];
@@ -507,7 +506,7 @@ program GIBL
 
     testNum()
     {
-        skipSpaces();
+        while (mem[cursor] == 32) { cursor++; }
         byte c = mem[cursor];
         if ((c < byte('0')) || (c > byte('9'))) { testFail(); return; }
         uint value = 0;
