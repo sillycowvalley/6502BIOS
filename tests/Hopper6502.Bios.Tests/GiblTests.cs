@@ -424,8 +424,13 @@ public class GiblPascalTests : GiblSessions
             .Select(p => ("usr/src/pas/" + Path.GetFileName(p), File.ReadAllText(p))).ToArray();
         var m = PasTests.Board(files);
         m.Command("cd /usr/src/pas");
-        string text = m.Command("pas giblp", 4_000_000_000);
-        text = (text + m.WaitFor("$ ", 40_000_000_000)).Replace("\r", "");      // asm, chained (quiet for a while)
+        m.Mark();
+        m.Type("pas giblp\r");
+        m.WaitFor("\n", 50_000_000);
+        string text = m.WaitFor("$ ", 20_000_000_000);
+        while (!text.Contains("giblp: ") && !text.Contains("rror") && !text.Contains("out of memory"))
+            text += m.WaitFor("$ ", 20_000_000_000);        // asm, chained
+        text = text.Replace("\r", "");
         if (!text.Contains("giblp: ")) throw new InvalidOperationException("pas giblp:\n" + text);
         return (text, m.Disk.Read("usr/src/pas/giblp"));
     });
