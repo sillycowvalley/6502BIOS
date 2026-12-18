@@ -1,0 +1,326 @@
+<!doctype html>
+<!--
+  Source of Folio_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Folio_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Folio — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  .grp td:first-child { width: 96px; }
+  .no code { color: #b91c1c; }
+  .crt u { color: #fde68a; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Folio <span>· quick reference</span></h1>
+    <div class="sub"><b>folio</b>: a small language typed a function at a time; each function compiled at once into one page of VM code, the program saved at once as an image that <b>vm</b> runs</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>folio</b> demo</div>
+    <div class="chip"><b>run</b> · <b>demo</b></div>
+    <div class="chip">samples in <b>/usr/src/folio</b></div>
+    <div class="chip"><b>man folio</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>A session <small>the image <code>demo</code> is made if it is not there</small></h2>
+<pre class="crt"><i>/ $</i> <b>folio demo</b>
+folio: demo, 0 functions
+<i>&gt;</i> <b>var total : word</b>
+<i>&gt;</i> <b>def square(n : word) : word</b>
+<i>.</i> <b>  return n * n</b>
+<i>.</i> <b>end</b>
+square: 9 bytes                  <u>// compiled, image saved</u>
+<i>&gt;</i> <b>def main</b>
+<i>.</i> <b>  var i : word</b>
+<i>.</i> <b>  i := 7</b>
+<i>.</i> <b>  total := square(i) + 1</b>
+<i>.</i> <b>  total += 1</b>
+<i>.</i> <b>  print "square ", i, " = ", square(i), "\n"</b>
+<i>.</i> <b>  print "total ", total, char 33, "\n"</b>
+<i>.</i> <b>end</b>
+main: 97 bytes
+<i>&gt;</i> <b>run</b>
+square 7 = 49
+total 51!
+folio: demo, 2 functions         <u>// back at the prompt</u>
+<i>&gt;</i> <b>quit</b>
+<i>/ $</i> <b>demo</b>                        <u>// the image runs by its name</u>
+square 7 = 49
+total 51!</pre>
+      </section>
+
+      <section class="panel">
+        <h2>At the prompt <small><code>&gt;</code> a command · <code>.</code> a def's next line</small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>var a, b : type</code></td><td>globals (the globals page: 256 bytes); image saved</td></tr>
+          <tr><td class="k"><code>def f(a : type, …) : type</code></td><td>a function: its lines up to its <code>end</code>; arguments and type optional · <code>f: N bytes</code></td></tr>
+          <tr><td class="k"><code>task t</code></td><td>a task: its lines up to its <code>end</code> (no arguments, no type)</td></tr>
+          <tr><td class="k"><code>def</code> / <code>task</code> again</td><td>replaces only that one (a def stays a def); if it does not compile, the old one stays</td></tr>
+          <tr><td class="k"><code>list</code> · <code>list f</code></td><td>every global and each function's first line · its source, as typed</td></tr>
+          <tr><td class="k"><code>load file</code></td><td>compiles every <code>var</code> <code>def</code> <code>task</code> in a text file, says each (<code>f: N bytes</code>, <code>x: var</code> or its error), saves once</td></tr>
+          <tr><td class="k"><code>edit f</code></td><td>its source in EDIT; folio comes back and takes it in</td></tr>
+          <tr><td class="k"><code>run</code></td><td>saves, <code>vm</code> runs it (<code>main</code>, else the first def), then folio again (Ctrl+C too)</td></tr>
+          <tr><td class="k"><code>quit</code></td><td>back to the shell</td></tr>
+          <tr><td class="k"><span class="kbd">Backspace</span> · <span class="kbd">Ctrl+C</span></td><td>takes back a character · abandons the line, or the def being typed</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>EDIT and files</h2>
+        <table class="tight">
+          <tr><td class="k"><code>edit f</code></td><td>writes <code>folio.tmp</code> here; the shell runs <code>edit folio.tmp</code>, then <code>folio image -e f</code>, which reads it back and deletes it</td></tr>
+          <tr><td class="k">unchanged</td><td><code>f: no change</code> · changed: compiled as a <code>load</code></td></tr>
+          <tr><td class="k">a new name</td><td><code>edit g</code> starts as <code>def g</code> and <code>end</code></td></tr>
+        </table>
+        <div class="sub2">A new name on the first line</div>
+        <table class="tight">
+          <tr><td class="k">free, old one not called</td><td>a rename: same place (ID), new name, new text</td></tr>
+          <tr><td class="k">taken</td><td><code>name taken: new</code> · nothing changes</td></tr>
+          <tr><td class="k">old one still called</td><td><code>still called: old</code> · nothing changes</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>A <code>load</code> file is what you would type: <code>var</code>, <code>def</code>, <code>task</code>; <code>;</code> lines are comments.</li>
+          <li><code>cd /usr/src/folio</code> · <code>folio sieve</code> · <code>load sieve.fol</code> · <code>run</code> (after Install /usr).</li>
+          <li>A program too big for memory still runs: <code>vm</code> hands it to <code>vmd</code>.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Syntax <small>a statement is one line</small></h2>
+        <ul class="rules">
+          <li>Every block ends with <code>end</code>, alone on its line: <code>def</code> <code>task</code> <code>if</code> <code>while</code> <code>for</code> <code>repeat</code> <code>forever</code>.</li>
+          <li><code>;</code> to the end of the line is a comment.</li>
+          <li>Names: up to 15 letters, digits and <code>_</code>, a letter first. Case matters.</li>
+          <li>Numbers: <code>42</code> · <code>0x2A</code> · <code>'A'</code> · <code>'\n'</code> (also <code>\t</code> <code>\0</code>) · strings <code>"text\n"</code>.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Types</h2>
+        <table class="tight">
+          <tr><th>Type</th><th>Size</th><th>Holds</th></tr>
+          <tr><td class="k"><code>byte</code></td><td>8 bits</td><td>0 to 255</td></tr>
+          <tr><td class="k"><code>char</code></td><td>8 bits</td><td>-128 to 127 (signed)</td></tr>
+          <tr><td class="k"><code>word</code></td><td>16 bits</td><td>0 to 65535</td></tr>
+          <tr><td class="k"><code>int</code></td><td>16 bits</td><td>-32768 to 32767 (signed)</td></tr>
+          <tr><td class="k"><code>ptr</code></td><td>16 bits</td><td>an address · a string is its address</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px"><code>/ % &lt;</code> and the other comparisons are signed when either side is <code>int</code> or <code>char</code>. Into a byte goes the low byte.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Statements</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Assign</b></td><td><code>x := e</code> · <code>x += e</code> · <code>x -= e</code></td></tr>
+          <tr><td class="k"><b>Memory</b></td><td><code>[p]</code> the byte at <code>p</code> · <code>[p] := e</code> · <code>alloc n</code> (0: no room) · <code>free p</code></td></tr>
+          <tr><td class="k"><b>Choose</b></td><td><code>if c then</code> … <code>else</code> … <code>end</code> (<code>then</code>, <code>else</code> optional)</td></tr>
+          <tr><td class="k"><b>Loop</b></td><td><code>while c</code> … <code>end</code> · <code>repeat n</code> … <code>end</code> · <code>forever</code> … <code>end</code></td></tr>
+          <tr><td class="k"></td><td><code>for v in a .. b</code> (inclusive; none when a &gt; b) · <code>by s</code> (up only) · <code>break</code></td></tr>
+          <tr><td class="k"><b>Print</b></td><td><code>print "text", n, char c</code> · numbers in decimal (signed for <code>int</code>, <code>char</code>)</td></tr>
+          <tr><td class="k"><b>Return</b></td><td><code>return e</code> (a function with a type) · <code>return</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Expressions and conditions</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Arithmetic</b></td><td><code>+ - * / %</code> with the usual precedence · <code>-e</code> · brackets</td></tr>
+          <tr><td class="k"><b>Compare</b></td><td><code>= &lt;&gt; &lt; &lt;= &gt; &gt;=</code></td></tr>
+          <tr><td class="k"><b>Logic</b></td><td><code>and</code> before <code>or</code> · <code>not</code> takes the comparison after it</td></tr>
+          <tr><td class="k"><b>Alone</b></td><td>an expression alone is true when it is not 0</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">No brackets around conditions, no <code>else if</code>: nest an <code>if</code> in the <code>else</code>.</div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Functions <small>one page of VM code each</small></h2>
+<pre class="crt"><b>def</b> clamp(x : int, hi : int) : int
+  <b>if</b> x &gt; hi <b>then</b>
+    <b>return</b> hi
+  <b>end</b>
+  <b>return</b> x
+<b>end</b></pre>
+        <ul class="rules" style="margin-top:6px">
+          <li>Up to 8 arguments; a type to give a value; called as <code>f(a, b)</code>, or <code>f</code> alone.</li>
+          <li><code>var p, k : ptr</code> anywhere in it: locals, to its end.</li>
+          <li>Defined before it is called; it may call itself (two cannot call each other).</li>
+          <li>Changed arguments or type: its callers are not compiled again.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Tasks <small>at most 7, and <code>main</code></small></h2>
+<pre class="crt"><b>task</b> blink
+  <b>pin</b> 0 <b>out</b>
+  <b>forever</b>
+    <b>pin</b> 0 := 1
+    <b>wait</b> 500 <b>ms</b>
+    <b>pin</b> 0 := 0
+    <b>wait</b> 500 <b>ms</b>
+  <b>end</b>
+<b>end</b></pre>
+        <table class="tight" style="margin-top:6px">
+          <tr><td class="k"><code>start t</code></td><td>adds it to the tasks <code>vm</code> runs, each in turn until it waits</td></tr>
+          <tr><td class="k"><code>wait N ms</code></td><td>N up to 32767 · <code>wait key</code> · <code>wait pin P = L</code> (pin 0-15, level 0 or 1)</td></tr>
+          <tr><td class="k"><code>yield</code></td><td>lets the others run</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li><code>wait</code> and <code>yield</code> only in a task's own body; its <code>var</code>s live in its own bytes of the globals page.</li>
+          <li>A task is started, not called. The program ends when the last task does, or on Ctrl+C.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Pins and I/O</h2>
+        <table class="tight">
+          <tr><td class="k"><code>pin 0 out</code> · <code>pin 0 in</code></td><td>a pin's direction (pins 0-15)</td></tr>
+          <tr><td class="k"><code>pin 0 := 1</code></td><td>sets it</td></tr>
+          <tr><td class="k"><code>wait pin 3 = 1</code></td><td>waits for a level (in a task) · a pin cannot be read yet</td></tr>
+          <tr><td class="k"><code>key</code></td><td>the next character typed (waits for one) · <code>wait key</code> in a task</td></tr>
+          <tr><td class="k"><code>print char c</code></td><td>a character · <code>print "\n"</code> a new line</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>A sample <small><code>fibo.fol</code> in <code>/usr/src/folio</code></small></h2>
+<pre class="crt"><b>var</b> sum : word
+
+<b>def</b> fibo(n : byte)
+  <b>if</b> n &lt;= 1 <b>then</b>
+    sum += n
+    <b>return</b>
+  <b>end</b>
+  fibo(n - 1)
+  fibo(n - 2)
+<b>end</b>
+
+<b>def</b> main
+  sum := 0
+  fibo(16)
+  <b>print</b> "Fibo (16) = ", sum, "\n"
+<b>end</b></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Limits</h2>
+        <table class="tight">
+          <tr><td class="k">Functions · globals</td><td>100 · 64, in 255 bytes</td><td class="k">Tasks</td><td>7, and <code>main</code></td></tr>
+          <tr><td class="k">A function's code</td><td>255 bytes, strings in</td><td class="k">Arguments</td><td>8</td></tr>
+          <tr><td class="k">Arguments and locals</td><td>32 names, 120 bytes</td><td class="k">Nested loops</td><td>8</td></tr>
+          <tr><td class="k">A function's source</td><td>about 1,800 characters</td><td class="k">A line</td><td>127 characters</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Errors <small><code>square, line 2: no such name: y</code></small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>did not expect x</code></td><td class="k"><code>no such name: x</code></td></tr>
+          <tr><td class="k"><code>name taken: x</code></td><td class="k"><code>wrong number of arguments for f</code></td></tr>
+          <tr><td class="k"><code>gives no value: f</code></td><td class="k"><code>only in a task</code></td></tr>
+          <tr><td class="k"><code>not a task: f</code></td><td class="k"><code>a task, not a function: t</code></td></tr>
+          <tr><td class="k"><code>too many tasks</code> · <code>too many names</code></td><td class="k"><code>name too long: x</code></td></tr>
+          <tr><td class="k" colspan="2"><code>f: N bytes, too big for a page</code> (split it) · <code>function too long</code> · <code>missing end</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">A function that does not compile is not kept: the old one stays.</div>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The language: <span class="mono">Applets/Folio/Docs/Folio.md</span> · manual: <span class="mono">man folio</span>, <span class="mono">man vm</span>, <span class="mono">man vmd</span></span>
+  <span>The code: <span class="mono">Applets/Folio</span> (folio, Lexer, Names, Compile, Expr, Flow, Tasks, Files, Image)</span>
+</footer>
+</body>
+</html>
