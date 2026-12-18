@@ -60,6 +60,7 @@ public sealed class BoardView : UserControl
             ("edit", "EDIT_Quick_Reference.png"),
             ("C compiler", "C_Compiler_Quick_Reference.png"),
             ("VM and vasm", "VM_Quick_Reference.png"),
+            ("Folio", "Folio_Quick_Reference.png"),
             ("asm on the board", "Board_Assembler_Quick_Reference.png"),
             ("Integer BASIC", "Integer_BASIC_Quick_Reference.png"),
             ("GIBL", "GIBL_Quick_Reference.png"),
