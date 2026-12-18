@@ -1,0 +1,78 @@
+; Three tasks at once: Blink blinks the LED on pin 0 (half a second on, half off), Echo prints
+; back every key typed and counts them, Counter prints the count every 5 seconds. .MAIN starts
+; the three and stops; the program runs until Ctrl+C (or the NMI button).
+;
+; Each task is a function that runs until it waits (WAITMS, WAITKEY) and then the next one
+; runs. A task waits only with nothing of its own on the stack, and keeps what it needs in the
+; globals page (here the count, GP.Keys).
+.CONST
+    ZP.TOP0             0x12
+    ZP.STR              0x1E
+    Serial.WaitForChar  0x1C
+    Print.String        0x22
+    Print.Char          0x24
+    Long.Print          0x3E
+    Pin.Mode            0x4C
+    Pin.Write           0x50
+    GP.Keys             0x00
+
+.DATA
+    KEYS " keys\n"
+
+.FUNC Blink
+    PUSHB0              ; pin 0 is an output
+    POPA
+    PUSHB1
+    POPY
+    SYSCALL Pin.Mode
+blinkLoop:
+    PUSHB0              ; on
+    POPA
+    PUSHB1
+    POPY
+    SYSCALL Pin.Write
+    PUSHW 500
+    WAITMS
+    PUSHB0              ; off
+    POPA
+    PUSHB0
+    POPY
+    SYSCALL Pin.Write
+    PUSHW 500
+    WAITMS
+    BRAR blinkLoop
+
+.FUNC Echo
+echoLoop:
+    WAITKEY
+    SYSCALL Serial.WaitForChar
+    SYSCALL Print.Char  ; the key, from the last call's A
+    PUSHGW GP.Keys      ; keys++
+    PUSHW1
+    ADDW
+    POPGW GP.Keys
+    BRAR echoLoop
+
+.FUNC Counter
+countLoop:
+    PUSHW 5000
+    WAITMS
+    PUSHB 10
+    POPA
+    SYSCALL Print.Char
+    PUSHGW GP.Keys
+    PUSHW0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD KEYS
+    POPZW ZP.STR
+    SYSCALL Print.String
+    BRAR countLoop
+
+.MAIN
+    PUSHW0
+    POPGW GP.Keys
+    START Blink
+    START Echo
+    START Counter
+    STOP

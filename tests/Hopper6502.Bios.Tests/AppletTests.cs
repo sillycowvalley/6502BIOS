@@ -97,6 +97,78 @@ public class AppletTests
         return text;
     }
 
+    /// <summary>Samples/Tasks.vma, three tasks at once: pin 0 on and off each half second, every key echoed,
+    /// the count printed every 5 seconds; Ctrl+C ends it.</summary>
+    [Fact]
+    public void VmTasksBlinkEchoAndCount()
+    {
+        var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+        m.Disk.Write("tasks.vma", Sample("VM/Samples/Tasks.vma"), false);
+        m.Boot();
+        Assert.Contains("Created", Run(m, "vasm tasks", 4_000_000_000));
+        var port = m.Sbc.Via.A;
+        var levels = new List<(int Level, long Cycle)>();
+        port.Changed += () =>
+        {
+            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
+            if (level >= 0 && (levels.Count == 0 || levels[^1].Level != level)) levels.Add((level, m.Cycles));
+        };
+        m.Mark();
+        m.Type("tasks\r");
+        m.WaitFor("\n", 50_000_000);
+        m.Run(HopperSbcV2.FastClockHz);                 // a second
+        m.Type("ab");
+        Assert.Equal("ab\n2 keys\n", m.WaitFor(" keys\n", HopperSbcV2.FastClockHz * 5).Replace("\r", ""));
+        Assert.True(levels.Count >= 8, $"{levels.Count} changes of pin 0");
+        for (int i = 2; i < 8; i++)
+        {
+            double seconds = (levels[i].Cycle - levels[i - 1].Cycle) / (double)HopperSbcV2.FastClockHz;
+            Assert.InRange(seconds, 0.499, 0.502);
+        }
+        Assert.Equal(new[] { 0, 1, 0, 1 }, levels.Select(l => l.Level).Take(4).ToArray());
+        m.Type("\x03");                                 // Ctrl+C ends it
+        m.WaitFor("$ ", 50_000_000);
+        m.Disk.Check();
+    }
+
+    /// <summary>A switch between two tasks: each of 1000 rounds, task A counts and yields to task B, which yields
+    /// back; the cycles against the same rounds with no YIELD give the cost of a switch.</summary>
+    [Fact]
+    public void VmTaskSwitchCost()
+    {
+        static string Source(bool yield) =>
+            ".CONST\n    GP.N 0x00\n    GP.Done 0x02\n" +
+            ".FUNC A\na:\n" + (yield ? "    YIELD\n" : "") + "    PUSHGW GP.N\n    PUSHW1\n    ADDW\n    DUPW\n    POPGW GP.N\n    PUSHW 1000\n    BLEWR a\n" +
+            "    PUSHB1\n    POPGB GP.Done\n    STOP\n" +
+            ".FUNC B\nb:\n" + (yield ? "    YIELD\n" : "") + "    PUSHGB GP.Done\n    BZR b\n    STOP\n" +
+            ".MAIN\n    START A\n    START B\n    STOP\n";
+        long Cycles(bool yield)
+        {
+            var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+            m.Disk.Write("sw.vma", Encoding.ASCII.GetBytes(Source(yield)), false);
+            m.Boot();
+            Assert.Contains("Created", Run(m, "vasm sw", 4_000_000_000));
+            m.Mark();
+            m.Type("sw\r");
+            m.WaitFor("\n", 50_000_000);
+            long start = m.LastMatchCycle;
+            m.WaitFor("$ ", 200_000_000);
+            return m.LastMatchCycle - start;
+        }
+        long with = Cycles(true), without = Cycles(false);
+        long perSwitch = (with - without) / 2002;
+        log.WriteLine($"1000 rounds: {with:N0} cycles with YIELD, {without:N0} without: {perSwitch} cycles a switch");
+        Assert.InRange(perSwitch, 100, 180);
+    }
+
+    /// <summary>A task that waits with something on the stack is refused: vm says so and ends.</summary>
+    [Fact]
+    public void VmTaskWaitingWithTheStackInUseEnds()
+    {
+        string text = RunVm(".MAIN\n    PUSHW 7\n    YIELD\n    HALT\n");
+        Assert.Contains("A task paused with the stack in use\n", text);
+    }
+
     [Fact]
     public void VmLocalPointersAndLocalOperands()
     {
