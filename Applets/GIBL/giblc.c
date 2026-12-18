@@ -1,7 +1,7 @@
 // giblc: Gordon Henderson's GIBL (release 4) in C, for the board's cc. A port of gibl.asm
 // (Applets/GIBL/gibl.asm, his ca65 source in Hopper Assembly) that runs his IL: the same IL
-// table, with each IL word naming a handler by its number (C has no function pointers) where
-// gibl.asm names its address, and one C function for each of his machine-code routines, in
+// table, with each IL word naming a handler by its number (handlers holds their addresses)
+// where gibl.asm names its address, and one C function for each of his machine-code routines, in
 // his order. Same output, same errors, his quirks kept (Applets/GIBL/Docs/GIBL.md).
 //
 // gibl is Copyright (c) 2023 by Gordon Henderson, distributed under a "Source Available"
@@ -10,8 +10,7 @@
 //   giblc          the > prompt
 //   giblc NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the shell
 //
-// Not in C: CALL (no way to run machine code) does nothing, and DIR (the runtime cannot list a
-// folder) lists nothing.
+// Not in C: DIR (the runtime cannot list a folder) lists nothing.
 
 // error codes (error.h)
 const int eSTMT = 0;
@@ -1199,8 +1198,11 @@ void runMode() {
     }
 }
 
-// CALL: C cannot run machine code, so nothing happens
+// CALL: to the machine code at regA, as his JMP (regA)
 void callML() {
+    void (*f)();
+    f = regA;
+    f();
 }
 
 //********************************************************************************
@@ -2071,260 +2073,28 @@ void doSv() {
 void doDir() {
 }
 
-//********************************************************************************
-// The handlers by number, as the IL names them
-//********************************************************************************
+// the handlers by number, as the IL names them: each one's address (2 bytes, low first)
+const char* handlers = {
+    0, 0,
+    clear, newProg, newLine, doGetLine, testNum, saveCursor,
+    popAE, findLine, editor, resetCursor, listProg, stmtDone,
+    stmtNext, oldProg, doDir, getName, doLd, doSv,
+    progStart, testVar, storeV, pokeByte, pokeWord, doIF,
+    runMode, until, saveDo, saveSub, doGoto, returnSub,
+    nextV, nextV1, push1, saveFor, seedRnd, putString,
+    moveString, pStringP, pStringV, pHex, pDec, vdu,
+    restoreCursor, iString, progFin, callML, comment, doCh,
+    syntaxErr, EQ, LEQ, NEQ, LSS, GEQ,
+    GTR, NEG, ADD, SUB, orOP, eorOP,
+    ilReturn, MUL, DIV, MOD, andOP, loadV,
+    getHex, peekByte, peekWord, notOP, doGetChar, getTop,
+    getPage, getRnd
+};
 
 void ml(int n) {
-    if (n <= 37) {
-        if (n <= 19) {
-            if (n <= 10) {
-                if (n <= 5) {
-                    if (n <= 3) {
-                        if (n == 1) {
-                            clear();
-                        } else if (n == 2) {
-                            newProg();
-                        } else {
-                            newLine();
-                        }
-                    } else {
-                        if (n == 4) {
-                            doGetLine();
-                        } else {
-                            testNum();
-                        }
-                    }
-                } else {
-                    if (n <= 8) {
-                        if (n == 6) {
-                            saveCursor();
-                        } else if (n == 7) {
-                            popAE();
-                        } else {
-                            findLine();
-                        }
-                    } else {
-                        if (n == 9) {
-                            editor();
-                        } else {
-                            resetCursor();
-                        }
-                    }
-                }
-            } else {
-                if (n <= 15) {
-                    if (n <= 13) {
-                        if (n == 11) {
-                            listProg();
-                        } else if (n == 12) {
-                            stmtDone();
-                        } else {
-                            stmtNext();
-                        }
-                    } else {
-                        if (n == 14) {
-                            oldProg();
-                        } else {
-                            doDir();
-                        }
-                    }
-                } else {
-                    if (n == 16) {
-                        getName();
-                    } else if (n == 17) {
-                        doLd();
-                    } else if (n == 18) {
-                        doSv();
-                    } else {
-                        progStart();
-                    }
-                }
-            }
-        } else {
-            if (n <= 28) {
-                if (n <= 24) {
-                    if (n <= 22) {
-                        if (n == 20) {
-                            testVar();
-                        } else if (n == 21) {
-                            storeV();
-                        } else {
-                            pokeByte();
-                        }
-                    } else {
-                        if (n == 23) {
-                            pokeWord();
-                        } else {
-                            doIF();
-                        }
-                    }
-                } else {
-                    if (n == 25) {
-                        runMode();
-                    } else if (n == 26) {
-                        until();
-                    } else if (n == 27) {
-                        saveDo();
-                    } else {
-                        saveSub();
-                    }
-                }
-            } else {
-                if (n <= 33) {
-                    if (n <= 31) {
-                        if (n == 29) {
-                            doGoto();
-                        } else if (n == 30) {
-                            returnSub();
-                        } else {
-                            nextV();
-                        }
-                    } else {
-                        if (n == 32) {
-                            nextV1();
-                        } else {
-                            push1();
-                        }
-                    }
-                } else {
-                    if (n == 34) {
-                        saveFor();
-                    } else if (n == 35) {
-                        seedRnd();
-                    } else if (n == 36) {
-                        putString();
-                    } else {
-                        moveString();
-                    }
-                }
-            }
-        }
-    } else {
-        if (n <= 56) {
-            if (n <= 47) {
-                if (n <= 42) {
-                    if (n <= 40) {
-                        if (n == 38) {
-                            pStringP();
-                        } else if (n == 39) {
-                            pStringV();
-                        } else {
-                            pHex();
-                        }
-                    } else {
-                        if (n == 41) {
-                            pDec();
-                        } else {
-                            vdu();
-                        }
-                    }
-                } else {
-                    if (n <= 45) {
-                        if (n == 43) {
-                            restoreCursor();
-                        } else if (n == 44) {
-                            iString();
-                        } else {
-                            progFin();
-                        }
-                    } else {
-                        if (n == 46) {
-                            callML();
-                        } else {
-                            comment();
-                        }
-                    }
-                }
-            } else {
-                if (n <= 52) {
-                    if (n <= 50) {
-                        if (n == 48) {
-                            doCh();
-                        } else if (n == 49) {
-                            syntaxErr();
-                        } else {
-                            EQ();
-                        }
-                    } else {
-                        if (n == 51) {
-                            LEQ();
-                        } else {
-                            NEQ();
-                        }
-                    }
-                } else {
-                    if (n == 53) {
-                        LSS();
-                    } else if (n == 54) {
-                        GEQ();
-                    } else if (n == 55) {
-                        GTR();
-                    } else {
-                        NEG();
-                    }
-                }
-            }
-        } else {
-            if (n <= 65) {
-                if (n <= 61) {
-                    if (n <= 59) {
-                        if (n == 57) {
-                            ADD();
-                        } else if (n == 58) {
-                            SUB();
-                        } else {
-                            orOP();
-                        }
-                    } else {
-                        if (n == 60) {
-                            eorOP();
-                        } else {
-                            ilReturn();
-                        }
-                    }
-                } else {
-                    if (n == 62) {
-                        MUL();
-                    } else if (n == 63) {
-                        DIV();
-                    } else if (n == 64) {
-                        MOD();
-                    } else {
-                        andOP();
-                    }
-                }
-            } else {
-                if (n <= 70) {
-                    if (n <= 68) {
-                        if (n == 66) {
-                            loadV();
-                        } else if (n == 67) {
-                            getHex();
-                        } else {
-                            peekByte();
-                        }
-                    } else {
-                        if (n == 69) {
-                            peekWord();
-                        } else {
-                            notOP();
-                        }
-                    }
-                } else {
-                    if (n == 71) {
-                        doGetChar();
-                    } else if (n == 72) {
-                        getTop();
-                    } else if (n == 73) {
-                        getPage();
-                    } else {
-                        getRnd();
-                    }
-                }
-            }
-        }
-    }
+    void (*f)();
+    f = rd(handlers + n + n);
+    f();
 }
 
 //********************************************************************************
