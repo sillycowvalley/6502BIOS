@@ -552,7 +552,7 @@ The rules that make this cheap, and how the compiler enforces them:
 | Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 65 bytes (measured) |
 | `PUSHF offset` | Pushes the running function's address plus an offset: Folio's strings sit in the function's own page | 21 bytes (measured) |
 | Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
-| Pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache | 250 bytes |
+| Pages loaded on demand | A program too big for memory goes from `vm` to `vmd`. In `vmd`, a function not in memory has a 0 in the function table; `CALL` reads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache | vm +0 bytes; vmd is 6,282 bytes (measured) |
 
 `vm` grows by about 800 bytes in all (measured so far: tasks 4,997 to 5,469, signed compares to 5,534), and keeps running every `.vma`
 program as before.
@@ -583,7 +583,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | 4 | `folio`: loops, `if`, pointers, the fused forms; `vm`: `PUSHF` | folio 8,494 bytes (+2,753, measured), vm +21, vasm +8 | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
 | 5 | `folio`: tasks ([Folio.md](../../Applets/Folio/Docs/Folio.md#tasks)) | folio 9,325 bytes (+831, measured) | The 3-task demo in Folio (`Samples/Tasks.fol`): the pin's timing, the echo, the counts |
 | 6 | `folio`: `edit` through EDIT, `load`, `list`, error messages; man page, Install /usr ([Folio.md](../../Applets/Folio/Docs/Folio.md#files-load-and-edit)) | folio 10,582 bytes (+1,257, measured) | `ManualPagesTests`, a session in the tests |
-| 7 | `vm` and `folio`: pages loaded on demand (`FileReadAt`), a page cache | vm +250 bytes | A program larger than memory |
+| 7 | `vmd`: pages loaded on demand (`FileReadAt`), a page cache of up to 64 pages; `vm` hands it a program too big for memory | vm 5,566 bytes (unchanged, measured), vmd 6,282 | `AProgramLargerThanMemoryReadsItsPagesWhenCalled`: a Folio program run in memory (1,106,850 cycles) and with less RAM, on demand (3,186,050 cycles); the VM and Folio benchmarks no slower |
 
 ### Choices
 
@@ -593,7 +593,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | Blocks | Closed by `end` |
 | Editing a function | Both: typed at the prompt, and in EDIT (`edit sieve`) |
 | Where the compiler is built | On the board only (no C# copy in the IDE) |
-| Pages loaded on demand | Now: `FileReadAt` (PR 0) first, then `vm` and `folio` (PR 7) |
+| Pages loaded on demand | `FileReadAt` (PR 0), then `vmd`, a separate program so `vm` stays as small and fast (PR 7) |
 | Tasks at once | 8 |
 
 ## Decisions and open questions
