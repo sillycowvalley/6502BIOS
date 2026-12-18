@@ -3187,8 +3187,8 @@ CALLI:
             STA CODEH
             LDY T0
             JMP callEnter         // every method starts with ENTER
-            // the bytes this saved, kept: the handlers after it stay where they were (moved, their
-            // branches cross pages differently, and Mandelbrot loses what Fibo gains)
+            // one byte kept: with the for loop's handlers (jleTest), the handlers after it stay where
+            // they were (moved, their branches cross pages differently)
             NOP
 #ifdef FLOAT
 // ---- float (hvmf only): two values like a long, the low word on top; System/Float.asm's
