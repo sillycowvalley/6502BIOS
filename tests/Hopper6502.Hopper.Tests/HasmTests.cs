@@ -63,7 +63,8 @@ public class HasmTests
     [InlineData(".MAIN\n    CALL Nowhere\n", "unknown name")]
     [InlineData(".MAIN\n    JMPB nowhere\n", "unknown label")]
     [InlineData(".MAIN\n    PUSHA LATE\n.CONST\n    LATE 3\n", "defined after its use")]
-    [InlineData(".FUNC A\n    RET 0\n", "no .MAIN")]
+    [InlineData(".FUNC A\n    ENTER 0\n    RET 0\n", "no .MAIN")]
+    [InlineData(".FUNC A\n    RET 0\n.MAIN\n    RET 0\n", "a .FUNC starts with ENTER")]
     [InlineData("    RET 0\n", "a section")]
     public void ErrorsNameTheirLine(string source, string message)
     {
