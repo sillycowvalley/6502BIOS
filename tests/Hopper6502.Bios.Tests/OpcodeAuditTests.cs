@@ -62,6 +62,20 @@ public class OpcodeAuditTests
         ("tests/TestData/Hopper/Corpus/Primes.hs", "primes", ""),
         ("tests/TestData/Hopper/Corpus/Newton.hs", "newton", ""),
         ("tests/TestData/Hopper/Corpus/Switch.hs", "switch", ""),
+        ("Applets/Hopper/Samples/Basic/basic.hs", "basic", " sieve.bas"),
+        ("Applets/Hopper/Samples/Tetris/tetris.hs", "tetris", " -d"),
+    };
+
+    /// <summary>The files an ordinary program reads, put on the card beside it: the name there, the file in the repository.</summary>
+    private static readonly Dictionary<string, (string Name, string File)[]> Inputs = new()
+    {
+        ["basic"] = new[] { ("sieve.bas", "Applets/Hopper/Samples/Basic/sieve.bas") },
+    };
+
+    /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames, so its trace is cut.</summary>
+    private static readonly Dictionary<string, long> Limits = new()
+    {
+        ["tetris"] = 150_000_000,
     };
 
     /// <summary>
@@ -198,6 +212,8 @@ public class OpcodeAuditTests
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write("bin/hvmf", Builds.Applet("Hopper/VM/hvmf.asm").Image, true);
         m.Disk.Write(name, program, (byte)0x20);
+        foreach (var (disk, file) in Inputs.GetValueOrDefault(name) ?? Array.Empty<(string, string)>())
+            m.Disk.Write(disk, File.ReadAllBytes(TestPaths.Repo(file)), (byte)0x20);
         m.Boot();
         return m;
     }
@@ -225,7 +241,7 @@ public class OpcodeAuditTests
         var trace = new Trace();
         int start = m.Output.Length;
         m.Type(vm + " " + name + args + "\r");
-        long begin = m.Cycles, limit = m.Cycles + 4_000_000_000;
+        long begin = m.Cycles, limit = m.Cycles + Limits.GetValueOrDefault(name, 4_000_000_000);
         string? a = null, b = null;
         int nextAt = -1, pendingAt = -1;
         bool ext = false;
