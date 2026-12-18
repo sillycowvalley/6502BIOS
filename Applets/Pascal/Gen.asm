@@ -6,6 +6,7 @@ unit Gen
     //   %x         byte fmtK of the operand at fmtX
     //   %k         the digit fmtK
     //   %n %w      FmtNum as 0xNN, 0xNNNN
+    //   %v         Write's width: #FmtNum, or the zero page byte it is in (widthAt)
     //   %l         label FmtLabel: LNNNN
     //   %s         string FmtNum: sNNNN
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
@@ -204,6 +205,21 @@ unit Gen
                 AsmOut.Char();
             }
             case 'n': { LDA FmtNumL AsmOut.Byte(); }
+            case 'v':
+            {
+                LDA widthAt
+                if (Z)
+                {
+                    LDA #'#'
+                    AsmOut.Char();
+                    LDA FmtNumL
+                }
+                else
+                {
+                    LDA widthAt+1
+                }
+                AsmOut.Byte();
+            }
             case 'w':
             {
                 LDA FmtNumH
@@ -520,6 +536,7 @@ unit Gen
 
     const byte[] setUsed = { 0 };         // not 0 once the program uses PSet
     const byte[] fileUsed = { 0 };        // and PFile
+    const byte[] widthAt  = { 0, 0 };     // not 0: Write's width is worked out when the program runs, into the zero page byte widthAt+1
     const byte[] frameUsed = { 0 };       // and PFrame ({$S+})
 
     const byte[] small = { 0 };           // 1 under {$S+}: small code (calls into PFrame)
@@ -574,8 +591,11 @@ unit Gen
     // A, Y: a template that calls PFile (under {$I-}, with PFile.IoCheck 0 around it)
     FileCall()
     {
-        LDX #1
-        STX fileUsed
+        PHA
+        LDA fileUsed
+        ORA #1
+        STA fileUsed
+        PLA
         LDX ioOff
         if (Z) { Fmt(); return; }
         PHA

@@ -127,8 +127,11 @@ unit Desig
     // ---- reading a designator -----------------------------------------
 
     // SymPtr: the variable, Tok its name: reads it and what follows it
+    const byte[] fileBuf = { 0 };         // not 0: the designator is a file's f^
+
     Read()
     {
+        STZ fileBuf
         STZ dz+dPushed
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
@@ -529,6 +532,15 @@ unit Desig
     {
         LDA dz+dType
         Types.Kind();
+        CMP #Types.kFile
+        if (Z)
+        {
+            // f^: the file's buffer variable (dz still the file: valueD and assignD see fileBuf)
+            LDA #1
+            STA fileBuf
+            Scanner.Next();
+            return;
+        }
         CMP #Types.kPtr
         if (NZ) { Fail.ErrorType(); }
         LDA dz+dMode
@@ -874,8 +886,27 @@ unit Desig
     const string tSetLoad  = "LDA #%n|PSet.Load();|";
     const string tSetStore = "LDA #%n|PSet.Store();|";
 
+    const string tBuffer = "PFile.From();|PFile.Buffer();|STA ZP.TOP0|STZ ZP.TOP1|";
+    const string tSetBuf = "LDA ZP.TOP0|PFile.SetBuf();|";
+
     valueD()
     {
+        LDA fileBuf
+        if (NZ)
+        {
+            // f^: the character where reading is
+            STZ fileBuf
+            addressD();
+            LDX #Gen.D
+            LDA #Gen.tInt
+            Gen.LoadTop();                  // (the file's address: TOP)
+            LDA #(tBuffer % 256)
+            LDY #(tBuffer / 256)
+            Gen.FileCall();
+            LDA #Gen.tChar
+            STA Gen.dType
+            return;
+        }
         LDA dz+dType
         Types.Kind();
         CMP #Types.kSet
@@ -1109,6 +1140,20 @@ unit Desig
     {
         LDA #Scanner.tAssign
         Parse.Expect();
+        LDA fileBuf
+        if (NZ)
+        {
+            // f^ := c: the character Put writes
+            STZ fileBuf
+            Expr.Expression();
+            LDX #Gen.D
+            LDA #Gen.tChar
+            Gen.LoadTop();
+            LDA #(tSetBuf % 256)
+            LDY #(tSetBuf / 256)
+            Gen.FileCall();
+            return;
+        }
         LDA dz+dType
         Types.Kind();
         CMP #Types.kSet

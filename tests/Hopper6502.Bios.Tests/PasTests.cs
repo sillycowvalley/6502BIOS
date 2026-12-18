@@ -717,6 +717,34 @@ public class PasTests
     }
 
     /// <summary>
+    /// What Pascal-P4 needs (stage 2b): a file's buffer variable f^ with Get and Put, Trunc, widths
+    /// worked out when the program runs (to the console and to a file), and output as a text
+    /// argument.
+    /// </summary>
+    [Fact]
+    public void P4Stage2b()
+    {
+        var m = Board(("usr/src/pas/p4s2b.pas",
+            "program P4s2b;\nvar f, g : text; c : char; r : real; w : integer; a : array[1..2] of integer; s : string[5];\n" +
+            "procedure Copy(var x, y : text);\nbegin\n  while not eof(x) do\n  begin\n" +
+            "    if eoln(x) then c := '/' else c := x^;\n    get(x); y^ := c; put(y)\n  end\nend;\n" +
+            "procedure Say(var t : text; n : integer);\nbegin WriteLn(t, 'n=', n:w) end;\n" +
+            "begin\n  w := 4; a[1] := 42; a[2] := 6; s := 'hi';\n" +
+            "  Assign(f, 'in.txt'); Rewrite(f); WriteLn(f, 'ab'); WriteLn(f, 'cd'); Close(f);\n" +
+            "  Reset(f); WriteLn(f^); Assign(g, 'out.txt'); Rewrite(g); Copy(f, g); WriteLn(g); Close(g);\n" +
+            "  Reset(g); while not eoln(g) do begin Read(g, c); Write(c) end; WriteLn;\n" +
+            "  r := 79 / 10; WriteLn(Trunc(r), ' ', Trunc(-r), ' ', Trunc(3));\n" +
+            "  WriteLn('[', a[1]:a[2], '][', 'x':w, '][', true:w + 2, '][', s:w, '][', 7:3, ']');\n" +
+            "  Assign(f, 'w.txt'); Rewrite(f); WriteLn(f, a[1]:a[2], '|', s:w); Close(f);\n" +
+            "  Reset(f); while not eoln(f) do begin Read(f, c); Write(c) end; WriteLn;\n" +
+            "  Say(output, 5)\nend.\n"));
+        string built = Compile(m, "p4s2b");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/p4s2b"), built);
+        Assert.Equal("a\nab/cd/\n7 -7 3\n[    42][   x][  TRUE][  hi][  7]\n    42|  hi\nn=   5\n",
+            m.Command("p4s2b", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// DirEntry(folder, n) lists a folder: the current one ('') and one named by a string
     /// variable, a folder's name with '/' after it, '' past the last; asked again from 0 it starts
     /// over. IsBreak is false while no Ctrl+C came.
@@ -768,7 +796,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 354 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 328 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -783,7 +811,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(354)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(328)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));

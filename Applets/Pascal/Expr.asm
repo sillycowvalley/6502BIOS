@@ -708,6 +708,35 @@ unit Expr
         if (NC) { Fail.ErrorUnknown(); }
         CMP #Symbols.sWithField
         if (Z) { Desig.WithAddress(); return; }
+        CMP #Symbols.sBuiltin
+        if (Z)
+        {
+            // input and output as text arguments: the console's input record, and 0 (Write's
+            // console)
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            CMP #Symbols.bOutput
+            if (Z)
+            {
+                LDA #0
+                LDY #0
+                LDX #Gen.tInt
+                Gen.ConstD();
+            }
+            else
+            {
+                CMP #Symbols.bInput
+                if (NZ) { Fail.ErrorArguments(); }
+                LDA #(tConsoleAddr % 256)
+                LDY #(tConsoleAddr / 256)
+                Gen.FileCall();
+                topInt();
+            }
+            LDA #Types.tText
+            STA exType
+            Scanner.Next();
+            return;
+        }
         CMP #Symbols.sVar
         if (NZ) { Fail.ErrorArguments(); }
         Desig.Takes();
@@ -1473,6 +1502,9 @@ unit Expr
     }
 
     const string tIsBreak   = "PRuntime.IsBreak();|";
+    const string tTrunc     = "PReal.Trunc();|";
+    const string tConsoleAddr = "LDA #(PFile.Console %% 256)|STA ZP.TOP0|LDA #(PFile.Console / 256)|STA ZP.TOP1|";
+    const string tInputBuf  = "PFile.FromConsole();|PFile.Buffer();|STA ZP.TOP0|STZ ZP.TOP1|";
     const string tDirFolder = "PHA|PHY|";
     const string tDirEntry  = "PLY|PLA|LDX #%n|PRuntime.DirEntry();|PStr.Lit();|";
 
@@ -1838,6 +1870,23 @@ unit Expr
             STA Gen.dType
             return;
         }
+        CMP #Symbols.bInput
+        if (Z)
+        {
+            // input^: the console's buffer variable
+            Scanner.Next();
+            LDA Scanner.Tok
+            CMP #Scanner.tCaret
+            if (NZ) { Fail.ErrorExpected(); }
+            Scanner.Next();
+            LDA #(tInputBuf % 256)
+            LDY #(tInputBuf / 256)
+            Gen.FileCall();
+            topInt();
+            LDA #Gen.tChar
+            STA Gen.dType
+            return;
+        }
         CMP #Symbols.bKeyPressed
         if (Z)
         {
@@ -1892,6 +1941,22 @@ unit Expr
                 LDX #Gen.D
                 LDA #Gen.tInt
                 Gen.LoadTop();
+            }
+            case Symbols.bTrunc:
+            {
+                LDA Gen.dType
+                CMP #Gen.tReal
+                if (Z)
+                {
+                    LDX #Gen.D
+                    LDA #Gen.tReal
+                    Gen.LoadTop();
+                    LDA #(tTrunc % 256)
+                    LDY #(tTrunc / 256)
+                    LDX #(Gen.uFloat | Gen.uReal)
+                    Gen.Call();
+                    topInt();
+                }
             }
             case Symbols.bOdd:
             {

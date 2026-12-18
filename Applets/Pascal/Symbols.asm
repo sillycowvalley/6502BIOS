@@ -128,6 +128,9 @@ unit Symbols
     const byte bHalt      = 37;
     const byte bDirEntry  = 38;           // DirEntry(folder, n): a folder's entry n (a string)
     const byte bIsBreak   = 39;           // IsBreak: Ctrl+C came (cleared)
+    const byte bTrunc     = 40;           // Trunc(r)
+    const byte bGet       = 41;           // Get(f), Put(f): a file's buffer variable f^ on
+    const byte bPut       = 42;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -179,6 +182,9 @@ unit Symbols
         "HALT", 0, sBuiltin, 0, bHalt, 0,
         "DIRENTRY", 0, sBuiltin, 0, bDirEntry, 0,
         "ISBREAK", 0, sBuiltin, 0, bIsBreak, 0,
+        "TRUNC", 0, sBuiltin, 0, bTrunc, 0,
+        "GET", 0, sBuiltin, 0, bGet, 0,
+        "PUT", 0, sBuiltin, 0, bPut, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count
