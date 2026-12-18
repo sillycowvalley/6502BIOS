@@ -49,6 +49,11 @@ A large unit there may have a pre-built image in the same folder of
 .BR /usr/lib/images ),
 which is read in its place while the source is unchanged.
 .PP
+A program too large for memory is read again keeping only the methods it uses, and if that is
+still too large, keeping no method's body: each is read back from its file as it is assembled,
+and the program is made in temporary pieces that are then joined. The program is the same;
+it takes longer.
+.PP
 A
 .B program
 declared with
@@ -81,6 +86,9 @@ the C runtime
 .TP
 /usr/src/asm
 the benchmarks and samples
+.TP
+/.asm0 ...
+the pieces of a program too large for memory, while it is made
 .TP
 /.turbo.err
 while it is there, an error line is also written to it, for
