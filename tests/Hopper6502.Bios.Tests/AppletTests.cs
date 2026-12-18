@@ -164,6 +164,18 @@ public class AppletTests
         Assert.DoesNotContain("x", RunVm(source, "square"));
     }
 
+    [Fact]
+    public void VasmSkipsLongCommentsAndBlanksAcrossItsBuffer()
+    {
+        // vasm reads its source 256 bytes at a time: a comment of 600 characters and a run of
+        // 300 blanks (tabs among them) each cross the buffer's end; the code after them counts
+        string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.MAIN\n; " + new string('c', 600) + "\n" +
+            string.Concat(Enumerable.Repeat("  \t", 100)) + "PUSHB 65 ; " + new string('d', 300) + "\n" +
+            "    POPA\n    SYSCALL Print.Char\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains("A\n", RunVm(source, "long"));
+    }
+
     /// <summary>Assembles a VM program with vasm on the board and returns what it prints.</summary>
     private string RunVm(string source, string name = "prog")
     {

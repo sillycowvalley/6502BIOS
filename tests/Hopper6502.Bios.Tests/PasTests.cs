@@ -822,7 +822,31 @@ public class PasTests
     }
 
     /// <summary>
-    /// A long method is split: once one has written 512 lines, its further statements (runs of them
+    /// A method's strings are one const string, after each other (each with its 0), a new one when
+    /// a group would pass 255 bytes; code names each as (sNNNN+0xOO).
+    /// </summary>
+    [Fact]
+    public void StringsShareAConstant()
+    {
+        var b = new System.Text.StringBuilder("program Strs;\nvar f : text;\nbegin\n");
+        var expected = new System.Text.StringBuilder();
+        for (int k = 0; k < 30; k++) { b.Append($"  WriteLn('line {k:D2} \"q\"');\n"); expected.Append($"line {k:D2} \"q\"\n"); }
+        b.Append("  Assign(f, 'o.txt'); Rewrite(f); WriteLn(f, 'to a file':12); Close(f);\n");
+        b.Append("  Reset(f); ReadLn(f); WriteLn('end')\nend.\n");
+        expected.Append("end\n");
+        var m = Board(("usr/src/pas/strs.pas", b.ToString()));
+        string built = Compile(m, "strs");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/strs"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/strs.asm"));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(asm, "const string s").Count);
+        Assert.Contains("+0x", asm);
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/strs.asm"), m.Disk.Read("usr/src/pas/strs"));
+        Assert.Equal(expected.ToString(), m.Command("strs", 200_000_000).Replace("\r", ""));
+        Assert.Equal("   to a file\n", System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/o.txt")));
+    }
+
+    /// <summary>
+    /// A long method is split: once one has written 416 lines, its further statements (runs of them
     /// in a begin ... end) go in methods of their own, dLNNNN, compiled after the routine, so asm
     /// never reads one too long; a frame's variables still reach them, and a statement a goto comes
     /// to stays where it is.
@@ -833,9 +857,9 @@ public class PasTests
         var b = new System.Text.StringBuilder("program Split;\nlabel 9;\nvar s : integer; c : char;\n");
         b.Append("procedure Long(n : integer);\nvar t, k, j : integer;\nbegin\n  t := n;\n");
         for (int k = 1; k <= 100; k++) b.Append($"  if t > 30000 then t := 1 else t := t + {k};\n");
-        // a case of 8 arms, in a loop, some arms blocks with a block in them
-        b.Append("  for j := 0 to 7 do\n    case j of\n");
-        for (int k = 0; k < 8; k++)
+        // a case of 40 arms (the rest of its arms put off: a case of them in a method), in a loop, some arms blocks with a block in them
+        b.Append("  for j := 0 to 39 do\n    case j of\n");
+        for (int k = 0; k < 40; k++)
             b.Append(k % 4 == 0
                 ? $"      {k}: begin t := t + {k}; if t > 0 then begin t := t - 1; t := t + 2 end end;\n"
                 : $"      {k}: t := t + {k} * 2 + Ord(c) - 65;\n");   // (a char widened: Gen.Fmt keeps X)
@@ -855,15 +879,15 @@ public class PasTests
             if (asm[i].StartsWith("    ") && !asm[i].StartsWith("     ") && asm[i].EndsWith("()")) start = i;
             else if (asm[i] == "    }" && start >= 0) { longest = Math.Max(longest, i - start); start = -1; }
         }
-        Assert.InRange(longest, 1, 600);
+        Assert.InRange(longest, 1, 500);
         Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/split.asm"), m.Disk.Read("usr/src/pas/split"));
         int t = 5 + 5050;
-        for (int j = 0; j < 8; j++) t += j % 4 == 0 ? j + 1 : j * 2;
+        for (int j = 0; j < 40; j++) t += j % 4 == 0 ? j + 1 : j * 2;
         Assert.Equal($"{t + 6}\nok\n11325\n", m.Command("split", 200_000_000).Replace("\r", ""));
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 337 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 324 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -878,7 +902,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(337)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(324)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));

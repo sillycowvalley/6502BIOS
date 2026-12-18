@@ -201,37 +201,36 @@ unit Parser
         ErrorLine(); // does CLC
     }
     
-    // Get next character -> A, store in currentChar
+    // Get next character -> A, store in currentChar. Uses X (keeps Y)
     next()
     {
-        PHY
-        LDA bufferIndexH
-        CMP File.TransferLengthH
+        LDX bufferIndexL
+        CPX File.TransferLengthL
         if (Z)
         {
-            LDA bufferIndexL
-            CMP File.TransferLengthL
+            LDA bufferIndexH
+            CMP File.TransferLengthH
             if (Z)  // Need more data
             {
+                PHY
                 refillBuffer();
+                PLY               // (keeps C)
                 if (NC)
                 {
                     LDA #0  // EOF
                     STA currentChar
-                    PLY
                     return;
                 }
+                LDX #0
             }
         }
         
         // Get character from buffer
-        LDY bufferIndexL
-        LDA File.FileDataBuffer, Y
+        LDA File.FileDataBuffer, X
         STA currentChar
-        
-        INC bufferIndexL
+        INX
+        STX bufferIndexL
         if (Z) { INC bufferIndexH }
-        PLY
     }
     
     // Peek at current character without advancing
@@ -245,14 +244,39 @@ unit Parser
     {
         loop
         {
-            peek();
+            LDA currentChar
             CMP # ' '
-            if (Z) { next(); continue; }
-            CMP # Char.Tab
-            if (Z) { next(); continue; }
-            CMP # Char.CR
-            if (Z) { next(); continue; }  // Skip CR, keep LF
-            break;
+            if (NZ)
+            {
+                CMP # Char.Tab
+                if (NZ)
+                {
+                    CMP # Char.CR     // Skip CR, keep LF
+                    if (NZ) { break; }
+                }
+            }
+            // the blanks after it in the buffer at once, then next() for the first other one
+            LDX bufferIndexL
+            loop
+            {
+                CPX File.TransferLengthL
+                if (Z) { break; }     // the buffer's end: next() refills
+                LDA File.FileDataBuffer, X
+                CMP # ' '
+                if (NZ)
+                {
+                    CMP # Char.Tab
+                    if (NZ)
+                    {
+                        CMP # Char.CR
+                        if (NZ) { break; }
+                    }
+                }
+                INX
+                if (Z) { INC bufferIndexH break; }   // past a whole buffer of 256
+            }
+            STX bufferIndexL
+            next();
         }
     }
     
@@ -261,10 +285,23 @@ unit Parser
     {
         loop
         {
-            peek();
+            LDA currentChar
             if (Z) { break; }      // EOF
             CMP # Char.EOL
             if (Z) { break; }      // Don't consume newline
+            // the comment after it in the buffer at once, then next() for the EOL
+            LDX bufferIndexL
+            loop
+            {
+                CPX File.TransferLengthL
+                if (Z) { break; }     // the buffer's end: next() refills
+                LDA File.FileDataBuffer, X
+                CMP # Char.EOL
+                if (Z) { break; }
+                INX
+                if (Z) { INC bufferIndexH break; }   // past a whole buffer of 256
+            }
+            STX bufferIndexL
             next();
         }
     }

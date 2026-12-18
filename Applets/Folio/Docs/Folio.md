@@ -30,7 +30,7 @@ folio: demo, 0 functions
 > def square(n : word) : word
 .   return n * n
 . end
-square: 11 bytes
+square: 9 bytes
 > def main
 .   var i : word
 .   i := 7
@@ -39,7 +39,7 @@ square: 11 bytes
 .   print "square ", i, " = ", square(i), "\n"
 .   print "total ", total, char 33, "\n"
 . end
-main: 109 bytes
+main: 97 bytes
 > run
 square 7 = 49
 total 51!

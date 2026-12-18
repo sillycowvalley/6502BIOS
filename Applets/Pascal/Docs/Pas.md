@@ -133,8 +133,10 @@ a real), a `for` variable of an outer routine, a routine's variables declared af
 A program, `program PasProgram`, that `uses` only the runtime units it calls (their `uses` lines
 come last, when pas knows them). Each routine `f` is a method `pF()` (the name in upper case),
 written when its body is read; the program's statements are `Hopper()`. Its strings follow the
-method that uses them as `const string sNNNN`, and a typed constant is a `const byte[] gNAME`
-(its length, then its characters).
+method that uses them, after each other in one `const string sNNNN` (each ends in its 0, `\x00`;
+a new one when a group would pass 255 bytes), and code names one as `(sNNNN+0xOO)`: asm keeps a
+name and a declaration for each constant, so few of them leave it more room. A typed constant is a
+`const byte[] gNAME` (its length, then its characters).
 
 - **Globals in zero page**, from `0x70` to `0xDE`, as wide as their type, while it lasts (16
   bytes stay for hidden variables). The first 16 arrays, records and strings are a pointer there:
@@ -266,7 +268,7 @@ program starts (as an array's), and its address is in zero page; a typed constan
 `const byte[] gNAME = { n, length, characters ... }`. A string expression is worked out in
 `PStr.Sb` (256 bytes: its length, then up to 255 characters): `s := t + 'x'` is `PStr.Load`
 (t), `PStr.AppendLit`, `PStr.Store` (s). A left side that is already in `Sb` waits in `PStr.Sb2`
-while the right side is worked out there. A literal is a C string (`const string sNNNN`), so it
+while the right side is worked out there. A literal is a C string (in a `const string sNNNN`), so it
 cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
 equal), and a char constant compared with a string is a string of one character.
 
@@ -333,9 +335,9 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,054 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,145 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,538 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,140 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,837 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,199 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
@@ -347,7 +349,7 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,628 bytes (0x0B00-0x9244, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 35,183 bytes (0x0B00-0x946F, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 450 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
@@ -356,16 +358,19 @@ arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (A
 ## Long methods
 
 asm reads a method's body whole, so a very long one can be too much for it. Once a method has
-written 512 lines, pas puts further statements off: in a `begin ... end` a run of them (up to about
-256 lines), elsewhere one statement (a case's arm, an `if`'s branch). It first compiles them with
+written 416 lines, pas puts further statements off: in a `begin ... end` a run of them (up to about
+256 lines), elsewhere one statement (a case's arm, an `if`'s branch); at a `case`'s arm, the rest of
+its arms (and its `else`) go together, as a case of them on the same selector in a method of their
+own. It first compiles them with
 nothing written (`Parse.deferTry`, `Gen.mute`), to see that they hold no `goto`, label, `Exit` or
-`Break`, are not in a `with` or a pointer loop, and come to 8 lines or more; then it writes a call,
+`Break` (a run ends before a statement that has), are not in a `with` or a pointer loop, and come
+to 8 lines or more; then it writes a call,
 `dLNNNN();`, and keeps their place in the source (`Scanner.SaveMark`) above the string pool's
 strings (`Gen.qLow`). After the routine's `}`, `Parse.Deferred` (in `pas.001`) writes each as a
 method of its own, `dLNNNN()`, compiling them again from their place (`Scanner.BackTo`, through
 `pas.002`'s second entry `Run`: two overlay loads each); their own statements may be put off in
 turn. A frame's variables are reached through `CRuntime.FP`, which a call keeps, so the routine's
-locals are the same there. A method under 512 lines is written as before.
+locals are the same there. A method under 416 lines is written as before.
 
 ## Include files: {$I name}
 
@@ -470,8 +475,7 @@ need: P4 is the planned overlay showcase.
   Pascal's E notation.
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255
   branches in a method (a long method is split, [Long methods](#long-methods), which helps).
-- A `case` is a chain of compares, about 8 lines a label, and an arm under 8 lines is not put off:
-  a case of many small arms stays one long method (pint's main loop: about 1,350 lines).
+- A `case` is a chain of compares, about 8 lines a label.
 - `shr` of a negative constant is worked out wrongly when compiling: `-1024 shr 9` gives -2
   (Turbo Pascal: 126). Of a variable it is right.
 - There is no range checking (`{$R+}`) and no check of a division by zero.

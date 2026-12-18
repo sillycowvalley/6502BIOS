@@ -268,12 +268,28 @@ unit Gen
             }
             case 's':
             {
+                LDA FmtOff
+                if (NZ)
+                {
+                    LDA #'('
+                    AsmOut.Char();
+                }
                 LDA #'s'
                 AsmOut.Char();
                 LDA FmtNumH
                 AsmOut.Hex();
                 LDA FmtNumL
                 AsmOut.Hex();
+                LDA FmtOff
+                if (NZ)
+                {
+                    LDA #'+'
+                    AsmOut.Char();
+                    LDA FmtOff
+                    AsmOut.Byte();
+                    LDA #')'
+                    AsmOut.Char();
+                }
             }
             case 'm': { LDA #'p' symName(); }
             case '%': { AsmOut.Char(); }
@@ -567,6 +583,9 @@ unit Gen
     const byte[] setUsed = { 0 };         // not 0 once the program uses PSet
     const byte[] fileUsed = { 0 };        // and PFile
     const byte[] widthAt  = { 0, 0 };     // not 0: Write's width is worked out when the program runs, into the zero page byte widthAt+1
+    const byte[] strBase  = { 0, 0 };    // the strings' group being filled (its number), and the next one's place in it
+    const byte[] strOff   = { 0 };
+    const byte[] FmtOff   = { 0 };       // %s: + this (not 0: a string in its group)
     const byte[] lines    = { 0, 0 };    // the lines written in this method (Parse.deferTry)
     const byte[] mute     = { 0 };       // not 0: Fmt writes nothing
     const byte[] qLow     = { 0, 0 };    // the pool's top: Parse's statements put off are above it
@@ -1300,6 +1319,8 @@ unit Gen
             STA FmtNumL
             LDA 3, X
             STA FmtNumH
+            LDA 5, X
+            STA FmtOff
             LDA #(tAddrLit % 256)
             LDY #(tAddrLit / 256)
             Fmt();
@@ -1484,18 +1505,48 @@ unit Gen
             CMP ZP.ACCL
             if (NC) { Fail.ErrorTooMany(); }
         }
+        // its group (one const string, sNNNN, its strings after each other): a new one when the
+        // pool is empty or this string would take the group past 255 bytes
+        LDA poolEndL
+        CMP poolL
+        if (Z)
+        {
+            LDA poolEndH
+            CMP poolH
+        }
+        if (NZ)
+        {
+            LDA strOff
+            SEC
+            ADC Scanner.StrLen
+        }
+        if (C)
+        {
+            LDA strNext
+            STA strBase
+            LDA strNext+1
+            STA strBase+1
+            INC strNext
+            if (Z) { INC strNext+1 }
+            STZ strOff
+        }
         LDY #0
-        LDA strNext
+        LDA strBase
         STA [poolEnd], Y
         STA dVal0
         INY
-        LDA strNext+1
+        LDA strBase+1
         STA [poolEnd], Y
         STA dVal1
         INY
         LDA Scanner.StrLen
         STA [poolEnd], Y
         STA dVal2
+        LDA strOff
+        STA dVal3                           // its place in the group
+        SEC
+        ADC Scanner.StrLen
+        STA strOff
         LDY #0
         loop
         {
@@ -1509,8 +1560,6 @@ unit Gen
         STA poolEndL
         LDA ZP.ACCH
         STA poolEndH
-        INC strNext
-        if (Z) { INC strNext+1 }
         LDA #kStr
         STA dKind
         LDA #tStr
@@ -1521,9 +1570,13 @@ unit Gen
     const string tEndString   = "\";|";
     const string tMoreString  = "\" +|    \"";
 
-    // Writes the strings in the pool as const string sNNNN = "..."; and empties it.
+    // Writes the strings in the pool, each group as one const string sNNNN = "...\x00..."; and
+    // empties it.
+    const byte[] fsOpen = { 0 };           // not 0: a group's string is open
     FlushStrings()
     {
+        STZ FmtOff
+        STZ fsOpen
         LDA poolL
         STA ZP.IDXL
         LDA poolH
@@ -1538,25 +1591,56 @@ unit Gen
                 CMP poolEndH
                 if (Z) { break; }
             }
-            LDY #0
-            LDA [ZP.IDX], Y
-            STA FmtNumL
-            INY
-            LDA [ZP.IDX], Y
-            STA FmtNumH
-            INY
+            LDY #2
             LDA [ZP.IDX], Y
             STA strLeft                     // its length
+            LDA fsOpen
+            if (NZ)
+            {
+                LDY #0
+                LDA [ZP.IDX], Y
+                CMP FmtNumL
+                if (Z)
+                {
+                    INY
+                    LDA [ZP.IDX], Y
+                    CMP FmtNumH
+                }
+                if (Z)
+                {
+                    LDA #0                  // the same group: the one before ends
+                    hexChar();
+                    INC genTemp
+                }
+                else
+                {
+                    LDA #(tEndString % 256)
+                    LDY #(tEndString / 256)
+                    Fmt();
+                    STZ fsOpen
+                }
+            }
+            LDA fsOpen
+            if (Z)
+            {
+                LDY #0
+                LDA [ZP.IDX], Y
+                STA FmtNumL
+                INY
+                LDA [ZP.IDX], Y
+                STA FmtNumH
+                LDA #(tConstString % 256)
+                LDY #(tConstString / 256)
+                Fmt();
+                STZ genTemp                 // characters on this line
+                INC fsOpen
+            }
             LDA ZP.IDXL                     // IDX = its characters
             CLC
             ADC #3
             STA ZP.IDXL
             if (C) { INC ZP.IDXH }
-            LDA #(tConstString % 256)
-            LDY #(tConstString / 256)
-            Fmt();
             LDY #0
-            STZ genTemp                     // characters on this line
             loop
             {
                 LDA strLeft
@@ -1568,7 +1652,7 @@ unit Gen
                 INC genTemp
                 LDA genTemp
                 CMP #48
-                if (Z)
+                if (C)
                 {
                     STZ genTemp
                     LDA strLeft
@@ -1582,16 +1666,18 @@ unit Gen
                     }
                 }
             }
-            PHY
-            LDA #(tEndString % 256)
-            LDY #(tEndString / 256)
-            Fmt();
-            PLY
             TYA
             CLC
             ADC ZP.IDXL
             STA ZP.IDXL
             if (C) { INC ZP.IDXH }
+        }
+        LDA fsOpen
+        if (NZ)
+        {
+            LDA #(tEndString % 256)
+            LDY #(tEndString / 256)
+            Fmt();
         }
         LDA poolL
         STA poolEndL
