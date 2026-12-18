@@ -352,6 +352,39 @@ public class AsmTests
     }
 
     /// <summary>
+    /// In big mode a const string's value is not kept: its text is read back from its file when
+    /// the string's size is worked out (Decls) and when it is placed (Gen). The program is the
+    /// IDE's, byte for byte, for strings on one line and on several, with escapes, beside an
+    /// array of strings (kept as it is).
+    /// </summary>
+    [Fact]
+    public void ReadsConstStringsBack()
+    {
+        var unit = new StringBuilder("unit U\n{\n    const string greeting = \"hello\\x00world\\n\";\n");
+        unit.Append("    const string table = \"lod       \\x00ldo \" +\n        \"  \\x00str\" +\n        \"\";\n");
+        unit.Append("    const byte[] mixed = { 1, \"ab\", 2 };\n");
+        unit.Append("First() { LDA #(greeting % 256) LDA #(table % 256) LDA mixed Second0(); }\n");
+        for (int i = 0; i < 100; i++)
+        {
+            unit.Append($"Second{i}()\n{{\n");
+            for (int j = 0; j < 10; j++)
+                unit.Append($"LabelWithALongName{i:D2}{j:D2}:\n    LDA 0x1234 if (Z) {{ BRA LabelWithALongName{i:D2}{j:D2} }}\n");
+            unit.Append(i < 99 ? $"    Second{i + 1}();\n}}\n" : "}\n");
+            if (i % 10 == 0) unit.Append($"    const string s{i} = \"string number {i}\" + \"!\";\n");
+        }
+        unit.Append("Last() { LDA #(s10 % 256) LDA #(s90 / 256) }\n}\n");
+        string program = Head + "uses \"u\"\n    const string mine = \"in the program\";\nHopper()\n{\nU.First();\nU.Last();\nLDA #(mine % 256)\n}\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(3, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: big
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit.ToString() };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+    }
+
+    /// <summary>
     /// In big mode a body read back must fit on its own: one that does not is "out of memory"
     /// (once: asm does not start again), and no piece is left.
     /// </summary>

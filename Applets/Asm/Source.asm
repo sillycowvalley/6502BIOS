@@ -1353,6 +1353,9 @@ lineEnd:
     const uint bgMark     = 0xDFDC;          // AZ.symTop before the line, or the method (Opt.Start) (2)
     const uint bgKeep     = 0xDFDE;          // 0: the names the line makes are given back (bigRelease)
     const uint bgSeek     = 0xDFDF;          // not 0: the file being read is read with readBack (back after a uses)
+    const uint bgStr      = 0xDFE0;          // not 0: in a const string's value that is not kept
+    const uint bgAfterEq  = 0xDFE1;          // not 0: the last token at depth 1 was '='
+    const uint bgWhat     = 0xDFE2;          // BodyBack's read: 0 a body, 1 a const string (StrBack)
 
     // Before a line is tokenised: bgKeep = 0 if it starts inside a body that is cut (big: read
     // back later, so every token in it but line marks goes), and bgMark = AZ.symTop.
@@ -1425,6 +1428,8 @@ lineEnd:
         LDA #(bigBelow / 256)
         STA AZ.symTopH
         STZ bgInline                         // (bgReading and bgInject: Driver.Build)
+        STZ bgStr
+        STZ bgAfterEq
         STZ bgMethod+1
         STZ Driver.bgOut                     // no pieces yet (Driver.Stop deletes them)
         STZ rbBytes
@@ -1456,10 +1461,13 @@ lineEnd:
         STA bgLine+2
     }
 
-    // The '{' that starts a body was kept (AZ.q past it): the Body token after it, the rest of
-    // the line's tokens (AZ.tok to tokW) moved up if they are closer than 8 bytes.
+    // The '{' that starts a body was kept (AZ.q past it): the Body token after it (bgInject 1);
+    // or a const string's value is not kept (bgInject 2): the StrBack token for it (bigStr). The
+    // rest of the line's tokens (AZ.tok to tokW) move up if they are closer than 8 bytes.
     inject()
     {
+        LDA bgInject
+        PHA
         STZ bgInject
         SEC
         LDA AZ.tokL
@@ -1511,8 +1519,12 @@ lineEnd:
                 Store.checkRoom();
             }
         }
+        PLA
+        LDY # Store.Tk.Body
+        LSR A
+        if (NC) { LDY # Store.Tk.StrBack }   // (2)
+        TYA
         LDY #0
-        LDA # Store.Tk.Body
         STA [AZ.q], Y
         INY
         LDA AZ.file
@@ -1585,6 +1597,10 @@ lineEnd:
         }
     }
 
+    // what starts and ends a read back: a body's braces; a const string's first string, ';'
+    const byte[] startKind = { Store.Tk.LBrace, Store.Tk.Str };
+    const byte[] endKind   = { Store.Tk.RBrace, Store.Tk.Semi };
+
     // Gen, at AZ.method's body (AZ.tok at its '{'): if it was not kept (big), it is read back
     // after the token store and AZ.tok goes to its '{' there.
     BodyBack()
@@ -1615,8 +1631,34 @@ lineEnd:
         STA bgMethod
         LDA AZ.methodH
         STA bgMethod+1
-        // where (the Body token after the '{'): the file's path (pathBuf), the chunk, the line
-        LDY #3
+        STZ bgWhat
+        INC AZ.tokL                          // the Body token after the '{'
+        if (Z) { INC AZ.tokH }
+        readFrom();
+    }
+
+    // Decls and Gen, at a const string's value (AZ.tok): if it was not kept (big: a StrBack
+    // token), it is read back after the token store, AZ.tok goes to its first string there and
+    // C is set.
+    StrBack()
+    {
+        LDA [AZ.tok]
+        CMP # Store.Tk.StrBack
+        if (NZ) { CLC return; }
+        STZ bgMethod+1                       // (no body is there any more)
+        LDA #1
+        STA bgWhat
+        readFrom();
+        SEC
+    }
+
+    // AZ.tok at a Body or StrBack token: the lines from where it says are read back after the
+    // token store up to the body's end (its braces), or the value's ';'; bgStart = its '{' or
+    // its first string, and AZ.tok goes there.
+    readFrom()
+    {
+        // where: the file's path (pathBuf), the chunk, the line
+        LDY #2
         LDA [AZ.tok], Y
         PHA                                  // the line's place in its chunk
         INY
@@ -1625,10 +1667,10 @@ lineEnd:
         INY
         LDA [AZ.tok], Y
         STA AZ.rdChunksH
-        LDY #8
+        LDY #7
         LDA [AZ.tok], Y
         STA AZ.inComment
-        LDY #2
+        LDY #1
         LDA [AZ.tok], Y
         TAX
         rbFileX();
@@ -1642,6 +1684,7 @@ lineEnd:
         STA bgScan+1
         STZ bgFound
         STZ bgDepth
+        STZ bgSeek                           // (pathBuf is the token's file, not AZ.file's)
         STZ AZ.pendNL
         STZ AZ.condSP
         LDA #1
@@ -1670,8 +1713,9 @@ lineEnd:
                 LDA AZ.tokH
                 SBC AZ.tokWH
                 if (C) { break; }
+                LDX bgWhat                   // a string's value: its first string, then ';'
                 LDA [AZ.tok]
-                CMP # Store.Tk.LBrace
+                CMP startKind, X
                 if (Z)
                 {
                     LDA bgFound
@@ -1682,12 +1726,17 @@ lineEnd:
                         STA bgStart
                         LDA AZ.tokH
                         STA bgStart+1
+                        INC bgDepth
                     }
-                    INC bgDepth
+                    else
+                    {
+                        TXA
+                        if (Z) { INC bgDepth }
+                    }
                 }
                 else
                 {
-                    CMP # Store.Tk.RBrace
+                    CMP endKind, X
                     if (Z)
                     {
                         LDA bgFound
@@ -1812,6 +1861,14 @@ lineEnd:
         LDX AZ.fDepth
         CPX #1
         if (NZ) { SEC return; }
+        LDX AZ.fMode
+        CPX #3
+        if (Z)
+        {
+            bigStr();                        // (a const string's value: not kept)
+            CPX #0xFF
+            if (Z) { CLC return; }
+        }
         CMP # Store.Tk.LBrace                // line marks (and values) change nothing
         if (NC) { SEC return; }
         CMP # Store.Tk.RParen
@@ -1844,6 +1901,44 @@ lineEnd:
         }
         STZ AZ.fParen
         SEC
+    }
+
+    // Big, at depth 1, the token A (kept): a const string's value is not kept. Its first string
+    // after the '=' becomes a StrBack token (inject: where its line starts), and the rest of the
+    // value ('+', strings) goes, up to its ';'. Out: X = 0xFF if the token goes. Preserves: A
+    bigStr()
+    {
+        LDX bgStr
+        if (NZ)
+        {
+            CMP # Store.Tk.Semi
+            if (Z) { STZ bgStr return; }
+            CMP # Store.Tk.Plus
+            if (Z) { BRA strGoes }
+            CMP # Store.Tk.Str
+            if (Z) { BRA strGoes }
+            return;                          // line marks
+        }
+        CMP # Store.Tk.Str
+        if (Z)
+        {
+            LDX bgAfterEq
+            if (Z) { return; }
+            INC bgStr                        // a const string's value
+            STZ bgAfterEq
+            LDX #2
+            STX bgInject                     // a StrBack token (inject)
+            BRA strGoes
+        }
+        CMP #(Store.Tk.Resume + 1)
+        if (NC) { return; }                  // line marks change nothing
+        LDX #0
+        CMP # Store.Tk.Assign
+        if (Z) { INX }
+        STX bgAfterEq
+        return;
+strGoes:
+        LDX #0xFF
     }
 
     // A brace inside a body: Out: C set unless the body is cut.

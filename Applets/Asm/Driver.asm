@@ -158,11 +158,15 @@ unit Driver
             STA AZ.fMode
         }
         Source.ReadProgram();
-        Decls.Parse();
         LDA AZ.tokWL
         STA Source.bgStoreEnd
         LDA AZ.tokWH
         STA Source.bgStoreEnd+1
+        Decls.Parse();
+        LDA Source.bgStoreEnd                 // (Decls may read strings back after it)
+        STA AZ.tokWL
+        LDA Source.bgStoreEnd+1
+        STA AZ.tokWH
         Gen.Run();
         // "name: N bytes"
         LDA #(AZ.pathBuf2 % 256)
