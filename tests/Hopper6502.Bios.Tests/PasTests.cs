@@ -846,7 +846,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// A long method is split: once one has written 512 lines, its further statements (runs of them
+    /// A long method is split: once one has written 416 lines, its further statements (runs of them
     /// in a begin ... end) go in methods of their own, dLNNNN, compiled after the routine, so asm
     /// never reads one too long; a frame's variables still reach them, and a statement a goto comes
     /// to stays where it is.
@@ -879,7 +879,7 @@ public class PasTests
             if (asm[i].StartsWith("    ") && !asm[i].StartsWith("     ") && asm[i].EndsWith("()")) start = i;
             else if (asm[i] == "    }" && start >= 0) { longest = Math.Max(longest, i - start); start = -1; }
         }
-        Assert.InRange(longest, 1, 600);
+        Assert.InRange(longest, 1, 500);
         Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/split.asm"), m.Disk.Read("usr/src/pas/split"));
         int t = 5 + 5050;
         for (int j = 0; j < 40; j++) t += j % 4 == 0 ? j + 1 : j * 2;
@@ -887,7 +887,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 326 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 324 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -902,7 +902,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(326)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(324)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));

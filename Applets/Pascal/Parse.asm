@@ -2767,32 +2767,13 @@ unit Parse
     {
         LDA #Scanner.kBegin
         Expect();
-        LDA #1
-        PHA                                 // not 0: a run of statements may be put off
         loop
         {
-            LDA Gen.lines+1
-            CMP #deferAt
+            deferDue();
             if (C)
             {
-                PLA
-                PHA
-                if (NZ)
-                {
-                    LDA #255
-                    deferTry();             // a run of them put off
-                    if (NC)
-                    {
-                        PLA
-                        LDA #0
-                        PHA                 // (no: no more runs tried here)
-                        CLC
-                    }
-                }
-                else
-                {
-                    CLC
-                }
+                LDA #255
+                deferTry();                 // a run of them put off
             }
             if (NC) { Statement(); }
             LDA Scanner.Tok
@@ -2800,7 +2781,6 @@ unit Parse
             if (NZ) { break; }
             Scanner.Next();
         }
-        PLA
         LDA #Scanner.kEnd
         Expect();
     }
@@ -2811,9 +2791,22 @@ unit Parse
     // pas writes a call to dLNNNN and keeps the statement's place (Scanner's Mark) in the pool's
     // top (Gen.qLow): after the routine, Deferred compiles it again as dLNNNN (whose own
     // statements may be put off too). asm reads a method whole, so none gets too long for it.
-    const byte deferAt = 2;
+    const byte deferAt = 0xA0;              // from 416 lines on (0x1A0)
+
+    // C set once the method has written 416 lines
+    deferDue()
+    {
+        LDA Gen.lines+1
+        CMP #2
+        if (C) { return; }
+        CMP #1
+        if (NC) { return; }
+        LDA Gen.lines
+        CMP #deferAt
+    }
     const byte[] defer = { 0, 0 };          // not 0: the statement tried may not be put off; the statements put off
     const byte[] dHere = { 0, 0, 0, 0, 0, 0, 0 };   // Deferred's: where the source was (pas has it)
+    const byte[] dSemi = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // deferTry's trial: the last ';' (Mark) and the lines then
     const byte[] dSlot = { 0, 0, 0, 0, 0, 0 };   // deferTry's: the place kept (2), the most, how many, a case's selector (2)
     const string tDeferCall = "d%l();|";
 
@@ -2889,6 +2882,26 @@ unit Parse
             LDA dSlot+2
             if (Z) { break; }
             Statement();
+            LDA defer
+            if (NZ)
+            {
+                // one that may not be put off: the run ends before it (at the ';' kept), if any
+                LDA dSlot+3
+                if (Z) { break; }
+                LDA #(dSemi % 256)
+                STA ZP.IDXL
+                LDA #(dSemi / 256)
+                STA ZP.IDXH
+                Scanner.BackTo();
+                LDY #7
+                LDA [ZP.IDX], Y
+                STA Gen.lines
+                INY
+                LDA [ZP.IDX], Y
+                STA Gen.lines+1
+                STZ defer
+                break;
+            }
             INC dSlot+3
             LDA dSlot+3
             CMP dSlot+2
@@ -2898,6 +2911,18 @@ unit Parse
             if (NZ) { break; }
             LDA Gen.lines+1
             if (NZ) { break; }              // (enough for one method)
+            Scanner.Mark();                 // the ';', and the lines so far
+            LDA #(dSemi % 256)
+            STA ZP.IDXL
+            LDA #(dSemi / 256)
+            STA ZP.IDXH
+            Scanner.SaveMark();
+            LDY #7
+            LDA Gen.lines
+            STA [ZP.IDX], Y
+            INY
+            LDA Gen.lines+1
+            STA [ZP.IDX], Y
             Scanner.Next();
         }
         DEC Gen.mute
@@ -3013,8 +3038,7 @@ unit Parse
 
     Statement()
     {
-        LDA Gen.lines+1
-        CMP #deferAt
+        deferDue();
         if (C)
         {
             LDA #1
@@ -4074,8 +4098,7 @@ unit Parse
             if (Z) { break; }
             CMP #Scanner.kEnd
             if (Z) { break; }
-            LDA Gen.lines+1
-            CMP #deferAt
+            deferDue();
             if (C)
             {
                 // the rest of the arms (and else, end) put off: a case of them in its own method
