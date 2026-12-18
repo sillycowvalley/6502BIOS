@@ -1,6 +1,6 @@
 # A high-level language for the VM
 
-Research. **Decided: design A**, the VM improved, bytecode only, no native code. Option E was built,
+Research. **Decided: design A**, the VM improved, bytecode only, no native code; the language is a live page image with tasks ([section 7](#7-the-chosen-design-a-live-page-image-with-tasks)). Option E was built,
 measured and taken out again; no compiler yet. The VM is `Applets/VM` (`vm`, `vasm`,
 [VMOverview.md](../../Applets/VM/Docs/VMOverview.md)); today only hand-written VM assembly (`.vma`) targets it.
 The goal: close to native speed, with 16-bit work as easy as in a high-level language.
@@ -12,7 +12,7 @@ The goal: close to native speed, with 16-bit work as easy as in a high-level lan
 | 1 | **D: Hybrid** (A, with chosen functions compiled to native code, each a page that starts with E's `NATIVE`) | ~1 x | ~1.3 x | ~0.9 x | ~0.9 x | **Yes**, for the functions made native; the rest stays small |
 | 2 | **E: Inline 6502** in `.vma` (`NATIVE` ... `RESUME`; measured, then taken out) | **1.3 x** (measured) | not possible | needs helpers | needs helpers | **Yes**, where a whole loop nest is inline |
 | 3 | **C: Native** (the language compiled to 6502 code with 16-bit helpers) | ~1 x | ~1.3 x | ~0.9 x | ~0.9 x | **Yes**; code 2.5-5 x bigger than bytecode; no VM |
-| 4 | **A: Stack** (today's VM, faster MUL/DIV, a few new instructions) | 7.7 x | ~10 x | ~1.4 x | ~2.1 x | Only where multiply and divide dominate |
+| 4 | **A: Stack** (today's VM, faster MUL/DIV, a few new instructions) | 7.7 x | 10.8 x | **1.7 x** (measured) | **2.4 x** (measured) | Only where multiply and divide dominate |
 | 5 | **B: Register** (a new VM with locals in zero page) | ~5.4 x | ~6 x | ~1.2 x | ~1.8 x | No; a new VM for a 1.4 x gain |
 
 The ranking is by speed. **The maintainer chose A**: bytecode only, so C, D and E are not built.
@@ -397,12 +397,206 @@ games; for the sieve, no better than shape 1. VM change: `ONGOTO` (`Y` = page[`Y
 
 Recommendation: shape 1, with tasks added once it works.
 
+## 7. The chosen design: a live page image with tasks
+
+The maintainer chose shapes 1 and 2 together, on design A (bytecode only). This section describes
+that language. It is called *Folio* here until a name is chosen: a folio is a page of a book, and the
+program is a book of pages.
+
+### The idea in plain words
+
+| Today, with `vasm` | With Folio |
+|---|---|
+| You write a whole `.vma` file, assemble all of it, then run it | You type or edit one function at the board's prompt; only that function is compiled, into its own page, and the program is saved at once |
+| The program is a source file plus a program file | The program is one file on the card, the *image*: every function's source and its compiled page, the global variables and the names |
+| One thing happens at a time | A program can have several *tasks*: one blinks a pin, one echoes the serial port, one counts. Each runs until it waits, then the next one runs |
+| Stack-machine instructions by hand | Expressions, loops and variables; the compiler writes the VM's instructions |
+
+Why the VM suits it: a compiled function is one page that refers to nothing by absolute address
+(`Y` is the PC, branches are relative, calls go by function number). So redefining one function
+means replacing one page, and nothing else is touched or relinked. A task that waits is remembered
+as 2 bytes: its function number and its `Y`.
+
+### A session at the board
+
+```
+$ folio sieve                 starts Folio on the image "sieve" (made if it is new)
+folio: sieve, 0 functions
+> var count : word            a global variable
+> def sieve                   a function: typed here, or "edit sieve" to use EDIT
+. ...                         (the body, below)
+. end
+sieve: 142 bytes              compiled into its page and saved
+> run                         runs it (through vm)
+10 iterations
+1899 primes
+> list sieve                  shows its source
+> quit
+$ sieve                       the image is also a program: the shell runs it through vm
+```
+
+### The language
+
+| Part | How it is written | What it compiles to |
+|---|---|---|
+| Types | `byte`, `char` (8 bits), `word`, `int` (16 bits, `int` signed), `ptr` (an address) | The VM's byte and word instructions |
+| Globals | `var count : word` at the prompt | A slot in the globals page (`PUSHGW`, `POPGW`); 256 bytes in all |
+| Locals | `var p, k : ptr` inside a function | The function's frame (`ENTER`, `PUSHLW`, `POPLW`) |
+| Assignment | `count := 0`, `count += 1` | `PUSHW0`, `POPGW`; `INCLW` where it fits |
+| Memory | `[p] := 1` (the byte at `p`), `[p]` to read it; `alloc n`, `free p` | `WRITEBL`, `READBL`, `READB`; `MemAllocate`, `MemFree` |
+| Loops | `for p in a .. b` (inclusive), `by step`; `repeat n`; `while c`; `forever` | The test at the bottom: `BLELR`, `ADDLL`, `BLEWR` |
+| Choices | `if c then ... else ... end` | `BZF`, `BRAF` |
+| Functions | `def name(a : byte, b : word) : word ... end`, `return x` | One page each; `CALL`, `RET`; arguments at `BP+5` |
+| Output | `print "text", n, char c`, `pin 0 := 1` | BIOS calls: `PrintString`, `LongPrint`, `PrintChar`, `PinWrite` |
+| Tasks | `task name ... end`, `start name`, `wait 500 ms`, `wait key`, `wait pin 3 = 1`, `yield` | The new task instructions (below) |
+
+Every block ends with `end`. A function must fit its page (about 245 bytes of code); the compiler
+says so when one does not, and the remedy is to split it into two functions.
+
+### Sieve in Folio
+
+```
+var count : word
+
+def sieve
+  var flags, last, p, k : ptr
+  var prime : word
+  flags := alloc 8191
+  last := flags + 8190
+  print "10 iterations\n"
+  repeat 10
+    count := 0
+    for p in flags .. last
+      [p] := 1
+    end
+    for p in flags .. last
+      if [p] then
+        prime := (p - flags) * 2 + 3
+        for k in p + prime .. last by prime
+          [k] := 0
+        end
+        count += 1
+      end
+    end
+  end
+  print "\n", count, " primes\n"
+  free flags
+end
+```
+
+The inner loop, `for k in p + prime .. last by prime : [k] := 0`, compiles to what `Sieve.vma` has by
+hand: `BGTLF k last done` (skip it if it is empty), then `WRITEBL k 0`, `ADDLL k prime`,
+`BLELR k last loop`. So a Folio program runs as fast as the hand-written VM: Sieve 7.7 x assembly,
+Mandelbrot 1.7 x, Crunch 2.4 x, Fibo about 11 x.
+
+### Three tasks at once
+
+```
+var presses : word
+
+task blink                      ; the LED on pin 0: half a second on, half off
+  forever
+    pin 0 := 1
+    wait 500 ms
+    pin 0 := 0
+    wait 500 ms
+  end
+end
+
+task echo                       ; every key typed is printed back
+  var c : char
+  forever
+    wait key
+    c := key
+    print char c
+    presses += 1
+  end
+end
+
+task counter                    ; every 5 seconds: how many keys so far
+  forever
+    wait 5000 ms
+    print "\n", presses, " keys\n"
+  end
+end
+
+def main
+  start blink
+  start echo
+  start counter
+end
+```
+
+`main` starts the three and ends; the program runs until every task has ended or Ctrl+C is pressed.
+
+The rules that make this cheap, and how the compiler enforces them:
+
+| Rule | Why |
+|---|---|
+| `wait` and `yield` only in a task's own body, between statements | The 6502 stack is shared: a task may pause only when it has nothing on the stack |
+| A task's `var`s are kept in the globals page, not on the stack | They must survive while other tasks run |
+| Functions a task calls run to the end without pausing (they may recurse) | Their frames are on the stack |
+| At most 8 tasks | The task table is small and the switch quick |
+
+### VM changes
+
+| Change | What it does | About |
+|---|---|---|
+| `START id` | Adds a task at the function's start | 40 bytes |
+| `YIELD` | Saves this task's `Y`, runs the next ready task (round robin) | 60 bytes; a switch is about 30 cycles |
+| `WAITMS`, `WAITKEY`, `WAITPIN` | Pauses until the time (the BIOS's millisecond counter `TICK0`-`TICK3`, in zero page), a key, or a pin level | 120 bytes |
+| Task end | A task's `RET` with nothing below it ends it; when none are left, `vm` exits | 30 bytes |
+| Task table | 8 tasks x (function, `Y`, state, wake time): 40 bytes | |
+| Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 80 bytes |
+| Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
+| Later: pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image. Needs a new BIOS call to read from the middle of a file (there is no seek today). Only needed for programs over about 90 functions | 250 bytes, and the BIOS call |
+
+`vm` grows by about 400 bytes (4,971 to about 5,400), and keeps running every `.vma` program as before.
+
+### The board compiler
+
+One applet, `folio` (with a man page, `Docs/Man/man1/folio.1`): the prompt, the image file, and a
+compiler that only ever compiles one function into one page. Written in Hopper Assembly, built with
+`asm` like `cc` and `pas`.
+
+| Part | About |
+|---|---|
+| The prompt and its commands (`def`, `task`, `var`, `edit`, `list`, `run`, `save`, `quit`) | 1.5 KB |
+| The image file (read, write, replace one function) | 1.5 KB |
+| Lexer and names (globals, functions, a function's locals) | 2 KB |
+| Statements and expressions to VM instructions, one page at a time, with the fused forms (`WRITEBL`, `ADDLL`, `BLELR`, `INCLW`) | 5-6 KB |
+| `edit`: writes the function's source to a file and opens EDIT; the next `folio` recompiles any function whose file changed | 0.5 KB |
+| **In all** | **10-12 KB** (vasm is 5.4 KB, cc 9.4 + 20.2 KB, pas 25.6 KB) |
+
+### The plan, one PR each
+
+| PR | What | Size | Shows that it works |
+|---:|---|---|---|
+| 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, task end) and `vasm`'s names for them | vm +280 bytes | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
+| 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +80 bytes | `AppletTests` cases |
+| 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls | about 5 KB | Programs typed at the prompt on the emulated board, run, saved, reloaded |
+| 4 | `folio`: loops, `if`, pointers, the fused forms | +4 KB | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
+| 5 | `folio`: tasks | +1 KB | The 3-task demo in Folio |
+| 6 | `folio`: `edit` through EDIT, `list`, error messages; man page, Install /usr | +1.5 KB | `ManualPagesTests`, a session in the tests |
+| later | Pages loaded on demand (and the BIOS call to read from the middle of a file) | vm +250, BIOS +100 | A program larger than memory |
+
+### Open choices
+
+| Choice | Options | Recommendation |
+|---|---|---|
+| The name | **Folio** (a page of a book: the program is a book of pages), **Quire** (a bundle of pages sewn together), **Loom** (tasks woven together) | Folio |
+| Blocks | Closed by `end` (as above), or by indenting | `end`: plainer to type at a prompt, and a smaller compiler |
+| Editing a function | In EDIT, full screen (`edit sieve`), or only typed line by line at the prompt | Both: typing for short ones, EDIT for the rest |
+| Where the compiler is built | On the board only (as above), or a C# copy in the IDE as well | The board only: compiling on the board is the point; the tests drive it on the emulated board |
+| Pages loaded on demand | Now, or later | Later: memory holds about 90 pages, and it needs a new BIOS call |
+| Tasks at once | 8, or more | 8 |
+
 ## Decisions and open questions
 
 | Question | Answer |
 |---|---|
 | Which design? | **A** (the maintainer): the VM improved, bytecode only; C, D and E not built |
-| Next step | A's VM changes, each kept only if it shows a cycle reduction: cc's multiply and divide first (about a third off Mandelbrot and Crunch), then `GOTO id` and signed compares |
-| Where does the compiler run? | The IDE first, in C#, writing `.vma` text for `vasm`; for shape 1, then a one-function compiler on the board |
-| The shape? | Section 6: **the live page image** (shape 1), with tasks (shape 2) as its second step |
-| The name? | The maintainer's |
+| A, done so far | cc's multiply and divide in the VM: Mandelbrot 2.0 x to 1.7 x assembly, Crunch 3.2 x to 2.4 x (less than the 1.4 x and 2.1 x estimated: about 100 cycles of each multiply or divide is the VM's own work around it). `GOTO id` was not added: no benchmark needs it |
+| Where does the compiler run? | On the board (section 7), unless the maintainer wants a C# copy in the IDE as well |
+| The shape? | **Shapes 1 and 2 together** (the maintainer): a live page image with tasks, [section 7](#7-the-chosen-design-a-live-page-image-with-tasks) |
+| The name? | The maintainer's: Folio, Quire or Loom (section 7) |
