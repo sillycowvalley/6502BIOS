@@ -1,0 +1,100 @@
+# gibl: Gordon's Interactive Basic Language
+
+`gibl` is Gordon Henderson's GIBL, release 4 (November 2023): a Tiny BASIC for the 6502 after
+NIBL, written as an IL (intermediate language) interpreter. This is his ca65 source ported to
+Hopper Assembly, kept as close to his code as the BIOS allows. His manual is
+[MANUAL.TXT](../MANUAL.TXT); his licence is [LICENSE](../LICENSE) (Source Available: use, copy
+and modify for your own use; do not sell it).
+
+| File | What it is |
+|---|---|
+| `gibl.asm` | The port: his files as sections, in his Makefile's order, with his comments |
+| `MANUAL.TXT`, `LICENSE` | His, unchanged |
+| `examples/*.tb` | His examples, unchanged |
+| `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
+
+## Using it
+
+| Typed at `/ $ ` | What happens |
+|---|---|
+| `gibl` | The banner `GIBL: [v04]` and the `>` prompt |
+| `gibl name` | Types the text file `name` in, as his terminal file-send would (no echo), then `RUN`; back to the shell when the program ends |
+
+At the `>` prompt:
+
+| Key or command | Does |
+|---|---|
+| A line starting with a number | Stores it; the number alone deletes that line |
+| Backspace or Delete | Takes back a character |
+| Ctrl+C | Abandons the line (prints `\`); stops a running program (`BRK AT line`) |
+| Ctrl+D on an empty line | Back to the shell |
+| `SV name` | Saves the program as text: each line its number, then the line as stored |
+| `LD name` | Types the file in, as `gibl name` does: its numbered lines are stored, any other line runs (his files start with `NEW`) |
+| `CH name` | `LD name`, then `RUN` |
+| `DIR` | Lists the current folder, one name a line (folders end in `/`) |
+
+The language is his manual's. Keywords are upper case. A file name runs to a space, a colon or
+the end of the line; `.bas` is added to a name with no dot, here and in `gibl name`. A path may
+be given (`gibl /usr/src/gibl/mandelbrot`).
+
+## What the port changed
+
+Everything else is his code, instruction for instruction.
+
+| His | Here | Why |
+|---|---|---|
+| `system-ruby.s` (Ruby OS) | `system-hopper`: the BIOS's console, break flag, heap and files | The BIOS |
+| Zero page `$00`-`$8F`, data at `$0400` | Zero page `0x59`-`0xDE`, the stacks and the input line at `0x0400` | The applets' zero page; his SXB ports split it the same way |
+| `LD n`, `SV n`, `CH n` (a number) | `LD name`, `SV name`, `CH name` | The BIOS has names |
+| `DIR`, `LD`, `SV` printed `Unimp`; his IL loads a memory image, then OLD's check | Files are text: SV writes the lines, LD and CH type them in (as his PORTING.TXT suggests), so no OLD after LD | Text files that `cat`, `edit` and `gibl name` read |
+| `!160`: Ruby OS's centisecond counter | Writing `!160` starts a count; reading it gives the BIOS's milliseconds / 10 since then | The BIOS keeps milliseconds in `TICK` |
+| Error 14 | `FILE ERROR`: LD, SV or CH could not | New |
+| Ctrl+D | Leaves on an empty line | There is a shell to go back to |
+| Macros (`incCursor`, `skipSpaces`, ...) | Inline methods | Hopper Assembly has no macros |
+| The IL table, built with macros | One byte array with labels: each IL word as two bytes, his line above it | Hopper Assembly has no macros |
+| A `.proc` that falls into the next | A jump, or a copy of the few instructions | Methods do not fall through |
+| `jsr putStr` with the string after it | The string's address in A and Y | Code holds no data |
+| `.byte $CD` (skips an `LDA`) in `pDec` | `BRA` over the `LDA` | No data in code |
+| `_oHex8`, `_oHex4`; labels `loop`, `continue`, `true`, `false` | `oHex8`, `oHex4`; other label names | No leading underscores; keywords |
+
+His IL words hold a 13-bit address. The applet loads at `0x0B00` and ends below `0x2000`, so the
+address is the address itself (`addrBits` is 0), as his PORTING.TXT allows.
+
+## Memory
+
+| Where | What |
+|---|---|
+| `0x0B00`-`0x1D3F` | The interpreter (4.7K) |
+| The largest block of the heap | The program from PAGE; TOP is its end; strings and arrays live above TOP |
+| `0x0400`-`0x04EB` | The IL, GOSUB, DO and FOR stacks and the input line |
+| The heap, before the program | SV's 256-byte buffer and the file name (64 bytes) |
+| A file being typed in | Loaded at the top of the program's block, read from there |
+| `0x59`-`0xDC` | His zero page data (variables, arithmetic stack, pointers) and the port's; `0xA0`-`0xA1` is `!160` |
+
+As in his code there is no check that the program or what it stores above TOP runs past the end
+of RAM.
+
+## His behaviour, kept
+
+These are his, and every GIBL here (C, Pascal) gives the same.
+
+| What | Example |
+|---|---|
+| LIST shows the line as typed after the number | `10 PRINT` lists as `   10  PRINT` |
+| A blank line before each `>` after a command | His `ilStart` begins with a new line |
+| At the prompt a colon ends the line | `PRINT 7:PRINT 8` prints 7 only; in a program both run |
+| `FOR`, `NEXT`, `DO`, `UNTIL`, `INPUT` only in a program | `STMT ERROR` at the prompt |
+| `AND` keeps the left side's high byte | `256 AND 0` is 256 |
+| OLD sets the first line's high byte to 0 (NEW set it to 0xFF) | Line 300 comes back as 44 |
+| LIST sets `@`, the print width, to 4 | Numbers then print in five columns |
+| Numbers are 16 bits; `+`, `-`, `*` and number entry check overflow (`VALU`) | `32767+1` is `VALU ERROR` |
+
+## Benchmarks
+
+The programs in `Samples/` run unchanged, but `byte.bas`: the Hopper repository's copy uses
+Tigger BASIC's `@(F,I)` arrays, which GIBL release 4 does not have, so here it reads `?(F+I)`
+(the same bytes). `Mandelbrot.bas` and `nrl.bas` print `!160 / 10` as seconds, as written for
+Tigger BASIC's clock; on this one the figure is ten times the seconds. The cycles are in
+[Benchmarks/README.md](../../../Benchmarks/README.md#gibl). The tests are
+`tests/Hopper6502.Bios.Tests/GiblTests.cs`; `byte.bas` takes ten minutes, so it runs only when
+`HOPPER6502_SLOW_TESTS` is set.

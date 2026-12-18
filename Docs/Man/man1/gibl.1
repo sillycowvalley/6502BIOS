@@ -1,0 +1,81 @@
+.TH GIBL 1
+.SH NAME
+gibl \- Gordon's Interactive Basic Language
+.SH SYNOPSIS
+.B gibl
+.RI [ name ]
+.SH DESCRIPTION
+.B gibl
+is Gordon Henderson's GIBL, a Tiny BASIC for the 6502 after NIBL, release 4, ported to the BIOS.
+Without a
+.I name
+it shows its
+.B >
+prompt; with one it types the text file
+.I name
+in, as a terminal would, then
+.BR RUN ,
+and returns to the shell when the program ends.
+.B .bas
+is added to a name with no dot.
+.PP
+At the prompt a line that starts with a number is stored as a program line, and the
+number alone deletes that line; any other line runs at once.
+Keywords are in upper case.
+Backspace takes back a character, Ctrl-C abandons the line, and Ctrl-D on an empty line
+leaves.
+Ctrl-C stops a running program.
+.PP
+The statements are
+.BR LET ,
+.BR PRINT " (" PR ),
+.BR INPUT ,
+.BR IF ,
+.BR GOTO ,
+.BR GOSUB ,
+.BR RETURN ,
+.BR FOR ,
+.BR NEXT ,
+.BR DO ,
+.BR UNTIL ,
+.BR VDU ,
+.BR CALL ,
+.BR REM ,
+.B END
+and
+.BR LIST ,
+.BR RUN ,
+.BR NEW ,
+.BR OLD ,
+.BR CLEAR ;
+.BI SV " name"
+saves the program as text,
+.BI LD " name"
+types such a file in,
+.BI CH " name"
+types it in and runs it, and
+.B DIR
+lists the folder.
+Variables are
+.B @
+and
+.B A
+to
+.BR Z ,
+16-bit integers;
+.B ?
+and
+.B !
+read and write bytes and words, and
+.B !160
+counts hundredths of a second.
+His benchmark programs are in
+.BR /usr/src/gibl .
+.SH DIAGNOSTICS
+.IB name " ERROR"
+and, in a program,
+.BI AT " line" ,
+such as
+.B "SNTX ERROR AT 20"
+or
+.BR "FILE ERROR" .

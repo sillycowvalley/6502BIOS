@@ -115,6 +115,10 @@ const byte[] BitMasks   = { 0b00000001, 0b00000010, 0b00000100, 0b00001000,
 - `byte` constants that are below `0x100` are assembled with zero page addressing.
 - A `string` or array constant's name is the address of its data:
   `LDA Greeting, X` or `LDA #(BitMasks % 256)`.
+- A label inside an array's braces names the address of the element after it, as a `uint`
+  constant of the unit: `const byte[] il = { 1, 2, again: 3, again % 256, again / 256 };`.
+  The array may hold its own labels' addresses. GIBL's IL table (`Applets/GIBL`) is written
+  this way.
 - Literals: decimal `42`, hex `0x2A`, binary `0b00101010`, character `'A'`,
   and escapes such as `'\n'` in strings.
 

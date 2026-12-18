@@ -412,6 +412,18 @@ public class DeclarationTests
     }
 
     [Fact]
+    public void LabelsInsideAnArrayNameTheirElements()
+    {
+        // t at 0x0B07: one at 0x0B08, two at 0x0B0A; the array may hold its own labels' addresses
+        string declarations = "const byte[] t = { 1, one: 2, 3, two: three: one % 256, two / 256 };";
+        Assert.Equal("AD 08 0B AD 0A 0B 60 01 02 03 08 0B",
+            Source.ImageHex("LDA one LDA three", declarations: declarations));
+        Assert.Equal("AD 06 0B 60 34 12 78 56",
+            Source.ImageHex("LDA second", declarations: "const uint[] w = { 0x1234, second: 0x5678 };"));
+        Assert.Contains("'t' is already declared", Source.FirstError(Source.Applet("LDA t", declarations: "const byte[] t = { t: 1 };")).Text);
+    }
+
+    [Fact]
     public void StringsJoinWithPlus()
     {
         Assert.EndsWith("41 42 00", Source.ImageHex("LDA s", declarations: "const string s = \"A\" + \"B\";"));
