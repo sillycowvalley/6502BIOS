@@ -1,5 +1,6 @@
 unit PRuntime
 {
+    friend PReal;
     // The Pascal runtime's own part (Applets/Pascal/Docs/Pas.md), beside the C runtime's units
     // that pas's programs also use (CZP, CRuntime's frames, CMath, CPrint, CFloat). Like those, it
     // makes its BIOS calls by number and uses no other unit: its ZP names are CZP's, which every
@@ -21,21 +22,21 @@ unit PRuntime
     const byte sysArgGet      = 0x6E;
 
     const byte prSlots  = 0x66;
-    const byte prWidth  = prSlots+0;      // a field's width
+    const byte Width    = prSlots+0;      // a field's width
     const byte prMag    = prSlots+1;      // a value's magnitude (4 bytes)
     const byte prMag0   = prSlots+1;
     const byte prMag1   = prSlots+2;
     const byte prMag2   = prSlots+3;
     const byte prMag3   = prSlots+4;
     const byte prLength = prSlots+5;      // the characters it takes
-    const byte prBreakSP = 0x6C;          // the stack as Hopper() started
+    const byte BreakSP  = 0x6C;           // the stack as Hopper() started
 
     // The break handler (Address.BreakVector, which Hopper() sets): on Ctrl+C or the NMI button
     // the BIOS sends the program here, wherever it is; back to the shell as Hopper() returns, the
     // BIOS's break flag still set, so the shell drops the chain up to a '!' line
     Break()
     {
-        LDX prBreakSP
+        LDX BreakSP
         TXS
     }
 
@@ -338,7 +339,7 @@ unit PRuntime
     // Write(l:A): the longint in TOP, right-aligned in A characters
     WriteLong()
     {
-        STA prWidth
+        STA Width
         LDX #3
         loop
         {
@@ -410,11 +411,11 @@ unit PRuntime
         TYA
     }
 
-    // spaces for a field prWidth wide that A characters fill
+    // spaces for a field Width wide that A characters fill
     PadTo()
     {
         STA prLength
-        LDA prWidth
+        LDA Width
         SEC
         SBC prLength
         if (NC) { return; }
@@ -424,7 +425,7 @@ unit PRuntime
     // Write(b:A): TRUE or FALSE (TOP0), right-aligned in A characters
     WriteBool()
     {
-        STA prWidth
+        STA Width
         LDA ZP.TOP0
         if (Z)
         {
@@ -598,7 +599,7 @@ unit PRuntime
         if (NC)
         {
             noRoom();
-            LDX prBreakSP
+            LDX BreakSP
             TXS
             RTS                             // out of Hopper(): the program ends
         }
@@ -735,11 +736,11 @@ unit PRuntime
     // leaves them, Z equal, C the left after or equal
     CompareN()
     {
-        STA prWidth
+        STA Width
         LDY #0
         loop
         {
-            CPY prWidth
+            CPY Width
             if (Z) { LDA #0 CMP #0 return; }     // equal: Z and C
             LDA [ZP.IDYL], Y
             CMP [ZP.IDXL], Y

@@ -2738,7 +2738,7 @@ unit Expr
         }
     }
 
-    // int *: by a power of two (2 to 128), shifts; else CMath.Mul16
+    // int *: by a power of two (2 to 32768), shifts; else CMath.Mul16
     mulOp()
     {
         LDA Gen.dKind
@@ -2774,11 +2774,34 @@ unit Expr
         runtimeOp();
     }
 
-    // the operand at X into TOP (exType) and shifted left exCount times
+    // the operand at X into TOP (exType) and shifted exCount times: right for shr, else left
+    // (an integer's 8 at once, a byte moved)
     shiftBy()
     {
         LDA exType
         Gen.LoadTop();
+        LDA exType
+        CMP #Gen.tLong
+        if (NZ)
+        {
+            LDA exCount
+            CMP #8
+            if (C)
+            {
+                SBC #8
+                STA exCount
+                LDA #(tShlByte % 256)
+                LDY #(tShlByte / 256)
+                LDX exOp
+                CPX #Scanner.kShr
+                if (Z)
+                {
+                    LDA #(tShrByte % 256)
+                    LDY #(tShrByte / 256)
+                }
+                Gen.Fmt();
+            }
+        }
         loop
         {
             LDA exCount
@@ -2795,6 +2818,13 @@ unit Expr
             {
                 LDA #(tShiftTop % 256)
                 LDY #(tShiftTop / 256)
+                LDX exOp
+                CPX #Scanner.kShr
+                if (Z)
+                {
+                    LDA #(tShrTop % 256)
+                    LDY #(tShrTop / 256)
+                }
             }
             Gen.Fmt();
         }
@@ -2845,69 +2875,43 @@ unit Expr
         ORA Gen.dVal3
         if (NZ) { LDA #16 STA exCount }
         LDX #Gen.L
-        LDA #Gen.tInt
-        Gen.LoadTop();
         LDA exCount
         CMP #16
-        if (C)
-        {
-            LDA #(tShlZero % 256)
-            LDY #(tShlZero / 256)
-            Gen.Fmt();
-            resultTop();
-            return;
-        }
-        CMP #8
-        if (C)
-        {
-            SBC #8
-            STA exCount
-            LDA #(tShlByte % 256)
-            LDY #(tShlByte / 256)
-            LDX exOp
-            CPX #Scanner.kShl
-            if (NZ)
-            {
-                LDA #(tShrByte % 256)
-                LDY #(tShrByte / 256)
-            }
-            Gen.Fmt();
-        }
-        loop
-        {
-            LDA exCount
-            if (Z) { break; }
-            DEC exCount
-            LDA #(tShiftTop % 256)
-            LDY #(tShiftTop / 256)
-            LDX exOp
-            CPX #Scanner.kShl
-            if (NZ)
-            {
-                LDA #(tShrTop % 256)
-                LDY #(tShrTop / 256)
-            }
-            Gen.Fmt();
-        }
+        if (NC) { shiftBy(); return; }
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA #(tShlZero % 256)
+        LDY #(tShlZero / 256)
+        Gen.Fmt();
         resultTop();
     }
 
-    // The constant at X: C set and A = n if it is 2^n (n = 1 to 7)
+    // The constant at X: C set and A = n if it is 2^n (n = 1 to 15)
     power()
     {
-        LDA 3, X
-        ORA 4, X
+        LDA 4, X
         ORA 5, X
         if (NZ) { CLC return; }
-        LDA 2, X
         LDY #0
+        LDA 2, X
+        if (Z)
+        {
+            LDY #8
+            LDA 3, X
+            if (Z) { CLC return; }          // 0
+        }
+        else
+        {
+            PHA
+            LDA 3, X
+            if (NZ) { PLA CLC return; }
+            PLA
+        }
         loop
         {
             LSR A
             if (C) { break; }
             INY
-            CPY #8
-            if (Z) { CLC return; }
         }
         CMP #0
         if (NZ) { CLC return; }             // more bits than one

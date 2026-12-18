@@ -45,7 +45,7 @@ unit PReal
     // to one more digit takes one more character).
     Write()
     {
-        STA PRuntime.prWidth
+        STA PRuntime.Width
         CPX #0xFF
         if (Z) { LDX #6 }
         STX prDecimals

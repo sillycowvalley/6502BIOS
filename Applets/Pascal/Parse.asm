@@ -302,7 +302,7 @@ unit Parse
     const string tMethodEnd = "}|";
     // the stack, for a break's way out, and PRuntime.Break the BIOS's break handler
     // (Address.BreakVector, 0x0643): Ctrl+C or the NMI button sends the program there
-    const string tBreakSP  = "TSX|STX PRuntime.prBreakSP|LDA #(PRuntime.Break %% 256)|STA 0x0643|LDA #(PRuntime.Break / 256)|STA 0x0644|";
+    const string tBreakSP  = "TSX|STX PRuntime.BreakSP|LDA #(PRuntime.Break %% 256)|STA 0x0643|LDA #(PRuntime.Break / 256)|STA 0x0644|";
 
     // The program's statements: Hopper(), which first starts the frames and takes the arrays
     mainBody()
@@ -2996,7 +2996,7 @@ unit Parse
     }
 
     // goto n (a label of the same routine)
-    const string tGotoMain = "LDX PRuntime.prBreakSP|TXS|JMP go%l|";
+    const string tGotoMain = "LDX PRuntime.BreakSP|TXS|JMP go%l|";
 
     // goto n: a label of the same routine, or from a routine one of the program's statements'
     // (not inside a structured statement: see labelled; the stack as the program's statements
@@ -4991,7 +4991,7 @@ unit Parse
     const string tFChars   = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDX %v|LDA #";
     const string tFChars2  = "%n|PFile.Chars();|";
     const string tFStr     = "LDX %v|PFile.Str();|";
-    const string tFTrue    = "LDA #(PFile.sTrue %% 256)|LDY #(PFile.sTrue / 256)|LDX ZP.TOP0|BNE +4|LDA #(PFile.sFalse %% 256)|LDY #(PFile.sFalse / 256)|";
+    const string tFTrue    = "LDA #(PFile.STrue %% 256)|LDY #(PFile.STrue / 256)|LDX ZP.TOP0|BNE +4|LDA #(PFile.SFalse %% 256)|LDY #(PFile.SFalse / 256)|";
 
     // after Write( or Read(: a text variable (or output, input) first is the file: its address
     // to PFile.To (Write's) or PFile.From (Read's, A = 1); C set if there was one
