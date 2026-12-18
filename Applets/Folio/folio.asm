@@ -234,6 +234,7 @@ program Folio
 
     Hopper()
     {
+        Lexer.Keywords();
         setUp();
         if (NC)
         {

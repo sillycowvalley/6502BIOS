@@ -309,17 +309,22 @@ unit Lexer
             INX
             incPos();
         }
-        // which keyword (TokKw counts them from 1; 0: none)
-        LDX #0
+        // which keyword (TokKw counts them from 1; 0: none): only those with its first letter
+        STZ TokKw
+        LDA NameBuf
+        SEC
+        SBC #'a'
+        CMP #26
+        if (C) { return; }            // not a lower-case letter: no keyword starts so
+        TAX
+        LDA kwFirst, X
         loop
         {
-            INC TokKw
-            LDA keywords, X
-            if (Z)
-            {
-                STZ TokKw
-                return;
-            }
+            if (Z) { STZ TokKw return; }   // none left
+            STA TokKw
+            TAX
+            LDA kwAt, X
+            TAX
             LDY #0
             loop
             {
@@ -331,13 +336,47 @@ unit Lexer
                 INX
                 INY
             }
-            loop                      // to the next keyword
+            LDX TokKw
+            LDA kwNext, X
+        }
+    }
+
+    // Each keyword by its first letter (Folio.setUp, once): kwFirst[letter] is the first one
+    // (its Kw, 0: none), kwNext[Kw] the next with the same letter, kwAt[Kw] where it starts in
+    // keywords. So a name is compared only with the keywords that start as it does.
+    const byte[] kwFirst = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] kwNext  = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] kwAt    = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    Keywords()
+    {
+        LDX #0                        // where the keyword starts
+        LDY #1                        // its Kw
+        loop
+        {
+            LDA keywords, X
+            if (Z) { break; }
+            TXA
+            STA kwAt, Y
+            LDA keywords, X
+            SEC
+            SBC #'a'
+            PHX
+            TAX
+            LDA kwFirst, X            // put in front of its letter's list
+            STA kwNext, Y
+            TYA
+            STA kwFirst, X
+            PLX
+            loop                      // past its 0
             {
-                LDA keywords, X
                 INX
-                CMP #0
+                LDA keywords - 1, X
                 if (Z) { break; }
             }
+            INY
         }
     }
 

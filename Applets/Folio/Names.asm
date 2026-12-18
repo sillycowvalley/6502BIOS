@@ -61,14 +61,17 @@ unit Names
             if (Z) { CLC return; }
             PHA
             Point();
-            LDY #15
+            LDY #0                    // from the first character: most names differ there
             loop
             {
                 LDA [Rec], Y
                 CMP NameBuf, Y
                 if (NZ) { break; }
-                DEY
-                if (MI) { break; }
+                CMP #0
+                if (Z) { LDY #0xFF break; }   // both end here: the same (both are zero padded)
+                INY
+                CPY #16
+                if (Z) { LDY #0xFF break; }
             }
             PLA
             CPY #0xFF
