@@ -406,6 +406,59 @@ public class GiblVasmTests : GiblSessions
 }
 
 /// <summary>
+/// giblp: giblp.pas (with giblp1.inc to giblp5.inc), the IL in Pascal, built on the board by pas and
+/// asm (once per test run) and run from /bin. CALL is STMT ERROR here: Pascal cannot run machine code.
+/// </summary>
+public class GiblPascalTests : GiblSessions
+{
+    public GiblPascalTests(ITestOutputHelper log) : base(log) { }
+
+    protected override string Command => "giblp";
+
+    protected override BiosMachine NewMachine() => PascalMachine();
+
+    /// <summary>What pas and asm printed, and the program they made.</summary>
+    internal static readonly Lazy<(string Text, byte[] Program)> Build = new(() =>
+    {
+        var files = Directory.GetFiles(TestPaths.Repo("Applets/GIBL"), "giblp*")
+            .Select(p => ("usr/src/pas/" + Path.GetFileName(p), File.ReadAllText(p))).ToArray();
+        var m = PasTests.Board(files);
+        m.Command("cd /usr/src/pas");
+        string text = m.Command("pas giblp", 4_000_000_000);
+        text = (text + m.WaitFor("$ ", 40_000_000_000)).Replace("\r", "");      // asm, chained (quiet for a while)
+        if (!text.Contains("giblp: ")) throw new InvalidOperationException("pas giblp:\n" + text);
+        return (text, m.Disk.Read("usr/src/pas/giblp"));
+    });
+
+    /// <summary>The board with /bin/giblp and the samples.</summary>
+    internal static BiosMachine PascalMachine()
+    {
+        var m = SampleCard();
+        m.Disk.Write("bin/giblp", Build.Value.Program, true);
+        m.Boot();
+        return m;
+    }
+
+    [Fact]
+    public void PasAndAsmBuildIt()
+    {
+        log.WriteLine(Build.Value.Text);
+        Assert.Contains("Wrote giblp.asm", Build.Value.Text);
+    }
+
+    [Fact]
+    public void CallIsAnError()
+    {
+        var m = NewMachine();
+        m.Mark();
+        m.Type("giblp\rCALL 0\r\x04");
+        string text = m.WaitFor("$ ", 200_000_000);
+        log.WriteLine(text);
+        Assert.Equal("giblp\nGIBL: [v04]\n\n>CALL 0\n\nSTMT ERROR\n>/ $ ", text);
+    }
+}
+
+/// <summary>
 /// Gordon's Mandelbrot.bas, the reference for the GIBLs in Benchmarks/README.md, each in its own
 /// class so that they run beside the others. Each fails if it gets more than 10% slower.
 /// </summary>
