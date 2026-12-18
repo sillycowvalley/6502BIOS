@@ -40,8 +40,24 @@ unit Compile
         Lexer.Next();
         Lexer.NameToken();
         Names.Lookup();
+        LDX #0
+        if (NC)
+        {
+            LDA RenameOf              // a rename in EDIT: the old function's place (Files.renaming)
+            if (NZ)
+            {
+                STZ RenameOf
+                DEC A
+                STA FnIdx
+                LDA # Found.Function
+                STA Kind
+                INX
+                SEC
+            }
+        }
         if (C)
         {
+            PHX
             LDA Kind
             CMP # Found.Function
             if (NZ) { Names.defined(); }
@@ -63,6 +79,18 @@ unit Compile
                 if (MI) { break; }
             }
             INC Restore
+            PLX
+            if (NZ)                   // renamed: the new name (an error puts the old one back)
+            {
+                LDY #15
+                loop
+                {
+                    LDA NameBuf, Y
+                    STA [FRec], Y
+                    DEY
+                    if (MI) { break; }
+                }
+            }
             LDY # Field.Task          // a def stays a def, a task a task
             LDA [FRec], Y
             CMP IsTask

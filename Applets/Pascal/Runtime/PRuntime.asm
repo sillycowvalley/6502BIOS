@@ -12,6 +12,13 @@ unit PRuntime
     const byte sysPrintString = 0x22;
     const byte sysPrintChar   = 0x24;
     const byte sysLongPrint   = 0x3E;
+    const byte sysTimeMillis  = 0x30;
+    const byte sysWaitChar    = 0x1C;
+    const byte sysIsAvailable = 0x1E;
+    const byte sysIsBreak     = 0x20;
+    const byte sysFileEntry   = 0x7E;
+    const byte sysArgCount    = 0x6C;
+    const byte sysArgGet      = 0x6E;
 
     const byte prSlots  = 0x66;
     const byte prWidth  = prSlots+0;      // a field's width
@@ -35,6 +42,202 @@ unit PRuntime
     const string sTrue      = "TRUE";
     const string sFalse     = "FALSE";
     const string noMemory   = "out of memory\n";
+
+    // TOP = the milliseconds since the board started (Millis: a longint)
+    Millis()
+    {
+        LDX #sysTimeMillis
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // TOP = 1 if a key is waiting, else 0 (KeyPressed)
+    KeyPressed()
+    {
+        LDX #sysIsAvailable
+        bios();
+        LDA #0
+        ROL A
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    // TOP = the words after the program's name on its command line (ParamCount)
+    ParamCount()
+    {
+        LDX #sysArgCount
+        bios();
+        DEC A
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    const string noWord = "";
+
+    // A (low), Y (high) = word A of the command line, a C string (ParamStr: 0 the program's name;
+    // past the last, ''), for PStr.Lit
+    ParamPtr()
+    {
+        PHA
+        LDX #sysArgCount
+        bios();
+        STA prMag0
+        PLA
+        CMP prMag0
+        if (C)
+        {
+            LDA #(noWord % 256)
+            LDY #(noWord / 256)
+            return;
+        }
+        LDX #sysArgGet
+        bios();
+        LDA ZP.STRL
+        LDY ZP.STRH
+    }
+
+    // TOP = 1 if Ctrl+C or the NMI button came since the last look (IsBreak; the BIOS clears it)
+    IsBreak()
+    {
+        LDX #sysIsBreak
+        bios();
+        LDA #0
+        ROL A
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
+
+    // DirEntry(folder, n): the folder (A, Y; X = 0: a C string, 1: a string, its length first)
+    // and n (TOP): A (low), Y (high) = the name of its entry n (0 the first), a C string with '/'
+    // after a folder's; past the last, ''. The next n after the last asked carries on from it.
+    const byte[] dirFolder = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] dirName   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] dirLast   = { 0xFE, 0xFF, 0, 0 };   // the last n asked (0xFFFE: none), its entry
+    DirEntry()
+    {
+        STA ZP.IDXL
+        STY ZP.IDXH
+        LDY #0
+        LDA #0xFF
+        CPX #0
+        if (NZ)
+        {
+            LDA [ZP.IDXL]                   // a string's length
+            INC ZP.IDXL
+            if (Z) { INC ZP.IDXH }
+        }
+        STA prMag2
+        loop
+        {
+            CPY prMag2
+            if (Z) { break; }
+            CPY #31
+            if (Z) { break; }
+            LDA [ZP.IDXL], Y
+            if (Z) { break; }
+            STA dirFolder, Y
+            INY
+        }
+        LDA #0
+        STA dirFolder, Y
+        // from the last one asked when n is the next, else from the first
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        LDA ZP.TOP0
+        STA prMag0                          // the entries to pass over
+        LDA ZP.TOP1
+        STA prMag1
+        SEC
+        LDA ZP.TOP0
+        SBC dirLast
+        TAX
+        LDA ZP.TOP1
+        SBC dirLast+1
+        if (Z)
+        {
+            DEX
+            if (Z)
+            {
+                STZ prMag0
+                STZ prMag1
+                CLC
+                LDA dirLast+2
+                ADC #1
+                STA ZP.ACCL
+                LDA dirLast+3
+                ADC #0
+                STA ZP.ACCH
+            }
+        }
+        LDA ZP.TOP0
+        STA dirLast
+        LDA ZP.TOP1
+        STA dirLast+1
+        loop
+        {
+            LDA #(dirFolder % 256)
+            STA ZP.STRL
+            LDA #(dirFolder / 256)
+            STA ZP.STRH
+            LDX #sysFileEntry
+            bios();
+            if (NC)
+            {
+                LDA #0xFE
+                STA dirLast
+                LDA #0xFF
+                STA dirLast+1
+                LDA #(noWord % 256)
+                LDY #(noWord / 256)
+                return;
+            }
+            LDX prMag0
+            if (Z)
+            {
+                LDX prMag1
+                if (Z) { break; }
+                DEC prMag1
+            }
+            DEC prMag0
+            INC ZP.ACCL
+            if (Z) { INC ZP.ACCH }
+        }
+        AND #0x40                           // Flags.Folder
+        STA prMag2
+        LDA ZP.ACCL
+        STA dirLast+2
+        LDA ZP.ACCH
+        STA dirLast+3
+        LDY #0
+        loop
+        {
+            LDA [ZP.STRL], Y
+            if (Z) { break; }
+            STA dirName, Y
+            INY
+            CPY #31
+            if (Z) { break; }
+        }
+        LDA prMag2
+        if (NZ)
+        {
+            LDA #'/'
+            STA dirName, Y
+            INY
+        }
+        LDA #0
+        STA dirName, Y
+        LDA #(dirName % 256)
+        LDY #(dirName / 256)
+    }
+
+    // TOP = the next key, not shown (Read(Kbd, c))
+    ReadKey()
+    {
+        LDX #sysWaitChar
+        bios();
+        STA ZP.TOP0
+        STZ ZP.TOP1
+    }
 
     // TOP2-3 = TOP1's sign: an integer becomes a longint
     WidenTop()

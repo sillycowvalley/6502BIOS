@@ -340,7 +340,7 @@ unit Gen
             AsmOut.Text();
             return;
         }
-        Pas.ErrorInternal();
+        Fail.ErrorInternal();
     }
 
     // A new label: FmtLabel
@@ -553,11 +553,27 @@ unit Gen
         Fmt();
     }
 
-    // A, Y: a template that calls PFile
+    const byte[] ioOff = { 0 };           // 1 under {$I-}: PFile's I/O errors are kept for IOResult
+    const string tIoOff = "STZ PFile.IoCheck|";
+    const string tIoOn  = "LDA #1|STA PFile.IoCheck|";
+
+    // A, Y: a template that calls PFile (under {$I-}, with PFile.IoCheck 0 around it)
     FileCall()
     {
         LDX #1
         STX fileUsed
+        LDX ioOff
+        if (Z) { Fmt(); return; }
+        PHA
+        PHY
+        LDA #(tIoOff % 256)
+        LDY #(tIoOff / 256)
+        Fmt();
+        PLY
+        PLA
+        Fmt();
+        LDA #(tIoOn % 256)
+        LDY #(tIoOn / 256)
         Fmt();
     }
 
@@ -1307,7 +1323,7 @@ unit Gen
         else
         {
             CMP #tStr
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             StrAddr();
             LDX fmtX
             LDA 0, X
@@ -1347,7 +1363,7 @@ unit Gen
         else
         {
             CMP #tStr
-            if (NZ) { Pas.ErrorType(); }
+            if (NZ) { Fail.ErrorType(); }
             StrAddr();
             LDX fmtX
             LDA 0, X
@@ -1394,12 +1410,12 @@ unit Gen
         LDA poolH
         ADC #((poolSize - 1) / 256)
         CMP ZP.ACCH
-        if (NC) { Pas.ErrorTooMany(); }
+        if (NC) { Fail.ErrorTooMany(); }
         if (Z)
         {
             LDA genTemp
             CMP ZP.ACCL
-            if (NC) { Pas.ErrorTooMany(); }
+            if (NC) { Fail.ErrorTooMany(); }
         }
         LDY #0
         LDA strNext
@@ -1418,7 +1434,7 @@ unit Gen
         {
             CPY Scanner.StrLen
             if (Z) { break; }
-            LDA Pas.StrBuf, Y
+            LDA Fail.StrBuf, Y
             STA [ZP.IDX], Y
             INY
         }

@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "du", "echo", "grep", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "touch", "wc", "xd", "cc", "cc2", "vasm", "vm", "hvm", "hvmf", "edit", "receive", "asm", "mku", "int", "pas", "turbo", "gibl", "folio" };
+    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "du", "echo", "grep", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "touch", "wc", "xd", "cc", "cc2", "vasm", "vm", "vmd", "hvm", "hvmf", "edit", "receive", "asm", "mku", "int", "pas", "turbo", "gibl", "folio" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -35,8 +35,9 @@ public class BinTests
 
         var fs = new BoardFileSystem(board.Session.CardSnapshot());
         var bin = fs.Files.Where(f => f.Name.StartsWith("bin/", StringComparison.Ordinal)).ToList();
-        Assert.Equal(Expected.Select(n => "bin/" + n), bin.Select(f => f.Name));
-        Assert.All(bin, f => Assert.True(f.IsExecutable));
+        Assert.Equal(built.Value.SelectMany(p => p.Files()).Select(f => f.Path[1..]), bin.Select(f => f.Name));   // each program, then its overlays
+        Assert.Contains("bin/pas.001", bin.Select(f => f.Name));
+        Assert.All(bin, f => Assert.Equal(!f.Name.Contains('.'), f.IsExecutable));   // an overlay is data
         Assert.Equal(cRuntime.Select(f => f.Path[1..]), fs.Files.Where(f => f.Name.StartsWith("usr/", StringComparison.Ordinal)).Select(f => f.Name));
         var cc = built.Value.Single(p => p.Name == "cc");
         Assert.Equal(cc.Result.Image, fs.Read("bin/cc"));

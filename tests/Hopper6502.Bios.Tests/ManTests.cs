@@ -134,7 +134,13 @@ public class ManTests
             string seen = m.Output[start..];
             int mores = Regex.Matches(seen, "--More--").Count;
             if (mores > answered) { m.Type(" "); answered = mores; }
-            else if (seen.EndsWith("$ ", StringComparison.Ordinal) && seen.Contains('\n')) break;
+            else if (seen.EndsWith("$ ", StringComparison.Ordinal) && seen.Contains('\n'))
+            {
+                // the prompt, or a page's own "$ " (pas.1's example) caught mid-line: done once nothing more comes
+                int length = m.Output.Length;
+                m.Run(2_000_000);
+                if (m.Output.Length == length) break;
+            }
             Assert.True(m.Cycles < 100_000_000_000, "man did not finish");
         }
         string text = m.Output[start..];

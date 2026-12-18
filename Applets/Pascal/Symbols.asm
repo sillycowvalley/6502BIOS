@@ -116,6 +116,18 @@ unit Symbols
     const byte bEoln      = 25;
     const byte bInput     = 26;
     const byte bOutput    = 27;
+    const byte bMem       = 28;           // Mem[address]: a byte of memory (Expr.memRead, Parse.memWrite)
+    const byte bMillis    = 29;           // Millis: milliseconds since the board started (a longint)
+    const byte bKbd       = 30;           // Read(Kbd, c): a key, not shown (Parse.fileFirst)
+    const byte bKeyPressed = 31;          // KeyPressed: a key is waiting
+    const byte bParamCount = 32;          // ParamCount, ParamStr(i): the command line's words
+    const byte bParamStr  = 33;
+    const byte bIOResult  = 34;           // IOResult: the first I/O error kept under {$I-}
+    const byte bExit      = 35;           // Exit, Break, Halt: statements (Parse.identStatement); Loops.scan keeps no pointer past them
+    const byte bBreak     = 36;
+    const byte bHalt      = 37;
+    const byte bDirEntry  = 38;           // DirEntry(folder, n): a folder's entry n (a string)
+    const byte bIsBreak   = 39;           // IsBreak: Ctrl+C came (cleared)
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -155,6 +167,18 @@ unit Symbols
         "EOLN", 0, sBuiltin, 0, bEoln, 0,
         "INPUT", 0, sBuiltin, 0, bInput, 0,
         "OUTPUT", 0, sBuiltin, 0, bOutput, 0,
+        "MEM", 0, sBuiltin, 0, bMem, 0,
+        "MILLIS", 0, sBuiltin, 0, bMillis, 0,
+        "KBD", 0, sBuiltin, 0, bKbd, 0,
+        "KEYPRESSED", 0, sBuiltin, 0, bKeyPressed, 0,
+        "PARAMCOUNT", 0, sBuiltin, 0, bParamCount, 0,
+        "PARAMSTR", 0, sBuiltin, 0, bParamStr, 0,
+        "IORESULT", 0, sBuiltin, 0, bIOResult, 0,
+        "EXIT", 0, sBuiltin, 0, bExit, 0,
+        "BREAK", 0, sBuiltin, 0, bBreak, 0,
+        "HALT", 0, sBuiltin, 0, bHalt, 0,
+        "DIRENTRY", 0, sBuiltin, 0, bDirEntry, 0,
+        "ISBREAK", 0, sBuiltin, 0, bIsBreak, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count
@@ -212,7 +236,7 @@ unit Symbols
             loop
             {
                 stdByte();
-                STA Pas.IdBuf, Y
+                STA Fail.IdBuf, Y
                 CMP #0
                 if (Z) { break; }
                 INY
@@ -249,6 +273,8 @@ unit Symbols
             INY
             STA [SymPtr], Y
         }
+        LDA SymCount                        // the program's names may be standard ones (Mem): an outer scope
+        STA ScopeStart
         SEC
     }
 
@@ -298,7 +324,7 @@ unit Symbols
     {
         LDX savedCount
         CPX #maxSaved
-        if (C) { Pas.ErrorTooMany(); }
+        if (C) { Fail.ErrorTooMany(); }
         LDA SymIndex
         STA savedLo, X
         LDA SymIndexH
@@ -396,7 +422,7 @@ unit Symbols
                 CPY #0
                 if (Z) { break; }
                 LDA [SymPtr], Y
-                CMP Pas.IdBuf - 1, Y
+                CMP Fail.IdBuf - 1, Y
                 if (NZ) { break; }
                 DEY
             }
@@ -465,7 +491,7 @@ unit Symbols
                 DEC A
                 At();
                 same();
-                if (Z) { Pas.ErrorDuplicate(); }
+                if (Z) { Fail.ErrorDuplicate(); }
                 LDA SymIndex
                 LDX SymIndexH
             }
@@ -489,7 +515,7 @@ unit Symbols
         CMP symVars+symName
         LDA symVars+symPool+1
         SBC symVars+symName+1
-        if (NC) { Pas.ErrorTooMany(); }
+        if (NC) { Fail.ErrorTooMany(); }
         CLC                                 // the name: symLen + 1 bytes below the others
         LDA symVars+symPool
         SBC symLen
@@ -533,7 +559,7 @@ unit Symbols
         {
             CPY #0
             if (Z) { break; }
-            LDA Pas.IdBuf - 1, Y
+            LDA Fail.IdBuf - 1, Y
             STA [SymPtr], Y
             DEY
         }

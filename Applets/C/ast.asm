@@ -171,7 +171,7 @@ unit AST
     //     [3-4] = First child pointer
     //     [5-6] = Next sibling pointer
     
-    const byte nodeSize = 14; // minimum allocation is 16 bytes - 2 for the allocator
+    const byte nodeSize = 14; // Tree.Alloc: no header
     
     const byte iNodeType   = 0;
     const byte iLineNumber = 1;
@@ -272,7 +272,7 @@ unit AST
         LDA #nodeSize
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();
+        Tree.Alloc();
         if (NC)
         {
             STZ astRootL
@@ -324,7 +324,7 @@ unit AST
         LDA # nodeSize
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();
+        Tree.Alloc();               // the persistent part, or a body's arena
         if (NC)
         {
             PLA

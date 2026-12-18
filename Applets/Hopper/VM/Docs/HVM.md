@@ -87,10 +87,10 @@ arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argum
 `ENTER` faults 0x07 unless 32 values stay free above the frame. Every method starts with `ENTER`
 (Hasm refuses a `.FUNC` that does not), so `CALL` and `CALLI` take its operand without testing for
 it: `ENTER 0` (no locals) they run themselves, the headroom check and `BP` = X; `ENTER n` they
-jump into without a dispatch. The 41 bytes that saved are kept as `NOP`s after `CALL` and `CALLI`,
-holding the handlers after them where they were: moved, their branches cross pages differently
-and Mandelbrot loses what Fibo gains. They are free to reclaim when a later change moves the
-layout anyway.
+jump into without a dispatch. 19 bytes of `NOP`s, after `CALL` and after `CALLI`, hold the
+handlers after them where they were: moved, their branches cross pages differently (IntMath's
+divide, whose unrolled loop straddles a page, decides Mandelbrot's figure). They are free to
+reclaim when a later change moves the layout anyway.
 
 ### Objects
 
@@ -224,14 +224,19 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x70` | `AGETGLB` | g l | `AGETGL` *g l* for a byte array (`bool`, `byte`, `char`): no test of the element's size |
 | `0x72` | `ASETGLB` | g l | `ASETGL` *g l* for a byte array |
 | `0x74` | `ASETGLIB` | b g l | `ASETGLI` *b g l* for a byte array (the sieve's `flag[k] = false`) |
+| `0x76` | `INCG` | g | The `int` global at *g* plus 1 (`g++`); fault 0x0D past 32,767 |
+| `0x78` | `INCGU` | g | The `uint` global at *g* plus 1; fault 0x0D past 65,535 |
 | `0x7A` | `MOVL` | a b | The local *a* copied into the local *b* (`PUSHL` *a*, `STL` *b*) |
+| `0x7C` | `DECG` | g | The `int` global at *g* less 1 (`g--`); fault 0x0D past -32,768 |
 | `0x7E` | `ADDLWINCJLELI` | a b i w r | `ADDLW` *a b*, then `INCJLELI` *i w r*: a long sum's for loop (NRL's) |
 | `0x80` | `JMP` | a | Jumps |
 | `0x82` | `JZ` | a | Pops; jumps if 0 |
+| `0x84` | `DECGU` | g | The `uint` global at *g* less 1; fault 0x0D past 0 |
 | `0x86` | `JMPB` | r | Jumps |
 | `0x88` | `JZB` | r | Pops; jumps if 0 |
 | `0x8A` | `JNZB` | r | Pops; jumps if not 0 |
 | `0xDE`-`0xF0` (not `0xEE`) | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
+| `0xEE` | `DIVIBSTL` | b x | `DIVIB` *b*, then `STL` *x*: the top over a byte, into the local *x* |
 | `0xF2` | `CNVB` | | *t* must be 0-255 (the casts to `byte` and `char`), else 0x08 |
 | `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls, `hvmd`'s 224) |
 | `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
@@ -241,8 +246,10 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x96`-`0xA0` | `JEQLI` `JNELI` `JLTLI` `JLELI` `JGTLI` `JGELI` | l w r | Jumps if local *l* op *w* (signed) |
 | `0xA2`-`0xA8` | `JLTULI` `JLEULI` `JGTULI` `JGEULI` | l w r | Jumps if local *l* op *w* (unsigned) |
 | `0xAA` | `ADDLL` | l l | The first local += the second, checked `int` |
+| `0xAC` | `AGETGG` | a g | Pushes the element of the array in the global *a* at the index in the global *g* (`PUSHG` *g*, `AGETG` *a*; faults 0x02) |
 | `0xAE` | `AGETGL` | a l | Pushes the element of the array in the global at the index in local *l* (faults 0x02) |
 | `0xB0` | `ASETGL` | a l | Pops into that element (the array copied first if anything else holds it) |
+| `0xB2` | `PANDI` | l w | Pushes the local *l* and the constant *w* (`PUSHL` *l*, `PUSHI` *w*, `AND`) |
 | `0xB4` | `ASETLL` | l l | Pops into that element (copied first, as `ASETGL`) |
 | `0xB6` | `SLEN` | | A string's length (the string let go) |
 | `0xB8` | `SGET` | | *s*[*t*]: a character; out of range faults 0x05 |
@@ -261,6 +268,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xD2` | `SUBUI` | b | *t* - *b*, checked `uint` |
 | `0xD4` | `PADDI` | l b | Pushes local *l* + *b*, checked `int` |
 | `0xD6` | `PADDUI` | l b | The same, checked `uint` |
+| `0xD8` | `DIVLLSTL` | a b x | `DIVLL` *a b*, then `STL` *x*: the quotient into the local *x* (Crunch's `l = n / k`) |
 | `0xDA` | `PSUBUI` | l b | The same, checked `uint` |
 | `0xF4` | `MULLL` | l l | The first local times the second, pushed (`PUSHL2` and `MUL`) |
 | `0xF6` | `DIVLL` | l l | The first local over the second, pushed (`PUSHL2` and `DIV`) |

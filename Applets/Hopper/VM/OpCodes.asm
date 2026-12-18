@@ -65,6 +65,14 @@ unit OpCodes
         AGETGLB  = 0x70,         // typed: a byte array's (bool, byte, char) element, no test of the element's size
         ASETGLB  = 0x72,
         ASETGLIB = 0x74,
+        INCG     = 0x76,         // a global int ++ (checked): its address
+        INCGU    = 0x78,         // a global uint ++ (checked)
+        DECG     = 0x7C,         // a global int -- (checked)
+        DECGU    = 0x84,         // a global uint -- (checked)
+        AGETGG   = 0xAC,         // fused: PUSHG x and AGETG a (a global array's element at a global index)
+        PANDI    = 0xB2,         // fused: PUSHL l, PUSHI k and AND (a local and a constant, pushed)
+        DIVLLSTL = 0xD8,         // fused: DIVLL a b and STL x (a quotient into a local)
+        DIVIBSTL = 0xEE,         // fused: DIVIB b and STL x
         MOVL     = 0x7A,         // fused: a local copied into a local
         ADDLWINCJLELI = 0x7E,    // fused: ADDLW and INCJLELI (a long sum's loop)
         JMP      = 0x80,

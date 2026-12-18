@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (10,582 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (11,168 bytes).
 
 | File | What it is |
 |---|---|
@@ -60,7 +60,7 @@ total 51!
 | `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
-| `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each (`name: N bytes`, or its error; an error does not stop the rest). The image is saved once, at the end |
+| `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each: `name: N bytes` for a `def` or `task`, `name: var` for each global, or the error (a `var` line's names its first variable and line 1; an error does not stop the rest). The image is saved once, at the end |
 | `edit name` | The function's source in EDIT (a new name starts as `def name` and `end`); when EDIT ends, `folio` comes back and takes it in |
 | `run` | Saves, then the shell runs `vm name`, then `folio name` again (also after Ctrl+C) |
 | `quit` | Back to the shell |
@@ -77,10 +77,18 @@ The samples are in `/usr/src/folio` once Install /usr has run (`Samples/*.fol`):
 `var`, `def` and `task`, each `def` and `task` up to its `end`; `;` lines are comments.
 
 `edit name` writes the source to `folio.tmp` in the current folder, then the shell runs
-`edit folio.tmp` and `folio image -e`. With `-e`, `folio` reads `folio.tmp` back and deletes it at
+`edit folio.tmp` and `folio image -e name`. With `-e`, `folio` reads `folio.tmp` back and deletes it at
 once, so no file is left behind. If the text is as it was: `name: no change`. Otherwise it is
-compiled as a `load` of that file: `name: N bytes`, or its error (the old version then stays). A
-name changed in EDIT makes a new function and leaves the old one.
+compiled as a `load` of that file: `name: N bytes` (`name: var` for a global), or its error (the old version then stays).
+
+| A new name on the first line | What happens |
+|---|---|
+| Not in use, and no other function calls or starts the old name | A rename: the function keeps its place (its ID) with the new name and the edited text; the old name is gone |
+| Taken (a function or a global) | `name taken: new`; nothing changes |
+| The old name is still called or started by another function | `still called: old`; nothing changes |
+| The text does not compile | Its error; the old function stays as it was |
+
+Only the words of the code count as a call: a name in a string, a character or a comment does not.
 
 ## The language
 
@@ -206,6 +214,9 @@ at the end of the code.
 | Each function's source | its length is in its record |
 
 Folio's function n (from 0) is the program's function n + 1: its ID is 2n + 4.
+
+An image too big for memory still runs: `vm` hands it to `vmd`, which reads each function from the
+image when it is called ([VMOverview.md](../../VM/Docs/VMOverview.md#programs-too-big-for-memory-vmd)).
 
 A record (`Names.asm`):
 

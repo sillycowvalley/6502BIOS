@@ -83,15 +83,6 @@ program CC
         Tree.Arguments();               // -r, and the source (.c added if missing)
         if (NC) { return; }
 
-        LDA # FileType.Any
-        File.StartLoad();
-        if (NC)
-        {
-            LDA # Error.SourceLoadingError
-            Errors.Show();
-            return;
-        }
-
         LDA # (messageCompiling % 256)
         STA ZP.STRL
         LDA # (messageCompiling / 256)
@@ -104,6 +95,50 @@ program CC
         Print.String();
         Print.NewLine();
 
+        // the Keep pass; if the bodies do not all fit, the Measure pass, then the Batch pass
+        // (Tree, Docs/CC.md)
+        loop
+        {
+            STZ Tree.restart
+            pass();
+            LDA Tree.restart
+            if (NZ)
+            {
+                Lexer.Dispose();        // (the pass stopped in the middle)
+                Tree.StartMeasure();
+                if (NC) { return; }
+                continue;
+            }
+            if (NC) { return; }
+            LDA Tree.pass
+            CMP #Tree.passMeasure
+            if (NZ) { break; }
+            Tree.Measured();            // the Batch pass next
+            if (NC) { return; }
+        }
+        Tree.Save();
+        if (NC) { return; }
+        chainBackEnd();
+    }
+
+    // Parses the source once: the tree in Tree's block, as Tree.pass says. Out: C set if it
+    // parsed (errors shown); in the Keep pass, C clear and Tree.restart set if it did not fit.
+    pass() noopt                        // (a real call: Tree.collide returns from it)
+    {
+        Tree.Mark();                    // (first: a pass that does not fit returns from here)
+        Tree.Begin();
+        LDA Tree.sourceNameL
+        STA ZP.STRL
+        LDA Tree.sourceNameH
+        STA ZP.STRH
+        LDA # FileType.Any
+        File.StartLoad();
+        if (NC)
+        {
+            LDA #Error.SourceLoadingError
+            Errors.Show();
+            return;
+        }
         AST.Initialize();
         if (NC)
         {
@@ -120,12 +155,5 @@ program CC
         PHP
         Lexer.Dispose();
         PLP
-        if (NC) { return; }
-        Signs.Plan();                   // the * / % that can be unsigned
-        Tree.TreeName();
-        if (NC) { return; }
-        Tree.Save();
-        if (NC) { return; }
-        chainBackEnd();
     }
 }

@@ -515,6 +515,22 @@ READW                ; Read the word (LSB, MSB on stack)
 6. Build function table with page addresses
 7. Call main function (ID 2, since .MAIN is always function ID 2)
 
+### Programs too big for memory: vmd
+
+When the whole program does not fit (`vm` cannot allocate its block), `vm` hands it to `vmd` (as it
+hands a Hopper program to `hvm`): the shell runs `vmd` with the same arguments. `vmd` is the same VM
+(`Applets/VM/vmd.asm`, the loader `Loader.asm` built with `DEMAND`); keeping this out of `vm` keeps
+`vm` as small, and as quick to load, as it was.
+
+| What | How |
+|---|---|
+| In memory | The function table, the globals and the data, as always; the sizes and places of the functions in the file; a cache of pages, one function each (at most 64, leaving 2K for the program's own blocks; at least 11) |
+| A call to a function not in the cache | It is read from the file (`FileReadAt`) into the next page in turn that is not pinned or the running function's |
+| Calls and returns | `CALL`, `RET` and `START` are replaced (in the dispatch table) by versions that keep the caller's function ID on the stack where `CALL` keeps its page: a return reads the caller again if its page was reused |
+| Tasks | `.MAIN`'s page and each started task's are pinned: never reused |
+| Strings | `PUSHF` is replaced by a version that copies the string into a block the first time (a list of them, found by function ID and offset), so its address stays good after the page is reused. One that `print` uses at once (`PUSHF`, then `POPZW STR`) is used where it is |
+| A program that fits | Runs in `vmd` exactly as in `vm` |
+
 ## VM Assembly Examples
 
 ### Hello World

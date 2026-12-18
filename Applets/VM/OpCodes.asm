@@ -178,6 +178,14 @@ unit OpCodes
         LEI      = 0xE8,  // Pop 2 words, push 1 if NEXT <= TOP (signed), else 0
         CHARW    = 0xEA,  // The char on top becomes an int (sign-extended)
         PUSHF    = 0xEC,  // Push the running function's address + byte (its own data)
+#ifdef DEMAND
+        // vmd's own (never in a program, and vasm has no names for them): CALL, RET, START and PUSHF
+        // when the program is too big for memory and its functions are read when called
+        CALLD    = 0xEE,
+        RETD     = 0xF0,
+        STARTD   = 0xF2,
+        PUSHFD   = 0xF4,
+#endif
     }
     
     const byte[] opCodes = {

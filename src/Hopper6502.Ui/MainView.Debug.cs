@@ -530,6 +530,12 @@ public partial class MainView
             return false;
         }
         if (!v3 && mode == RunMode.BiosApplet && board.DiskNeedsFormat) FillBlankCard(board);
+        if (mode == RunMode.BiosApplet && result.Overlays.Count > 0)
+        {
+            // its overlays (name.001 ...) beside it, where Overlay.Start looks first
+            string stem = BoardShell.ProgramFile(BoardShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program)));
+            for (int i = 0; i < result.Overlays.Count; i++) board.WriteCardFile($"/{stem}.{i + 1:D3}", result.Overlays[i].Image, 0);
+        }
         board.Reset();
         session = board;
         BoardText.Text = v3 ? BoardConfig.DescribeV3() : BoardConfig.DescribeV2();
@@ -809,7 +815,7 @@ public partial class MainView
                     session.FullSpeed = Settings.FullSpeed;
                     bool bin = cardInstallFolder == "/bin";
                     int count = cardInstall.Installed + (bin ? 1 : 0);    // /bin: receive went first, with hex
-                    if (cardInstall.Error == null) Report(bin ? $"Installed {count} programs in /bin." : $"Installed {count} files in /usr.");
+                    if (cardInstall.Error == null) Report($"Installed {count} files in {cardInstallFolder}.");
                     else Report($"Install {cardInstallFolder} stopped: {cardInstall.Error}", MessageLevel.Error);
                     cardInstall = null;
                     installing = false;

@@ -236,12 +236,25 @@ unit Loops
             case Scanner.kFor:
             case Scanner.kCase:
             case Scanner.kWith:  { INC sc+scNoY return; }
+            case Scanner.kGoto:  { INC sc+scFail return; }   // a way out, past the loop
             case Scanner.tIdent:
             {
                 Symbols.Find();
                 if (NC) { return; }
                 CMP #Symbols.sBuiltin
-                if (Z) { INC sc+scNoY return; }
+                if (Z)
+                {
+                    INC sc+scNoY
+                    LDY #Symbols.eAddr
+                    LDA [Symbols.SymPtr], Y
+                    CMP #Symbols.bExit
+                    if (C)
+                    {
+                        CMP #(Symbols.bHalt + 1)
+                        if (NC) { INC sc+scFail }   // Exit, Break, Halt: a way out, past the loop
+                    }
+                    return;
+                }
                 CMP #Symbols.sVar
                 if (NZ) { return; }
                 LDY #Symbols.eStore
@@ -811,7 +824,15 @@ unit Loops
         PHA
         LDA Scanner.markLine+1
         PHA
+        LDA Scanner.incVars+Scanner.incMark
+        PHA
+        LDA Scanner.incVars+Scanner.incMarkCount
+        PHA
         scan();
+        PLA
+        STA Scanner.incVars+Scanner.incMarkCount
+        PLA
+        STA Scanner.incVars+Scanner.incMark
         PLA
         STA Scanner.markLine+1
         PLA

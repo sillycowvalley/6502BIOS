@@ -140,10 +140,13 @@ public static class Assembler
         }
         foreach (var m in entries) context.MethodUsed(m);
         // an exporting program: all its own methods, in the order they are declared (an overlay
-        // may call one the program does not)
+        // may call one the program does not), each an entry the optimiser keeps
         if (model.Exports)
             foreach (var m in model.Methods.Values.Where(m => m.Unit == model.Program && !m.IsInline))
+            {
                 context.MethodUsed(m);
+                if (!entries.Contains(m)) entries.Add(m);
+            }
 
         // compile every method that is used, including those found while compiling and those
         // named in data tables
@@ -195,7 +198,11 @@ public static class Assembler
         {
             Report(messages, e);
         }
-        if (model.Exports && result.Success) result.SymbolUnit = SymbolUnit(context, result, model);
+        if (model.Exports && result.Success)
+        {
+            result.SymbolUnit = SymbolUnit(context, result, model);
+            if (options.EmbedDepth == 0) BuildOverlays(path, options, result);
+        }
         return result;
     }
 
@@ -232,6 +239,39 @@ public static class Assembler
             sb.Append($"    const uint {kv.Key.FullName.Replace('.', '_')} = 0x{kv.Value:X4};\n");
         sb.Append("}\n");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// An exporting program's overlays: <c>name.001.asm</c>, <c>name.002.asm</c> ... beside it, as many as
+    /// there are, each assembled with the program's symbols as <c>name.sym</c> (which they <c>uses</c>).
+    /// Their images are the files <c>name.001</c> ... (<see cref="AssemblyResult.Overlays"/>); their messages
+    /// are the program's.
+    /// </summary>
+    private static void BuildOverlays(string path, AssemblerOptions options, AssemblyResult result)
+    {
+        string dir = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
+        string stem = Path.GetFileNameWithoutExtension(path);
+        string symPath = Path.Combine(dir, stem + ".sym");
+        var read = options.ReadFile ?? (p => File.Exists(p) ? File.ReadAllText(p) : null);
+        var list = options.ListFolder ?? (d => Directory.Exists(d) ? Directory.GetFileSystemEntries(d) : null);
+        bool IsSym(string p) => string.Equals(Path.GetFullPath(p), symPath, StringComparison.OrdinalIgnoreCase);
+        for (int n = 1; n < 1000; n++)
+        {
+            string overlay = Path.Combine(dir, $"{stem}.{n:D3}.asm");
+            if (read(overlay) == null) break;
+            var built = Assemble(overlay, new AssemblerOptions
+            {
+                Defines = new List<string>(options.Defines),
+                ReadFile = p => IsSym(p) ? result.SymbolUnit : read(p),
+                ListFolder = d => string.Equals(Path.GetFullPath(d).TrimEnd(Path.DirectorySeparatorChar), dir.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                    ? (list(d) ?? Array.Empty<string>()).Where(e => !IsSym(e)).Append(symPath).ToList() : list(d),
+                EmbedDepth = 1,
+                Optimise = options.Optimise,
+                AsTheBoard = options.AsTheBoard,
+            });
+            result.Messages.AddRange(built.Messages);
+            result.Overlays.Add(built);
+        }
     }
 
     /// <summary>

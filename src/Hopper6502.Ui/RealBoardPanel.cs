@@ -360,7 +360,7 @@ public sealed class RealBoardPanel : UserControl
                 if (install.Running) status.Text = install.Progress + "…";
                 else
                 {
-                    status.Text = install.Error == null ? $"Installed {install.Installed} programs in /bin." : $"Install /bin stopped: {install.Error}";
+                    status.Text = install.Error == null ? $"Installed {install.Installed} files in /bin." : $"Install /bin stopped: {install.Error}";
                     UpdateButtons();
                 }
                 continue;
@@ -372,7 +372,7 @@ public sealed class RealBoardPanel : UserControl
                 else
                 {
                     status.Text = usrInstallIsBin
-                        ? (usrInstall.Error == null ? $"Installed {usrInstall.Installed + 1} programs in /bin." : $"Install /bin stopped: {usrInstall.Error}")
+                        ? (usrInstall.Error == null ? $"Installed {usrInstall.Installed + 1} files in /bin." : $"Install /bin stopped: {usrInstall.Error}")
                         : (usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}")
                             + (usrLeftOut == null ? "" : " " + usrLeftOut);
                     UpdateButtons();

@@ -415,6 +415,11 @@ public sealed partial class HopperCompiler
                     e.Op(v.Type.Kind == TypeKind.Int ? (i.Increment ? OpCode.INCL : OpCode.DECL) : (i.Increment ? OpCode.INCLU : OpCode.DECLU), v.Slot);
                     break;
                 }
+                if (!Wrapping && i.Target is NameExpr gn && ResolveName(gn) is GlobalNamed { Global: var g } && g.Type.Kind is TypeKind.Int or TypeKind.UInt)
+                {
+                    e.Op(g.Type.Kind == TypeKind.Int ? (i.Increment ? OpCode.INCG : OpCode.DECG) : (i.Increment ? OpCode.INCGU : OpCode.DECGU), g.Label);
+                    break;
+                }
                 Assign(i.Target, i.Increment ? "+=" : "-=", new IntLiteral(i.Place, 1), i.Place);
                 break;
             }

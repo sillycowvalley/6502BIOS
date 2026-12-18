@@ -1979,6 +1979,7 @@ AGETL:
 AGETG:
             fetchAddress();
             STY PCY
+agetgIndexed:
             LDA [T0]
             STA O0L
             LDY #1
@@ -2212,8 +2213,16 @@ JGTLI:
             LDX SPX
             if (C) { JMP JMPB }
             JMP skipB
+JLELI:
+            localX();
+            BRA jleTest
+ADDLWINCJLELI:
+            // ADDLW, then INCJLELI: NRL's loop, a sum and its step and test (falls into INCJLELI)
+            twoLocals();
+            addLongWord();
+            LDY PCY
 INCJLELI:
-            // INCL and JLELI on the same local: the for loop's step and test
+            // INCL and JLELI on the same local: the for loop's step and test (falls into the test)
             localX();
             INC VSLO, X
             if (Z)
@@ -2223,9 +2232,6 @@ INCJLELI:
                 CMP #0x80
                 if (Z) { STY PCY Overflow(); }
             }
-            BRA jleTest
-JLELI:
-            localX();
 jleTest:
             SEC
             LDA [CODE], Y
@@ -2237,8 +2243,19 @@ jleTest:
             ASL A                // C: the constant < the local
             stepY();
             LDX SPX
-            if (NC) { JMP JMPB }
-            JMP skipB
+            if (C) { JMP skipB }
+            // the loop again: its jump is back (JMPB's, here without the JMP to it)
+            LDA [CODE], Y
+            if (MI)
+            {
+                TYA
+                SEC
+                ADC [CODE], Y
+                TAY
+                if (NC) { DEC CODEH }
+                Next();
+            }
+            JMP JMPB
 JLTULI:
             localX();
             LDA VSLO, X
@@ -2454,12 +2471,6 @@ ADDLW:
             addLongWord();
             LDY PCY
             Next();
-ADDLWINCJLELI:
-            // ADDLW, then INCJLELI: NRL's loop, a sum and its step and test
-            twoLocals();
-            addLongWord();
-            LDY PCY
-            JMP INCJLELI
 ADDULL:
             twoLocals();
             STX SPX
@@ -3177,30 +3188,8 @@ CALLI:
             STA CODEH
             LDY T0
             JMP callEnter         // every method starts with ENTER
-            // the bytes this saved, kept: the handlers after it stay where they were (moved, their
-            // branches cross pages differently, and Mandelbrot loses what Fibo gains)
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
-            NOP
+            // one byte kept: with the for loop's handlers (jleTest), the handlers after it stay where
+            // they were (moved, their branches cross pages differently)
             NOP
 #ifdef FLOAT
 // ---- float (hvmf only): two values like a long, the low word on top; System/Float.asm's
@@ -3321,6 +3310,142 @@ FTOL:
 #endif
 HALT:
             Exit();
+// ---- the forms added since the handlers above were laid out, here so that those stay where they are
+INCG:
+            // a global int ++: its address the operand; fault 0x0D past 32,767
+            fetchAddress();
+            LDA [T0]
+            INC A
+            STA [T0]
+            if (Z)
+            {
+                STY PCY
+                LDY #1
+                LDA [T0], Y
+                INC A
+                STA [T0], Y
+                CMP #0x80
+                if (Z) { Overflow(); }
+                LDY PCY
+            }
+            Next();
+INCGU:
+            // a global uint ++: fault 0x0D past 65,535
+            fetchAddress();
+            LDA [T0]
+            INC A
+            STA [T0]
+            if (Z)
+            {
+                STY PCY
+                LDY #1
+                LDA [T0], Y
+                INC A
+                if (Z) { Overflow(); }
+                STA [T0], Y
+                LDY PCY
+            }
+            Next();
+DECG:
+            // a global int --: fault 0x0D past -32,768
+            fetchAddress();
+            LDA [T0]
+            if (Z)
+            {
+                STY PCY
+                LDY #1
+                LDA [T0], Y
+                CMP #0x80
+                if (Z) { Overflow(); }
+                DEC A
+                STA [T0], Y
+                LDY PCY
+                LDA #0
+            }
+            DEC A
+            STA [T0]
+            Next();
+DECGU:
+            // a global uint --: fault 0x0D past 0
+            fetchAddress();
+            LDA [T0]
+            if (Z)
+            {
+                STY PCY
+                LDY #1
+                LDA [T0], Y
+                if (Z) { Overflow(); }
+                DEC A
+                STA [T0], Y
+                LDY PCY
+                LDA #0
+            }
+            DEC A
+            STA [T0]
+            Next();
+PANDI:
+            // PUSHL l, PUSHI k and AND: the local and the constant, pushed
+            localX();
+            LDA VSLO, X
+            AND [CODE], Y
+            STA T0
+            stepY();
+            LDA VSHI, X
+            AND [CODE], Y
+            stepY();
+            LDX SPX
+            DEX
+            STA VSHI, X
+            LDA T0
+            STA VSLO, X
+            Next();
+AGETGG:
+            // PUSHG x and AGETG a: the global array a's element at the global x (operands a, then x)
+            fetchAddress();
+            LDA [CODE], Y
+            STA T2
+            stepY();
+            LDA [CODE], Y
+            STA T3
+            stepY();
+            STY PCY
+            DEX
+            LDA [T2]
+            STA VSLO, X
+            LDY #1
+            LDA [T2], Y
+            STA VSHI, X
+            JMP agetgIndexed
+DIVLLSTL:
+            // DIVLL a b and STL x: the first local over the second, into the local x
+            twoLocals();
+            DEX
+            LDA VSLO, Y
+            STA ZP.TOP0
+            LDA VSHI, Y
+            STA ZP.TOP1
+            LDY T2
+            LDA VSLO, Y
+            STA ZP.NEXT0
+            LDA VSHI, Y
+            STA ZP.NEXT1
+            BRA divideStore
+DIVIBSTL:
+            // DIVIB b and STL x: the top over a byte, into the local x
+            Fetch();
+            STY PCY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            LDA VSLO, X
+            STA ZP.NEXT0
+            LDA VSHI, X
+            STA ZP.NEXT1
+divideStore:
+            LDA #0b00000010
+            STA T3
+            IntMath.divide();
+            LDY PCY
+            JMP STL              // the quotient on top: STL x takes it
         }
     }
 

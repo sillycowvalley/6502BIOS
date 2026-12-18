@@ -106,7 +106,7 @@ unit Types
         PHA
         LDA state+sCount
         CMP #maxTypes
-        if (C) { Pas.ErrorTooMany(); }
+        if (C) { Fail.ErrorTooMany(); }
         INC state+sCount
         PHA
         At();
@@ -183,7 +183,7 @@ unit Types
         LDY #Symbols.eKind
         LDA [Symbols.SymPtr], Y
         CMP #Symbols.sType
-        if (NZ) { Pas.ErrorUnknown(); }     // ^T and T never declared
+        if (NZ) { Fail.ErrorUnknown(); }     // ^T and T never declared
         LDY #Symbols.eFull
         LDA [Symbols.SymPtr], Y
     }

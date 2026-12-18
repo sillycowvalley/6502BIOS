@@ -1,4 +1,4 @@
-program Pas
+program Pas exports
 {
     // pas: compiles a Pascal program (Applets/Pascal/Docs/Pas.md) to Hopper Assembly in one
     // pass. "pas sieve" reads sieve.pas, writes sieve.asm and asks the shell to run
@@ -28,25 +28,14 @@ program Pas
     uses "Loops"
     uses "Types"
     uses "Desig"
+    uses "Fail"
+    uses "../System/Overlay"
 
-    friend Scanner, Symbols, Gen, Expr, Parse, Loops, Types, Desig;
+    friend Scanner, Symbols, Gen, Expr, Parse, Loops, Types, Desig, Fail;
 
     const byte run     = 0x5B;            // 1 with -r: compile, assemble and run
-    const byte savedSP = 0x5C;            // the stack as Hopper() found it: an error goes back to it
-    const byte outOpen = 0x5D;            // not 0 once the output is open
 
-    const byte[] IdBuf     = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] StrBuf    = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] srcName   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] outName   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] chainLine = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -62,28 +51,19 @@ program Pas
     const string msgNotFound = "file not found: ";
     const string msgMemory   = "out of memory\n";
     const string msgNoWrite  = "cannot write ";
-    const string msgLine     = "line ";
-    const string msgColon    = ": ";
 
     Hopper()
     {
+        LDA #2                              // pas.001 and pas.002
+        Overlay.Start();
+        if (NC) { Fail.failed(); return; }
         TSX
-        STX savedSP
-        STZ outOpen
+        STX Fail.savedSP
+        STZ Fail.outOpen
         compile();
-        if (NC) { failed(); }
+        if (NC) { Fail.failed(); }
     }
 
-    // LastError = Failed (the exit status), unless a BIOS error is already there.
-    failed()
-    {
-        LDA ZP.LastError
-        if (Z)
-        {
-            LDA # BIOSInterface.Failed
-            STA ZP.LastError
-        }
-    }
 
     // Compiles and chains asm. C clear if it failed (and said why).
     compile()
@@ -105,9 +85,9 @@ program Pas
         if (NC) { outOfMemory(); CLC return; }
         Symbols.Init();
         if (NC) { outOfMemory(); CLC return; }
-        LDA #(outName % 256)
+        LDA #(Fail.outName % 256)
         STA ZP.STRL
-        LDA #(outName / 256)
+        LDA #(Fail.outName / 256)
         STA ZP.STRH
         AsmOut.Open();
         if (NC)
@@ -116,17 +96,17 @@ program Pas
             LDA #(msgNoWrite % 256)
             LDY #(msgNoWrite / 256)
             text();
-            LDA #(outName % 256)
-            LDY #(outName / 256)
+            LDA #(Fail.outName % 256)
+            LDY #(Fail.outName / 256)
             text();
             Print.NewLine();
             CLC
             return;
         }
-        INC outOpen
+        INC Fail.outOpen
         Scanner.Next();
-        Parse.Program();
-        STZ outOpen
+        ParseProgram();
+        STZ Fail.outOpen
         AsmOut.Close();
         if (NC)
         {
@@ -134,8 +114,8 @@ program Pas
             LDA #(msgNoWrite % 256)
             LDY #(msgNoWrite / 256)
             text();
-            LDA #(outName % 256)
-            LDY #(outName / 256)
+            LDA #(Fail.outName % 256)
+            LDY #(Fail.outName / 256)
             text();
             Print.NewLine();
             CLC
@@ -144,8 +124,8 @@ program Pas
         LDA #(msgWrote % 256)
         LDY #(msgWrote / 256)
         text();
-        LDA #(outName % 256)
-        LDY #(outName / 256)
+        LDA #(Fail.outName % 256)
+        LDY #(Fail.outName / 256)
         text();
         Print.NewLine();
         LDA #(chainLine % 256)
@@ -172,7 +152,7 @@ program Pas
     }
 
     // "-r" first: run = 1. Then the source: srcName (".pas" added when its last part has no
-    // '.'), outName (it with ".asm" for its extension) and chainLine ("asm [-r] outName").
+    // '.'), Fail.outName (it with ".asm" for its extension) and chainLine ("asm [-r] Fail.outName").
     // C clear if there is no source (the usage shown).
     arguments()
     {
@@ -238,7 +218,7 @@ program Pas
             }
             LDX ZP.TEMP
         }
-        // outName = the base and ".asm"
+        // Fail.outName = the base and ".asm"
         STX ZP.TEMP
         LDY #0
         loop
@@ -246,19 +226,19 @@ program Pas
             CPY ZP.TEMP
             if (Z) { break; }
             LDA srcName, Y
-            STA outName, Y
+            STA Fail.outName, Y
             INY
         }
         LDX #0
         loop
         {
             LDA extAsm, X
-            STA outName, Y
+            STA Fail.outName, Y
             if (Z) { break; }
             INX
             INY
         }
-        // chainLine = "asm " or "asm -r ", and outName
+        // chainLine = "asm " or "asm -r ", and Fail.outName
         LDX #0
         LDY #0
         loop
@@ -274,7 +254,7 @@ program Pas
         LDX #0
         loop
         {
-            LDA outName, X
+            LDA Fail.outName, X
             STA chainLine, Y
             if (Z) { break; }
             INX
@@ -342,128 +322,104 @@ program Pas
         LDA #1
         STA Scanner.sLineL
         STZ Scanner.sLineH
-        SEC
+        LDA #(srcName % 256)
+        LDY #(srcName / 256)
+        Scanner.Includes();                 // {$I name}: a buffer for the largest
+        if (NC) { outOfMemory(); CLC return; }
     }
 
-    // ---- errors: "line N: message", and the compile stops ---------
 
-    const string eComment   = "comment not closed";
-    const string eChar      = "unexpected character";
-    const string eString    = "string not closed";
-    const string eReal      = "real numbers are not taken yet";
-    const string eDuplicate = "name declared twice: ";
-    const string eTooMany   = "too many names or too much data";
-    const string eInternal  = "internal error";
-    const string eExpression = "expression expected";
-    const string eUnknown   = "unknown name: ";
-    const string eIndex     = "[ expected";
-    const string eExpected  = "syntax error";
-    const string eType      = "type mismatch";
-    const string eOuter     = "an outer routine's variable is not reached yet";
-    const string eArguments = "wrong arguments";
-    const string eDivZero   = "division by zero";
-    const string eRParen    = ") expected";
-    const string eUnsupported = "not taken yet";
-    const string eConstant  = "constant expected";
-    const string eFor       = "a for variable must be a global integer, char or boolean";
+    // ---- the overlays: pas.001 (the declarations), pas.002 (the statements) ----
+    // pas keeps here what both need: Expr, Desig and the rest of the units, all their changing
+    // data, and the stubs to the two overlays' entries (Overlay.Call reads BIT 0x8000 + KK*256 + NN)
 
-    ErrorComment()   { LDA #(eComment % 256)     LDY #(eComment / 256)     fail(); }
-    ErrorChar()      { LDA #(eChar % 256)        LDY #(eChar / 256)        fail(); }
-    ErrorString()    { LDA #(eString % 256)      LDY #(eString / 256)      fail(); }
-    ErrorReal()      { LDA #(eReal % 256)        LDY #(eReal / 256)        fail(); }
-    ErrorTooMany()   { LDA #(eTooMany % 256)     LDY #(eTooMany / 256)     fail(); }
-    ErrorInternal()  { LDA #(eInternal % 256)    LDY #(eInternal / 256)    fail(); }
-    ErrorExpression() { LDA #(eExpression % 256) LDY #(eExpression / 256)  fail(); }
-    ErrorIndex()     { LDA #(eIndex % 256)       LDY #(eIndex / 256)       fail(); }
-    ErrorExpected()  { LDA #(eExpected % 256)    LDY #(eExpected / 256)    fail(); }
-    ErrorType()      { LDA #(eType % 256)        LDY #(eType / 256)        fail(); }
-    ErrorOuter()     { LDA #(eOuter % 256)       LDY #(eOuter / 256)       fail(); }
-    ErrorArguments() { LDA #(eArguments % 256)   LDY #(eArguments / 256)   fail(); }
-    ErrorDivZero()   { LDA #(eDivZero % 256)     LDY #(eDivZero / 256)     fail(); }
-    ErrorUnsupported() { LDA #(eUnsupported % 256) LDY #(eUnsupported / 256) fail(); }
-    ErrorConstant()  { LDA #(eConstant % 256)    LDY #(eConstant / 256)    fail(); }
-    ErrorFor()       { LDA #(eFor % 256)         LDY #(eFor / 256)         fail(); }
-    ErrorDuplicate() { LDA #(eDuplicate % 256)   LDY #(eDuplicate / 256)   failName(); }
-    ErrorUnknown()   { LDA #(eUnknown % 256)     LDY #(eUnknown / 256)     failName(); }
+    ParseProgram() noopt { JSR Overlay.Call  BIT 0x8001 }   // pas.001: Parse.Program
+    Compound() noopt     { JSR Overlay.Call  BIT 0x8002 }   // pas.002: Parse.Compound
 
-    // ')' and past it
-    ExpectRParen()
+    // Never run: what the overlays call and the data they change, so that pas has them (and
+    // pas.sym names them)
+    Keep()
     {
-        LDA Scanner.Tok
-        CMP #Scanner.tRParen
-        if (NZ)
-        {
-            LDA #(eRParen % 256)
-            LDY #(eRParen / 256)
-            fail();
-        }
-        Scanner.Next();
-    }
-
-    // "line N: " and the message A, Y, then the name in IdBuf
-    failName()
-    {
-        PHA
-        PHY
-        lineIs();
-        PLY
-        PLA
-        text();
-        LDA #(IdBuf % 256)
-        LDY #(IdBuf / 256)
-        text();
-        Print.NewLine();
-        abort();
-    }
-
-    // "line N: " and the message A, Y
-    fail()
-    {
-        PHA
-        PHY
-        lineIs();
-        PLY
-        PLA
-        text();
-        Print.NewLine();
-        abort();
-    }
-
-    // "line N: "
-    lineIs()
-    {
-        ErrorFile.Start();              // turbo's error file: this line
-        LDA #(msgLine % 256)
-        LDY #(msgLine / 256)
-        text();
-        LDA Scanner.sLineL
-        STA ZP.TOP0
-        LDA Scanner.sLineH
-        STA ZP.TOP1
-        STZ ZP.TOP2
-        STZ ZP.TOP3
-        Long.Print();
-        LDA #(msgColon % 256)
-        LDY #(msgColon / 256)
-        text();
-    }
-
-    // Back to the stack Hopper() found, the output closed and deleted, and back to the shell, failed
-    abort()
-    {
-        LDX savedSP
-        TXS
-        LDA outOpen
-        if (NZ)
-        {
-            AsmOut.Close();
-            LDA #(outName % 256)
-            STA ZP.STRL
-            LDA #(outName / 256)
-            STA ZP.STRH
-            File.Delete();
-            STZ ZP.LastError
-        }
-        failed();
+        Desig.Assign();
+        Desig.Heap();
+        Desig.New();
+        Desig.Takes();
+        Desig.WithAssign();
+        Desig.WithRecord();
+        Desig.variableKind();
+        Expr.Address();
+        Expr.BinOp();
+        Expr.CallRoutine();
+        Expr.CheckLevel();
+        Expr.Compare();
+        Expr.Cond();
+        Expr.Designator();
+        Expr.ElemSize();
+        Expr.ElementType();
+        Expr.Expression();
+        Expr.Factor();
+        Expr.IndexToIdy();
+        Expr.Inner();
+        Expr.RefElement();
+        Expr.RefToIdy();
+        Expr.Simple();
+        Expr.baseT();
+        Expr.variable();
+        LDA Parse.CurFuncH
+        LDA Parse.pFirstH
+        LDA Parse.tyRec
+        LDA Parse.arrList
+        LDA Parse.arrListH
+        LDA Parse.display
+        LDA Parse.slotNext
+        LDA Parse.slotEnd
+        LDA Parse.slotBytes
+        LDA Parse.frozen
+        LDA Parse.recVars
+        LDA Parse.forVars
+        LDA Parse.fileVars
+        LDA Parse.kbdRead
+        LDA Parse.exitLbl
+        LDA Parse.brkLo
+        LDA Parse.brkHi
+        LDA Parse.brkUsed
+        LDA Parse.brkCount
+        LDA Expr.paramNo
+        LDA Expr.setVars
+        LDA Desig.withs
+        LDA Desig.withState
+        LDA Desig.dz
+        LDA Desig.arrVars
+        LDA Loops.trCount
+        LDA Loops.trVar
+        LDA Loops.trArr
+        LDA Loops.trPtr
+        LDA Loops.trMode
+        LDA Loops.trY
+        LDA Loops.trEnd
+        LDA Loops.trackY
+        LDA Loops.sc
+        LDA Loops.assigned
+        LDA Loops.assignedCount
+        LDA Loops.yPlain
+        LDA Gen.setUsed
+        LDA Gen.fileUsed
+        LDA Gen.frameUsed
+        LDA Gen.small
+        LDA Gen.alt
+        LDA Gen.ioOff
+        LDA Symbols.SymCountH
+        LDA Symbols.ScopeStartH
+        LDA Symbols.SymIndexH
+        LDA Symbols.symVars
+        LDA Symbols.markVars
+        LDA Symbols.symMask
+        LDA Symbols.savedLo
+        LDA Symbols.savedHi
+        LDA Symbols.savedCount
+        LDA Types.state
+        LDA Fail.IdBuf
+        LDA Fail.StrBuf
+        LDA Fail.outName
     }
 }
