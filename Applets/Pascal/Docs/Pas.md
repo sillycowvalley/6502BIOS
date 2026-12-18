@@ -397,11 +397,13 @@ Compiling (pas alone, asm not counted; 14.7456 MHz):
 
 | Source | Cycles | Time | Where the time goes |
 |---|---:|---:|---|
-| The 13 programs in `tests/TestData/Pascal` | 99.7M | 6.8 s | Loading the overlays 22%, the BIOS (files) 21%, AsmOut 25% |
-| giblp (40 KB, 200 routines, 6 files) | 139.5M | 9.5 s | Loading the overlays 27%, finding names 14% |
+| The 13 programs in `tests/TestData/Pascal` | 96.1M | 6.5 s | Loading the overlays 23%, the BIOS (files) 22%, AsmOut 20% |
+| giblp (40 KB, 200 routines, 6 files) | 135.1M | 9.2 s | Loading the overlays 28%, finding names 14% |
 
 A keyword is looked up among those with its first letter (`kwStart`, `kwToken`), a name from
-the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop.
+the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop; a template's
+characters between its `|` and `%` codes go into AsmOut's window at once (`AsmOut.Run`), and a
+line's text from there into the output buffer through one index.
 Each routine loads `pas.001` and `pas.002` again (about 15 KB): the largest cost left. Copies kept in
 the heap would not help: beside the names there is room for one at most, and only in small programs.
 
