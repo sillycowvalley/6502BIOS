@@ -1641,6 +1641,10 @@ unit Expr
         if (Z) { pos(); return; }
         CMP #Symbols.bConcat
         if (Z) { concatCall(); return; }
+        CMP #Symbols.bEof
+        if (Z) { fileFunction(); return; }
+        CMP #Symbols.bEoln
+        if (Z) { fileFunction(); return; }
         PHA
         argument();
         PLA
@@ -1737,6 +1741,7 @@ unit Expr
                 LDA #Scanner.tPlus
                 step();
             }
+
             case Symbols.bPred:
             {
                 LDA #Scanner.tMinus
@@ -1747,6 +1752,49 @@ unit Expr
                 Pas.ErrorExpression();
             }
         }
+    }
+
+    const string tFEof  = "PFile.Eof();|STA ZP.TOP0|";
+    const string tFEoln = "PFile.Eoln();|STA ZP.TOP0|";
+
+    // Eof[(f)], Eoln[(f)] (A: which; Tok its name): a boolean in TOP
+    fileFunction()
+    {
+        PHA
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tLParen
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #1
+            Parse.fileFirst();
+            if (NC) { Pas.ErrorArguments(); }
+            Pas.ExpectRParen();
+        }
+        else
+        {
+            LDA #(Parse.tFFromCon % 256)
+            LDY #(Parse.tFFromCon / 256)
+            Gen.FileCall();
+        }
+        PLA
+        CMP #Symbols.bEof
+        if (Z)
+        {
+            LDA #(tFEof % 256)
+            LDY #(tFEof / 256)
+        }
+        else
+        {
+            LDA #(tFEoln % 256)
+            LDY #(tFEoln / 256)
+        }
+        Gen.FileCall();
+        LDA #Gen.kTop
+        STA Gen.dKind
+        LDA #Gen.tBool
+        STA Gen.dType
     }
 
     const string tLenSb   = "LDA PStr.Sb|STA ZP.TOP0|STZ ZP.TOP1|";

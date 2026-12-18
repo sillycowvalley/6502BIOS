@@ -75,6 +75,7 @@ unit Parse
     const string tUsesReal = "uses \"/usr/include/pas/preal\"|";
     const string tUsesStr  = "uses \"/usr/include/pas/pstr\"|";
     const string tUsesSet  = "uses \"/usr/include/pas/pset\"|";
+    const string tUsesFile = "uses \"/usr/include/pas/pfile\"|";
 
     // program name; block.
     Program()
@@ -202,6 +203,13 @@ unit Parse
         {
             LDA #(tUsesSet % 256)
             LDY #(tUsesSet / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.fileUsed
+        if (NZ)
+        {
+            LDA #(tUsesFile % 256)
+            LDY #(tUsesFile / 256)
             Gen.Fmt();
         }
         DEC AsmOut.depth
@@ -2730,6 +2738,12 @@ unit Parse
                 if (Z) { write(); return; }
                 CMP #Symbols.bNew
                 if (Z) { Desig.New(); return; }
+                CMP #Symbols.bAssign
+                if (C)
+                {
+                    CMP #Symbols.bEof
+                    if (NC) { fileStatement(); return; }
+                }
                 CMP #Symbols.bDispose
                 if (C) { Desig.Heap(); return; }   // Dispose, Mark, Release
                 Pas.ErrorExpected();
@@ -4358,14 +4372,20 @@ unit Parse
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
         PHA                                 // bWrite or bWriteln
+        STZ toFile
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLParen
         if (Z)
         {
+            Scanner.Next();
+            LDA #0
+            fileFirst();                    // Write(f, ...): to f
             loop
             {
-                Scanner.Next();
+                LDA Scanner.Tok
+                CMP #Scanner.tRParen
+                if (Z) { break; }           // (Write(f) alone)
                 Expr.Inner();
                 Gen.PushD();
                 STZ pWidth
@@ -4394,10 +4414,13 @@ unit Parse
                     }
                 }
                 Gen.PullD();
-                writeValue();
+                LDA toFile
+                if (NZ) { fileValue(); }
+                else    { writeValue(); }
                 LDA Scanner.Tok
                 CMP #Scanner.tComma
                 if (NZ) { break; }
+                Scanner.Next();
             }
             LDA #Scanner.tRParen
             Expect();
@@ -4406,11 +4429,382 @@ unit Parse
         CMP #Symbols.bWriteln
         if (Z)
         {
-            LDA #(tNewLine % 256)
-            LDY #(tNewLine / 256)
-            LDX #Gen.uPrint
-            Gen.Call();
+            LDA toFile
+            if (NZ)
+            {
+                LDA #(tFNewLine % 256)
+                LDY #(tFNewLine / 256)
+                Gen.FileCall();
+            }
+            else
+            {
+                LDA #(tNewLine % 256)
+                LDY #(tNewLine / 256)
+                LDX #Gen.uPrint
+                Gen.Call();
+            }
         }
+        LDA toFile
+        if (NZ)
+        {
+            LDA #(tFConsole % 256)
+            LDY #(tFConsole / 256)
+            Gen.FileCall();
+        }
+    }
+
+    const byte[] fileVars = { 0 };
+    const byte toFile = fileVars;         // (as fileVars+0) not 0 while Write writes to a file
+
+    const string tFTo      = "PFile.To();|";
+    const string tFConsole = "PFile.ToConsole();|";
+    const string tFNewLine = "PFile.NewLine();|";
+    const string tFText    = "LDX #%n|PFile.Text();|";
+    const string tFAddr    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
+    const string tFCharW   = "LDX #%n|LDA ZP.TOP0|PFile.CharW();|";
+    const string tFInt     = "LDX #%n|PFile.Int();|";
+    const string tFChars   = "LDA ZP.TOP0|STA ZP.IDYL|LDA ZP.TOP1|STA ZP.IDYH|LDX #%n|LDA #";
+    const string tFChars2  = "%n|PFile.Chars();|";
+    const string tFStr     = "LDX #%n|PFile.Str();|";
+    const string tFTrue    = "LDA #(PFile.sTrue %% 256)|LDY #(PFile.sTrue / 256)|LDX ZP.TOP0|BNE +4|LDA #(PFile.sFalse %% 256)|LDY #(PFile.sFalse / 256)|";
+
+    // after Write( or Read(: a text variable (or output, input) first is the file: its address
+    // to PFile.To (Write's) or PFile.From (Read's, A = 1); C set if there was one
+    fileFirst()
+    {
+        PHA
+        LDA Scanner.Tok
+        CMP #Scanner.tIdent
+        if (NZ) { PLA CLC return; }
+        Symbols.Find();
+        if (NC) { PLA CLC return; }
+        CMP #Symbols.sBuiltin
+        if (Z)
+        {
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            CMP #Symbols.bOutput
+            if (Z) { PLA bothSkip(); SEC return; }
+            CMP #Symbols.bInput
+            if (Z) { PLA bothSkip(); SEC return; }
+            PLA
+            CLC
+            return;
+        }
+        CMP #Symbols.sVar
+        if (NZ) { PLA CLC return; }
+        LDY #Symbols.eType
+        LDA [Symbols.SymPtr], Y
+        Types.Kind();
+        CMP #Types.kFile
+        if (NZ) { PLA CLC return; }
+        Expr.Address();
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        PLA
+        if (NZ)
+        {
+            LDA #(tFFrom % 256)
+            LDY #(tFFrom / 256)
+        }
+        else
+        {
+            LDA #1
+            STA toFile
+            LDA #(tFTo % 256)
+            LDY #(tFTo / 256)
+        }
+        Gen.FileCall();
+        LDA Scanner.Tok
+        CMP #Scanner.tComma
+        if (Z) { Scanner.Next(); }
+        SEC
+    }
+
+    // past input or output and a comma after it
+    bothSkip()
+    {
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tComma
+        if (Z) { Scanner.Next(); }
+    }
+
+    // Write(f, D): through PFile (pWidth the field)
+    fileValue()
+    {
+        LDA Desig.ArrSize
+        if (NZ)
+        {
+            // an array of char: its address in TOP
+            LDX #Gen.D
+            LDA #Gen.tInt
+            Gen.LoadTop();
+            LDA pWidth
+            STA Gen.FmtNumL
+            LDA #(tFChars % 256)
+            LDY #(tFChars / 256)
+            Gen.Fmt();
+            LDA Desig.ArrSize
+            STA Gen.FmtNumL
+            STZ Desig.ArrSize
+            LDA #(tFChars2 % 256)
+            LDY #(tFChars2 / 256)
+            Gen.FileCall();
+            return;
+        }
+        LDA Gen.dKind
+        CMP #Gen.kStr
+        if (Z)
+        {
+            LDA Gen.dVal0
+            STA Gen.FmtNumL
+            LDA Gen.dVal1
+            STA Gen.FmtNumH
+            LDA #(tFAddr % 256)
+            LDY #(tFAddr / 256)
+            Gen.Fmt();
+            fText();
+            return;
+        }
+        CMP #Gen.kStrVar
+        if (Z)
+        {
+            LDX #Gen.D
+            Gen.StrAddr();
+            LDA pWidth
+            STA Gen.FmtNumL
+            LDA #(tFStr % 256)
+            LDY #(tFStr / 256)
+            Gen.FileCall();
+            return;
+        }
+        LDA Gen.dType
+        CMP #Gen.tChar
+        if (Z)
+        {
+            LDX #Gen.D
+            LDA #Gen.tChar
+            Gen.LoadTop();
+            LDA pWidth
+            STA Gen.FmtNumL
+            LDA #(tFCharW % 256)
+            LDY #(tFCharW / 256)
+            Gen.FileCall();
+            return;
+        }
+        CMP #Gen.tBool
+        if (Z)
+        {
+            LDX #Gen.D
+            LDA #Gen.tBool
+            Gen.LoadTop();
+            LDA #(tFTrue % 256)
+            LDY #(tFTrue / 256)
+            Gen.Fmt();
+            fText();
+            return;
+        }
+        CMP #Gen.tLong
+        if (C) { Pas.ErrorType(); }         // (a longint or a real to a file: not yet)
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA pWidth
+        STA Gen.FmtNumL
+        LDA #(tFInt % 256)
+        LDY #(tFInt / 256)
+        Gen.FileCall();
+    }
+
+    // PFile.Text of the C string at A Y, in pWidth
+    fText()
+    {
+        LDA pWidth
+        STA Gen.FmtNumL
+        LDA #(tFText % 256)
+        LDY #(tFText / 256)
+        Gen.FileCall();
+    }
+
+    const string tFFrom     = "PFile.From();|";
+    const string tFFromCon  = "PFile.FromConsole();|";
+    const string tFReset    = "PFile.Reset();|";
+    const string tFRewrite  = "PFile.Rewrite();|";
+    const string tFClose    = "PFile.Close();|";
+    const string tFAssign   = "LDX #%n|PFile.Assign();|";
+    const string tFReadLn   = "PFile.ReadLn();|";
+    const string tFReadChar = "PFile.ReadChar();|STA ZP.TOP0|";
+    const string tFReadInt  = "PFile.ReadInt();|";
+    const string tFPushTop  = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
+    const string tFPullIdy  = "PLA|STA ZP.IDYH|PLA|STA ZP.IDYL|";
+    const string tFStore    = "LDY #%n|LDA ZP.TOP%k|STA [ZP.IDYL], Y|";
+
+    // Assign(f, name), Reset(f), Rewrite(f), Close(f), Read([f,] v, ...), ReadLn([f,] v, ...)
+    // (SymPtr: the builtin)
+    fileStatement()
+    {
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        PHA
+        Scanner.Next();
+        PLA
+        CMP #Symbols.bRead
+        if (C) { readStatement(); return; }
+        PHA
+        LDA #Scanner.tLParen
+        Expect();
+        Expr.Address();                     // the text variable
+        LDA Expr.exType
+        Types.Kind();
+        CMP #Types.kFile
+        if (NZ) { Pas.ErrorType(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        PLA
+        CMP #Symbols.bAssign
+        if (Z)
+        {
+            LDA #(tFPushTop % 256)
+            LDY #(tFPushTop / 256)
+            Gen.Fmt();
+            LDA #Scanner.tComma
+            Expect();
+            Expr.Inner();                   // the name: a string
+            LDX #Gen.D
+            Gen.StrAddr();
+            LDX #0                          // a C string
+            LDA Gen.dKind
+            CMP #Gen.kStr
+            if (NZ) { LDX #1 }              // a string: its length first
+            STX Gen.FmtNumL
+            LDA #(tFPullTop2 % 256)
+            LDY #(tFPullTop2 / 256)
+            Gen.Fmt();
+            LDA #(tFAssign % 256)
+            LDY #(tFAssign / 256)
+            Gen.FileCall();
+            Pas.ExpectRParen();
+            return;
+        }
+        CMP #Symbols.bReset
+        if (Z)
+        {
+            LDA #(tFReset % 256)
+            LDY #(tFReset / 256)
+        }
+        else
+        {
+            CMP #Symbols.bRewrite
+            if (Z)
+            {
+                LDA #(tFRewrite % 256)
+                LDY #(tFRewrite / 256)
+            }
+            else
+            {
+                LDA #(tFClose % 256)
+                LDY #(tFClose / 256)
+            }
+        }
+        Gen.FileCall();
+        Pas.ExpectRParen();
+    }
+    const string tFPullTop2 = "TAX|PLA|STA ZP.TOP1|PLA|STA ZP.TOP0|TXA|";
+
+    // Read([f,] v, ...), ReadLn (A: which): each v a char, an integer (or a subrange of one)
+    readStatement()
+    {
+        PHA
+        LDA Scanner.Tok
+        CMP #Scanner.tLParen
+        if (Z)
+        {
+            Scanner.Next();
+            LDA #1
+            fileFirst();
+            if (NC)
+            {
+                LDA #(tFFromCon % 256)
+                LDY #(tFFromCon / 256)
+                Gen.FileCall();
+            }
+            loop
+            {
+                LDA Scanner.Tok
+                CMP #Scanner.tRParen
+                if (Z) { break; }
+                readItem();
+                LDA Scanner.Tok
+                CMP #Scanner.tComma
+                if (NZ) { break; }
+                Scanner.Next();
+            }
+            Pas.ExpectRParen();
+        }
+        else
+        {
+            LDA #(tFFromCon % 256)
+            LDY #(tFFromCon / 256)
+            Gen.FileCall();
+        }
+        PLA
+        CMP #Symbols.bReadln
+        if (Z)
+        {
+            LDA #(tFReadLn % 256)
+            LDY #(tFReadLn / 256)
+            Gen.FileCall();
+        }
+    }
+
+    // Read's v: its address waits on the 6502 stack while PFile reads its value into TOP
+    readItem()
+    {
+        Expr.Address();
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA #(tFPushTop % 256)
+        LDY #(tFPushTop / 256)
+        Gen.Fmt();
+        LDA Expr.exType
+        CMP #Gen.tLong
+        if (C) { Pas.ErrorType(); }         // (a longint, a real, a string: not yet)
+        PHA
+        Gen.Width();
+        PHA
+        LDA #(tFReadInt % 256)
+        LDY #(tFReadInt / 256)
+        LDX Expr.exType
+        CPX #Gen.tChar
+        if (Z)
+        {
+            LDA #(tFReadChar % 256)
+            LDY #(tFReadChar / 256)
+        }
+        Gen.FileCall();
+        LDA #(tFPullIdy % 256)
+        LDY #(tFPullIdy / 256)
+        Gen.Fmt();
+        PLA
+        STA Gen.genWidth
+        STZ Gen.fmtK
+        loop
+        {
+            LDA Gen.fmtK
+            STA Gen.FmtNumL
+            LDA #(tFStore % 256)
+            LDY #(tFStore / 256)
+            Gen.Fmt();
+            INC Gen.fmtK
+            LDA Gen.fmtK
+            CMP Gen.genWidth
+            if (Z) { break; }
+        }
+        PLA
     }
 
     // A = D, a constant 0..255 (a field width)
@@ -4446,6 +4840,8 @@ unit Parse
     // writes D, with pWidth and pDecimals
     writeValue()
     {
+        LDA Desig.ArrSize
+        if (NZ) { fileValue(); return; }    // an array of char: PFile writes to the console
         LDA Gen.dKind
         CMP #Gen.kStrVar
         if (Z)

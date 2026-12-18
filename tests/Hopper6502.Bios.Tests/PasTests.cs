@@ -526,6 +526,26 @@ public class PasTests
             "done\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/files.pas: text files: Assign (a string and a string variable),
+    /// Rewrite, Write and WriteLn to a file (integers, chars, strings, a boolean, an array of
+    /// char, widths; past the first buffer), Close, Reset, Read of integers and chars, ReadLn,
+    /// Eof and Eoln; the files on the card after it.
+    /// </summary>
+    [Fact]
+    public void TextFiles()
+    {
+        var m = Board(("usr/src/pas/files.pas", File.ReadAllText(TestPaths.TestData("Pascal/files.pas")).Replace("\r", "")));
+        string built = Compile(m, "files");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/files"), built);
+        string text = m.Command("files", 400_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal("bcdef  143 6\n5\n60   hello|hello\n", text);
+        Assert.Equal("  10 b\n  20 c\n  30 d\n  40 e\n  50 f\n-7|  end|TRUE",
+                     System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/nums.txt")));
+        m.Disk.Check();
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

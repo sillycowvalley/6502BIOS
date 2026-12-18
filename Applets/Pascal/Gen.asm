@@ -516,6 +516,15 @@ unit Gen
     }
 
     const byte[] setUsed = { 0 };         // not 0 once the program uses PSet
+    const byte[] fileUsed = { 0 };        // and PFile
+
+    // A, Y: a template that calls PFile
+    FileCall()
+    {
+        LDX #1
+        STX fileUsed
+        Fmt();
+    }
 
     // A, Y: a template that calls PSet
     SetCall()
