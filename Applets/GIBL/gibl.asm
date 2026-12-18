@@ -2536,7 +2536,7 @@ program GIBL
         RTS
     }
 
-    const byte pokeByte = pokeCommon;
+    const uint pokeByte = pokeCommon;
 
     pokeWord()
     {
