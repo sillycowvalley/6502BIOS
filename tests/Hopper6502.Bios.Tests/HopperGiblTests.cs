@@ -390,7 +390,7 @@ public sealed class GiblLongFactAttribute : FactAttribute
 /// </summary>
 public class HopperGiblLongTests
 {
-    public const long Recorded = 0;     // filled in from the first measured run
+    public const long Recorded = 32_738_037_255;
     private readonly ITestOutputHelper log;
 
     public HopperGiblLongTests(ITestOutputHelper log) { this.log = log; }
@@ -405,7 +405,7 @@ public class HopperGiblLongTests
         string head = "\n\n\fMandelbrot - Gordon's TinyBasic - Integers\nStart\n";
         Assert.StartsWith(head + RegularBenchmarkTests.MandelbrotPicture() + "Finished\nTime: ", text);
         Assert.Matches("Time: [0-9]+\\.[0-9] seconds\n\n$", text);
-        if (Recorded != 0) Assert.True(cycles <= Recorded * 11 / 10, $"Mandelbrot.bas: {cycles} cycles, recorded {Recorded}");
+        Assert.True(cycles <= Recorded * 11 / 10, $"Mandelbrot.bas: {cycles} cycles, recorded {Recorded}");
     }
 
     [GiblLongFact]
