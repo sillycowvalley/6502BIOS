@@ -211,11 +211,11 @@ compares that give a `bool`, the stack's shuffles, -1 and `ANEW`); HVM.md has th
 | Locals, globals | `PUSHL` `STL` `PUSHLL` `STLL` `INCL` `INCLU` `DECL` `DECLU`, `PUSHG` `STG` `PUSHGL` `STGL` |
 | Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
 | `ref` | `PUSHLA` `PUSHRL` `STRL`; `PUSHRLL` `STRLL` (a `long` or `float`, behind `EXT`) |
-| Stack | `DROP`; `DROP2` `DUP` `SWAP` (behind `EXT`) |
-| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `NOT` `SHL` `SHR` (`COM` behind `EXT`), `CHKB` `CHK15` `CNVB`: all checked; `ADDW` `SUBW` `MULW` `NEGW` and `WADDL` `WSUBL` `WNEGL` (behind `EXT`) wrap, for `UNCHECKED` |
-| Comparisons | The compare-and-jumps `JEQ` ... `JGEU` (short; out of reach, the inverse over a `JMP`); `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`, behind `EXT`) |
-| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `ADDLLJLELI` (a while loop's `k += p` and `k <= n` together, the same way); `ADDLW` (a `long` local += an `int` local); `ASETGLI` (a byte constant into a global array's element); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`, and for a byte array, `bool`, `byte` or `char`, the typed `AGETGLB` `ASETGLB` `ASETGLIB` `AGETLLB` `ASETLLB`, which do not test the element's size); `MOVL` (a local copied into a local); `AGETGLBJZB` (a byte array's element tested and jumped on); `ADDLWINCJLELI` (a long sum's for loop); `ASETGLIBU` `AGETGLBJZBU`, the same without the bounds test where the compiler proves the index in range ([§3](#3-the-compiler-in-the-ide)) |
-| Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RETL` (a local returned: `PUSHL` and `RET1` in one); behind `EXT`, `RET2` and `CALLI` (a delegate) |
+| Stack | `DROP` `DROP2` `DUP` `SWAP` (behind `EXT`) |
+| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `NOT` `SHL` `SHR` (`COM`, `XOR`, `NEG`, `DIV`, `MOD` behind `EXT`), `CHKB` `CHK15` `CNVB`: all checked; `ADDW` `SUBW` `MULW` `NEGW` and `WADDL` `WSUBL` `WNEGL` (behind `EXT`) wrap, for `UNCHECKED` |
+| Comparisons | The compare-and-jumps `JEQ` ... `JGEU` (short; out of reach, the inverse over a `JMP`; `JGTU` behind `EXT`); `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`, behind `EXT`) |
+| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `MULLL` `DIVLL` (two locals multiplied, divided); `DIVIB` (divided by a byte); `INCJLELI` (a for loop's `i++` and `i <= n` together, the test turned to the top); `ADDLLJLELI` (a while loop's `k += p` and `k <= n` together, the same way); `ADDLW` (a `long` local += an `int` local); `ASETGLI` (a byte constant into a global array's element); `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed; `PSUBI` behind `EXT`); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`, and for a byte array, `bool`, `byte` or `char`, the typed `AGETGLB` `ASETGLB` `ASETGLIB` `AGETLLB` `ASETLLB`, which do not test the element's size); `MOVL` (a local copied into a local); `AGETGLBJZB` (a byte array's element tested and jumped on); `ADDULL`, `AGETLL`, `AGETLLB`, `ASETLLB` and `AGETGLBJZB` are behind `EXT` (cold in the opcode audit); `ADDLWINCJLELI` (a long sum's for loop); `ASETGLIBU` `AGETGLBJZBU`, the same without the bounds test where the compiler proves the index in range ([§3](#3-the-compiler-in-the-ide)); and, common in ordinary programs, `ADDSTL` (a sum stored), `STLPUSHL2` (a store, then two locals pushed), `STLJMPB` (a store and an unconditional jump), `PUSHLCALL` (a call with one local argument), `RET0` (0 or `false` returned) |
+| Jumps, calls | `JMP` `JZ` `JNZ` (`JNZ` behind `EXT`), `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RETL` (a local returned: `PUSHL` and `RET1` in one), `RET0` (`PUSHI0` and `RET1`), `PUSHLCALL` (`PUSHL` and `CALL`); behind `EXT`, `RET2` and `CALLI` (a delegate) |
 | `long` (behind `EXT`) | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU`, `ANDL` `ORL` `XORL` `COML` `SHLL` `SHRL` |
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `SCMP` (ordering, behind `EXT`), `ANEW` (behind `EXT`) `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
 | Records (behind `EXT`) | `RNEW` `RGET` `RSETL` `RSETG` |
@@ -287,7 +287,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 17,611 bytes (`hvmf` 21,624) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 17,836 bytes (`hvmf` 21,849) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -356,9 +356,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **17,611** (measured) |
-| `hvmf`: `hvm` and the float part | **21,624** (measured) |
-| `hvmd`: `hvmf` and the debugger's stub | **22,433** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **17,836** (measured) |
+| `hvmf`: `hvm` and the float part | **21,849** (measured) |
+| `hvmd`: `hvmf` and the debugger's stub | **22,658** (measured) |
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -414,7 +414,7 @@ and copied on write, and 10-13 times assembly is the sieve's figure.
 | Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against hvm's, `Hasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
-| Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs` (`Hello`, `Records` with lists, `Delegates` with `foreach`, `Files`; and `Tetris/tetris.hs`, TTLSim's game on the serial console through `Screen` and `Keyboard`, built in the IDE and run as `hvm tetris` with arrows, Space or Up to turn, Down and Enter to drop, p to pause, q to quit (`-l level`, `-s seed`, `-d` the computer playing); `HopperSampleTests` runs each on the board, Tetris for 300 frames of scripted keys); the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
+| Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs` (`Hello`, `Records` with lists, `Delegates` with `foreach`, `Files`; and `Tetris/tetris.hs`, TTLSim's game on the serial console through `Screen` and `Keyboard`, built in the IDE and run as `hvm tetris` with arrows, Space or Up to turn, Down and Enter to drop, p to pause, q to quit (`-l level`, `-s seed`, `-d` the computer playing); and `GIBL/gibl.hs`, Gordon Henderson's GIBL following the board's native port of it routine for routine (his IL program and interpreter, his routines, the program text in his format), run as `hvm gibl` or `hvm gibl name.bas` ([its README](../Applets/Hopper/Samples/GIBL/README.md)); `HopperSampleTests` runs each on the board, Tetris for 300 frames of scripted keys, and `HopperGiblTests` GIBL's sessions and Gordon's programs as the native port's tests do); the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
 
 
 ## 4. Building and running

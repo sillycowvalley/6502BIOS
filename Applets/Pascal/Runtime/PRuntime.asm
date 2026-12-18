@@ -6,6 +6,9 @@ unit PRuntime
     // pas program uses. On the board it is /usr/include/pas/pruntime.asm.
 
     const byte sysMemAllocate = 0x00;
+    const byte sysMemFree     = 0x02;
+    const byte sysMemMaximum  = 0x06;
+    const byte sysMemAllocateRaw = 0x82;
     const byte sysPrintString = 0x22;
     const byte sysPrintChar   = 0x24;
     const byte sysLongPrint   = 0x3E;
@@ -53,6 +56,46 @@ unit PRuntime
         if (C) { LDA #0xFF }
         STA ZP.NEXT2
         STA ZP.NEXT3
+    }
+
+    // TOP = NEXT shl TOP (integers; a count past 15 gives 0)
+    Shl()
+    {
+        LDX ZP.TOP0
+        LDA ZP.TOP1
+        if (NZ) { LDX #16 }
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            DEX
+        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+    }
+
+    // TOP = NEXT shr TOP (integers, 0s in from the left)
+    Shr()
+    {
+        LDX ZP.TOP0
+        LDA ZP.TOP1
+        if (NZ) { LDX #16 }
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            LSR ZP.NEXT1
+            ROR ZP.NEXT0
+            DEX
+        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
     }
 
     // A spaces
@@ -228,12 +271,81 @@ unit PRuntime
         }
     }
 
+    // The data area (pas's globals other than zero page ones): ACC bytes below 0xDFF8, which pas
+    // gave fixed addresses. They are the heap's top block, claimed first and cleared: of the
+    // empty heap (first fit, cut from the start) a block of all but the top t bytes is taken,
+    // then the top t, then the first is given back. Out: C set, or C clear (said so)
+    Claim()
+    {
+        // t = (ACC + 10 + 7) & ~7: the top block, header and all, so that its data starts at or
+        // below 0xDFF8 - ACC
+        CLC
+        LDA ZP.ACCL
+        ADC #17
+        AND #0xF8
+        STA prMag0
+        LDA ZP.ACCH
+        ADC #0
+        STA prMag1
+        LDX #sysMemMaximum
+        bios();                             // ACC = the largest request: the heap less 2
+        SEC
+        LDA ZP.ACCL
+        SBC prMag0
+        STA ZP.ACCL
+        LDA ZP.ACCH
+        SBC prMag1
+        STA ZP.ACCH
+        if (NC) { noRoom(); return; }
+        LDX #sysMemAllocateRaw
+        bios();                             // all but the top t
+        if (NC) { noRoom(); return; }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        SEC
+        LDA prMag0
+        SBC #2
+        STA ZP.ACCL
+        LDA prMag1
+        SBC #0
+        STA ZP.ACCH
+        LDX #sysMemAllocate
+        bios();                             // the top t, cleared: from 0xE000 - t + 2
+        if (NC) { PLA PLA noRoom(); return; }
+        SEC
+        LDA #0x02
+        SBC prMag0
+        STA prMag0
+        LDA #0xE0
+        SBC prMag1
+        CMP ZP.IDXH
+        if (NZ) { PLA PLA noRoom(); return; }
+        LDA prMag0
+        CMP ZP.IDXL
+        if (NZ) { PLA PLA noRoom(); return; }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDX #sysMemFree
+        bios();
+        SEC
+    }
+
     // An array's memory: ACC bytes, cleared. Out: C set and IDX = it, or C clear (said so)
     Alloc()
     {
         LDX #sysMemAllocate
         bios();
         if (C) { return; }
+        noRoom();
+    }
+
+    // "out of memory", C clear
+    noRoom()
+    {
         LDA #(noMemory % 256)
         STA ZP.STRL
         LDA #(noMemory / 256)
@@ -254,6 +366,173 @@ unit PRuntime
             DEY
             LDA [ZP.IDYL], Y
             STA [ZP.IDXL], Y
+        }
+    }
+
+    // New's blocks: each is the next one's address (2 bytes), then the variable; the newest first
+    const byte[] heapList = { 0, 0 };
+
+    // New(p): ACC bytes for p^ (cleared), its address into p (at the address in TOP). Out of
+    // memory: said so, and the program stops
+    New()
+    {
+        CLC
+        LDA ZP.ACCL
+        ADC #2
+        STA ZP.ACCL
+        if (C) { INC ZP.ACCH }
+        LDX #sysMemAllocate
+        bios();
+        if (NC)
+        {
+            noRoom();
+            LDX prBreakSP
+            TXS
+            RTS                             // out of Hopper(): the program ends
+        }
+        LDA heapList
+        STA [ZP.IDXL]
+        LDY #1
+        LDA heapList+1
+        STA [ZP.IDXL], Y
+        LDA ZP.IDXL
+        STA heapList
+        LDA ZP.IDXH
+        STA heapList+1
+        CLC
+        LDA ZP.IDXL
+        ADC #2
+        STA [ZP.TOP0]
+        LDA ZP.IDXH
+        ADC #0
+        STA [ZP.TOP0], Y
+    }
+
+    // Mark(p): the heap as it is now into p (at the address in TOP)
+    Mark()
+    {
+        LDA heapList
+        STA [ZP.TOP0]
+        LDY #1
+        LDA heapList+1
+        STA [ZP.TOP0], Y
+    }
+
+    // Release(p): the blocks New took since Mark(p) gave back (p's value in TOP)
+    Release()
+    {
+        loop
+        {
+            LDA heapList
+            CMP ZP.TOP0
+            if (Z)
+            {
+                LDA heapList+1
+                CMP ZP.TOP1
+                if (Z) { return; }
+            }
+            LDA heapList
+            ORA heapList+1
+            if (Z) { return; }
+            LDA heapList
+            STA ZP.IDXL
+            LDA heapList+1
+            STA ZP.IDXH
+            LDA [ZP.IDXL]
+            STA heapList
+            LDY #1
+            LDA [ZP.IDXL], Y
+            STA heapList+1
+            LDX #sysMemFree
+            bios();
+        }
+    }
+
+    // Dispose(p): p^ given back (p's value in TOP): its block out of the list
+    Dispose()
+    {
+        SEC
+        LDA ZP.TOP0
+        SBC #2
+        STA ZP.TOP0
+        LDA ZP.TOP1
+        SBC #0
+        STA ZP.TOP1                         // its block
+        LDA #(heapList % 256)
+        STA ZP.IDXL
+        LDA #(heapList / 256)
+        STA ZP.IDXH                         // what points at it
+        loop
+        {
+            LDA [ZP.IDXL]
+            CMP ZP.TOP0
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.IDXL], Y
+                CMP ZP.TOP1
+                if (Z) { break; }
+            }
+            LDY #1
+            LDA [ZP.IDXL], Y
+            TAX
+            LDA [ZP.IDXL]
+            STA ZP.IDXL
+            STX ZP.IDXH
+            ORA ZP.IDXH
+            if (Z) { return; }              // not New's
+        }
+        // IDX's link = the block's
+        LDA [ZP.TOP0]
+        STA [ZP.IDXL]
+        LDY #1
+        LDA [ZP.TOP0], Y
+        STA [ZP.IDXL], Y
+        LDA ZP.TOP0
+        STA ZP.IDXL
+        LDA ZP.TOP1
+        STA ZP.IDXH
+        LDX #sysMemFree
+        bios();
+    }
+
+    // ACC bytes from [ZP.IDY] to [ZP.IDX] (an array's or a big record's copy). Munts: IDX, IDY, ACC
+    MoveN()
+    {
+        LDY #0
+        loop
+        {
+            LDA ZP.ACCH
+            if (Z) { break; }
+            loop
+            {
+                LDA [ZP.IDYL], Y
+                STA [ZP.IDXL], Y
+                INY
+                if (Z) { break; }
+            }
+            INC ZP.IDYH
+            INC ZP.IDXH
+            DEC ZP.ACCH
+        }
+        LDA ZP.ACCL
+        Move();
+    }
+
+    // A bytes at [ZP.IDY] against A bytes at [ZP.IDX] (packed arrays of char): the flags as CMP
+    // leaves them, Z equal, C the left after or equal
+    CompareN()
+    {
+        STA prWidth
+        LDY #0
+        loop
+        {
+            CPY prWidth
+            if (Z) { LDA #0 CMP #0 return; }     // equal: Z and C
+            LDA [ZP.IDYL], Y
+            CMP [ZP.IDXL], Y
+            if (NZ) { return; }
+            INY
         }
     }
 

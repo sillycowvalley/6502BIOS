@@ -97,6 +97,78 @@ public class AppletTests
         return text;
     }
 
+    /// <summary>Samples/Tasks.vma, three tasks at once: pin 0 on and off each half second, every key echoed,
+    /// the count printed every 5 seconds; Ctrl+C ends it.</summary>
+    [Fact]
+    public void VmTasksBlinkEchoAndCount()
+    {
+        var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+        m.Disk.Write("tasks.vma", Sample("VM/Samples/Tasks.vma"), false);
+        m.Boot();
+        Assert.Contains("Created", Run(m, "vasm tasks", 4_000_000_000));
+        var port = m.Sbc.Via.A;
+        var levels = new List<(int Level, long Cycle)>();
+        port.Changed += () =>
+        {
+            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
+            if (level >= 0 && (levels.Count == 0 || levels[^1].Level != level)) levels.Add((level, m.Cycles));
+        };
+        m.Mark();
+        m.Type("tasks\r");
+        m.WaitFor("\n", 50_000_000);
+        m.Run(HopperSbcV2.FastClockHz);                 // a second
+        m.Type("ab");
+        Assert.Equal("ab\n2 keys\n", m.WaitFor(" keys\n", HopperSbcV2.FastClockHz * 5).Replace("\r", ""));
+        Assert.True(levels.Count >= 8, $"{levels.Count} changes of pin 0");
+        for (int i = 2; i < 8; i++)
+        {
+            double seconds = (levels[i].Cycle - levels[i - 1].Cycle) / (double)HopperSbcV2.FastClockHz;
+            Assert.InRange(seconds, 0.499, 0.502);
+        }
+        Assert.Equal(new[] { 0, 1, 0, 1 }, levels.Select(l => l.Level).Take(4).ToArray());
+        m.Type("\x03");                                 // Ctrl+C ends it
+        m.WaitFor("$ ", 50_000_000);
+        m.Disk.Check();
+    }
+
+    /// <summary>A switch between two tasks: each of 1000 rounds, task A counts and yields to task B, which yields
+    /// back; the cycles against the same rounds with no YIELD give the cost of a switch.</summary>
+    [Fact]
+    public void VmTaskSwitchCost()
+    {
+        static string Source(bool yield) =>
+            ".CONST\n    GP.N 0x00\n    GP.Done 0x02\n" +
+            ".FUNC A\na:\n" + (yield ? "    YIELD\n" : "") + "    PUSHGW GP.N\n    PUSHW1\n    ADDW\n    DUPW\n    POPGW GP.N\n    PUSHW 1000\n    BLEWR a\n" +
+            "    PUSHB1\n    POPGB GP.Done\n    STOP\n" +
+            ".FUNC B\nb:\n" + (yield ? "    YIELD\n" : "") + "    PUSHGB GP.Done\n    BZR b\n    STOP\n" +
+            ".MAIN\n    START A\n    START B\n    STOP\n";
+        long Cycles(bool yield)
+        {
+            var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+            m.Disk.Write("sw.vma", Encoding.ASCII.GetBytes(Source(yield)), false);
+            m.Boot();
+            Assert.Contains("Created", Run(m, "vasm sw", 4_000_000_000));
+            m.Mark();
+            m.Type("sw\r");
+            m.WaitFor("\n", 50_000_000);
+            long start = m.LastMatchCycle;
+            m.WaitFor("$ ", 200_000_000);
+            return m.LastMatchCycle - start;
+        }
+        long with = Cycles(true), without = Cycles(false);
+        long perSwitch = (with - without) / 2002;
+        log.WriteLine($"1000 rounds: {with:N0} cycles with YIELD, {without:N0} without: {perSwitch} cycles a switch");
+        Assert.InRange(perSwitch, 100, 180);
+    }
+
+    /// <summary>A task that waits with something on the stack is refused: vm says so and ends.</summary>
+    [Fact]
+    public void VmTaskWaitingWithTheStackInUseEnds()
+    {
+        string text = RunVm(".MAIN\n    PUSHW 7\n    YIELD\n    HALT\n");
+        Assert.Contains("A task paused with the stack in use\n", text);
+    }
+
     [Fact]
     public void VmLocalPointersAndLocalOperands()
     {
@@ -169,6 +241,18 @@ public class AppletTests
     [InlineData("0xFF38 50 DIVI", "FFFC")]           // -200 / 50 = -4
     [InlineData("0x1234 0 DIVW", "FFFF")]            // by 0
     [InlineData("0x1234 0x0100 DIVW", "0012")]       // the 16-bit path
+    [InlineData("0x0034 0 DIVW", "FFFF")]            // by 0, a small dividend
+    [InlineData("1000 200 DIVW", "0005")]            // a divisor of 128-255
+    [InlineData("1001 200 MODW", "0001")]
+    [InlineData("0xFFFF 0x00FF DIVW", "0101")]       // the high byte not under the divisor
+    [InlineData("50000 300 DIVW", "00A6")]           // a divisor of 256 or more
+    [InlineData("50000 300 MODW", "00C8")]
+    [InlineData("200 300 MODW", "00C8")]             // a dividend under 256, a divisor over
+    [InlineData("0xFFFF 0xFFFE MODW", "0001")]
+    [InlineData("200 200 MULW", "9C40")]             // 8 x 8 bits
+    [InlineData("0x0123 0x0045 MULW", "4E6F")]       // 16 x 8
+    [InlineData("0xFF9C 0xFF9C MULI", "2710")]       // -100 * -100 = 10000
+    [InlineData("0xFC18 0x0100 DIVI", "FFFD")]       // -1000 / 256 = -3
     public void VmMultiplyDivideAndModulo(string operation, string expected)
     {
         // NEXT TOP op: each prints the result MSB then LSB
@@ -176,6 +260,45 @@ public class AppletTests
         string source =
             ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n" +
             $"    PUSHW {parts[0]}\n    PUSHW {parts[1]}\n    {parts[2]}\n" +
+            "    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains(expected + "\n", RunVm(source));
+    }
+
+    /// <summary>LTI and LEI compare signed words (NEXT op TOP, a byte 1 or 0); CHARW sign-extends a char.</summary>
+    [Fact]
+    public void VmSignedComparesAndCharToInt()
+    {
+        var cases = new (string Next, string Top, string Op, int Expected)[]
+        {
+            ("0xFFFF", "1", "LTI", 1), ("1", "0xFFFF", "LTI", 0), ("0x8000", "0x7FFF", "LTI", 1),
+            ("0x7FFF", "0x8000", "LTI", 0), ("5", "5", "LTI", 0), ("0xFFFE", "0xFFFF", "LTI", 1),
+            ("5", "5", "LEI", 1), ("6", "5", "LEI", 0), ("0xFFFE", "0xFFFF", "LEI", 1),
+            ("0xFFFF", "0xFFFE", "LEI", 0), ("0x8000", "0x8000", "LEI", 1), ("0x0100", "0xFF00", "LEI", 0),
+        };
+        var source = new StringBuilder(".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n");
+        foreach (var (next, top, op, _) in cases)
+            source.Append($"    PUSHW {next}\n    PUSHW {top}\n    {op}\n    POPA\n    SYSCALL Print.Hex\n");
+        foreach (string b in new[] { "0x80", "0x7F", "0xFF", "0" })
+            source.Append($"    PUSHB {b}\n    CHARW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n");
+        source.Append("    SYSCALL Print.NewLine\n    HALT\n");
+        string expected = string.Concat(cases.Select(c => $"{c.Expected:X2}")) + "FF80007FFFFF0000\n";
+        Assert.Contains(expected, RunVm(source.ToString()));
+    }
+
+    [Theory]
+    [InlineData("0xD42B DIVIB 100", "FF90")]         // -11221 / 100 = -112
+    [InlineData("1000 DIVIB 7", "008E")]
+    [InlineData("0xFF38 DIVIB 200", "FFFF")]         // -200 / 200 = -1
+    [InlineData("0xFFCF MULIB 229", "D42B")]         // -49 * 229 = -11221
+    [InlineData("300 MULIB 7", "0834")]
+    [InlineData("0x1234 MULIB 0", "0000")]
+    public void VmMultiplyAndDivideByAByte(string operation, string expected)
+    {
+        // NEXT op byte: prints the result MSB then LSB
+        string[] parts = operation.Split(' ');
+        string source =
+            ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n" +
+            $"    PUSHW {parts[0]}\n    {parts[1]} {parts[2]}\n" +
             "    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.NewLine\n    HALT\n";
         Assert.Contains(expected + "\n", RunVm(source));
     }

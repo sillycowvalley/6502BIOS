@@ -81,6 +81,7 @@ calls keep.
 | | | | | `0x80` | DiskFree |
 | | | | | `0x82` | MemAllocateRaw |
 | | | | | `0x84` | Chain |
+| | | | | `0x86` | FileReadAt |
 
 Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs in brackets:
 
@@ -175,6 +176,7 @@ Stream buffers (from `File.asm`):
 | `0x18` | **FileFormat** | - | Erases every file, makes `/bin`, the root becomes the current folder. C = success. `STR` changed |
 | `0x70` | **FileLoad** | `STR` = path, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
 | `0x72` | **FileSize** | `STR` = path, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
+| `0x86` | **FileReadAt** | `STR` = path, A = DirWalkAction, `TOP` = where in the file (24-bit), `IDX` = where to put the bytes, `ACC` = the most bytes | C = success, `ACC` = bytes read: fewer at the end of the file, 0 past it. C clear with `FileNotFound` or a disk error. `TOP` is changed; a load in progress is closed |
 | `0x78` | **DirChange** | `STR` = path of a folder | C = success: it is the current folder |
 | `0x7A` | **DirName** | `IDX` = buffer, A = its size (at least 2) | C = success: the current folder's path (`/` for the root, else `/bin/sub`), null-terminated. If it does not fit: C clear, `FilenameTooLong`, the buffer holds `?`. Uses `HexBuffer` |
 | `0x7C` | **FileRename** | `STR` = path of a file, `IDX` = its new path | C = success: renamed, or moved to another folder. The new path taken: `FileExists`; a folder: `IsADirectory` (folders are not renamed or moved, as in Ken's `mv`). `STR` changed |
@@ -205,7 +207,7 @@ answer both with `InvalidSystemCall`.
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
 `FileLoad` loads a whole file in one call, straight from the card to `IDX`
-(about 17 cycles a byte on the v2 board, against about 55 through FileNextStream and a copy). A file longer
+(about 17 cycles a byte on the v2 board, against about 50 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
 progress and may change `FileDataBuffer` (it reads the file's chain through it). FileSize keeps a
 load or save in progress.

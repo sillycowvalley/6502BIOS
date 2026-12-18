@@ -29,8 +29,9 @@
 ;
 ; The variables are signed words (int) in zero page, the program's own (applets have
 ; 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division the listing
-; writes is a MULI or DIVI (signed, truncated toward zero, as TinyBasic's / is); 2 * is an
-; add. The loops end on x == 30 and y == 13, which needs no signed compare.
+; writes is signed (truncated toward zero, as TinyBasic's / is): MULIB or DIVIB by a constant
+; under 256, MULI or DIVI otherwise; 2 * is an add. The loops end on x == 30 and y == 13,
+; which needs no signed compare.
 .CONST
     Print.Char      0x24
     Print.NewLine   0x28
@@ -61,18 +62,15 @@ yLoop:
     POPZW VX
 xLoop:
     PUSHZW VX           ; a = c = x * 229 / 100
-    PUSHW 229
-    MULI
-    PUSHW 100
-    DIVI
+    MULIB 229
+    DIVIB 100
     DUPW
     POPZW VC
     POPZW VA
     PUSHZW VY           ; b = d = y * 416 / 100
     PUSHW 416
     MULI
-    PUSHW 100
-    DIVI
+    DIVIB 100
     DUPW
     POPZW VD
     POPZW VB
@@ -84,13 +82,11 @@ iterate:
     LTB
     BZF plot
     PUSHZW VB           ; q = b / 50
-    PUSHW 50
-    DIVI
+    DIVIB 50
     POPZW VQ
     PUSHZW VB           ; s = b - q * 50
     PUSHZW VQ
-    PUSHW 50
-    MULI
+    MULIB 50
     SUBW
     POPZW VS
     PUSHZW VA           ; t = (a * a - b * b) / 50 + c
@@ -100,8 +96,7 @@ iterate:
     DUPW
     MULI
     SUBW
-    PUSHW 50
-    DIVI
+    DIVIB 50
     PUSHZW VC
     ADDW
     POPZW VT
@@ -111,8 +106,7 @@ iterate:
     PUSHZW VA
     PUSHZW VS
     MULI
-    PUSHW 50
-    DIVI
+    DIVIB 50
     ADDW
     DUPW
     ADDW
@@ -122,12 +116,10 @@ iterate:
     PUSHZW VT           ; a = t
     DUPW
     POPZW VA
-    PUSHW 50            ; p = a / 50
-    DIVI
+    DIVIB 50             ; p = a / 50
     POPZW VP
     PUSHZW VB           ; q = b / 50
-    PUSHW 50
-    DIVI
+    DIVIB 50
     POPZW VQ
     PUSHZW VP           ; if (p * p + q * q >= 5) break
     DUPW

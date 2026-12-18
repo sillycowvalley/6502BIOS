@@ -1421,6 +1421,13 @@ unit Parser
                 LDY # Arguments.Byte
                 nextOperand(); if (NC) { return; }
             }
+            case Arguments.ByteByte:
+            {
+                LDY # Arguments.Byte
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
             case Arguments.CharChar:
             {
                 LDY # Arguments.Char

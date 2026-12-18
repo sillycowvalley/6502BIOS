@@ -115,6 +115,10 @@ const byte[] BitMasks   = { 0b00000001, 0b00000010, 0b00000100, 0b00001000,
 - `byte` constants that are below `0x100` are assembled with zero page addressing.
 - A `string` or array constant's name is the address of its data:
   `LDA Greeting, X` or `LDA #(BitMasks % 256)`.
+- A label inside an array's braces names the address of the element after it, as a `uint`
+  constant of the unit: `const byte[] il = { 1, 2, again: 3, again % 256, again / 256 };`.
+  The array may hold its own labels' addresses. GIBL's IL table (`Applets/GIBL`) is written
+  this way.
 - Literals: decimal `42`, hex `0x2A`, binary `0b00101010`, character `'A'`,
   and escapes such as `'\n'` in strings.
 
@@ -205,6 +209,34 @@ outside the bank switches the window to page 9 before it jumps in.
 - The image (`Image`, Intel HEX) then runs from `0xC000` to `0xFFFF`; the HEX skips the gap
   between the bank's end and the fixed part. `AssemblyResult.FixedOrigin` and `BankEnd` give the
   two parts.
+
+### Overlays: `exports` and `at`
+
+```hopper
+program Demo exports                  // also writes demo.sym: the unit DemoSym
+program Ov1 at DemoSym.Overlays       // assembled to run there (uses "demo.sym")
+```
+
+A program bigger than memory keeps part of its code in overlay files beside it (`demo.001`,
+`demo.002` ...), loaded on demand into one area by `Applets/System/Overlay.asm`:
+
+- `program Name exports`: all the program's own methods are assembled (not only those
+  `Hopper()` reaches), and its symbols are written as a unit of constants, `NameSym`
+  (`AssemblyResult.SymbolUnit`; the board's asm writes it as `name.sym` beside the program):
+  `Overlays`, where overlays run (the heap's first block's data, on the page after the program),
+  and each method, string and array placed, as `Unit_Name` (`DemoSym.Demo_Shared`).
+- `program Name at address`: the program is assembled to run at that address (a constant, worked
+  out once the units are read) and written as data, not a program to run (`AssemblyResult.IsAt`).
+  An overlay is such a program: it `uses "demo.sym"` (a `uses` path with an extension other than
+  `.asm` is taken as it is when `name.asm` is not there), calls the program's code by its
+  constants (`JSR DemoSym.Demo_Shared`), and starts with its entries' jump table:
+  `Hopper() noopt { JMP first  JMP second ... }`, so entry KK is at the area + 3 KK.
+- The program calls an overlay's entry through a stub that `Overlay.Call` reads:
+  `Greet() noopt { JSR Overlay.Call  BIT 0x8001 }` (`BIT 0x8000 + KK * 256 + NN`: overlay NN, entry
+  KK). Its `Hopper()` first calls `Overlay.Start` with the number of overlays, which takes the area
+  from the heap, as big as the largest overlay. `Overlay.Call` loads the overlay when another is
+  there and loads the caller's back when it returns, so any call works, recursion too; A, X, Y
+  and the flags pass both ways, and IDX, IDY, ACC and STR are kept across a load.
 
 ---
 

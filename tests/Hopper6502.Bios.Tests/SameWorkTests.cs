@@ -189,13 +189,13 @@ public class SameWorkTests
         public const long FiboHvm = 2_591_883;
         public const long MandelbrotAsm = 43_248_398;
         public const long MandelbrotC = 36_187_964;
-        public const long MandelbrotVm = 84_569_573;
+        public const long MandelbrotVm = 70_474_077;
         public const long MandelbrotHvm = 98_029_351;
         public const long SieveVm = 81_785_649;
         public const long SieveHvm = 217_878_697;
         public const long CrunchAsm = 29_339_959;
         public const long CrunchC = 25_690_080;
-        public const long CrunchVm = 93_849_416;
+        public const long CrunchVm = 70_373_077;
         public const long CrunchHvm = 90_226_102;
     }
 }

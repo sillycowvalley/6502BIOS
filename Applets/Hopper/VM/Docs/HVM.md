@@ -30,9 +30,9 @@ with `DEBUGGER` defined as well. It runs a debug build, and nothing in `hvm` or 
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 17,611 |
-| `hvmf` | 21,624 |
-| `hvmd` | 22,433 (`hvmf` and 809) |
+| `hvm` | 17,836 |
+| `hvmf` | 21,849 |
+| `hvmd` | 22,658 (`hvmf` and 809) |
 
 ## The machine
 
@@ -188,16 +188,16 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x32` | `PUSHLA` | b | Pushes a reference to local *b* (its slot) |
 | `0x34` | `PUSHRL` | b | Pushes the value that the reference in local *b* names (a slot or a global) |
 | `0x36` | `STRL` | b | Pops into what the reference in local *b* names |
-| `0x38` | `DROP` | | Drops the top |
+| `0x38` | `STLJMPB` | l r | Fused: `STL` *l*, then `JMPB` *r* (a branch's or a loop's last store and its jump) |
 | `0x3A` | `ADDLW` | a b | The `long` local *a* += the `int` local *b* (`PUSHLL` *a*, `PUSHL` *b*, `WIDEN`, `ADDL`, `STLL` *a*), checked |
 | `0x3C` | `FMULL` | l | `hvmf`: *t* * the float local *l* (`PUSHLL` *l* and `FMUL`) |
 | `0x3E` | `FADDL` | l | `hvmf`: *t* + the float local *l* (`PUSHLL` *l* and `FADD`) |
 | `0x40` | `ADD` | | *s* + *t*, checked `int` |
 | `0x42` | `SUB` | | *s* - *t*, checked `int` |
 | `0x44` | `MUL` | | *s* × *t*, checked `int` |
-| `0x46` | `DIV` | | *s* / *t*, `int`, truncated toward zero; by 0 faults 0x04; -32768 / -1 faults 0x0D |
-| `0x48` | `MOD` | | *s* % *t*, `int`, with *s*'s sign; by 0 faults 0x04 |
-| `0x4A` | `NEG` | | -*t*, checked `int` |
+| `0x46` | `PUSHLCALL` | l a | Fused: `PUSHL` *l*, then `CALL` *a* (a call with one local argument) |
+| `0x48` | `RET0` | b | Fused: `PUSHI0` and `RET1` *b* (0 or `false` returned) |
+| `0x4A` | `ADDSTL` | l | Fused: `ADD`, then `STL` *l*: *s* + *t*, checked `int`, into local *l* |
 | `0x4C` | `ADDU` | | *s* + *t*, checked `uint` |
 | `0x4E` | `SUBU` | | *s* - *t*, checked `uint` |
 | `0x50` | `MULU` | | *s* × *t*, checked `uint` |
@@ -205,7 +205,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x54` | `MODU` | | *s* % *t*, `uint`; by 0 faults 0x04 |
 | `0x56` | `AND` | | *s* & *t* |
 | `0x58` | `OR` | | *s* \| *t* |
-| `0x5A` | `XOR` | | *s* ^ *t* |
+| `0x5A` | `STLPUSHL2` | l a b | Fused: `STL` *l*, then `PUSHL2` *a b* |
 | `0x5C` | `RETL` | b b | Fused: `PUSHL` *b1* and `RET1` *b2*, a local returned |
 | `0x5E` | `NOT` | | !*t* (a `bool`) |
 | `0x60` | `SHL` | | *s* << *t*; *t* 0-15, else 0x0D |
@@ -219,18 +219,14 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x70` | `AGETGLB` | g l | `AGETGL` *g l* for a byte array (`bool`, `byte`, `char`): no test of the element's size |
 | `0x72` | `ASETGLB` | g l | `ASETGL` *g l* for a byte array |
 | `0x74` | `ASETGLIB` | b g l | `ASETGLI` *b g l* for a byte array (the sieve's `flag[k] = false`) |
-| `0x76` | `AGETLLB` | a l | `AGETLL` *a l* for a byte array |
-| `0x78` | `ASETLLB` | a l | `ASETLL` *a l* for a byte array |
 | `0x7A` | `MOVL` | a b | The local *a* copied into the local *b* (`PUSHL` *a*, `STL` *b*) |
-| `0x7C` | `AGETGLBJZB` | g l r | `AGETGLB` *g l*, then `JZB` *r*: a byte array's element tested and jumped on, never pushed (the sieve's scan) |
 | `0x7E` | `ADDLWINCJLELI` | a b i w r | `ADDLW` *a b*, then `INCJLELI` *i w r*: a long sum's for loop (NRL's) |
 | `0x80` | `JMP` | a | Jumps |
 | `0x82` | `JZ` | a | Pops; jumps if 0 |
-| `0x84` | `JNZ` | a | Pops; jumps if not 0 |
 | `0x86` | `JMPB` | r | Jumps |
 | `0x88` | `JZB` | r | Pops; jumps if 0 |
 | `0x8A` | `JNZB` | r | Pops; jumps if not 0 |
-| `0xDE`-`0xF0` | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGTU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
+| `0xDE`-`0xF0` (not `0xEE`) | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
 | `0xF2` | `CNVB` | | *t* must be 0-255 (the casts to `byte` and `char`), else 0x08 |
 | `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls, `hvmd`'s 224) |
 | `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
@@ -240,10 +236,8 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x96`-`0xA0` | `JEQLI` `JNELI` `JLTLI` `JLELI` `JGTLI` `JGELI` | l w r | Jumps if local *l* op *w* (signed) |
 | `0xA2`-`0xA8` | `JLTULI` `JLEULI` `JGTULI` `JGEULI` | l w r | Jumps if local *l* op *w* (unsigned) |
 | `0xAA` | `ADDLL` | l l | The first local += the second, checked `int` |
-| `0xAC` | `ADDULL` | l l | The same, checked `uint` |
 | `0xAE` | `AGETGL` | a l | Pushes the element of the array in the global at the index in local *l* (faults 0x02) |
 | `0xB0` | `ASETGL` | a l | Pops into that element (the array copied first if anything else holds it) |
-| `0xB2` | `AGETLL` | l l | Pushes the element of the array in the first local at the index in the second |
 | `0xB4` | `ASETLL` | l l | Pops into that element (copied first, as `ASETGL`) |
 | `0xB6` | `SLEN` | | A string's length (the string let go) |
 | `0xB8` | `SGET` | | *s*[*t*]: a character; out of range faults 0x05 |
@@ -262,7 +256,6 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xD2` | `SUBUI` | b | *t* - *b*, checked `uint` |
 | `0xD4` | `PADDI` | l b | Pushes local *l* + *b*, checked `int` |
 | `0xD6` | `PADDUI` | l b | The same, checked `uint` |
-| `0xD8` | `PSUBI` | l b | Pushes local *l* - *b*, checked `int` |
 | `0xDA` | `PSUBUI` | l b | The same, checked `uint` |
 | `0xF4` | `MULLL` | l l | The first local times the second, pushed (`PUSHL2` and `MUL`) |
 | `0xF6` | `DIVLL` | l l | The first local over the second, pushed (`PUSHL2` and `DIV`) |
@@ -337,6 +330,19 @@ Behind `EXT`:
 | `0xBA` | `ANEW` | b | A new array of *t* elements of type *b* (1 bytes, 2 words), zeroed |
 | `0xBC` | `RET2` | b | Returns the top two values (a `long` or float) |
 | `0xBE` | `COM` | | ~*t* |
+| `0xC0` | `AGETGLBJZB` | g l r | `AGETGLB` *g l*, then `JZB` *r*: a byte array's element tested and jumped on, never pushed. `0xC0`-`0xD8` are behind `EXT` because the opcode audit (benchmarks and ordinary programs) found them cold: the unproved scan is never run, then forms run a handful of times |
+| `0xC2` | `AGETLL` | l l | Pushes the element of the array in the first local at the index in the second |
+| `0xC4` | `AGETLLB` | a l | `AGETLL` *a l* for a byte array |
+| `0xC6` | `ASETLLB` | a l | `ASETLL` *a l* for a byte array |
+| `0xC8` | `XOR` | | *s* ^ *t* |
+| `0xCA` | `NEG` | | -*t*, checked `int` |
+| `0xCC` | `DIV` | | *s* / *t*, `int`, truncated toward zero; by 0 faults 0x04; -32768 / -1 faults 0x0D |
+| `0xCE` | `ADDULL` | l l | The first local += the second, checked `uint` |
+| `0xD0` | `MOD` | | *s* % *t*, `int`, with *s*'s sign; by 0 faults 0x04 |
+| `0xD2` | `JGTU` | r | Pops *s* and *t*; jumps if *s* > *t*, unsigned |
+| `0xD4` | `JNZ` | a | Pops; jumps if not 0 |
+| `0xD6` | `DROP` | | Drops the top |
+| `0xD8` | `PSUBI` | l b | Pushes local *l* - *b*, checked `int` |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.

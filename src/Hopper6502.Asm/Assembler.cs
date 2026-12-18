@@ -120,13 +120,29 @@ public static class Assembler
         bool isApplet = defines.Contains("HOPPER_BIOS_APPLET");
         result.IsApplet = isApplet;
 
-        var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet, Origin = options.Origin };
+        int? origin = options.Origin;
+        if (model.ProgramAt != null)
+        {
+            try
+            {
+                origin = (int)model.ProgramAt.Evaluate(new NameResolver(model, model.Program));
+                result.IsAt = true;
+            }
+            catch (AsmException e) { Report(messages, e); return result; }
+            catch (DeferredValueException) { Report(messages, new AsmException(null, "'at' needs a constant")); return result; }
+        }
+        var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet, Origin = origin };
         var entries = new List<MethodInfo> { hopper };
         foreach (string handler in new[] { "IRQ", "NMI" })
         {
             if (model.Methods.TryGetValue(model.Program.Name + "." + handler, out var m)) entries.Add(m);
         }
         foreach (var m in entries) context.MethodUsed(m);
+        // an exporting program: all its own methods, in the order they are declared (an overlay
+        // may call one the program does not)
+        if (model.Exports)
+            foreach (var m in model.Methods.Values.Where(m => m.Unit == model.Program && !m.IsInline))
+                context.MethodUsed(m);
 
         // compile every method that is used, including those found while compiling and those
         // named in data tables
@@ -178,7 +194,27 @@ public static class Assembler
         {
             Report(messages, e);
         }
+        if (model.Exports && result.Success) result.SymbolUnit = SymbolUnit(context, result, model);
         return result;
+    }
+
+    /// <summary>
+    /// <c>program Name exports</c>: the program's symbols as a unit of constants, NameSym: where
+    /// overlays run (the heap's first block's data, on the page after the program) and each
+    /// method, string and array placed, as Unit_Name (Docs/Asm.md, Overlays).
+    /// </summary>
+    private static string SymbolUnit(CompileContext context, AssemblyResult result, Model model)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append("unit ").Append(model.Program!.Name).Append("Sym\n{\n");
+        int area = (((result.End - 1) >> 8) + 1) * 256 + 2;
+        sb.Append($"    const uint Overlays = 0x{area:X4};\n");
+        foreach (var m in context.Used.OrderBy(m => m.Unit.Name, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal))
+            sb.Append($"    const uint {m.Unit.Name}_{m.Name} = 0x{m.Address:X4};\n");
+        foreach (var kv in context.DataAddresses.OrderBy(d => d.Key.FullName, StringComparer.Ordinal))
+            sb.Append($"    const uint {kv.Key.FullName.Replace('.', '_')} = 0x{kv.Value:X4};\n");
+        sb.Append("}\n");
+        return sb.ToString();
     }
 
     /// <summary>

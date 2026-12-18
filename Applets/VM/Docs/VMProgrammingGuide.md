@@ -655,6 +655,9 @@ EQW      0x3C       ; Pop 2 words, push 1 if equal, 0 if not equal
 NEW      0x3E       ; Pop 2 words, push 1 if not equal, 0 if equal
 LTW      0x40       ; Pop 2 words, push 1 if TOS-1 < TOS (unsigned), else 0
 LEW      0x42       ; Pop 2 words, push 1 if TOS-1 <= TOS (unsigned), else 0
+LTI      0xE6       ; Pop 2 words, push 1 if TOS-1 < TOS (signed, int), else 0
+LEI      0xE8       ; Pop 2 words, push 1 if TOS-1 <= TOS (signed, int), else 0
+CHARW    0xEA       ; The char (signed byte) on top becomes an int (sign-extended: 0x80 is 0xFF80)
 ```
 
 ### Bitwise Operations (0x44-0x50)
@@ -679,9 +682,11 @@ NOTW     0xB6       ; Pop word, push bitwise NOT
 MULI     0xB8       ; Pop 2 words, push product (signed; the low 16 bits, as MULW)
 DIVI     0xBA       ; Pop 2 words, push quotient (signed, truncated toward zero, as C)
 MODI     0xBC       ; Pop 2 words, push remainder (signed, the sign of the dividend, as C)
+MULIB    0xD6 byte  ; Pop a word, push it * byte (signed; byte 0-255): PUSHW byte, MULI in one
+DIVIB    0xD8 byte  ; Pop a word, push it / byte (signed, truncated toward zero): PUSHW byte, DIVI in one
 ```
 
-**Note:** These are 16-bit operations. For signed multiply/divide, use Long math SYSCALLs.
+**Note:** These are 16-bit operations: MULI, DIVI, MODI, MULIB and DIVIB are signed; for 32 bits, use the Long math SYSCALLs.
 
 **Example - Multiply:**
 ```asm
@@ -725,6 +730,24 @@ fill:
     INCLW -4             ; p++
     BLELR -4 -15 fill    ; while (p <= last)
 ```
+
+### Tasks (0xDA-0xE4)
+```
+START        0xDA  + byte           ; START fn: a task that runs the function fn from its start
+YIELD        0xDC                   ; The next task that can run runs; this one stays ready
+WAITMS       0xDE                   ; Pop a word (ms, at most 32767): this task waits that long
+WAITKEY      0xE0                   ; This task waits until a key is waiting
+WAITPIN      0xE2  + byte + byte    ; WAITPIN pin level: this task waits until the pin reads level
+STOP         0xE4                   ; This task ends; the program ends with the last one
+```
+Up to 8 tasks run at once, taking turns: each runs until it waits (`YIELD`, `WAITMS`, `WAITKEY`,
+`WAITPIN`) or stops, then the next one that can run runs, in turn. `.MAIN` is the first task;
+`START` adds one (a ninth does nothing). A task may wait only with nothing of its own on the
+stack (not inside a function it called, not after `ENTER`): `vm` stops with "A task paused with
+the stack in use" if one does. So a task keeps what it needs in the globals page. When nothing can
+run, `vm` keeps looking at the waiting tasks' times, keys and pins; Ctrl+C or the NMI button ends
+the program. A switch costs about 160 cycles. `Samples/Tasks.vma` blinks pin 0, echoes the keys
+typed and prints their count every 5 seconds, all at once.
 
 ### Zero Page Operations (0x54-0x62)
 ```asm

@@ -755,6 +755,23 @@ public class HopperTests
             """, "    uint[4] gw;\n    int[4] gi;\n"));
     }
 
+    /// <summary>
+    /// A word array of 256 elements and more gets room for all of them (two bytes each): filling it
+    /// leaves the array made after it as it was.
+    /// </summary>
+    [Fact]
+    public void LongWordArraysHaveRoomForEveryElement()
+    {
+        Assert.Equal("299 44850 | 7 7 7 7\n", Run("""
+            for (uint i = 0; i < 4; i++) { after[i] = 7; }
+            for (uint i = 0; i < 300; i++) { big[i] = i; }
+            uint sum = 0;
+            for (uint i = 0; i < 300; i++) { sum = sum + big[i]; }
+            IO.WriteLn(big[299].ToString() + " " + sum.ToString() + " | " + after[0].ToString() + " " + after[1].ToString()
+                + " " + after[2].ToString() + " " + after[3].ToString());
+            """, "    uint[300] big;\n    uint[4] after;\n"));
+    }
+
     [Theory]
     [InlineData("byte[4] a;\n uint i = 4;\n a[i] = 1;")]
     [InlineData("byte[4] a;\n uint i = 4;\n byte b = a[i];")]
@@ -763,6 +780,105 @@ public class HopperTests
     public void ByteArraysFaultOutsideByALocalIndex(string body)
     {
         Assert.StartsWith("fault 0x02 at 0x", Run(body, "    byte[4] gb;\n").TrimStart());
+    }
+
+    /// <summary>
+    /// The instructions the opcode audit found cold, behind EXT now, compute as they did: XOR, NEG,
+    /// DIV, MOD, ADDULL, AGETLL, AGETLLB, ASETLLB, PSUBI, DROP, JGTU, and near and (a long body) far
+    /// AGETGLBJZB and JNZ, whose sizes the jumps' reach counts with the EXT byte.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheColdFormsBehindExtComputeAsBefore(bool far)
+    {
+        string filler = far ? string.Concat(Enumerable.Repeat("            spare = spare + 1;\n", 40)) : "";
+        string text = Run($$"""
+            int spare = 0;
+            int a = 7;
+            int b = -3;
+            int x = a ^ 5;
+            int n = -a;
+            int d = (a + 1) / b;
+            int m = (a + 1) % b;
+            uint u = 5;
+            uint v = 9;
+            u = u + v;
+            int[4] la;
+            byte[4] lb;
+            uint k = 2;
+            la[k] = 11;
+            lb[k] = 12;
+            int e = la[k] + lb[k];
+            int p = a - 3;
+            _ = Seven();
+            uint w = 20;
+            while (w > u)
+            {
+                w = w - 1;
+            }
+            uint i = 0;
+            int count = 0;
+            while (i < 10)
+            {
+                if (marks[i])
+                {
+                    count++;
+            {{filler}}
+                }
+                i++;
+            }
+            bool going = true;
+            int turns = 0;
+            while (going)
+            {
+                turns++;
+                going = turns < 3;
+            {{filler}}
+            }
+            IO.WriteLn(x.ToString() + " " + n.ToString() + " " + d.ToString() + " " + m.ToString() + " " + u.ToString()
+                + " " + e.ToString() + " " + p.ToString() + " " + w.ToString() + " " + count.ToString() + " " + turns.ToString());
+            """, "    bool[10] marks;\n    int Seven() { marks[3] = true; marks[8] = true; return 7; }\n");
+        Assert.Equal("2 -7 -2 2 14 23 4 14 2 3\n", text);
+    }
+
+    /// <summary>
+    /// ADDSTL, STLPUSHL2, STLJMPB, PUSHLCALL and RET0 give what the instructions they fuse give, near
+    /// and (a long loop body, STL and JMP) far; and ADDSTL's overflow faults.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StoresCallsAndReturnsFusedComputeAsTheirParts(bool far)
+    {
+        string filler = far ? string.Concat(Enumerable.Repeat("            spare = spare + 1;\n", 40)) : "";
+        Assert.Equal("9 18 115 true false 1 2 0\n", Run($$"""
+            int spare = 0;
+            int a = 7;
+            int b = 2;
+            int c = a + b;
+            int d = c * 2;
+            int e = d * b;
+            int s = 7;
+            while (s < 100)
+            {
+                s = s + e;
+            }
+            int g;
+            int h;
+            for (int k = 0; k < 2; k++)
+            {
+                if (k == 0) { g = 1; }
+                else
+                {
+                    h = 2;
+            {{filler}}
+                }
+            }
+            IO.WriteLn(c.ToString() + " " + d.ToString() + " " + s.ToString() + " " + Odd(s).ToString() + " " + Odd(b).ToString()
+                + " " + g.ToString() + " " + h.ToString() + " " + (spare % 40).ToString());
+            """, "    bool Odd(int n) { if ((n & 1) == 1) { return true; } return false; }\n"));
+        Assert.StartsWith("fault 0x0D at 0x", Run("int a = 32000;\n int b = 1000;\n int c = a + b;\n IO.WriteLn(c.ToString());").TrimStart());
     }
 
     /// <summary>
@@ -1299,6 +1415,17 @@ public class HopperTests
                     IO.Write(" " + System.Arguments.Count.ToString() + " ");
                 }
                 """, command: "prog one two"));
+    }
+
+    /// <summary>The root folder exists and opens: its folders (bin, which holds hvm) and its files.</summary>
+    [Fact]
+    public void TheRootFolderIsListed()
+    {
+        Assert.Equal("true true 1 /bin/ /prog\n", Run("""
+            directory d = Directory.Open("/");
+            IO.WriteLn(Directory.Exists("/").ToString() + " " + d.IsValid().ToString() + " " + d.GetDirectoryCount().ToString()
+                + " " + d.GetDirectory(0) + " " + d.GetFile(0));
+            """));
     }
 
     [Fact]

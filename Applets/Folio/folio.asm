@@ -1,0 +1,756 @@
+program Folio
+{
+    // folio: the Folio language at the board's prompt (Applets/Folio/Docs/Folio.md).
+    //
+    //   folio name     opens the image "name" (made if it is missing), then the "> " prompt
+    //
+    // At the prompt: "var name : type" (a global), "def name(a : type, ...) : type" ... "end"
+    // (compiled into its own page at once, and the image saved), "list [name]", "run" (saves,
+    // then the shell runs "vm name" and "folio name" again) and "quit". The image is an ordinary
+    // VM program that vm runs; the source, the names and the globals follow its code (Image.asm).
+
+    #define CPU_65C02S
+
+    uses "../System/Definitions"
+    uses "../System/Args"
+    uses "../System/Print"
+    uses "../System/File"
+    uses "../System/Memory"
+    uses "../System/Serial"
+    uses "../VM/OpCodes"
+
+    uses "Lexer"
+    uses "Names"
+    uses "Image"
+    uses "Compile"
+
+    // ---- Zero page (0x60-0x9F) -----------------------------------------------------------------
+
+    // The heap blocks (setUp): seven pointers in this order
+    const byte SrcBuf    = 0x60;   // a line typed, or a function's source (SrcMax bytes)
+    const byte SrcBufL   = 0x60;
+    const byte SrcBufH   = 0x61;
+    const byte CodeBuf   = 0x62;   // the code of the function being compiled (256 bytes)
+    const byte CodeBufL  = 0x62;
+    const byte CodeBufH  = 0x63;
+    const byte StrBuf    = 0x64;   // its strings, placed after its code at the end (256 bytes)
+    const byte StrBufL   = 0x64;
+    const byte StrBufH   = 0x65;
+    const byte FixBuf    = 0x66;   // where in its code each string's offset goes (32), then each return's branch (32)
+    const byte FixBufL   = 0x66;
+    const byte FixBufH   = 0x67;
+    const byte GTab      = 0x68;   // the globals' records (MaxGlobals x 32 bytes)
+    const byte GTabL     = 0x68;
+    const byte GTabH     = 0x69;
+    const byte FTab      = 0x6A;   // the functions' records (MaxFunctions x 32 bytes)
+    const byte FTabL     = 0x6A;
+    const byte FTabH     = 0x6B;
+    const byte LTab      = 0x6C;   // the arguments and locals of the function being compiled
+    const byte LTabL     = 0x6C;
+    const byte LTabH     = 0x6D;
+
+    const byte Rec       = 0x6E;   // a record (Names.Point, Names.Find)
+    const byte RecL      = 0x6E;
+    const byte RecH      = 0x6F;
+    const byte FRec      = 0x70;   // the record of the function being compiled
+    const byte FRecL     = 0x70;
+    const byte FRecH     = 0x71;
+    const byte Ptr       = 0x72;   // scratch pointer
+    const byte PtrL      = 0x72;
+    const byte PtrH      = 0x73;
+    const byte SrcLenL   = 0x74;   // bytes in SrcBuf
+    const byte SrcLenH   = 0x75;
+    const byte Pos       = 0x76;   // the lexer's place
+    const byte PosL      = 0x76;
+    const byte PosH      = 0x77;
+    const byte TokValL   = 0x78;   // a number's value, or where a string starts (after its quote)
+    const byte TokValH   = 0x79;
+    const byte CodeLenL  = 0x7A;   // bytes of code so far (more than 255: too big, still counted)
+    const byte CodeLenH  = 0x7B;
+    const byte StrLenL   = 0x7C;   // bytes of strings so far
+    const byte StrLenH   = 0x7D;
+    const byte ConstL    = 0x7E;   // a constant not emitted yet (ValFlags.Const)
+    const byte ConstH    = 0x7F;
+    const byte CntL      = 0x80;   // scratch count
+    const byte CntH      = 0x81;
+    const byte ReadL     = 0x82;   // the load's place in FileDataBuffer
+    const byte ReadH     = 0x83;
+    const byte GCount    = 0x84;   // globals
+    const byte GUsed     = 0x85;   // bytes of the globals page in use
+    const byte FCount    = 0x86;   // functions
+    const byte LCount    = 0x87;   // arguments and locals of the function being compiled
+    const byte TokType   = 0x88;   // Token
+    const byte TokKw     = 0x89;   // Kw: the keyword a name is, or 0
+    const byte LineNo    = 0x8A;   // the line of the function's source (0 at the prompt)
+    const byte SavedSP   = 0x8B;   // the stack at the start of a command: an error goes back to it
+    const byte ValFlags  = 0x8C;   // the value just compiled: Val.Const, Val.Signed
+    const byte NextLocal = 0x8D;   // the offset of the next local (0, then down)
+    const byte FixCount  = 0x8E;
+    const byte Slot      = 0x8F;   // the function being compiled
+    const byte NewFn     = 0x90;   // 1 while a new function is compiled (it is not counted yet)
+    const byte Restore   = 0x91;   // 1: an error puts Backup back into FRec (a redefinition)
+    const byte Kind      = 0x92;   // what Names.Lookup found: Found
+    const byte FnIdx     = 0x93;   // the function it found
+    const byte Tmp       = 0x94;
+    const byte Tmp2      = 0x95;
+    const byte LastKey   = 0x96;
+    const byte LineLen   = 0x97;
+    const byte Depth     = 0x98;
+    const byte EndedRet  = 0x99;   // the last statement was a return
+    const byte LeftFlags = 0x9A;   // the left of a binary operator
+    const byte Left      = 0x9B;
+    const byte LeftL     = 0x9B;
+    const byte LeftH     = 0x9C;
+    const byte Op        = 0x9D;
+    const byte AsgType   = 0x9E;   // the variable an assignment stores to
+    const byte AsgOff    = 0x9F;
+    const byte AsgKind   = 0xA0;
+    const byte AsgOp     = 0xA1;
+    const byte CId       = 0xA2;   // a call: the function's ID, its type, its argument bytes,
+    const byte CRet      = 0xA3;   // the sizes of the arguments still to come (bit 0 next: a byte)
+    const byte CBytes    = 0xA4;   // and how many there are
+    const byte CMask     = 0xA5;
+    const byte CLeft     = 0xA6;
+    const byte RetCount  = 0xA9;   // returns that branch to the epilogue (their operands at FixBuf + 32)
+    const byte NewCount  = 0xAA;   // globals being declared (Names.Globals)
+
+    // ---- Limits --------------------------------------------------------------------------------
+
+    const uint SrcMax       = 2048;   // a function's source
+    const byte MaxGlobals   = 64;
+    const byte MaxFunctions = 100;
+    const byte MaxLocals    = 32;
+    const byte MaxArgs      = 8;
+
+    const byte[] blockSizes = { SrcMax % 256, SrcMax / 256, 0, 1, 0, 1, 64, 0,
+                                (MaxGlobals * 32) % 256, (MaxGlobals * 32) / 256,
+                                (MaxFunctions * 32) % 256, (MaxFunctions * 32) / 256,
+                                (MaxLocals * 32) % 256, (MaxLocals * 32) / 256 };
+
+    // ---- Buffers in the program ----------------------------------------------------------------
+
+    const byte[] NameBuf   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] Backup    = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] ImageName = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    // ---- Messages ------------------------------------------------------------------------------
+
+    const string msgUsage     = "usage: folio name\n";
+    const string msgFolio     = "folio: ";
+    const string msgFunctions = " functions\n";
+    const string msgFunction  = " function\n";
+    const string MsgBytes     = " bytes\n";
+    const string MsgTooBig    = " bytes, too big for a page\n";
+    const string msgPrompt    = "> ";
+    const string msgMore      = ". ";
+    const string msgLine      = "line ";
+    const string msgColonSp   = ": ";
+    const string msgCommaSp   = ", ";
+    const string msgVar       = "var ";
+    const string msgTypeSep   = " : ";
+    const string chainVm      = "@vm ";
+    const string chainFolio   = "!folio ";
+    const string MsgSyntax    = "syntax error";
+    const string MsgUnknown   = "unknown name ";
+    const string MsgDefined   = "already defined: ";
+    const string MsgTooMany   = "too many names";
+    const string MsgNameLong  = "name too long";
+    const string MsgArgs      = "wrong number of arguments";
+    const string MsgNoValue   = "no value: ";
+    const string MsgMemory    = "out of memory";
+    const string MsgTooLong   = "function too long";
+    const string MsgNoSave    = "cannot save ";
+    const string MsgNotImage  = "not a Folio image: ";
+    const string MsgRun       = "cannot run ";
+
+    Hopper()
+    {
+        setUp();
+        if (NC)
+        {
+            LDA #(MsgMemory % 256)
+            LDY #(MsgMemory / 256)
+            text();
+            Print.NewLine();
+            return;
+        }
+        Args.Count();
+        CMP #2
+        if (NC)
+        {
+            LDA #(msgUsage % 256)
+            LDY #(msgUsage / 256)
+            text();
+            return;
+        }
+        open();
+        if (C)
+        {
+            loop
+            {
+                command();
+                if (C) { break; }
+            }
+        }
+        STZ ZP.LastError
+    }
+
+    // The heap blocks: SrcBuf ... LTab (cleared). C clear if there is not the room.
+    setUp()
+    {
+        LDX #0
+        loop
+        {
+            LDA blockSizes, X
+            STA ZP.ACCL
+            LDA blockSizes + 1, X
+            STA ZP.ACCH
+            PHX
+            Memory.Allocate();
+            PLX
+            if (NC) { return; }
+            LDA ZP.IDXL
+            STA SrcBufL, X
+            LDA ZP.IDXH
+            STA SrcBufH, X
+            INX
+            INX
+            CPX #14
+            if (Z) { break; }
+        }
+        STZ GCount
+        STZ GUsed
+        STZ FCount
+        STZ LastKey
+        SEC
+    }
+
+    // The image named by the first argument: loaded, or made and saved. Prints
+    // "folio: name, N functions". C clear if it failed (and said why).
+    open()
+    {
+        TSX
+        STX SavedSP
+        STZ LineNo
+        STZ Restore
+        STZ NewFn
+        STZ LCount
+        LDA #1
+        Args.GetArg();
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            STA ImageName, Y
+            if (Z) { break; }
+            INY
+            CPY #63
+            if (Z)
+            {
+                LDA #0
+                STA ImageName, Y
+                break;
+            }
+        }
+        Image.Load();
+        LDA #(msgFolio % 256)
+        LDY #(msgFolio / 256)
+        text();
+        imageName();
+        LDA #(msgCommaSp % 256)
+        LDY #(msgCommaSp / 256)
+        text();
+        LDA FCount
+        LDX #0
+        PrintWord();
+        LDA FCount
+        CMP #1
+        if (Z)
+        {
+            LDA #(msgFunction % 256)
+            LDY #(msgFunction / 256)
+        }
+        else
+        {
+            LDA #(msgFunctions % 256)
+            LDY #(msgFunctions / 256)
+        }
+        text();
+        SEC
+    }
+
+    // One line at the prompt. C set: leave folio.
+    command()
+    {
+        TSX
+        STX SavedSP
+        STZ LineNo
+        STZ Restore
+        STZ NewFn
+        STZ LCount
+        STZ TokType
+        LDA #(msgPrompt % 256)
+        LDY #(msgPrompt / 256)
+        text();
+        STZ SrcLenL
+        STZ SrcLenH
+        LDA SrcBufL
+        STA PtrL
+        LDA SrcBufH
+        STA PtrH
+        ReadLine();
+        if (NC) { CLC return; }          // Ctrl+C
+        LDA SrcBufL
+        STA PosL
+        LDA SrcBufH
+        STA PosH
+        Lexer.Next();
+        LDA TokType
+        CMP # Token.EOL
+        if (Z) { CLC return; }           // an empty line
+        CMP # Token.Name
+        if (NZ) { ErrorSyntax(); }
+        LDA TokKw
+        switch (A)
+        {
+            case Kw.Var:
+            {
+                Names.Globals();
+                Image.Save();
+            }
+            case Kw.Def:
+            {
+                define();
+            }
+            case Kw.List:
+            {
+                list();
+            }
+            case Kw.Run:
+            {
+                run();
+                SEC
+                return;
+            }
+            case Kw.Quit:
+            {
+                SEC
+                return;
+            }
+            default:
+            {
+                ErrorSyntax();
+            }
+        }
+        CLC
+    }
+
+    // "def ...": the body read up to its "end" with the ". " prompt, then compiled.
+    define()
+    {
+        LDA #1
+        STA Depth
+        loop
+        {
+            LDA SrcLenH
+            CMP #((SrcMax / 256) - 1)
+            if (C)
+            {
+                LDA #(MsgTooLong % 256)
+                LDY #(MsgTooLong / 256)
+                Error();
+            }
+            LDA #(msgMore % 256)
+            LDY #(msgMore / 256)
+            text();
+            LDA PtrL
+            STA PosL
+            LDA PtrH
+            STA PosH
+            ReadLine();
+            if (NC) { return; }          // Ctrl+C: the function is dropped
+            STZ TokType
+            Lexer.Next();
+            LDA TokType
+            CMP # Token.Name
+            if (Z)
+            {
+                LDA TokKw
+                CMP # Kw.End
+                if (Z)
+                {
+                    DEC Depth
+                    if (Z) { break; }
+                }
+                CMP # Kw.If
+                if (C)
+                {
+                    INC Depth           // if, for, while, repeat, forever
+                }
+            }
+        }
+        Compile.Function();
+    }
+
+    // "list": every global and the first line of every function. "list name": its source.
+    list()
+    {
+        Lexer.Next();
+        LDA TokType
+        CMP # Token.EOL
+        if (Z)
+        {
+            listAll();
+            return;
+        }
+        Lexer.NameToken();
+        Names.Lookup();
+        if (C)
+        {
+            LDA Kind
+            CMP # Found.Function
+            if (Z)
+            {
+                LDY # Field.Src
+                LDA [Rec], Y
+                STA PtrL
+                INY
+                LDA [Rec], Y
+                STA PtrH
+                INY
+                LDA [Rec], Y
+                STA CntL
+                INY
+                LDA [Rec], Y
+                STA CntH
+                loop
+                {
+                    LDA CntL
+                    ORA CntH
+                    if (Z) { break; }
+                    LDA [Ptr]
+                    PrintSource();
+                    INC PtrL
+                    if (Z) { INC PtrH }
+                    LDA CntL
+                    if (Z) { DEC CntH }
+                    DEC CntL
+                }
+                return;
+            }
+        }
+        LDA #(MsgUnknown % 256)
+        LDY #(MsgUnknown / 256)
+        ErrorName();
+    }
+
+    listAll()
+    {
+        STZ Tmp2
+        loop
+        {
+            LDA Tmp2
+            CMP GCount
+            if (Z) { break; }
+            LDX # GTab
+            Names.Point();
+            LDA #(msgVar % 256)
+            LDY #(msgVar / 256)
+            text();
+            LDA RecL
+            LDY RecH
+            text();
+            LDA #(msgTypeSep % 256)
+            LDY #(msgTypeSep / 256)
+            text();
+            LDY # Field.Type
+            LDA [Rec], Y
+            Lexer.PrintKeyword();
+            Print.NewLine();
+            INC Tmp2
+        }
+        STZ Tmp2
+        loop
+        {
+            LDA Tmp2
+            CMP FCount
+            if (Z) { break; }
+            LDX # FTab
+            Names.Point();
+            LDY # Field.Src
+            LDA [Rec], Y
+            STA PtrL
+            INY
+            LDA [Rec], Y
+            STA PtrH
+            loop
+            {
+                LDA [Ptr]
+                PHA
+                PrintSource();
+                PLA
+                CMP #0x0A
+                if (Z) { break; }
+                INC PtrL
+                if (Z) { INC PtrH }
+            }
+            INC Tmp2
+        }
+    }
+
+    // Saves, then has the shell run "vm name" and, after it (or after Ctrl+C), "folio name".
+    run()
+    {
+        Image.Save();
+        LDA #(chainVm % 256)
+        LDY #(chainVm / 256)
+        chainWith();
+        LDA #(chainFolio % 256)
+        LDY #(chainFolio / 256)
+        chainWith();
+    }
+
+    // Chains the string at A (low), Y (high) followed by the image's name (built in SrcBuf).
+    chainWith()
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            if (Z) { break; }
+            STA [SrcBuf], Y
+            INY
+        }
+        LDX #0
+        loop
+        {
+            LDA ImageName, X
+            STA [SrcBuf], Y
+            if (Z) { break; }
+            INY
+            INX
+        }
+        LDA SrcBufL
+        STA ZP.STRL
+        LDA SrcBufH
+        STA ZP.STRH
+        Args.Chain();
+        if (NC)
+        {
+            LDA #(MsgRun % 256)
+            LDY #(MsgRun / 256)
+            text();
+            imageName();
+            Print.NewLine();
+        }
+    }
+
+    // ---- The console ---------------------------------------------------------------------------
+
+    // Reads a line into [Ptr] (SrcLen counts it), echoing it; Backspace or Delete takes a
+    // character back, Ctrl+C abandons it (C clear). The line ends with '\n' (counted) and a 0.
+    ReadLine()
+    {
+        STZ LineLen
+        loop
+        {
+            Serial.WaitForChar();
+            LDX LastKey
+            STA LastKey
+            CMP #0x0D
+            if (Z) { break; }
+            CMP #0x0A
+            if (Z)
+            {
+                CPX #0x0D
+                if (Z) { continue; }     // the LF of a CR LF
+                break;
+            }
+            CMP #0x03
+            if (Z)
+            {
+                Serial.IsBreak();        // clears it
+                Print.NewLine();
+                CLC
+                return;
+            }
+            CMP #0x08
+            if (Z) { backspace(); continue; }
+            CMP #0x7F
+            if (Z) { backspace(); continue; }
+            CMP #' '
+            if (NC) { continue; }        // other control characters
+            CMP #0x7F
+            if (C) { continue; }
+            LDX LineLen
+            CPX #127
+            if (C) { continue; }         // full
+            STA [Ptr]
+            Print.Char();
+            INC LineLen
+            incPtr();
+        }
+        Print.NewLine();
+        LDA #0x0A
+        STA [Ptr]
+        incPtr();
+        LDA #0
+        STA [Ptr]
+        SEC
+    }
+
+    incPtr()
+    {
+        INC PtrL
+        if (Z) { INC PtrH }
+        INC SrcLenL
+        if (Z) { INC SrcLenH }
+    }
+
+    backspace()
+    {
+        LDA LineLen
+        if (Z) { return; }
+        DEC LineLen
+        LDA PtrL
+        if (Z) { DEC PtrH }
+        DEC PtrL
+        LDA SrcLenL
+        if (Z) { DEC SrcLenH }
+        DEC SrcLenL
+        LDA #0x08
+        Print.Char();
+        Print.Space();
+        LDA #0x08
+        Print.Char();
+    }
+
+    // A character of source: '\n' as a new line
+    PrintSource()
+    {
+        CMP #0x0A
+        if (Z)
+        {
+            Print.NewLine();
+            return;
+        }
+        Print.Char();
+    }
+
+    // Prints the string at A (low), Y (high)
+    text()
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+        Print.String();
+    }
+
+    // Public: the same, for the units
+    Text()
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+        Print.String();
+    }
+
+    imageName()
+    {
+        LDA #(ImageName % 256)
+        LDY #(ImageName / 256)
+        text();
+    }
+
+    // Prints A (low), X (high) in decimal
+    PrintWord()
+    {
+        STA ZP.TOP0
+        STX ZP.TOP1
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        LDX # SysCall.LongPrint
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // ---- Errors --------------------------------------------------------------------------------
+
+    ErrorSyntax()
+    {
+        LDA #(MsgSyntax % 256)
+        LDY #(MsgSyntax / 256)
+        Error();
+    }
+
+    // The message at A (low), Y (high), then the name in NameBuf
+    ErrorName()
+    {
+        LDX #1
+        report();
+    }
+
+    // The message at A (low), Y (high): "line N: " first while compiling. Then back to the
+    // prompt (Fail).
+    Error()
+    {
+        LDX #0
+        report();
+    }
+
+    report()
+    {
+        PHX
+        PHY
+        PHA
+        LDA LineNo
+        if (NZ)
+        {
+            LDA #(msgLine % 256)
+            LDY #(msgLine / 256)
+            text();
+            LDA LineNo
+            LDX #0
+            PrintWord();
+            LDA #(msgColonSp % 256)
+            LDY #(msgColonSp / 256)
+            text();
+        }
+        PLA
+        PLY
+        text();
+        PLX
+        if (NZ)
+        {
+            LDA #(NameBuf % 256)
+            LDY #(NameBuf / 256)
+            text();
+        }
+        Print.NewLine();
+        Fail();
+    }
+
+    // Back to the stack as the command found it (the command returns, C clear); a function
+    // being redefined gets its record back.
+    Fail() noopt
+    {
+        LDA Restore
+        if (NZ)
+        {
+            LDY #31
+            loop
+            {
+                LDA Backup, Y
+                STA [FRec], Y
+                DEY
+                if (MI) { break; }
+            }
+            STZ Restore
+        }
+        LDX SavedSP
+        TXS
+        CLC
+        RTS
+    }
+}

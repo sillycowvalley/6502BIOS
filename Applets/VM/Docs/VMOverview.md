@@ -53,6 +53,7 @@ constants:      0x66-0x67  // Constants base address (2 bytes)
 codePage:       0x68-0x69  // Current function page address
 operand:        0x6A-0x6B  // Temporary operand storage
 vmFlags:        0x6C       // VM status flags (bit 6=Z, bit 7=C from BIOS calls)
+currentTask:    0x62       // The running task's slot (0, 8 ... 56)
 ```
 
 **Note:** The VM uses the 6502 Y register as the program counter (PC) within the current function page. This eliminates the need for zero page PC storage and enables efficient page-constrained execution.
@@ -132,6 +133,9 @@ EQW          0x3C                   // Pop 2 words, push 1 if equal, 0 if not
 NEW          0x3E                   // Pop 2 words, push 1 if not equal
 LTW          0x40                   // Pop 2 words, unsigned less than
 LEW          0x42                   // Pop 2 words, unsigned less or equal
+LTI          0xE6                   // Pop 2 words, signed less than (int)
+LEI          0xE8                   // Pop 2 words, signed less or equal (int)
+CHARW        0xEA                   // The char (signed byte) on top becomes an int: high byte 0xFF if negative, else 0
 ```
 
 ### Bitwise Operations (0x44-0x50)
@@ -236,10 +240,17 @@ NOTW         0xB6                   // Pop word, push bitwise NOT
 MULI         0xB8                   // Pop 2 words, push product (signed: the low 16 bits, as MULW)
 DIVI         0xBA                   // Pop 2 words, push quotient (signed, truncated toward zero)
 MODI         0xBC                   // Pop 2 words, push remainder (signed, the sign of the dividend)
+MULIB        0xD6  + byte           // Pop a word, push it * byte (signed: PUSHW byte, MULI in one)
+DIVIB        0xD8  + byte           // Pop a word, push it / byte (signed: PUSHW byte, DIVI in one)
 ```
 NEXT op TOP, where TOP is the word pushed last. The VM does these itself, with no BIOS call:
-multiplying stops when the smaller operand's bits run out, and a divisor below 256 divides a byte at
-a time, so small numbers are quick. Dividing by 0 gives the quotient 0xFFFF.
+they are the C runtime's (`Applets/C/Runtime/CMath.asm`). Two operands under 256 multiply 8 x 8,
+unrolled; otherwise multiplying stops when the smaller operand's bits run out. A divisor below 256
+divides a byte at a time (8 passes when the dividend's high byte is under it, unrolled for a divisor
+under 128); a divisor of 256 or more takes 8 passes. Dividing by 0 gives the quotient 0xFFFF and the
+remainder the dividend.
+`MULIB` and `DIVIB` take the constant as their operand (0-255, treated as positive): one instruction
+instead of two, and no constant to pop (about 35 cycles less a time: `Mandel.vma`).
 
 ### Extended Stack Operations (0xC0-0xC8)
 ```
@@ -258,6 +269,24 @@ ADDLL        0xD0  + char + char    // local[dst] += local[src] (words)
 BLELR        0xD2  + char + char + byte // Branch reverse if local[a] <= local[b] (unsigned words)
 BGTLF        0xD4  + char + char + byte // Branch forward if local[a] > local[b] (unsigned words)
 ```
+
+### Tasks (0xDA-0xE4)
+```
+START        0xDA  + byte           // START fn: a task that runs the function fn from its start
+YIELD        0xDC                   // The next task that can run runs; this one stays ready
+WAITMS       0xDE                   // Pop a word (ms, at most 32767): this task waits that long
+WAITKEY      0xE0                   // This task waits until a key is waiting
+WAITPIN      0xE2  + byte + byte    // WAITPIN pin level: this task waits until the pin reads level
+STOP         0xE4                   // This task ends; the program ends with the last one
+```
+Up to 8 tasks run at once, taking turns: each runs until it waits (`YIELD`, `WAITMS`, `WAITKEY`,
+`WAITPIN`) or stops, then the next one that can run runs, in turn. `.MAIN` is the first task;
+`START` adds one (a ninth does nothing). A task may wait only with nothing of its own on the
+stack (not inside a function it called, not after `ENTER`): `vm` stops with "A task paused with
+the stack in use" if one does. So a task keeps what it needs in the globals page. When nothing can
+run, `vm` keeps looking at the waiting tasks' times, keys and pins; Ctrl+C or the NMI button ends
+the program. A switch costs about 160 cycles. `Samples/Tasks.vma` blinks pin 0, echoes the keys
+typed and prints their count every 5 seconds, all at once.
 
 ### Branch Offset Handling
 

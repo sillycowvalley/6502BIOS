@@ -140,9 +140,19 @@ What the IDE does that asm does not, and what it would give:
 - Instructions after a jump or `RTS` other than branches, jumps, calls and returns, and an
   `inline` method's code, are kept as written (it may come from a pre-built image).
 
+## Overlays
+
+asm builds a program with overlays ([Assembler.md](Assembler.md#overlays-exports-and-at)) in steps:
+the program first (`program Demo exports`), which also writes `demo.sym`; then each overlay,
+named as its file (`asm ov1.asm demo.001`), which `uses "demo.sym"` and is assembled `at
+DemoSym.Overlays`. An overlay is written as data, and its size is printed from its start. Each
+step has asm's whole arena, so a program and its overlays together may be much bigger than one
+program. The bytes and the symbols are the IDE's (`OverlayTests`). asm exports at most 127 of the
+program's own methods (`too many methods to export`); the IDE has no limit.
+
 ## Memory
 
-asm's code is 14,569 bytes, from 0x0B00 to 0x43E8. Its arena (the source's tokens, names and
+asm's code is 15,434 bytes, from 0x0B00 to 0x4749. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -150,7 +160,10 @@ one gives them 256 more. Tokens grow up from the start, names and declarations d
 - a token is a byte (a symbol, a line mark), a number (2 or 5 bytes), a string (2 + its
   characters) or a name: 2 bytes a part (`LDA` 2, `ZP.ACCL` 4), the address of its name entry;
 - a name entry is 6 bytes and its characters (2 more for a mnemonic), at an even address;
-- a declaration is 17 bytes (an enum member 19).
+- a declaration is 13 bytes (an enum member 17): the next declaration of its name, its kind,
+  file and line, where its tokens start, its value (a method's or data's address and size) and
+  its state or flags; a member also has its enum's name and the member before it. Its unit is
+  its file's, from a table of the 32 files (`Names.asm` has the layout).
 
 asm reads the program and its units once. If the arena runs out, it starts again with two
 passes, which keep only the methods `Hopper()` reaches:
@@ -173,13 +186,14 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 32,144 | 31,910 | 31,904 | 31,702 |
-| `sieve.c` | 29,539 | 29,387 | 29,299 | 29,179 |
-| `snake.c` (and the OLED unit) | 8,577 | 10,706 | 11,872 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,421 | not measured | 6,950 | not measured |
+| `hello.c` | 31,342 | 31,910 | 31,102 | 31,702 |
+| `sieve.c` | 28,825 | 29,387 | 28,585 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,331 | 10,706 | 11,626 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,483 | not measured | 7,012 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
-`CMath32`, and from a larger asm; they have not been measured again.
+`CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
+been measured again.
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -219,9 +233,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,161,330 | 0.35 s | 5,271,307 | 0.36 s |
-| `snake.asm` (31.5 KB, from `snake.c`) | 30,763,789 | 2.09 s | 23,671,271 | 1.61 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 38,377,573 | 2.60 s | 29,392,858 | 1.99 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,100,012 | 0.35 s | 5,211,399 | 0.35 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 30,203,501 | 2.05 s | 23,027,498 | 1.56 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,593,754 | 2.55 s | 28,479,350 | 1.93 s |
 
 The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 

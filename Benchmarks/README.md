@@ -93,11 +93,11 @@ without its title.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| BYTE sieve | `Sieve.hs` | 110,884,330 | 7.52 | 10.5 x |
-| Fibo | `Fibo.hs` | 1,842,090 | 0.12 | 15 x |
-| Mandelbrot | `Mandelbrot.hs` | 84,610,338 | 5.74 | 2.0 x |
-| NRL | `NRL.hs` (a long sum) | 2,777,069 | 0.19 | 1.9 x |
-| Interface Age | `Crunch.hs` | 72,125,457 | 4.89 | 2.6 x |
+| BYTE sieve | `Sieve.hs` | 109,766,946 | 7.44 | 10.4 x |
+| Fibo | `Fibo.hs` | 1,843,980 | 0.13 | 15 x |
+| Mandelbrot | `Mandelbrot.hs` | 83,195,751 | 5.64 | 1.9 x |
+| NRL | `NRL.hs` (a long sum) | 2,779,741 | 0.19 | 1.9 x |
+| Interface Age | `Crunch.hs` | 72,107,942 | 4.89 | 2.6 x |
 
 "Against assembly" is against the IDE's builds in the first table. Every sum, product, index and
 cast is checked, as the language says, and an array is copied before a write if anything else
@@ -111,7 +111,7 @@ includes both starts.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against cc's fmandel |
 |---|---|---:|---:|---:|
-| fmandel | `FMandelbrot.hs` | 490,562,440 | 33.27 | 1.5 x (cc's also draws) |
+| fmandel | `FMandelbrot.hs` | 490,596,329 | 33.27 | 1.5 x (cc's also draws) |
 
 ## Pascal
 
@@ -137,6 +137,40 @@ built by the board's `asm`, which optimises each method on its own and copies no
 Each program stops on Ctrl+C or the NMI button wherever it is, with no check in its loops: it
 sets a break handler, which the BIOS calls ([Pas.md](../Applets/Pascal/Docs/Pas.md)). The tests are
 `tests/Hopper6502.Bios.Tests/PasTests.cs` (10% guard).
+
+## GIBL
+
+Gordon Henderson's GIBL (a Tiny BASIC for the 6502, release 4), ported to the BIOS as `gibl`
+([GIBL.md](../Applets/GIBL/Docs/GIBL.md)), runs his programs unchanged: `Applets/GIBL/Samples/*.bas`,
+which Install /usr puts in `/usr/src/gibl` (`gibl /usr/src/gibl/mandelbrot.bas`). Measured as
+above, from the Enter after `gibl file` to the next prompt (typing the file in is included).
+Gordon's `Mandelbrot.bas` on his own interpreter is the reference row for the other GIBLs.
+
+| Program | What it does | Cycles | Seconds at 14.7456 MHz | Against assembly |
+|---|---|---:|---:|---:|
+| `Mandelbrot.bas` | The integer Mandelbrot, the same picture as `Mandelbrot.asm` | 1,275,732,287 | 86.52 | 30 x |
+| `byte.bas` | The BYTE sieve: 8191 flags, 10 iterations, `1899 Primes` | 6,104,452,509 | 413.99 | 576 x |
+| `sieve.bas` | Gordon's screen sieve: the primes to 2261 as dots and stars | 148,762,538 | 10.09 | |
+| `nrl.bas` | Ten passes of 1000 additions, prints 10000 | 65,591,413 | 4.45 | |
+| `prime.bas` | The primes to 100 (typed at its INPUT), five columns each | 13,299,460 | 0.90 | |
+
+`byte.bas` here reads `?(F+I)` where the Hopper repository's copy has Tigger BASIC's `@(F,I)`,
+which GIBL does not have. GIBL is the slowest BASIC here: it reads the program text as it runs,
+through the IL, and finds each GOTO and GOSUB line by walking the lines from the first. The tests are
+`tests/Hopper6502.Bios.Tests/GiblTests.cs` (10% guard on Mandelbrot).
+
+Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
+
+| GIBL | Cycles | Seconds at 14.7456 MHz | Against the native port |
+|---|---:|---:|---:|
+| Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
+| GIBL in Hopper (hvm) | 32,738,037,255 | 2,220.19 | 25.7 x |
+
+GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
+routines in Hopper, run by `hvm gibl`; the other programs take it 4,032,415,423 (`sieve.bas`),
+1,807,979,375 (`nrl.bas`) and 384,692,943 cycles (`prime.bas`), 27 to 29 times the native port.
+Its tests are `tests/Hopper6502.Bios.Tests/HopperGiblTests.cs`; `Mandelbrot.bas` and `byte.bas` are
+opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
 
 ## The same work in three languages
 
@@ -167,9 +201,9 @@ one above:
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 7.52 |
-| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 110,884,330 |
-| Against assembly | 1 x | 0.93 x | 7.7 x | 10.4 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 7.44 |
+| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 109,766,946 |
+| Against assembly | 1 x | 0.93 x | 7.7 x | 10.3 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -204,15 +238,18 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 5.80 |
-| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 85,504,472 |
-| Against assembly | 1 x | 0.84 x | 2.0 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 4.78 | 5.80 |
+| Cycles | 43,248,398 | 36,187,964 | 70,474,077 | 85,504,472 |
+| Against assembly | 1 x | 0.84 x | 1.6 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
-and division with the VM's signed `MULI` and `DIVI` (truncated toward zero); Hopper's with its
+and division with the VM's signed `MULI` and `DIVI` (truncated toward zero), or `MULIB` and `DIVIB` where
+the listing multiplies or divides by a constant under 256 (229, 50, 100); Hopper's with its
 checked `MUL` and `DIV` (`MULLL` and `DIVLL` on two locals, `DIVIB` by a byte). These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
-below 256 (50 and 100 here) divides a byte at a time.
+below 256 (50 and 100 here) divides a byte at a time. The VM's are cc's `CMath` routines
+([CC.md](../Applets/C/Docs/CC.md#the-runtime)): two bytes multiply 8 x 8 unrolled, and a divisor
+under 128 takes 8 unrolled passes when the dividend's high byte is under it.
 
 **Interface Age** (`crunch`): the Prime Number Cruncher, N to 1000, K to 500, 60,195 trials, in
 whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
@@ -220,9 +257,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Hopper |
 |---|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 3.2 x | 2.5 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.77 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 70,373,077 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.4 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with

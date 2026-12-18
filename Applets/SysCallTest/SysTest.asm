@@ -20,6 +20,7 @@ program SysTest
     // SYSTEST XSAVE      : FileExists and FileEntry in the middle of a save
     // SYSTEST FILL name n: saves n pieces of 256 bytes (n = 0-255) as name with AppendStream
     // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
+    // SYSTEST AT name    : FileReadAt at the offsets in atTests: prints "bytes sum" (hex) for each
     // SYSTEST FLOAT [F]  : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ ADDTO SUBTO MULTO (into TOP);
     //                      with F, the heap full first (Mul has no room for its tables)
@@ -1280,6 +1281,121 @@ program SysTest
         if (Z) { ok(); }
     }
 
+    // ---- AT (v2) ----
+    // offset (3 bytes) and most bytes (2) for each FileReadAt
+    const byte[] atTests = {
+        0x00, 0x00, 0x00,  10, 0x00,      // the start
+        0xF4, 0x01, 0x00,  30, 0x00,      // 500: across a sector
+        0xFF, 0x00, 0x00,   2, 0x00,      // 255: across the half
+        0x00, 0x04, 0x00, 0x58, 0x02,     // 1024: 600 bytes, over two sectors
+        0x39, 0x30, 0x00, 0x00, 0x00,     // 12345: none
+        0x36, 0x9C, 0x00, 100, 0x00,      // 39990: 10 left
+        0x40, 0x9C, 0x00,   5, 0x00,      // 40000: the end
+        0x50, 0xC3, 0x00,   5, 0x00,      // 50000: past it
+        0x00, 0x00, 0x01,   5, 0x00,      // 65536: far past it
+    };
+
+    // SYSTEST AT name: each FileReadAt into a 1 KB buffer, then a missing file
+    atTest()
+    {
+        STZ errors
+        LDA #0x00
+        STA ZP.ACCL
+        LDA #0x04
+        STA ZP.ACCH
+        Memory.Allocate();
+        if (NC) { LDA #120 bad(); return; }
+        LDA ZP.IDXL
+        STA ptrL
+        LDA ZP.IDXH
+        STA ptrH
+        STZ index
+        loop
+        {
+            LDX index
+            CPX #45
+            if (Z) { break; }
+            LDA atTests, X
+            STA ZP.TOP0
+            LDA atTests+1, X
+            STA ZP.TOP1
+            LDA atTests+2, X
+            STA ZP.TOP2
+            STZ ZP.TOP3
+            LDA atTests+3, X
+            STA ZP.ACCL
+            LDA atTests+4, X
+            STA ZP.ACCH
+            LDA ptrL
+            STA ZP.IDXL
+            LDA ptrH
+            STA ZP.IDXH
+            LDA #2
+            Args.GetArg();
+            LDA # FileType.Any
+            File.ReadAt();
+            if (NC) { LDA #121 bad(); return; }
+            LDA ZP.ACCH
+            Print.Hex();
+            LDA ZP.ACCL
+            Print.Hex();
+            Print.Space();
+            LDA ZP.ACCL           // 16-bit sum of the bytes read
+            STA countL
+            LDA ZP.ACCH
+            STA countH
+            LDA ptrL
+            STA ZP.IDXL
+            LDA ptrH
+            STA ZP.IDXH
+            STZ randL
+            STZ randH
+            loop
+            {
+                LDA countL
+                ORA countH
+                if (Z) { break; }
+                CLC
+                LDA [ZP.IDX]
+                ADC randL
+                STA randL
+                if (C) { INC randH }
+                INC ZP.IDXL
+                if (Z) { INC ZP.IDXH }
+                LDA countL
+                if (Z) { DEC countH }
+                DEC countL
+            }
+            LDA randH
+            Print.Hex();
+            LDA randL
+            Print.Hex();
+            Print.Space();
+            CLC
+            LDA index
+            ADC #5
+            STA index
+        }
+        // a missing file
+        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
+        STZ ZP.TOP0
+        STZ ZP.TOP1
+        STZ ZP.TOP2
+        LDA #1
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        LDA # FileType.Any
+        File.ReadAt();
+        if (C) { LDA #122 bad(); }
+        LDA ZP.LastError
+        CMP #0x10
+        if (NZ) { LDA #123 bad(); }
+        STZ ZP.LastError
+        LDA #'A' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
     // FileLoad of argument 2 to ptr, at most ACC bytes
     loadArg()
     {
@@ -1423,7 +1539,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x86                   // the first ID after every board's calls (v2: Chain is 0x84)
+        LDX #0x88                   // the first ID after every board's calls (v2: FileReadAt is 0x86)
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError
@@ -1851,6 +1967,7 @@ program SysTest
             case 'K': { keys(); }
             case 'I': { invalid(); }
             case 'L': { loadTest(); }
+            case 'A': { atTest(); }
             case 'R': { regs(); }
             case 'F':
             {

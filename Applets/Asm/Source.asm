@@ -1,6 +1,6 @@
 unit Source
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // Reads the program and every unit it uses into the token store, a line at a time, doing
     // conditional assembly (#define, #undef, #ifdef, #ifndef, #if, #else, #endif, #error) as

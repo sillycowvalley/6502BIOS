@@ -49,6 +49,15 @@ public sealed class AssemblyResult
     /// <summary>First address of the program.</summary>
     public int Origin { get; set; }
 
+    /// <summary>
+    /// True for a <c>program Name at origin</c> (an overlay): the BIOS writes it as data, not a
+    /// program to run.
+    /// </summary>
+    public bool IsAt { get; set; }
+
+    /// <summary><c>program Name exports</c>: the unit of its symbols, written beside it as name.sym.</summary>
+    public string? SymbolUnit { get; set; }
+
     /// <summary>One past the last byte of code and data (vectors excluded).</summary>
     public int End { get; set; }
 

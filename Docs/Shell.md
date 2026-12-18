@@ -2,12 +2,12 @@
 
 The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
 case-sensitive names, programs without an extension, and the current folder in the prompt.
-After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.7`) and the free memory
+After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.8`) and the free memory
 and disk space, then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
 (here a 32 MB card):
 
 ```
-system ready 1.7
+system ready 1.9
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -96,7 +96,7 @@ needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the te
 it is) and `tail +n`.
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hvm` and `hvmf` (Hopper's VM, which runs a program the IDE built: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
-[Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
+[Int.md](../Applets/Int/Docs/Int.md)), `gibl` (Gordon Henderson's Tiny BASIC: [GIBL.md](../Applets/GIBL/Docs/GIBL.md)), `folio` (Folio, a language typed a function at a time: [Folio.md](../Applets/Folio/Docs/Folio.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
 compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files

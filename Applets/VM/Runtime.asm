@@ -9,7 +9,7 @@ unit Runtime
     const byte functionTableL   = runtimeSlots+0;
     const uint functionTableH   = runtimeSlots+1;
     
-    //const byte PC             = runtimeSlots+2;
+    const byte currentTask      = runtimeSlots+2;  // the running task's slot (0, 8 ... 56) in taskSlots
     const byte BP               = runtimeSlots+3;
     
     const byte globals          = runtimeSlots+4;
@@ -39,6 +39,25 @@ unit Runtime
     const byte aStore           = runtimeSlots+15;
     
     const OpCode[] opCodeJumps;
+    
+    // Tasks: 8 slots of 8 bytes: state, Y, the function's page (2), then the wake time (TICK0-1)
+    // or the pin and its level. Slot 0 is .MAIN's.
+    enum TaskState
+    {
+        Free  = 0,
+        Ready = 1,
+        Time  = 2,
+        Key   = 3,
+        Pin   = 4,
+    }
+    const byte taskSize  = 8;
+    const byte taskCount = 8;
+    const uint taskEnd   = taskSlots + 6;   // slot 0's spare byte: one past the last slot used
+    const byte[] taskSlots = {
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0
+    };
+    const string msgTaskStack = "A task paused with the stack in use\n";
     
     const string msgBadOpCode    = "Bad OpCode: 0x";
     
@@ -170,6 +189,24 @@ unit Runtime
         LDA [functionTable], Y
         STA codePageH
         
+        // the tasks: only .MAIN's, slot 0, ready
+        LDX #(taskSize * taskCount - 1)
+        loop
+        {
+            STZ taskSlots, X
+            DEX
+            if (MI) { break; }
+        }
+        STZ currentTask
+        LDA # TaskState.Ready
+        STA taskSlots
+        LDA codePageL
+        STA taskSlots + 2
+        LDA codePageH
+        STA taskSlots + 3
+        LDA #taskSize
+        STA taskEnd
+        
         LDY #0 // PC
         
     }
@@ -208,9 +245,22 @@ unit Runtime
     
     // NEXT / TOP: the quotient in NEXT, the remainder in ACC (ZP words). operandH bit 1 set:
     // signed (truncated toward zero, the remainder has the sign of NEXT), else unsigned.
-    // Uses A, X and operandL; keeps Y (the VM's PC). By 0: the quotient is 0xFFFF.
+    // Uses A, X and Y (the caller keeps the VM's PC). By 0: the quotient is 0xFFFF.
     divideOperands()
     {
+        LDA ZP.TOP0
+        ORA ZP.TOP1
+        if (Z)
+        {
+            LDA ZP.NEXT0      // by 0: the remainder is the dividend, the quotient 0xFFFF
+            STA ZP.ACCL
+            LDA ZP.NEXT1
+            STA ZP.ACCH
+            LDA #0xFF
+            STA ZP.NEXT0
+            STA ZP.NEXT1
+            return;
+        }
         LDA operandH
         AND #0b00000010
         if (NZ)
@@ -244,94 +294,9 @@ unit Runtime
                 STA ZP.TOP1
             }
         }
-        
-        LDA ZP.TOP1
-        if (Z)
-        {
-            // a divisor below 256: the remainder fits in A (and C), a byte of NEXT at a
-            // time, from the top; a zero high byte is skipped (its quotient byte is 0)
-            LDX #1
-            LDA ZP.NEXT1
-            if (Z) { DEX }
-            LDA #0            // the remainder
-            loop
-            {
-                PHA
-                LDA #8
-                STA ZP.ACCH   // the bit count
-                PLA
-                loop
-                {
-                    ASL ZP.NEXT0, X
-                    ROL A
-                    if (C)
-                    {
-                        SBC ZP.TOP0   // a 9-bit remainder is always at least TOP (C is set)
-                        INC ZP.NEXT0, X
-                    }
-                    else
-                    {
-                        CMP ZP.TOP0
-                        if (C)
-                        {
-                            SBC ZP.TOP0
-                            INC ZP.NEXT0, X
-                        }
-                    }
-                    DEC ZP.ACCH
-                    if (Z) { break; }
-                }
-                DEX
-                if (MI) { break; }
-            }
-            STA ZP.ACCL
-            STZ ZP.ACCH
-        }
-        else
-        {
-            // unsigned: shift NEXT into the remainder, subtract TOP where it fits, 16 steps
-            STZ ZP.ACCL
-            STZ ZP.ACCH
-            LDX #16
-            loop
-            {
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-                ROL ZP.ACCL
-                ROL ZP.ACCH
-                if (C)
-                {
-                    // a 17-bit remainder is always at least TOP
-                    SEC
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0
-                    STA ZP.ACCL
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    STA ZP.ACCH
-                    INC ZP.NEXT0
-                }
-                else
-                {
-                    SEC
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0
-                    STA operandL
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    if (C)            // it fits
-                    {
-                        STA ZP.ACCH
-                        LDA operandL
-                        STA ZP.ACCL
-                        INC ZP.NEXT0
-                    }
-                }
-                DEX
-                if (Z) { break; }
-            }
-        }
-        
+
+        divide16U();
+
         LDA operandH
         AND #0b01000000
         if (NZ)
@@ -356,7 +321,247 @@ unit Runtime
             STA ZP.ACCH
         }
     }
-    
+
+    // NEXT = NEXT / TOP, ACC = the remainder, unsigned, TOP not 0 (cc's Div16U, CMath.asm):
+    // shift and subtract, a pass for each quotient bit that can be set, the quotient shifted into
+    // NEXT as the dividend shifts out. Uses A, X, Y.
+    divide16U()
+    {
+        LDA ZP.TOP1
+        if (Z)
+        {
+            // a divisor under 256: the high byte's passes if it is not under the divisor (else
+            // it starts the remainder), then the low byte's, the remainder in A
+            LDA ZP.NEXT1
+            if (NZ)
+            {
+                CMP ZP.TOP0
+                if (C)
+                {
+                    LDA #0
+                    LDX #1
+                    dividePasses();
+                }
+                else
+                {
+                    STZ ZP.NEXT1
+                }
+            }
+            BIT ZP.TOP0
+            if (MI)
+            {
+                LDX #0
+                dividePasses();
+                STA ZP.ACCL
+                STZ ZP.ACCH
+                return;
+            }
+            // a divisor under 128: the low byte's passes unrolled (see dividePasses)
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            return;
+        }
+        // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
+        // as the dividend's high byte. While the remainder is under 128, a pass cannot reach the
+        // divisor (the shift keeps it under 256): only the shift.
+        LDA ZP.NEXT1
+        STZ ZP.NEXT1
+        STZ ZP.ACCH
+        if (Z)
+        {
+            // a dividend under 256: the quotient is 0
+            LDA ZP.NEXT0
+            STA ZP.ACCL
+            STZ ZP.NEXT0
+            return;
+        }
+        LDX #8
+        loop
+        {
+            CMP #0x80
+            if (C) { break; }
+            ASL ZP.NEXT0
+            ROL A
+            DEX
+            if (Z) { break; }
+        }
+        STA ZP.ACCL
+        CPX #0
+        if (NZ)
+        {
+            loop
+            {
+                ASL ZP.NEXT0
+                ROL ZP.ACCL
+                ROL ZP.ACCH
+                LDA ZP.ACCH
+                CMP ZP.TOP1
+                if (C)
+                {
+                    // the high bytes do not rule it out
+                    LDA ZP.ACCL
+                    SBC ZP.TOP0             // (C set)
+                    TAY
+                    LDA ZP.ACCH
+                    SBC ZP.TOP1
+                    if (C)
+                    {
+                        STA ZP.ACCH
+                        STY ZP.ACCL
+                        INC ZP.NEXT0
+                    }
+                }
+                DEX
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // NEXT's byte X = itself / TOP0 (a divisor under 256), with the remainder A (under TOP0)
+    // coming in and going out: 8 passes, each quotient bit shifted in as a dividend bit shifts
+    // out (the first shifts in C, which the last shifts out), the remainder 9 bits at most.
+    // Uses Y.
+    dividePasses()
+    {
+        LDY #8
+        loop
+        {
+            ROL ZP.NEXT0, X
+            ROL A
+            if (C)
+            {
+                SBC ZP.TOP0             // (C set: no borrow in) 9 bits: past the divisor
+                SEC                     // a quotient bit
+            }
+            else
+            {
+                CMP ZP.TOP0
+                if (C) { SBC ZP.TOP0 }  // C stays set: a quotient bit
+            }
+            DEY
+            if (Z) { break; }
+        }
+        ROL ZP.NEXT0, X
+    }
+
+    // TOP = NEXT * TOP, the low 16 bits (cc's Mul16U, CMath.asm). Two bytes: 8 x 8 bits,
+    // unrolled; else the smaller one as the multiplier, so its loop runs once for each of that
+    // one's bits. Uses A, X, Y and ACC.
+    multiply16U()
+    {
+        LDA ZP.TOP1
+        ORA ZP.NEXT1
+        if (Z)
+        {
+            // 8 x 8 bits: the product's low byte shifted into TOP0 as its bits shift out
+            LSR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }     // (A = 0)
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            STA ZP.TOP1
+            return;
+        }
+        LDA ZP.TOP1
+        CMP ZP.NEXT1
+        if (Z)
+        {
+            LDA ZP.TOP0
+            CMP ZP.NEXT0
+        }
+        if (C)
+        {
+            // TOP >= NEXT: swap them
+            LDX ZP.TOP0
+            LDY ZP.TOP1
+            LDA ZP.NEXT0
+            STA ZP.TOP0
+            LDA ZP.NEXT1
+            STA ZP.TOP1
+            STX ZP.NEXT0
+            STY ZP.NEXT1
+        }
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }       // no more bits
+            LSR ZP.TOP1
+            ROR ZP.TOP0
+            if (C)
+            {
+                CLC
+                LDA ZP.ACCL
+                ADC ZP.NEXT0
+                STA ZP.ACCL
+                LDA ZP.ACCH
+                ADC ZP.NEXT1
+                STA ZP.ACCH
+            }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+        }
+        LDA ZP.ACCL
+        STA ZP.TOP0
+        LDA ZP.ACCH
+        STA ZP.TOP1
+    }
+
     // The BIOS has no integer maths calls but LongPrint: SYSCALL with one of the other Long IDs
     // (0x34..0x4A) runs System/Long's native code here, so VM programs call them as before.
     const uint[] longCalls = {
@@ -774,6 +979,7 @@ MULI:
             STA ZP.TOP1
             PLA
             STA ZP.TOP0
+multiplyByTop:
             PLA
             STA ZP.NEXT1
             PLA
@@ -807,6 +1013,25 @@ MULI:
                 STA operandH
             }
             BRA multiply
+MULIB:
+            // NEXT * the byte operand (0-255), signed: pop 2, push 2 (PUSHW n, MULI in one)
+            LDA [codePage], Y
+            INY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            BRA multiplyByTop
+            
+DIVIB:
+            // NEXT / the byte operand (1-255), signed, truncated toward zero: pop 2, push 2
+            // (PUSHW n, DIVI in one)
+            LDA [codePage], Y
+            INY
+            STA ZP.TOP0
+            STZ ZP.TOP1
+            LDA #0b00000010   // bit 1: signed
+            STA operandH
+            BRA divideByTop
+
 MULW:
             // NEXT * TOP (low 16 bits): pop 4, push 2
             PLA
@@ -819,61 +1044,23 @@ MULW:
             STA ZP.NEXT0
             STZ operandH
 multiply:
-            // the smaller one multiplies: TOP = min, NEXT = max
-            LDA ZP.NEXT1
-            CMP ZP.TOP1
-            if (Z)
-            {
-                LDA ZP.NEXT0
-                CMP ZP.TOP0
-            }
-            if (NC)           // NEXT < TOP: swap them
-            {
-                LDX ZP.TOP0
-                LDA ZP.NEXT0
-                STA ZP.TOP0
-                STX ZP.NEXT0
-                LDX ZP.TOP1
-                LDA ZP.NEXT1
-                STA ZP.TOP1
-                STX ZP.NEXT1
-            }
-            STZ ZP.ACCL       // the product
-            STZ ZP.ACCH
-            loop
-            {
-                LDA ZP.TOP0   // no multiplier bits left: done
-                ORA ZP.TOP1
-                if (Z) { break; }
-                LSR ZP.TOP1   // the next bit of the multiplier
-                ROR ZP.TOP0
-                if (C)
-                {
-                    CLC
-                    LDA ZP.ACCL
-                    ADC ZP.NEXT0
-                    STA ZP.ACCL
-                    LDA ZP.ACCH
-                    ADC ZP.NEXT1
-                    STA ZP.ACCH
-                }
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-            }
+            PHY
+            multiply16U();    // TOP = NEXT * TOP
+            PLY
             LDA operandH
             if (MI)
             {
                 SEC           // product = -product
                 LDA #0
-                SBC ZP.ACCL
-                STA ZP.ACCL
+                SBC ZP.TOP0
+                STA ZP.TOP0
                 LDA #0
-                SBC ZP.ACCH
-                STA ZP.ACCH
+                SBC ZP.TOP1
+                STA ZP.TOP1
             }
-            LDA ZP.ACCL
+            LDA ZP.TOP0
             PHA
-            LDA ZP.ACCH
+            LDA ZP.TOP1
             PHA
             
             LDA [codePage], Y
@@ -906,11 +1093,14 @@ divide:
             STA ZP.TOP1
             PLA
             STA ZP.TOP0
+divideByTop:
             PLA
             STA ZP.NEXT1
             PLA
             STA ZP.NEXT0
+            PHY
             divideOperands();
+            PLY
             
             LDA operandH
             AND #0b00000001
@@ -1251,6 +1441,42 @@ LTB:
             TAX
             JMP [opCodeJumps, X]                                                                       
                       
+LTI:
+            // NEXT < TOP, signed: the sign bits flipped (in place), then as LTW
+            TSX
+            LDA 0x0101, X
+            EOR #0x80
+            STA 0x0101, X
+            LDA 0x0103, X
+            EOR #0x80
+            STA 0x0103, X
+            JMP LTW
+            
+LEI:
+            // NEXT <= TOP, signed: the sign bits flipped (in place), then as LEW
+            TSX
+            LDA 0x0101, X
+            EOR #0x80
+            STA 0x0101, X
+            LDA 0x0103, X
+            EOR #0x80
+            STA 0x0103, X
+            JMP LEW
+            
+CHARW:
+            // the char on top becomes an int: its high byte 0xFF if it is negative, else 0
+            TSX
+            LDA 0x0101, X
+            ASL A
+            LDA #0
+            if (C) { LDA #0xFF }
+            PHA
+            
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 LEW:
             TSX               // Get stack pointer to X
             
@@ -2446,6 +2672,191 @@ DUMP:
             INY
             TAX
             JMP [opCodeJumps, X]                                                                 
+            // Tasks (Docs: VMOverview.md, Tasks): up to 8, each a function run from its start;
+            // a task pauses only at YIELD, WAITMS, WAITKEY, WAITPIN or STOP, with nothing of its
+            // own on the stack, so a switch is its Y and page saved and the next one's loaded.
+START:
+            // START id: a task at the function's start, ready (no room: nothing happens)
+            LDA [codePage], Y
+            INY
+            STA operandL      // the function's ID
+            LDX #0
+            loop
+            {
+                LDA taskSlots, X
+                if (Z) { break; }
+                TXA
+                CLC
+                ADC #taskSize
+                TAX
+                CPX #(taskSize * taskCount)
+                if (Z) { break; }
+            }
+            CPX #(taskSize * taskCount)
+            if (NZ)
+            {
+                PHY
+                LDY operandL
+                LDA [functionTable], Y
+                STA taskSlots + 2, X
+                INY
+                LDA [functionTable], Y
+                STA taskSlots + 3, X
+                PLY
+                STZ taskSlots + 1, X
+                LDA # TaskState.Ready
+                STA taskSlots, X
+                TXA
+                CLC
+                ADC #taskSize
+                CMP taskEnd
+                if (C) { STA taskEnd }
+            }
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+WAITMS:
+            // pop ms (a word, at most 32767): this task waits until that many have passed
+            LDX currentTask
+            PLA
+            STA operandH
+            PLA
+            PHP
+            SEI               // the tick's two bytes from the same millisecond
+            CLC
+            ADC ZP.TICK0
+            STA taskSlots + 4, X
+            LDA operandH
+            ADC ZP.TICK1
+            PLP
+            STA taskSlots + 5, X
+            LDA # TaskState.Time
+            BRA pause
+WAITKEY:
+            // this task waits until a key is waiting (SerialIsAvailable)
+            LDX currentTask
+            LDA # TaskState.Key
+            BRA pause
+WAITPIN:
+            // WAITPIN pin level: this task waits until the pin reads the level (0 or 1)
+            LDX currentTask
+            LDA [codePage], Y
+            INY
+            STA taskSlots + 4, X
+            LDA [codePage], Y
+            INY
+            STA taskSlots + 5, X
+            LDA # TaskState.Pin
+            BRA pause
+STOP:
+            // this task ends; when none is left, the program ends
+            LDX currentTask
+            LDA # TaskState.Free
+            STA taskSlots, X
+            LDX #0
+            loop
+            {
+                LDA taskSlots, X
+                if (NZ) { break; }
+                TXA
+                CLC
+                ADC #taskSize
+                TAX
+                CPX #(taskSize * taskCount)
+                if (Z) { JMP HALT }
+            }
+            LDX currentTask
+            BRA nextTask
+YIELD:
+            // the next task that can run runs; this one stays ready
+            LDX currentTask
+            LDA # TaskState.Ready
+pause:
+            STA taskSlots, X
+            TYA
+            STA taskSlots + 1, X
+nextTask:
+            // X = this task's slot: on round from it to the first that can run (each waiting
+            // task's condition is looked at as it comes); a break (Ctrl+C, NMI) ends vm
+            STX operandL      // a task pauses with nothing of its own on the stack
+            TSX
+            CPX stackStore
+            if (NZ)
+            {
+                LDA #(msgTaskStack % 256)
+                STA ZP.STRL
+                LDA #(msgTaskStack / 256)
+                STA ZP.STRH
+                Print.String();
+                JMP HALT
+            }
+            LDX operandL
+            loop
+            {
+                TXA
+                CLC
+                ADC #taskSize
+                CMP taskEnd
+                if (C) { LDA #0 }
+                TAX
+                LDA ZP.FLAGS                             // Flag.Break (bit 0): Ctrl+C or NMI
+                LSR A
+                if (C)
+                {
+                    Serial.IsBreak();                    // taken
+                    JMP HALT
+                }
+                LDA taskSlots, X
+                if (Z) { continue; }                     // free
+                CMP # TaskState.Ready
+                if (Z) { break; }
+                CMP # TaskState.Time
+                if (Z)
+                {
+                    PHP
+                    SEI
+                    SEC
+                    LDA ZP.TICK0
+                    SBC taskSlots + 4, X
+                    LDA ZP.TICK1
+                    SBC taskSlots + 5, X
+                    STA operandH
+                    PLP
+                    LDA operandH
+                    if (PL) { break; }                   // the time has come
+                    continue;
+                }
+                CMP # TaskState.Key
+                if (Z)
+                {
+                    PHX
+                    Serial.IsAvailable();
+                    PLX
+                    if (C) { break; }
+                    continue;
+                }
+                PHX                                      // TaskState.Pin
+                LDA taskSlots + 4, X
+                GPIO.PinRead();
+                PLX
+                CMP taskSlots + 5, X
+                if (Z) { break; }
+            }
+            STX currentTask
+            LDA # TaskState.Ready
+            STA taskSlots, X
+            LDA taskSlots + 2, X
+            STA codePageL
+            LDA taskSlots + 3, X
+            STA codePageH
+            LDY taskSlots + 1, X
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 HALT:         
             break;
             

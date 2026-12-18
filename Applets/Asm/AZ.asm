@@ -1,6 +1,6 @@
 unit AZ
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
 
     // The board assembler's zero page (0x5C-0xDF) and fixed RAM (0xD000-0xDFFF).
     //
@@ -194,5 +194,7 @@ unit AZ
     const uint bucketLo   = 0xDD00; // name hash buckets (256)
     const uint bucketHi   = 0xDE00;
     const uint keywords   = 0xDF00; // the keywords' name entries (2 bytes each, see Names)
+    const uint fileUnitLo = 0xDF80; // each file's unit (its Unit declaration): 32 files
+    const uint fileUnitHi = 0xDFA0;
                                     // 0xDFF0-0xDFFF: Opt's variables
 }
