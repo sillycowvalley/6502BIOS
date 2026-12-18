@@ -12,6 +12,11 @@ unit Files
     const string backFlag   = " -e ";
     const string msgNoChange = ": no change\n";
     const string msgCalled  = "still called: ";
+    const string msgArgs    = ": arguments changed; called by ";
+    const string msgComma   = ", ";
+    const byte[] callerScan = { 0, 0 };   // called(): listing (1: say each caller), hits
+    const uint listing = callerScan + 0;
+    const uint hits    = callerScan + 1;
 
     // The function edited ("folio image -e name"): when folio.tmp comes back with another name
     // in its first line, a rename (renaming)
@@ -540,15 +545,23 @@ unit Files
     }
 
     // C set if OldName is a word in the source of any function but OldIdx (outside strings,
-    // characters and comments): a call, or a start
+    // characters and comments): a call, or a start. With listing set, each one is said (after
+    // FRec's name and msgArgs, then ", ") and the scan goes on.
     called()
     {
         STZ Tmp2
+        STZ hits
         loop
         {
             LDA Tmp2
             CMP FCount
-            if (Z) { STZ Tmp2 CLC return; }    // Tmp2 is TakeBack's again
+            if (Z)                    // Tmp2 is TakeBack's again
+            {
+                STZ Tmp2
+                LDA hits
+                CMP #1                // C: one or more
+                return;
+            }
             CMP OldIdx
             if (NZ)
             {
@@ -567,10 +580,53 @@ unit Files
                 LDA [Rec], Y
                 STA CntH
                 scan();
-                if (C) { return; }
+                if (C)
+                {
+                    LDA listing
+                    if (Z) { return; }
+                    LDA hits
+                    if (Z)
+                    {
+                        LDA FRecL
+                        LDY FRecH
+                        Text();
+                        LDA #(msgArgs % 256)
+                        LDY #(msgArgs / 256)
+                    }
+                    else
+                    {
+                        LDA #(msgComma % 256)
+                        LDY #(msgComma / 256)
+                    }
+                    Text();
+                    LDA RecL
+                    LDY RecH
+                    Text();
+                    INC hits
+                }
             }
             INC Tmp2
         }
+    }
+
+    // The function being compiled (FRec, Slot) has new arguments or a new type: C set if other
+    // functions or tasks still call it, said as "f: arguments changed; called by g, h"
+    ArgsCallers()
+    {
+        LDY #15
+        loop
+        {
+            LDA [FRec], Y
+            STA OldName, Y
+            DEY
+            if (MI) { break; }
+        }
+        LDA Slot
+        STA OldIdx
+        INC listing
+        called();
+        STZ listing
+        if (C) { Print.NewLine(); SEC }
     }
 
     // C set if OldName is a word of the text at IDY, CntL/H bytes (it ends with "end" and a
