@@ -720,6 +720,40 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// word [e] and int [e] read and write the word at e, the low byte first (READW, WRITEW),
+    /// beside the byte [e] on the same memory; int [e] is signed.
+    /// </summary>
+    [Fact]
+    public void WordsThroughAPointer()
+    {
+        var m = Board();
+        Start(m, "words");
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m,
+            "def main",
+            "  var p, q : ptr",
+            "  var i : int",
+            "  p := alloc 8",
+            "  word [p] := 0x1234",
+            "  print [p], \" \", [p + 1], \" \", word [p], \"\\n\"",
+            "  word [p + 2] := word [p] + 1",
+            "  print word [p + 2], \"\\n\"",
+            "  [p + 4] := 0xFE",
+            "  [p + 5] := 0xFF",
+            "  i := int [p + 4]",
+            "  print i, \" \", int [p + 4], \" \", word [p + 4], \"\\n\"",
+            "  int [p + 6] := -300",
+            "  print int [p + 6], \" \", [p + 6], \" \", [p + 7], \"\\n\"",
+            "  q := p + 2",
+            "  print word [q] - word [p], \"\\n\"",
+            "  free p",
+            "end"));
+        Assert.Equal("52 18 4660\n4661\n-2 -2 65534\n-300 212 254\n1\nfolio: words, 1 function\n", Line(m, "run", "> ", 2_000_000_000));
+        Assert.Contains("did not expect", Define(m, "def bad", "  word p := 1", "end"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
     /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
     private static readonly string[][] OddEven =
     {

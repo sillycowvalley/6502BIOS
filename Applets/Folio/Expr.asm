@@ -433,6 +433,36 @@ unit Expr
             return;
         }
         LDA TokKw
+        CMP # Kw.Word
+        if (C)
+        {
+            CMP #(Kw.Int + 1)
+            if (NC)                   // word [e], int [e]: the word at e (READW)
+            {
+                PHA
+                Lexer.Next();
+                LDA #'['
+                Lexer.Expect();
+                LDA Ctx
+                PHA
+                LDA #2
+                STA Ctx
+                Expression();
+                PLA
+                STA Ctx
+                LDA #']'
+                Lexer.Expect();
+                LDA #2
+                Push();
+                LDA # OpCode.READW
+                EmitByte();
+                STZ VKind
+                PLA
+                STA VType
+                return;
+            }
+        }
+        LDA TokKw
         CMP # Kw.Key
         if (Z)                        // key: the next character typed (it waits for one)
         {

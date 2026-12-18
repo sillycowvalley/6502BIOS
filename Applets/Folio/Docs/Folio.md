@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (12,344 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (12,454 bytes).
 
 | File | What it is |
 |---|---|
@@ -99,7 +99,7 @@ Only the words of the code count as a call: a name in a string, a character or a
 | Globals | `var count : word` at the prompt |
 | Locals | `var p, k : ptr` anywhere in a function; they last to its end |
 | Assignment | `x := e`, `x += e`, `x -= e` |
-| Memory | `[p]` is the byte at `p`; `[p] := e` writes it. `alloc n` is a new block of n bytes (0 if there is no room); `free p` gives it back |
+| Memory | `[p]` is the byte at `p`; `[p] := e` writes it. `word [p]` is the word at `p`, the low byte first, `word [p] := e` writes it; `int [p]` the same, signed. `p + 2` is two bytes on, not two words. `alloc n` is a new block of n bytes (0 if there is no room); `free p` gives it back |
 | Choices | `if c then` ... `else if c then` ... `else` ... `end` (`then`, `else if` and `else` may be left out; one `end` for the whole chain) |
 | Loops | `while c` ... `end`; `repeat n` ... `end`; `forever` ... `end`; `for v in a .. b` ... `end` (a to b inclusive, none when a > b), `for v in a .. b by s`; `break` leaves the loop it is in |
 | Conditions | `= <> < <= > >=`, `and`, `or`, `not`, brackets: `not (a < b or c = 0)`; an expression alone is true when it is not 0. `x := a < b` gives 0 or 1 |
@@ -162,6 +162,7 @@ A constant, a local or a global is not pushed until it is known how it is used.
 | `2 + 3`, `10 - 2 - 3` | Worked out by folio: `PUSHW 5` |
 | `fibo(n - 1)` (`n` a byte argument) | `PUSHLB 5`, `PUSHB1`, `SUBB`, `CALL fibo`, `DROPB` |
 | `[p] := 1`, `[p]` (`p` a local) | `WRITEBL p 1`; `READBL p` |
+| `word [p + 2] := e`, `word [p]` | p + 2, e, `WRITEW`; p, `READW` |
 | `if n <= 1 then` (`n` a byte) | `PUSHLB 5`, `PUSHB1`, `LEB`, `BZF` (past the body) |
 | `if [p] then`, `if l = 0 then` | `READBL p`, `BZF`; `PUSHLW l`, `ORB`, `BNZF` |
 | `if l <> 1 then`, `if l * k = n then` (words) | `PUSHLW l`, `PUSHW1`, `BEQWF` (past the body); `PUSHLW l`, `PUSHLW k`, `MULW`, `PUSHLW n`, `BNEWF` |
@@ -305,7 +306,6 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| Words through a pointer | Only bytes: `[p]` |
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
 | Reading a pin | Not yet: `wait pin` waits for a level |
 | Removing a global or a function | Not possible yet |

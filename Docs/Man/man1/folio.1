@@ -171,6 +171,16 @@ is the byte at
 .IR p ;
 .BI [ p "] := " e
 writes it;
+.BI "word [" p ]
+and
+.BI "int [" p ]
+are the word at
+.I p
+(the low byte first; an
+.B int
+signed), and
+.BI "word [" p "] := " e
+writes it;
 .BI alloc " n"
 and
 .BI free " p"
