@@ -264,6 +264,27 @@ public class AppletTests
         Assert.Contains(expected + "\n", RunVm(source));
     }
 
+    /// <summary>LTI and LEI compare signed words (NEXT op TOP, a byte 1 or 0); CHARW sign-extends a char.</summary>
+    [Fact]
+    public void VmSignedComparesAndCharToInt()
+    {
+        var cases = new (string Next, string Top, string Op, int Expected)[]
+        {
+            ("0xFFFF", "1", "LTI", 1), ("1", "0xFFFF", "LTI", 0), ("0x8000", "0x7FFF", "LTI", 1),
+            ("0x7FFF", "0x8000", "LTI", 0), ("5", "5", "LTI", 0), ("0xFFFE", "0xFFFF", "LTI", 1),
+            ("5", "5", "LEI", 1), ("6", "5", "LEI", 0), ("0xFFFE", "0xFFFF", "LEI", 1),
+            ("0xFFFF", "0xFFFE", "LEI", 0), ("0x8000", "0x8000", "LEI", 1), ("0x0100", "0xFF00", "LEI", 0),
+        };
+        var source = new StringBuilder(".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n");
+        foreach (var (next, top, op, _) in cases)
+            source.Append($"    PUSHW {next}\n    PUSHW {top}\n    {op}\n    POPA\n    SYSCALL Print.Hex\n");
+        foreach (string b in new[] { "0x80", "0x7F", "0xFF", "0" })
+            source.Append($"    PUSHB {b}\n    CHARW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n");
+        source.Append("    SYSCALL Print.NewLine\n    HALT\n");
+        string expected = string.Concat(cases.Select(c => $"{c.Expected:X2}")) + "FF80007FFFFF0000\n";
+        Assert.Contains(expected, RunVm(source.ToString()));
+    }
+
     [Theory]
     [InlineData("0xD42B DIVIB 100", "FF90")]         // -11221 / 100 = -112
     [InlineData("1000 DIVIB 7", "008E")]

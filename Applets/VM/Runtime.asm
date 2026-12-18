@@ -1441,6 +1441,42 @@ LTB:
             TAX
             JMP [opCodeJumps, X]                                                                       
                       
+LTI:
+            // NEXT < TOP, signed: the sign bits flipped (in place), then as LTW
+            TSX
+            LDA 0x0101, X
+            EOR #0x80
+            STA 0x0101, X
+            LDA 0x0103, X
+            EOR #0x80
+            STA 0x0103, X
+            JMP LTW
+            
+LEI:
+            // NEXT <= TOP, signed: the sign bits flipped (in place), then as LEW
+            TSX
+            LDA 0x0101, X
+            EOR #0x80
+            STA 0x0101, X
+            LDA 0x0103, X
+            EOR #0x80
+            STA 0x0103, X
+            JMP LEW
+            
+CHARW:
+            // the char on top becomes an int: its high byte 0xFF if it is negative, else 0
+            TSX
+            LDA 0x0101, X
+            ASL A
+            LDA #0
+            if (C) { LDA #0xFF }
+            PHA
+            
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 LEW:
             TSX               // Get stack pointer to X
             

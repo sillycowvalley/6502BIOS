@@ -133,6 +133,9 @@ EQW          0x3C                   // Pop 2 words, push 1 if equal, 0 if not
 NEW          0x3E                   // Pop 2 words, push 1 if not equal
 LTW          0x40                   // Pop 2 words, unsigned less than
 LEW          0x42                   // Pop 2 words, unsigned less or equal
+LTI          0xE6                   // Pop 2 words, signed less than (int)
+LEI          0xE8                   // Pop 2 words, signed less or equal (int)
+CHARW        0xEA                   // The char (signed byte) on top becomes an int: high byte 0xFF if negative, else 0
 ```
 
 ### Bitwise Operations (0x44-0x50)
