@@ -32,6 +32,7 @@ unit Compile
         STZ LoopDepth
         STZ BreakCount
         STZ HaveName
+        STZ StepLen
         Lexer.Next();                 // def or task
         STZ IsTask
         LDA TokKw

@@ -52,7 +52,9 @@ which is read in its place while the source is unchanged.
 A program too large for memory is read again keeping only the methods it uses, and if that is
 still too large, keeping no method's body: each is read back from its file as it is assembled,
 and the program is made in temporary pieces that are then joined. The program is the same;
-it takes longer.
+it takes longer. Each method's body must then fit in memory on its own: a long one (some
+hundreds of lines, fewer the larger the program) is "out of memory" at its first line, and is
+split.
 .PP
 A
 .B program

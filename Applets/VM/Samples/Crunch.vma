@@ -34,7 +34,13 @@
     ; locals (a word at n is BP+n and BP+n-1):
     ; n      0
     ; k      -2
-    ENTER 4
+    ; kLast  -4      500, so the step and test is one NEXTLW
+    ; nLast  -6      1000
+    ENTER 8
+    PUSHW 500
+    POPLW -4
+    PUSHW 1000
+    POPLW -6
 
     PUSHD STARTING
     POPZW ZP.STR
@@ -63,10 +69,7 @@ kLoop:
 lOne:
     DROPW
 nextK:
-    INCLW -2            ; k++, while (k <= 500)
-    PUSHLW -2
-    PUSHW 500
-    BLEWR kLoop
+    NEXTLW -2 -4 kLoop  ; k++, while (k <= 500)
     BRAF printN
 lZero:
     DROPW
@@ -79,10 +82,7 @@ printN:
     POPA
     SYSCALL Print.Char
 nextN:
-    INCLW 0             ; n++, while (n <= 1000)
-    PUSHLW 0
-    PUSHW 1000
-    BLEWR nLoop
+    NEXTLW 0 -6 nLoop   ; n++, while (n <= 1000)
 
     PUSHB 7             ; printf("%c\nFinished.\n", 7)
     POPA
@@ -91,6 +91,8 @@ nextN:
     POPZW ZP.STR
     SYSCALL Print.String
 
+    DROPW
+    DROPW
     DROPW
     DROPW
     LEAVE

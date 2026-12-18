@@ -364,7 +364,14 @@ unit Names
         LDA AZ.len
         ADC # oChars
         LDX AZ.t2
-        if (NZ) { INC A INC A }
+        if (NZ)
+        {
+            INC A
+            INC A
+#ifndef MKU
+            STX Source.bgKeep                 // (a line that makes a mnemonic keeps its names)
+#endif
+        }
         Store.AllocSym();                    // AZ.p = the new bytes
         LDA AZ.pL
         LSR A

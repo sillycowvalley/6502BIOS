@@ -308,6 +308,7 @@ sieve Created
           <tr><td class="k"><code>BEQWF <span class="o">L</span></code> · <code>BNEWF <span class="o">L</span></code></td><td>pop two words; branch if NEXT = TOP · if NEXT &ne; TOP</td></tr>
           <tr><td class="k"><code>BLEWR <span class="o">L</span></code></td><td>pop two words; branch back if NEXT &le; TOP</td></tr>
           <tr><td class="k"><code>BGTLF</code> · <code>BLELR <span class="o">c, c, L</span></code></td><td>if local a &gt; local b · back if a &le; b (words)</td></tr>
+          <tr><td class="k"><code>NEXTLW <span class="o">c, c, L</span></code> · <code>STEPLL <span class="o">c, c, c, L</span></code></td><td>local i++ (or += local s), then back if i &le; local n (words)</td></tr>
         </table>
         <div class="sub2">Functions and frames</div>
         <table class="op tight">

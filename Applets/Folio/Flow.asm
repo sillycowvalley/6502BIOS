@@ -460,6 +460,19 @@ unit Flow
                     CMP # Kw.Word
                     if (C)            // two local words
                     {
+                        LDA Dir
+                        if (NZ)
+                        {
+                            takeStep();
+                            if (C)            // NEXTLW or STEPLL: the step and this test in one
+                            {
+                                LDA VOff
+                                EmitByte();
+                                offset();
+                                SEC
+                                return;
+                            }
+                        }
                         LDA # OpCode.BGTLF
                         LDX Dir
                         if (NZ) { LDA # OpCode.BLELR }
@@ -481,6 +494,40 @@ unit Flow
         if (NZ) { LDA # OpCode.BLEWR }
         EmitByte();
         offset();
+        SEC
+    }
+
+    // A for's step was just emitted, A bytes: StepLen and StepEnd for takeStep
+    stepped()
+    {
+        STA StepLen
+        LDA CodeLenL
+        STA StepEnd
+    }
+
+    // C set if the code ends with the step of LOff (StepLen): it becomes NEXTLW (INCLW) or STEPLL
+    // (ADDLL), with its operands, for the test to add its bound and offset to
+    takeStep()
+    {
+        LDA StepLen
+        if (Z) { CLC return; }
+        LDA StepEnd
+        CMP CodeLenL
+        if (NZ) { CLC return; }
+        SEC
+        SBC StepLen
+        TAY
+        INY
+        LDA [CodeBuf], Y              // its local
+        CMP LOff
+        if (NZ) { CLC return; }
+        DEY
+        LDA # OpCode.NEXTLW
+        LDX StepLen
+        CPX #3
+        if (Z) { LDA # OpCode.STEPLL }
+        STA [CodeBuf], Y
+        STZ StepLen
         SEC
     }
 
@@ -728,9 +775,7 @@ unit Flow
         LDY # Slot.Counter
         slotLoad();
         TAX
-        LDA # OpCode.INCLW
-        Emit2();
-        LDA # OpCode.BLELR
+        LDA # OpCode.NEXTLW           // INCLW and BLELR in one
         Emit2();
         LDY # Slot.Count
         slotLoad();
@@ -975,7 +1020,10 @@ unit Flow
                     LDA # OpCode.INCLW
                     LDX LOff
                     Emit2();
+                    LDA #2
+                    stepped();
                     test();
+                    STZ StepLen
                     return;
                 }
                 LDA VKind
@@ -987,7 +1035,10 @@ unit Flow
                     Emit2();
                     LDA VOff
                     EmitByte();
+                    LDA #3
+                    stepped();
                     test();
+                    STZ StepLen
                     return;
                 }
                 LDA #2

@@ -293,13 +293,13 @@ public class FolioTests
         Assert.Equal("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n",
             Benchmark("Crunch.fol", "crunch", SameWorkTests.Recorded.CrunchVm, SameWorkTests.Recorded.CrunchAsm));
 
-    /// <summary>A for over local pointers is what Sieve.vma has by hand: BGTLF, WRITEBL, INCLW, BLELR.</summary>
+    /// <summary>A for over local pointers is what Sieve.vma has by hand: BGTLF, WRITEBL, NEXTLW.</summary>
     [Fact]
     public void LoopsUseTheFusedForms()
     {
         var m = Board();
         Start(m, "fused");
-        Assert.Equal("zero: 22 bytes\n", Define(m,
+        Assert.Equal("zero: 20 bytes\n", Define(m,
             "def zero(first : ptr, last : ptr)",
             "  var p : ptr",
             "  for p in first .. last",
@@ -312,12 +312,11 @@ public class FolioTests
         {
             0x90, 2,                    // ENTER 2       p
             0x66, 8, 0x6C, 0,           // PUSHLW 8, POPLW 0              p := first
-            0xD4, 0, 6, 9,              // BGTLF 0 6 end                  none when p > last
+            0xD4, 0, 6, 7,              // BGTLF 0 6 end                  none when p > last
             0xCE, 0, 0,                 // WRITEBL 0 0                    [p] := 0
-            0x32, 0,                    // INCLW 0
-            0xD2, 0, 6, 9,              // BLELR 0 6 top
+            0xF2, 0, 6, 7,              // NEXTLW 0 6 top                 p++, while p <= last
             0x1C, 0x92, 0x8A,           // DROPW, LEAVE, RET
-        }, image[15..37]);
+        }, image[15..35]);
         m.Disk.Check();
     }
 
@@ -522,9 +521,9 @@ public class FolioTests
 
     /// <summary>load compiles every def and task of a sample, each reported; the program then runs as typed in.</summary>
     [Theory]
-    [InlineData("sieve", "main: 167 bytes\n", "10 iterations\n\n1899 primes\n")]
+    [InlineData("sieve", "main: 161 bytes\n", "10 iterations\n\n1899 primes\n")]
     [InlineData("fibo", "sum: var\nfibo: 35 bytes\nmain: 40 bytes\n", "Fibo (16) = 987\n")]
-    [InlineData("crunch", "main: 132 bytes\n", null)]
+    [InlineData("crunch", "main: 128 bytes\n", null)]
     [InlineData("mandel", "main: 221 bytes\n", null)]
     public void LoadCompilesASample(string name, string sizes, string? output)
     {

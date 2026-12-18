@@ -24,9 +24,9 @@
 ;
 ; As Sieve.asm does, it keeps addresses rather than indexes: p is &flags[i], kp is &flags[k],
 ; and both are compared with last, &flags[size]. Locals are used directly: READBL and WRITEBL
-; read and write through a local pointer, ADDLL adds one local to another, and each loop tests
-; at its bottom with BLELR (local <= local; the fill and scan always run, and BGTLF skips the
-; strike loop if kp > last).
+; read and write through a local pointer, and each loop steps and tests at its bottom in one
+; instruction: NEXTLW (p++, while p <= last) and STEPLL (kp += prime, while kp <= last). The fill
+; and scan always run, and BGTLF skips the strike loop if kp > last.
 .CONST
     ZP.ACC          0x10
     ZP.TOP0         0x12
@@ -88,8 +88,7 @@ iterLoop:
     POPLW -4
 fillLoop:
     WRITEBL -4 1        ; flags[i] = 1
-    INCLW -4
-    BLELR -4 -11 fillLoop
+    NEXTLW -4 -11 fillLoop
 
     ; for (i = 0; i <= size; i++)
     PUSHLW 0
@@ -112,13 +111,11 @@ scanLoop:
     BGTLF -6 -11 struck ; while (k <= size)
 strikeLoop:
     WRITEBL -6 0        ; flags[k] = 0
-    ADDLL -6 -8         ; k += prime
-    BLELR -6 -11 strikeLoop
+    STEPLL -6 -8 -11 strikeLoop ; k += prime, while k <= last
 struck:
     INCLW -2            ; count++
 nextI:
-    INCLW -4
-    BLELR -4 -11 scanLoop
+    NEXTLW -4 -11 scanLoop
 
     INCLB -10
     PUSHLB -10

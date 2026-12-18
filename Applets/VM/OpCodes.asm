@@ -11,6 +11,7 @@ unit OpCodes
         CharChar,      // 6: two locals (ADDLL)
         CharCharByte,  // 7: two locals, then a byte or a label (BLELR, BGTLF)
         ByteByte,      // 8: two bytes (WAITPIN)
+        CharCharCharByte, // 9: three locals, then a byte or a label (STEPLL)
     }
     
     enum OpCode
@@ -180,13 +181,15 @@ unit OpCodes
         PUSHF    = 0xEC,  // Push the running function's address + byte (its own data)
         BEQWF    = 0xEE,  // Branch forward if NEXT == TOP (words, both popped): EQW and BNZF in one
         BNEWF    = 0xF0,  // Branch forward if NEXT != TOP (words, both popped): EQW and BZF in one
+        NEXTLW   = 0xF2,  // local[i]++, then branch back if local[i] <= local[n] (words): INCLW and BLELR in one
+        STEPLL   = 0xF4,  // local[i] += local[s], then branch back if local[i] <= local[n]: ADDLL and BLELR in one
 #ifdef DEMAND
         // vmd's own (never in a program, and vasm has no names for them): CALL, RET, START and PUSHF
         // when the program is too big for memory and its functions are read when called
-        CALLD    = 0xF2,
-        RETD     = 0xF4,
-        STARTD   = 0xF6,
-        PUSHFD   = 0xF8,
+        CALLD    = 0xF6,
+        RETD     = 0xF8,
+        STARTD   = 0xFA,
+        PUSHFD   = 0xFC,
 #endif
     }
     
@@ -350,6 +353,8 @@ unit OpCodes
         OpCode.PUSHF,    Arguments.Byte,         5, 'P','U','S','H','F',         // PUSHF + byte
         OpCode.BEQWF,    Arguments.Byte,         5, 'B','E','Q','W','F',         // BEQWF + byte
         OpCode.BNEWF,    Arguments.Byte,         5, 'B','N','E','W','F',         // BNEWF + byte
+        OpCode.NEXTLW,   Arguments.CharCharByte, 6, 'N','E','X','T','L','W',     // NEXTLW + i + n + byte
+        OpCode.STEPLL,   Arguments.CharCharCharByte, 6, 'S','T','E','P','L','L', // STEPLL + i + s + n + byte
         
         // End marker
         0xFF

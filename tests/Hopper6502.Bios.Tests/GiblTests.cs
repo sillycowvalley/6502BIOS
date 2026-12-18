@@ -22,6 +22,9 @@ public abstract class GiblSessions
     /// <summary>The board with this GIBL in /bin and the samples in the root folder.</summary>
     protected abstract BiosMachine NewMachine();
 
+    /// <summary>Whether ? and ! reach the board's memory (giblp's reach its own array).</summary>
+    protected virtual bool ReachesBoardMemory => true;
+
 
 
     /// <summary>A board, not booted, with the commands and the samples (Applets/GIBL/Samples) in the root folder.</summary>
@@ -275,7 +278,7 @@ public abstract class GiblSessions
         string[] numbers = text.Split('\n')[^3].Split(' ');
         int t = int.Parse(numbers[0]), ms10 = int.Parse(numbers[1]);
         Assert.InRange(t, 20, 2000);
-        Assert.InRange(t - ms10, -1, 1);
+        if (ReachesBoardMemory) Assert.InRange(t - ms10, -1, 1);       // the BIOS's TICK, read with ?
     }
 
     [Fact]
@@ -459,6 +462,66 @@ public class GiblCTests : GiblSessions
 }
 
 /// <summary>
+/// giblp: giblp.pas (with giblp1.inc to giblp5.inc), the IL in Pascal, built on the board by pas and
+/// asm (once per test run) and run from /bin. CALL is STMT ERROR here: Pascal cannot run machine code.
+/// </summary>
+public class GiblPascalTests : GiblSessions
+{
+    public GiblPascalTests(ITestOutputHelper log) : base(log) { }
+
+    protected override string Command => "giblp";
+
+    protected override bool ReachesBoardMemory => false;
+
+    protected override BiosMachine NewMachine() => PascalMachine();
+
+    /// <summary>What pas and asm printed, and the program they made.</summary>
+    internal static readonly Lazy<(string Text, byte[] Program)> Build = new(() =>
+    {
+        var files = Directory.GetFiles(TestPaths.Repo("Applets/GIBL"), "giblp*")
+            .Select(p => ("usr/src/pas/" + Path.GetFileName(p), File.ReadAllText(p))).ToArray();
+        var m = PasTests.Board(files);
+        m.Command("cd /usr/src/pas");
+        m.Mark();
+        m.Type("pas giblp\r");
+        m.WaitFor("\n", 50_000_000);
+        string text = m.WaitFor("$ ", 20_000_000_000);
+        while (!text.Contains("giblp: ") && !text.Contains("rror") && !text.Contains("out of memory"))
+            text += m.WaitFor("$ ", 20_000_000_000);        // asm, chained
+        text = text.Replace("\r", "");
+        if (!text.Contains("giblp: ")) throw new InvalidOperationException("pas giblp:\n" + text);
+        return (text, m.Disk.Read("usr/src/pas/giblp"));
+    });
+
+    /// <summary>The board with /bin/giblp and the samples.</summary>
+    internal static BiosMachine PascalMachine()
+    {
+        var m = SampleCard();
+        m.Disk.Write("bin/giblp", Build.Value.Program, true);
+        m.Boot();
+        return m;
+    }
+
+    [Fact]
+    public void PasAndAsmBuildIt()
+    {
+        log.WriteLine(Build.Value.Text);
+        Assert.Contains("Wrote giblp.asm", Build.Value.Text);
+    }
+
+    [Fact]
+    public void CallIsAnError()
+    {
+        var m = NewMachine();
+        m.Mark();
+        m.Type("giblp\rCALL 0\r\x04");
+        string text = m.WaitFor("$ ", 200_000_000);
+        log.WriteLine(text);
+        Assert.Equal("giblp\nGIBL: [v04]\n\n>CALL 0\n\nSTMT ERROR\n>/ $ ", text);
+    }
+}
+
+/// <summary>
 /// Gordon's Mandelbrot.bas, the reference for the GIBLs in Benchmarks/README.md, each in its own
 /// class so that they run beside the others. Each fails if it gets more than 10% slower.
 /// </summary>
@@ -511,6 +574,18 @@ public class GiblCMandelbrotTests
 
     [GiblLongFact]
     public void Mandelbrot() => GiblMandelbrot.Check(log, GiblCTests.CMachine(), "giblc", Recorded);
+}
+
+/// <summary>Mandelbrot.bas on giblp (Pascal): 14.6 billion cycles (seven minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
+public class GiblPascalMandelbrotTests
+{
+    public const long Recorded = 14_612_003_875;
+    private readonly ITestOutputHelper log;
+
+    public GiblPascalMandelbrotTests(ITestOutputHelper log) { this.log = log; }
+
+    [GiblLongFact]
+    public void Mandelbrot() => GiblMandelbrot.Check(log, GiblPascalTests.PascalMachine(), "giblp", Recorded);
 }
 
 /// <summary>
