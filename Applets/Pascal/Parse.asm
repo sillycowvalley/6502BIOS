@@ -777,56 +777,47 @@ unit Parse
             Scanner.Next();
             LDA #Scanner.tLBrack
             Expect();
-            bound();
-            LDA Gen.dVal0
-            STA tyLo
-            LDA Gen.dVal1
-            STA tyLo+1
-            LDA #Scanner.tDotDot
-            Expect();
-            bound();
-            // the count: hi - lo + 1
-            SEC
-            LDA Gen.dVal0
-            SBC tyLo
-            STA tyCount
-            LDA Gen.dVal1
-            SBC tyLo+1
-            STA tyCount+1
-            if (MI) { Pas.ErrorConstant(); }
-            INC tyCount
-            if (Z) { INC tyCount+1 }
+            // the index: an ordinal type (lo..hi, a name, an enumeration) with its range
+            typeName();
+            LDA tyArray
+            if (NZ) { Pas.ErrorType(); }
+            LDA tyType
+            CMP #Gen.tLong
+            if (C) { Pas.ErrorType(); }
+            LDA tyCount
+            ORA tyCount+1
+            if (Z) { Pas.ErrorType(); }     // integer: too many
             LDA #Scanner.tRBrack
             Expect();
             LDA #Scanner.kOf
             Expect();
+            // the element's type (tyLo and tyCount kept)
+            LDA tyLo
+            PHA
+            LDA tyLo+1
+            PHA
+            LDA tyCount
+            PHA
+            LDA tyCount+1
+            PHA
             LDA Scanner.Tok
             CMP #Scanner.kRecord
             if (Z)
             {
-                // of an unnamed record type (tyLo and tyCount kept)
-                LDA tyLo
-                PHA
-                LDA tyLo+1
-                PHA
-                LDA tyCount
-                PHA
-                LDA tyCount+1
-                PHA
-                anonymousRecord();
-                PLA
-                STA tyCount+1
-                PLA
-                STA tyCount
-                PLA
-                STA tyLo+1
-                PLA
-                STA tyLo
+                anonymousRecord();          // of an unnamed record type
             }
             else
             {
                 typeName();
             }
+            PLA
+            STA tyCount+1
+            PLA
+            STA tyCount
+            PLA
+            STA tyLo+1
+            PLA
+            STA tyLo
             LDA tyArray
             if (NZ) { Pas.ErrorUnsupported(); } // arrays of arrays: not yet
             LDA tyType
@@ -871,10 +862,33 @@ unit Parse
         if (NZ) { Pas.ErrorConstant(); }
     }
 
-    // a type's name: tyType
+    // a type's name, an enumeration (a, b, c) or a subrange lo..hi: tyType, and an ordinal
+    // type's range in tyLo and tyCount (a count of 0: integer's, too many)
     typeName()
     {
         STZ tyArray
+        STZ tyCount
+        STZ tyCount+1
+        STZ tyLo
+        STZ tyLo+1
+        LDA Scanner.Tok
+        CMP #Scanner.tLParen
+        if (Z) { enumeration(); return; }
+        CMP #Scanner.tIdent
+        if (Z)
+        {
+            Symbols.Find();
+            if (C)
+            {
+                CMP #Symbols.sType
+                if (NZ) { subrange(); return; }
+            }
+        }
+        else
+        {
+            CMP #Scanner.kString
+            if (NZ) { subrange(); return; }
+        }
         LDA Scanner.Tok
         CMP #Scanner.kString
         if (Z)
@@ -945,6 +959,34 @@ unit Parse
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA tyType
+        CMP #Gen.tLong
+        if (NC)
+        {
+            // an ordinal type: its range (CHAR's and BOOLEAN's are not in their entries)
+            LDY #Symbols.eLo
+            LDA [Symbols.SymPtr], Y
+            STA tyLo
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA tyLo+1
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            STA tyCount
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA tyCount+1
+            ORA tyCount
+            if (Z)
+            {
+                LDA tyType
+                CMP #Gen.tChar
+                if (Z) { INC tyCount+1 }    // 256
+                CMP #Gen.tBool
+                if (Z) { LDA #2 STA tyCount }
+            }
+            return;
+        }
+        LDA tyType
         CMP #Gen.tRec
         if (Z)
         {
@@ -963,6 +1005,66 @@ unit Parse
             STA tyCount
             STZ tyCount+1
         }
+    }
+
+    // ( name, name ... ): each a constant of tEnum, 0 up; tyType tEnum, tyLo 0, tyCount
+    enumeration()
+    {
+        LDA #Gen.tEnum
+        STA tyType
+        loop
+        {
+            Scanner.Next();
+            LDA Scanner.Tok
+            CMP #Scanner.tIdent
+            if (NZ) { Pas.ErrorExpected(); }
+            Symbols.Add();
+            LDA #Symbols.sConst
+            LDY #Symbols.eKind
+            STA [Symbols.SymPtr], Y
+            LDA #Gen.tEnum
+            INY
+            STA [Symbols.SymPtr], Y
+            LDA tyCount
+            LDY #Symbols.eAddr
+            STA [Symbols.SymPtr], Y
+            INC tyCount
+            if (Z) { Pas.ErrorTooMany(); }  // 256 names
+            Scanner.Next();
+            LDA Scanner.Tok
+            CMP #Scanner.tComma
+            if (NZ) { break; }
+        }
+        LDA #Scanner.tRParen
+        Expect();
+    }
+
+    // lo..hi, two constants of one ordinal type: tyType theirs, tyLo, tyCount
+    subrange()
+    {
+        bound();
+        LDA Gen.dType
+        CMP #Gen.tLong
+        if (C) { Pas.ErrorType(); }
+        STA tyType
+        LDA Gen.dVal0
+        STA tyLo
+        LDA Gen.dVal1
+        STA tyLo+1
+        LDA #Scanner.tDotDot
+        Expect();
+        bound();
+        // the count: hi - lo + 1
+        SEC
+        LDA Gen.dVal0
+        SBC tyLo
+        STA tyCount
+        LDA Gen.dVal1
+        SBC tyLo+1
+        STA tyCount+1
+        if (MI) { Pas.ErrorConstant(); }
+        INC tyCount
+        if (Z) { INC tyCount+1 }
     }
 
     // type name = type; ...
@@ -1031,6 +1133,24 @@ unit Parse
                 LDA tyType
                 LDY #Symbols.eType
                 STA [Symbols.SymPtr], Y
+                CMP #Gen.tLong
+                if (NC)
+                {
+                    // an ordinal type: its range
+                    LDY #Symbols.eLo
+                    LDA tyLo
+                    STA [Symbols.SymPtr], Y
+                    INY
+                    LDA tyLo+1
+                    STA [Symbols.SymPtr], Y
+                    LDY #Symbols.eCount
+                    LDA tyCount
+                    STA [Symbols.SymPtr], Y
+                    INY
+                    LDA tyCount+1
+                    STA [Symbols.SymPtr], Y
+                    LDA tyType
+                }
                 CMP #Gen.tRec
                 if (Z)
                 {

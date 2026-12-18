@@ -35,10 +35,17 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 
 - `program name;` (a `(input, output)` list is read and not used), then `const`, `type`, `var`,
   `procedure` and `function` sections in any order, then `begin ... end.`
-- Types may be named (`type`): another name for a type, a record, an array type.
+- Types may be named (`type`): another name for a type, a record, an array type, an
+  enumeration, a subrange.
+- Enumerations `(Red, Green, Blue)`: their names are constants 0, 1, 2 ... (a byte); `Ord`,
+  `Succ`, `Pred`, the relations, `for` and `case` take them; `Write` does not. Subranges
+  `lo..hi` of integers, chars or an enumeration (`0..9`, `'A'..'Z'`, `Red..Blue`) are their
+  base type, and their range is kept for an array's index.
 - Types: `integer` (16 bits, signed), `longint` (32 bits), `real` (IEEE single precision, about
-  7 digits: `System/Float.asm`), `boolean`, `char`, and `array [lo..hi] of` one of them (one
-  dimension, constant bounds, a negative low bound allowed) for the program's own variables.
+  7 digits: `System/Float.asm`), `boolean`, `char`, and `array [index] of` one of them (one
+  dimension; the index a subrange `lo..hi` of constants, a negative low bound allowed, or a named
+  or unnamed ordinal type: `array [Colour]`, `array [char]`, `array [boolean]`) for the program's
+  own variables.
   `packed` is read and not used.
 - Constants: numbers (decimal, `$1F` hexadecimal; past 32767 a longint), strings and characters
   (`'it''s'`, `#13`, `'a'#10'b'`), `TRUE`, `FALSE`, `MAXINT`, and expressions of them, worked out
@@ -200,7 +207,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 25.5 KB (26,143 bytes, 0x0B00-0x711E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 25.7 KB (26,349 bytes, 0x0B00-0x71EC); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
 
@@ -227,7 +234,6 @@ need: P4 is the planned overlay showcase.
 
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
-| 1 | Enumerated and subrange types (`(a, b, c)`, `1..9`): `Ord`, `Succ`, `Pred`, as an array index, as a `case` selector | high | small | yes |
 | 3 | `with` | high | small | yes |
 | 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
 | 6 | Arrays of any type (arrays, records, strings), `[a, b]`, a char, enum or boolean index, arrays in routines (locals, parameters) | high | medium | yes |

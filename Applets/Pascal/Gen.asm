@@ -65,14 +65,16 @@ unit Gen
     const uint poolSize  = 2048;
 
     // types
+    // (the ordinal types first: up to tEnum; tLong and above are not ordinal)
     const byte tInt      = 1;
     const byte tBool     = 2;
     const byte tChar     = 3;
-    const byte tLong     = 4;
-    const byte tReal     = 5;
-    const byte tStr      = 6;
-    const byte tRec      = 7;             // a record (no width: its size is its type's)
-    const byte[] widths  = { 0, 2, 1, 1, 4, 4, 0, 0 };
+    const byte tEnum     = 4;             // a value of an enumerated type: a byte
+    const byte tLong     = 5;
+    const byte tReal     = 6;
+    const byte tStr      = 7;
+    const byte tRec      = 8;             // a record (no width: its size is its type's)
+    const byte[] widths  = { 0, 2, 1, 1, 1, 4, 4, 0, 0 };
 
     // operand kinds
     const byte kConst    = 1;             // value: the number (4 bytes, sign extended)
