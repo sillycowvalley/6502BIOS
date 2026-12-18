@@ -6,7 +6,7 @@ unit SysCalls
     // Every call returns with Y as it was on entry (the dispatcher saves it) and with
     // N and Z reflecting A (so PinRead's "Z set when low" holds). X is destroyed.
 
-    const byte idLimit = 0x86;         // 0x43 calls; their IDs are 0, 2, 4 ... 0x84 (Interface/BIOSInterface.asm)
+    const byte idLimit = 0x88;         // 0x44 calls; their IDs are 0, 2, 4 ... 0x86 (Interface/BIOSInterface.asm)
 
     // handler for each call ID, in ID order (Docs/API.md); X (the ID, even) indexes it directly
     const uint[] handlers = {
@@ -28,7 +28,7 @@ unit SysCalls
         Args.Count, Args.Get,                                                       // 0x6C
         File.Load, File.Size, SysCalls.invalid, SysCalls.invalid,                   // 0x70 (0x74, 0x76: v3's flash calls)
         File.DirChange, File.DirName, File.Rename, File.Entry,                      // 0x78
-        File.FreeSpace, Heap.AllocateRaw, Args.Chain                                // 0x80
+        File.FreeSpace, Heap.AllocateRaw, Args.Chain, File.ReadAt                   // 0x80
     };
 
     // X = call ID (even), other inputs as the call needs

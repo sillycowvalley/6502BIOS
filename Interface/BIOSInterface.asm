@@ -116,6 +116,7 @@ unit BIOSInterface
         DiskFree = 0x80,         // In: None | Out: C = success, ZP.TOP = free bytes on the disk (32-bit)
         MemAllocateRaw = 0x82,   // In: ZP.ACC = size (16-bit) | Out: ZP.IDX = address, C = success | As MemAllocate, but not cleared
         Chain = 0x84,            // In: ZP.STR = command line (at most 63 characters) | Out: C = accepted | The shell runs it when the program returns
+        FileReadAt = 0x86,       // In: ZP.STR = path, A = DirWalkAction, ZP.TOP = offset (24-bit), ZP.IDX = destination, ZP.ACC = most bytes | Out: C = success, ZP.ACC = bytes read (fewer at the end) | Reads from the middle of a file
 
         // TODO:
         // - I2C

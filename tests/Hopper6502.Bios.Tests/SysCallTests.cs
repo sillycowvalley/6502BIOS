@@ -232,6 +232,24 @@ public class SysCallTests
         Assert.Equal($"{sys.Length:X8} {sys.Length:X4} {sys.Sum(b => b) & 0xFFFF:X4} L OK\n", Run(m, "systest LOAD systest"));
     }
 
+    /// <summary>FileReadAt: bytes from the middle of a file, across a half and a sector, clamped at the end, none
+    /// past it, and FileNotFound for a missing file.</summary>
+    [Fact]
+    public void FileReadAtReadsFromTheMiddleOfAFile()
+    {
+        byte[] data = Enumerable.Range(0, 40_000).Select(i => (byte)(i * 7 + (i >> 8))).ToArray();
+        var m = WithSysTest(d => d.Write("DATA.BIN", data, false));
+        var expected = new System.Text.StringBuilder();
+        foreach (var (offset, most) in new[] { (0, 10), (500, 30), (255, 2), (1024, 600), (12345, 0), (39990, 100), (40000, 5), (50000, 5), (65536, 5) })
+        {
+            int count = Math.Max(0, Math.Min(most, data.Length - offset));
+            int sum = data.Skip(offset).Take(count).Sum(b => b) & 0xFFFF;
+            expected.Append($"{count:X4} {sum:X4} ");
+        }
+        Assert.Equal(expected + "A OK\n", Run(m, "systest AT DATA.BIN"));
+        m.Disk.Check();
+    }
+
     [Fact]
     public void DelayOfOneSecondTakesASecondOfTheBoardsClock()
     {

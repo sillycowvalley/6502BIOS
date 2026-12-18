@@ -400,8 +400,7 @@ Recommendation: shape 1, with tasks added once it works.
 ## 7. The chosen design: a live page image with tasks
 
 The maintainer chose shapes 1 and 2 together, on design A (bytecode only). This section describes
-that language. It is called *Folio* here until a name is chosen: a folio is a page of a book, and the
-program is a book of pages.
+that language. It is called *Folio*: a folio is a page of a book, and the program is a book of pages.
 
 ### The idea in plain words
 
@@ -549,7 +548,7 @@ The rules that make this cheap, and how the compiler enforces them:
 | Task table | 8 tasks x (function, `Y`, state, wake time): 40 bytes | |
 | Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 80 bytes |
 | Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
-| Later: pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image. Needs a new BIOS call to read from the middle of a file (there is no seek today). Only needed for programs over about 90 functions | 250 bytes, and the BIOS call |
+| Pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache | 250 bytes |
 
 `vm` grows by about 400 bytes (4,971 to about 5,400), and keeps running every `.vma` program as before.
 
@@ -572,24 +571,25 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 
 | PR | What | Size | Shows that it works |
 |---:|---|---|---|
+| 0 | BIOS: `FileReadAt` (0x86), reading from the middle of a file; BIOS 1.9 | BIOS +177 bytes (42 left in the 8K ROM) | `SysCallTests`: offsets across a half and a sector, at and past the end, a missing file |
 | 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, task end) and `vasm`'s names for them | vm +280 bytes | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
 | 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +80 bytes | `AppletTests` cases |
 | 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls | about 5 KB | Programs typed at the prompt on the emulated board, run, saved, reloaded |
 | 4 | `folio`: loops, `if`, pointers, the fused forms | +4 KB | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
 | 5 | `folio`: tasks | +1 KB | The 3-task demo in Folio |
 | 6 | `folio`: `edit` through EDIT, `list`, error messages; man page, Install /usr | +1.5 KB | `ManualPagesTests`, a session in the tests |
-| later | Pages loaded on demand (and the BIOS call to read from the middle of a file) | vm +250, BIOS +100 | A program larger than memory |
+| 7 | `vm` and `folio`: pages loaded on demand (`FileReadAt`), a page cache | vm +250 bytes | A program larger than memory |
 
-### Open choices
+### Choices
 
-| Choice | Options | Recommendation |
-|---|---|---|
-| The name | **Folio** (a page of a book: the program is a book of pages), **Quire** (a bundle of pages sewn together), **Loom** (tasks woven together) | Folio |
-| Blocks | Closed by `end` (as above), or by indenting | `end`: plainer to type at a prompt, and a smaller compiler |
-| Editing a function | In EDIT, full screen (`edit sieve`), or only typed line by line at the prompt | Both: typing for short ones, EDIT for the rest |
-| Where the compiler is built | On the board only (as above), or a C# copy in the IDE as well | The board only: compiling on the board is the point; the tests drive it on the emulated board |
-| Pages loaded on demand | Now, or later | Later: memory holds about 90 pages, and it needs a new BIOS call |
-| Tasks at once | 8, or more | 8 |
+| Choice | Decided |
+|---|---|
+| The name | **Folio** |
+| Blocks | Closed by `end` |
+| Editing a function | Both: typed at the prompt, and in EDIT (`edit sieve`) |
+| Where the compiler is built | On the board only (no C# copy in the IDE) |
+| Pages loaded on demand | Now: `FileReadAt` (PR 0) first, then `vm` and `folio` (PR 7) |
+| Tasks at once | Open: 8 recommended |
 
 ## Decisions and open questions
 
@@ -597,6 +597,6 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 |---|---|
 | Which design? | **A** (the maintainer): the VM improved, bytecode only; C, D and E not built |
 | A, done so far | cc's multiply and divide in the VM: Mandelbrot 2.0 x to 1.7 x assembly, Crunch 3.2 x to 2.4 x (less than the 1.4 x and 2.1 x estimated: about 100 cycles of each multiply or divide is the VM's own work around it). `GOTO id` was not added: no benchmark needs it |
-| Where does the compiler run? | On the board (section 7), unless the maintainer wants a C# copy in the IDE as well |
+| Where does the compiler run? | On the board only |
 | The shape? | **Shapes 1 and 2 together** (the maintainer): a live page image with tasks, [section 7](#7-the-chosen-design-a-live-page-image-with-tasks) |
-| The name? | The maintainer's: Folio, Quire or Loom (section 7) |
+| The name? | **Folio** |
