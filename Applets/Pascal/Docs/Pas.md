@@ -204,11 +204,12 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   it only if `S` reads it; after the loop it is the limit, as always.
 
   In the sieve the two `for` loops over `FLAGS` are Y loops and the `while` a pointer loop.
-- A multiply by a power of two is shifts; constants are worked out when compiling. `shl` and
+- A multiply by a power of two (2 to 32768) is shifts, as `shl` is; constants are worked out when
+  compiling. `shl` and
   `shr` by a constant are shifts of `TOP` (by 8 or more a byte move first); by a variable,
   `PRuntime.Shl` and `Shr`.
 - **Ctrl+C** (or the NMI button) stops the program wherever it is, and its loops carry no check:
-  `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`) and makes `PRuntime.Break` the
+  `Hopper()` first keeps the stack pointer (`PRuntime.BreakSP`) and makes `PRuntime.Break` the
   BIOS's break handler (`Address.BreakVector`, [API.md](../../../Docs/API.md#break-handler)), 15
   bytes in all. On a break the BIOS sends the program there (after the BIOS call it is in, if
   any); `PRuntime.Break` puts the stack back and returns from `Hopper()` with the break flag

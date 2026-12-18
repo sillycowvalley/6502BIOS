@@ -712,8 +712,33 @@ public class PasTests
             "  Out(0);\n  WriteLn('not here');\n9:\n  WriteLn('end')\nend.\n"));
         string built = Compile(m, "p4s2");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/p4s2"), built);
+        // the IDE's assembler takes pas's output (PRuntime.BreakSP, PRuntime.Width are public) and makes the board's bytes
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/p4s2.asm"), m.Disk.Read("usr/src/pas/p4s2"));
         Assert.Equal("19900\n8\n-26000\n1.500000\n-22.500000\n0.030000\n7.000000\n1234567.000000\n0.000125\nout\nend\n",
             m.Command("p4s2", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// A multiply by a power of two (2 to 32768, on either side) is shifts, 256 and over a byte moved
+    /// first; integers and longints, negatives too.
+    /// </summary>
+    [Fact]
+    public void MultiplyByAPowerOfTwo()
+    {
+        var m = Board(("usr/src/pas/pow2.pas",
+            "program Pow2;\nvar i, j : integer; l : longint;\n" +
+            "begin\n  i := 3; j := -5; l := 70000;\n" +
+            "  WriteLn(i * 2, ' ', i * 256, ' ', 256 * j, ' ', i * 1024, ' ', j * 4096, ' ', 1 * 512);\n" +
+            "  WriteLn((i + 1) * 256 + 7, ' ', i * 16384, ' ', i * 8, ' ', l * 256, ' ', l * 2);\n" +
+            "  WriteLn(i shl 9, ' ', (j - 1019) shr 9)\nend.\n"));
+        string built = Compile(m, "pow2");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/pow2"), built);
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/pow2.asm"), m.Disk.Read("usr/src/pas/pow2"));
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/pow2.asm"));
+        Assert.DoesNotContain("Mul16", asm);
+        Assert.DoesNotContain("CMath32.Mul", asm);
+        Assert.Equal("6 768 -1280 3072 -20480 512\n1031 -16384 24 17920000 140000\n1536 126\n",
+            m.Command("pow2", 200_000_000).Replace("\r", ""));
     }
 
     /// <summary>
@@ -740,6 +765,7 @@ public class PasTests
             "  Say(output, 5)\nend.\n"));
         string built = Compile(m, "p4s2b");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/p4s2b"), built);
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/p4s2b.asm"), m.Disk.Read("usr/src/pas/p4s2b"));
         Assert.Equal("a\nab/cd/\n7 -7 3\n[    42][   x][  TRUE][  hi][  7]\n    42|  hi\nn=   5\n",
             m.Command("p4s2b", 200_000_000).Replace("\r", ""));
     }

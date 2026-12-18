@@ -47,8 +47,8 @@ unit PFile
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0 };   // input: the console's line
     const string noMemory = "out of memory\n";
-    const string sTrue    = "TRUE";
-    const string sFalse   = "FALSE";
+    const string STrue    = "TRUE";       // (public: Write(f, b) in the program loads them)
+    const string SFalse   = "FALSE";
     const string noFile   = "cannot open ";
     const string cannotSave = "cannot write ";
 
@@ -355,7 +355,7 @@ unit PFile
     }
     stop()
     {
-        LDX 0x6C                            // PRuntime.prBreakSP: out of Hopper()
+        LDX 0x6C                            // PRuntime.BreakSP: out of Hopper()
         TXS
     }
 
