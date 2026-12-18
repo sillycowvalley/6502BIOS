@@ -62,6 +62,13 @@ public class OpcodeAuditTests
         ("tests/TestData/Hopper/Corpus/Primes.hs", "primes", ""),
         ("tests/TestData/Hopper/Corpus/Newton.hs", "newton", ""),
         ("tests/TestData/Hopper/Corpus/Switch.hs", "switch", ""),
+        ("Applets/Hopper/Samples/Tetris/tetris.hs", "tetris", " -d"),
+    };
+
+    /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames, so its trace is cut.</summary>
+    private static readonly Dictionary<string, long> Limits = new()
+    {
+        ["tetris"] = 150_000_000,
     };
 
     /// <summary>
@@ -225,7 +232,7 @@ public class OpcodeAuditTests
         var trace = new Trace();
         int start = m.Output.Length;
         m.Type(vm + " " + name + args + "\r");
-        long begin = m.Cycles, limit = m.Cycles + 4_000_000_000;
+        long begin = m.Cycles, limit = m.Cycles + Limits.GetValueOrDefault(name, 4_000_000_000);
         string? a = null, b = null;
         int nextAt = -1, pendingAt = -1;
         bool ext = false;
