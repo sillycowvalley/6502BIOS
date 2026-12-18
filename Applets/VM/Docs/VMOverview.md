@@ -206,6 +206,7 @@ DUMP         0x94                   // Diagnostic stack dump
 ```
 PUSHD        0x98  + byte           // Push data address (byte offset)
 PUSHD2       0x9A  + word           // Push data address (word offset)
+PUSHF        0xEC  + byte           // Push the running function's address + byte: data in its own page (Folio's strings)
 STRC         0x9C                   // Pop index, pop string, push char
 STRCMP       0x9E                   // Pop 2 strings, push 0xFF/0/1: first <, =, > second (unsigned bytes)
 ```

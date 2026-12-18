@@ -362,7 +362,7 @@ searched one at each first call).
 
 The samples written by hand in the `.hsa` language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
-([Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages)):
+([Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-several-languages)):
 
 | Benchmark (v2 board) | Assembly | C (`cc`) | The Hopper VM (measured) |
 |---|---:|---:|---:|

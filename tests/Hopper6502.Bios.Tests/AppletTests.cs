@@ -264,6 +264,18 @@ public class AppletTests
         Assert.Contains(expected + "\n", RunVm(source));
     }
 
+    /// <summary>PUSHF pushes the running function's address plus an offset: READB there reads its own code, in
+    /// .MAIN and in a function that vm packs after it in the same page.</summary>
+    [Fact]
+    public void VmPushFunctionAddress()
+    {
+        const string source =
+            ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n" +
+            ".FUNC Second\n    PUSHF 0\n    READB\n    POPA\n    SYSCALL Print.Hex\n    PUSHF 3\n    READB\n    POPA\n    SYSCALL Print.Hex\n    RET\n" +
+            ".MAIN\n    PUSHF 0\n    READB\n    POPA\n    SYSCALL Print.Hex\n    CALL Second\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains("ECEC60\n", RunVm(source));    // PUSHF, PUSHF, POPA
+    }
+
     /// <summary>LTI and LEI compare signed words (NEXT op TOP, a byte 1 or 0); CHARW sign-extends a char.</summary>
     [Fact]
     public void VmSignedComparesAndCharToInt()

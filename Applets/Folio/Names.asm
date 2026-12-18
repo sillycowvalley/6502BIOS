@@ -1,6 +1,6 @@
 unit Names
 {
-    friend Compile;
+    friend Compile, Expr, Flow;
 
     // The names: three tables of 32-byte records (GTab the globals, FTab the functions, LTab the
     // arguments and locals of the function being compiled). The globals' and the functions'

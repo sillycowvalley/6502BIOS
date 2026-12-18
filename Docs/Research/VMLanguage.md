@@ -486,8 +486,9 @@ end
 
 The inner loop, `for k in p + prime .. last by prime : [k] := 0`, compiles to what `Sieve.vma` has by
 hand: `BGTLF k last done` (skip it if it is empty), then `WRITEBL k 0`, `ADDLL k prime`,
-`BLELR k last loop`. So a Folio program runs as fast as the hand-written VM: Sieve 7.7 x assembly,
-Mandelbrot 1.7 x, Crunch 2.4 x, Fibo about 11 x.
+`BLELR k last loop`. So a Folio program runs as fast as the hand-written VM (measured,
+[Folio.md](../../Applets/Folio/Docs/Folio.md#speed)): Sieve 7.6 x assembly, Mandelbrot 1.7 x, Crunch
+2.4 x, Fibo 9.5 x; within 0.5% of the `.vma` versions, Mandelbrot 4% slower.
 
 ### Three tasks at once
 
@@ -548,6 +549,7 @@ The rules that make this cheap, and how the compiler enforces them:
 | `STOP` | Ends the task; when none are left, `vm` exits (the compiler puts it at the end of every task and of `main`) | 30 bytes |
 | Task table | 8 tasks x 8 bytes (state, `Y`, page, wake time or pin): 64 bytes | |
 | Signed compares `LTI`, `LEI`, and `CHARW` (sign-extend a `char`) | For `int` and `char` | 65 bytes (measured) |
+| `PUSHF offset` | Pushes the running function's address plus an offset: Folio's strings sit in the function's own page | 21 bytes (measured) |
 | Loading the image | `vm` reads Folio's image as it reads a `.vm` program today (the image starts with an ordinary program header; the source and names follow, and `vm` skips them) | 30 bytes |
 | Pages loaded on demand | A function not in memory has a 0 in the function table; `CALL` loads its page from the image with the BIOS's `FileReadAt` (0x86), into a page cache | 250 bytes |
 
@@ -577,7 +579,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | 1 | `vm`: tasks (`START`, `YIELD`, `WAITMS`, `WAITKEY`, `WAITPIN`, `STOP`) and `vasm`'s names for them | vm +472 bytes (measured), vasm +72 | The 3-task demo written in `.vma`: the pin's timing, the echo, the counts |
 | 2 | `vm`: `LTI`, `LEI`, `CHARW` | vm +65 bytes (measured), vasm +20 | `AppletTests` cases |
 | 3 | `folio`: the image file, the prompt, `var`, `def` for straight-line code and calls ([Folio.md](../../Applets/Folio/Docs/Folio.md)) | 5,741 bytes (measured) | Programs typed at the prompt on the emulated board, run, saved, reloaded |
-| 4 | `folio`: loops, `if`, pointers, the fused forms | +4 KB | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
+| 4 | `folio`: loops, `if`, pointers, the fused forms; `vm`: `PUSHF` | folio 8,494 bytes (+2,753, measured), vm +21, vasm +8 | Sieve, Fibo, Mandelbrot and Crunch in Folio: their output, and cycles within 10% of the `.vma` versions |
 | 5 | `folio`: tasks | +1 KB | The 3-task demo in Folio |
 | 6 | `folio`: `edit` through EDIT, `list`, error messages; man page, Install /usr | +1.5 KB | `ManualPagesTests`, a session in the tests |
 | 7 | `vm` and `folio`: pages loaded on demand (`FileReadAt`), a page cache | vm +250 bytes | A program larger than memory |
