@@ -94,28 +94,28 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,055,805 | 0.21 s | 7% | 12% | 51% | 30% | 66% |
-| `sieve.c` | 8,836,013 | 0.60 s | 12% | 22% | 56% | 10% | 37% |
-| `mandel.c` | 13,008,452 | 0.88 s | 10% | 24% | 58% | 7% | 34% |
-| `fmandel.c` | 34,492,409 | 2.34 s | 4% | 9% | 84% | 3% | 29% |
-| `snake.c` | 40,837,376 | 2.77 s | 12% | 29% | 57% | 2% | 28% |
+| `hello.c` | 3,035,451 | 0.21 s | 7% | 12% | 51% | 30% | 65% |
+| `sieve.c` | 8,480,532 | 0.58 s | 11% | 21% | 58% | 11% | 35% |
+| `mandel.c` | 12,353,343 | 0.84 s | 10% | 23% | 60% | 7% | 30% |
+| `fmandel.c` | 32,988,120 | 2.24 s | 3% | 9% | 85% | 3% | 26% |
+| `snake.c` | 38,400,999 | 2.60 s | 11% | 27% | 59% | 2% | 23% |
 
 Where it goes, for `snake.c`:
 
 - Loading `cc`, `cc2` and `asm` (44 KB) is 0.91 M cycles for any program: the BIOS reads the
   card at about 17 cycles a byte (wait states on its data port).
-- cc (4.9 M): parsing is 2.7 M, spread over the lexer, parser and tree (no method over 0.6 M);
-  the BIOS 2.2 M, of which saving `snake.ast` is 1.3 M and the tree's nodes from the heap 0.6 M.
-- cc2 (11.7 M): AsmOut, the peephole window and the output, 3.8 M; looking names up in the
+- cc (4.3 M): parsing is 2.7 M, spread over the lexer, parser and tree (no method over 0.6 M);
+  the BIOS 1.6 M, of which saving `snake.ast` is 0.8 M and the tree's nodes from the heap 0.6 M.
+- cc2 (10.5 M): AsmOut, the peephole window and the output, 3.8 M; looking names up in the
   tree (`AST.FindVariable`, `FindFunction`, `FindConstant`: lists walked from the start) 1.6 M;
-  the BIOS 3.4 M, of which writing `snake.asm` (31.5 KB) is 2.8 M. AsmOut keeps the place of a
+  the BIOS 2.2 M, of which writing `snake.asm` (31.5 KB) is 1.7 M. AsmOut keeps the place of a
   line's next character in the window and stores the line's length once, when it ends, and
   writes a line's indent and text straight into its 256-byte buffer.
-- asm (23.3 M): [Asm.md](../../../Docs/Asm.md#speed).
+- asm (22.7 M): [Asm.md](../../../Docs/Asm.md#speed).
 
-The BIOS saves a 512-byte sector of a file in about 45,000 cycles (the allocation table's sector
-is read and written again for each one, as both share the one sector buffer) and reads 256 bytes
-as a whole sector, dropping the other half.
+The BIOS saves a 512-byte sector of a file in about 25,000 cycles (copying the bytes in, then
+writing the sector once; the allocation table's sector stays in RAM between sectors) and reads a
+sector once, keeping its second half for the next 256 bytes: about 6,600 cycles a 256 bytes.
 
 **Tail calls.** A call that is a function's last action (`return f(...)`, a call a `return;`
 follows, or the function's last statement) in a function that keeps a frame (not `main`), or in a

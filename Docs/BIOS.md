@@ -16,11 +16,11 @@ The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.7**, shown at boot as `system ready 1.7`. The version is
+**Version.** The v2 BIOS is version **1.8**, shown at boot as `system ready 1.8`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.7`), to compare with the board's banner. The v3 BIOS has no version.
+(`Repository BIOS 1.8`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -310,31 +310,31 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 236,876 | 16.1 ms |
-| `ls` of a folder of 20 entries (sorted, in columns) | 465,061 | 31.5 ms |
-| `ls` of a folder of 100 entries | 2,171,215 | 147.2 ms |
-| `ls -l` of a folder of 100 entries | 3,112,795 | 211.1 ms |
-| Load `/bin/cc` (9.2 KB) | 217,587 | 14.8 ms |
-| Save 32 x 256 bytes (`systest FILL`) | 900,491 | 61.1 ms |
-| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,973,414 | 201.6 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,055,805 | 207.2 ms |
+| `ls -l /bin` (6 files) | 236,570 | 16.0 ms |
+| `ls` of a folder of 20 entries (sorted, in columns) | 464,510 | 31.5 ms |
+| `ls` of a folder of 100 entries | 2,169,367 | 147.1 ms |
+| `ls -l` of a folder of 100 entries | 3,111,092 | 211.0 ms |
+| Load `/bin/cc` (9.2 KB) | 217,131 | 14.7 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 632,386 | 42.9 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,951,819 | 200.2 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,035,451 | 205.9 ms |
 | Run the compiled `hello` | 66,715 | 4.5 ms |
-| `vasm vhello` | 310,121 | 21.0 ms |
-| `vasm vsieve` (Sieve.vma, 148 lines) | 876,494 | 59.4 ms |
+| `vasm vhello` | 306,653 | 20.8 ms |
+| `vasm vsieve` (Sieve.vma, 148 lines) | 855,760 | 58.0 ms |
 | `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 158,822 | 10.8 ms |
 | `hvm hhello` (a Hopper program; loading hvm, 17 KB, is most of it) | 380,107 | 25.8 ms |
 | `systest MATH` (Long maths) | 1,495,642 | 101.4 ms |
 | `systest HEAP` (heap stress) | 42,386,101 | 2,874 ms |
-| `systest CFILE` (fputc, fwrite, fgetc, fread) | 503,675 | 34.2 ms |
-| `edit`: open a 1.6 KB file | 1,343,315 | 91.1 ms |
-| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 4,331,891 | 293.8 ms |
+| `systest CFILE` (fputc, fwrite, fgetc, fread) | 486,353 | 33.0 ms |
+| `edit`: open a 1.6 KB file | 1,399,529 | 94.9 ms |
+| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 4,394,002 | 298.0 ms |
 | `hex` upload of SYSTEST (18,910 characters) | 25,136,670 | 1,705 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
-so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
+so a card with few files is quick to search. A filter in RAM (2048 bits at `0x0200`) answers most
 lookups of a name that is not there without reading the card at all
 ([FileSystem.md](FileSystem.md#directory-filter)): on a card with `/bin` and `/usr` installed, a
-command that is not there takes 42,493 cycles instead of 441,269 and a program typed in another
+command that is not there takes 42,257 cycles instead of 441,269 and a program typed in another
 folder than `/bin` (looked for there first) is found about 200,000 cycles sooner. Programs typed without a `/` are looked for in the
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:
@@ -342,11 +342,13 @@ Where the time goes, and what keeps it down:
 - **The card.** Before a command the BIOS waits until the card is ready (not busy), and after it
   until the card asks for the data (a card may be late to show it is busy). Every access to its
   data register has 7 wait states. Reads go through a loop in RAM whose eight stores are patched
-  for the page (not again when the page is the one before, as FileNextStream's always is): about
-  16 cycles a byte. Writes move four bytes a loop; the half of a sector FileNextStream does not
-  want is read and dropped eight bytes a loop. Every transfer ends within the system call that starts it (the
+  for the page (not again when the page is the one before, as FileNextStream's always is; its
+  second half goes to StreamBuffer through a fixed loop in the ROM): about 16 cycles a byte.
+  Writes move four bytes a loop. Every transfer ends within the system call that starts it (the
   real card corrupts a write held open between calls: it took the first byte of the second half
-  twice); a save's first half waits in SectorBuffer. The header is written straight from RAM,
+  twice), and each data sector goes to or from the card once: FileNextStream's second half and a
+  save's first half wait in StreamBuffer, and the table sector a save links stays cached in
+  SectorBuffer between its sectors. The header is written straight from RAM,
   and FileLoad reads the chain through
   FileDataBuffer so the directory sector stays cached for the program's own lookups.
 - **System calls.** IDs are even, so the dispatcher indexes its table with X directly.

@@ -53,7 +53,7 @@ public class ReggieTerminalTests
     {
         var t = Extended();
         t.Feed("\x1B[?83h\x1B[?84h");
-        t.Feed("\r\nsystem ready 1.7\n");
+        t.Feed("\r\nsystem ready 1.8\n");
         Assert.False(t.Extended || t.BreakForInterrupt || t.KeyUps);
     }
 

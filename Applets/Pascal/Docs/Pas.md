@@ -35,14 +35,25 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 
 - `program name;` (a `(input, output)` list is read and not used), then `const`, `type`, `var`,
   `procedure` and `function` sections in any order, then `begin ... end.`
-- Types may be named (`type`): another name for a type, a record, an array type.
+- Types may be named (`type`): another name for a type, a record, an array type, an
+  enumeration, a subrange.
+- Enumerations `(Red, Green, Blue)`: their names are constants 0, 1, 2 ... (a byte); `Ord`,
+  `Succ`, `Pred`, the relations, `for` and `case` take them; `Write` does not. Subranges
+  `lo..hi` of integers, chars or an enumeration (`0..9`, `'A'..'Z'`, `Red..Blue`) are their
+  base type, and their range is kept for an array's index.
 - Types: `integer` (16 bits, signed), `longint` (32 bits), `real` (IEEE single precision, about
-  7 digits: `System/Float.asm`), `boolean`, `char`, and `array [lo..hi] of` one of them (one
-  dimension, constant bounds, a negative low bound allowed) for the program's own variables.
+  7 digits: `System/Float.asm`), `boolean`, `char`, and `array [index] of` one of them (one
+  dimension; the index a subrange `lo..hi` of constants, a negative low bound allowed, or a named
+  or unnamed ordinal type: `array [Colour]`, `array [char]`, `array [boolean]`) for the program's
+  own variables.
+  `packed` is read and not used.
 - Constants: numbers (decimal, `$1F` hexadecimal; past 32767 a longint), strings and characters
   (`'it''s'`, `#13`, `'a'#10'b'`), `TRUE`, `FALSE`, `MAXINT`, and expressions of them, worked out
   when compiling (`SIZE + 1`). A typed constant `name : string[n] = 'text';` is a string in the
   program, indexed as `name[i]` (a char).
+- `forward`: a routine's heading, then `; forward;`; its body later in the same section has
+  the heading without parameters (`function IsEven;`). A heading never given its body is an
+  error from asm (no method `pNAME`).
 - Procedures and functions with value and `var` parameters, nested in the program, recursive; a
   function's result is set by assigning to its name. A `var` argument is a variable: a global, a
   local, another `var` parameter or an array element.
@@ -50,7 +61,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `repeat ... until`, `for ... := ... to | downto ... do`, `case ... of ... else ... end` (labels
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
-  bit), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
+  bit), `shl` and `shr` (integers; `shr` brings in 0s), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
 - Records: `record field, ...: type; ... end` with fields of integer, longint, real, boolean and
   char; record variables and arrays of records (the program's own), `var` record parameters;
   `r.f` and `a[i].f` read and written (a field may be a `var` argument), and `r := s` (a copy of
@@ -68,9 +79,8 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 Not taken yet (pas says `not taken yet` or `syntax error`): sets, pointers,
 strings in routines (locals, value parameters, a string function), arrays of strings, records in
 routines (locals, value parameters), strings, records or arrays inside a record, `with`, files and
-`Read`, `goto` and labels,
-`forward`, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
-more than one dimension, a routine's use of an outer routine's variables, `shl` and `shr`.
+`Read`, `goto` and labels, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
+more than one dimension, a routine's use of an outer routine's variables.
 
 ## What it writes
 
@@ -131,7 +141,9 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   it only if `S` reads it; after the loop it is the limit, as always.
 
   In the sieve the two `for` loops over `FLAGS` are Y loops and the `while` a pointer loop.
-- A multiply by a power of two is shifts; constants are worked out when compiling.
+- A multiply by a power of two is shifts; constants are worked out when compiling. `shl` and
+  `shr` by a constant are shifts of `TOP` (by 8 or more a byte move first); by a variable,
+  `PRuntime.Shl` and `Shr`.
 - **Ctrl+C** (or the NMI button) stops the program wherever it is, and its loops carry no check:
   `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`) and makes `PRuntime.Break` the
   BIOS's break handler (`Address.BreakVector`, [API.md](../../../Docs/API.md#break-handler)), 15
@@ -171,7 +183,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
@@ -195,7 +207,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 25.0 KB (25,641 bytes, 0x0B00-0x6F29); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 25.7 KB (26,349 bytes, 0x0B00-0x71EC); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
 
@@ -213,6 +225,36 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 | Interface Age | 2.56 s | 1.90 s | 2.53 s |
 
 ## Open issues
+
+### Gaps against Turbo Pascal 3
+
+What Turbo Pascal 3 has and pas does not, most worth closing first (value for the cost). **P4**
+marks what Wirth's Pascal-P4 compiler (`pcom.pas`, 4,119 lines) and its interpreter (`pint.pas`)
+need: P4 is the planned overlay showcase.
+
+| # | Gap | Value | Cost | P4 |
+|---:|---|---|---|---|
+| 3 | `with` | high | small | yes |
+| 5 | A routine's use of an outer routine's variables and parameters | high | medium | yes |
+| 6 | Arrays of any type (arrays, records, strings), `[a, b]`, a char, enum or boolean index, arrays in routines (locals, parameters) | high | medium | yes |
+| 7 | Records in routines (locals, value parameters), fields of any type, variant parts (`case tag of`) | high | medium | yes |
+| 8 | Pointers: `^T`, `nil`, `p^`, `New`, `Dispose`, `Mark`, `Release` | high | medium | yes |
+| 9 | Sets: `set of` (up to 256 elements), `[a, b..c]`, `in`, `+ - *`, `= <> <= >=` | high | medium | yes |
+| 10 | `packed array of char` as a string: `:=` a literal, `=`, `<` | medium | small | yes |
+| 11 | Text files and the console's input: `Read`, `ReadLn`, `Eof`, `Eoln`, `Assign`, `Reset`, `Rewrite`, `Close`, `Write(f, ...)` (one file open at a time on the board: a file is read whole into the heap, and written when it is closed) | high | medium | yes |
+| 12 | `goto` and `label` (inside a routine) | medium | small | yes |
+| 13 | Strings in routines (locals, value parameters, a string function), arrays of strings; `Insert`, `Delete`, `Str`, `Val` | high | medium | no |
+| 14 | `Exit`, `Halt`, `Hi`, `Lo`, `Swap`, `UpCase`, `Random`, `Randomize`, `FillChar`, `Move`, `SizeOf`, `Mem[]` | medium | small | no |
+| 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Trunc`, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln` | medium | medium | `Trunc` |
+| 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
+| 17 | The console: `KeyPressed`, `Read(Kbd, c)`, `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
+| 18 | Include files (`{$I name}`) | high | medium | yes (167 KB of source) |
+| 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
+| 20 | Big programs: 160 names (P4 has 554), the whole source in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 21 | Overlays (`overlay procedure`) | medium | large | yes |
+| 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
+
+### Code
 
 - Pointer loops take arrays of bytes only, and one array a loop; outside them each `a[i]` adds
   `i` to the array's address. A `while` pointer loop works `e = a + b` and `p = a + v` out each

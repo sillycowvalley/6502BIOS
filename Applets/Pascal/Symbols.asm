@@ -335,6 +335,28 @@ unit Symbols
         }
     }
 
+    // Hides (Y = 0x80) or shows (Y = 0) X entries from entry A (a forward routine's parameters)
+    Mark()
+    {
+        STY symLen
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            PHX
+            PHA
+            At();
+            LDA [SymPtr]
+            AND #0x7F
+            ORA symLen
+            STA [SymPtr]
+            PLA
+            INC A
+            PLX
+            DEX
+        }
+    }
+
     // A = field Y of SymPtr's entry
     Get()
     {

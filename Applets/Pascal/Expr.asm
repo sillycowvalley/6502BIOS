@@ -148,6 +148,10 @@ unit Expr
             if (Z) { termOp(); continue; }
             CMP #Scanner.kMod
             if (Z) { termOp(); continue; }
+            CMP #Scanner.kShl
+            if (Z) { termOp(); continue; }
+            CMP #Scanner.kShr
+            if (Z) { termOp(); continue; }
             CMP #Scanner.kAnd
             if (NZ) { break; }
             LDA StopAndOr
@@ -1848,6 +1852,11 @@ unit Expr
                 if (NZ) { fold(); return; }
             }
         }
+        LDA exOp
+        CMP #Scanner.kShl
+        if (Z) { shiftOp(); return; }
+        CMP #Scanner.kShr
+        if (Z) { shiftOp(); return; }
         LDA exType
         CMP #Gen.tReal
         if (Z) { realOp(); return; }
@@ -2136,6 +2145,97 @@ unit Expr
         resultTop();
     }
 
+    const string tShrTop  = "LSR ZP.TOP1|ROR ZP.TOP0|";
+    const string tShlByte = "LDA ZP.TOP0|STA ZP.TOP1|STZ ZP.TOP0|";
+    const string tShrByte = "LDA ZP.TOP1|STA ZP.TOP0|STZ ZP.TOP1|";
+    const string tShlZero = "STZ ZP.TOP0|STZ ZP.TOP1|";
+    const string tShl     = "PRuntime.Shl();|";
+    const string tShr     = "PRuntime.Shr();|";
+
+    // integer shl and shr (shr fills with 0s): by a constant inline, else PRuntime
+    shiftOp()
+    {
+        LDA exType
+        CMP #Gen.tReal
+        if (Z) { Pas.ErrorType(); }
+        CMP #Gen.tLong
+        if (Z) { Pas.ErrorType(); }
+        LDA #Gen.tInt
+        STA exType
+        LDA Gen.dKind
+        CMP #Gen.kConst
+        if (NZ)
+        {
+            LDA #Gen.tInt
+            Gen.Arrange();
+            LDA #(tShl % 256)
+            LDY #(tShl / 256)
+            LDX exOp
+            CPX #Scanner.kShl
+            if (NZ)
+            {
+                LDA #(tShr % 256)
+                LDY #(tShr / 256)
+            }
+            LDX #Gen.uPas
+            Gen.Call();
+            resultTop();
+            return;
+        }
+        LDA Gen.dVal0
+        STA exCount
+        LDA Gen.dVal1
+        ORA Gen.dVal2
+        ORA Gen.dVal3
+        if (NZ) { LDA #16 STA exCount }
+        LDX #Gen.L
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        LDA exCount
+        CMP #16
+        if (C)
+        {
+            LDA #(tShlZero % 256)
+            LDY #(tShlZero / 256)
+            Gen.Fmt();
+            resultTop();
+            return;
+        }
+        CMP #8
+        if (C)
+        {
+            SBC #8
+            STA exCount
+            LDA #(tShlByte % 256)
+            LDY #(tShlByte / 256)
+            LDX exOp
+            CPX #Scanner.kShl
+            if (NZ)
+            {
+                LDA #(tShrByte % 256)
+                LDY #(tShrByte / 256)
+            }
+            Gen.Fmt();
+        }
+        loop
+        {
+            LDA exCount
+            if (Z) { break; }
+            DEC exCount
+            LDA #(tShiftTop % 256)
+            LDY #(tShiftTop / 256)
+            LDX exOp
+            CPX #Scanner.kShl
+            if (NZ)
+            {
+                LDA #(tShrTop % 256)
+                LDY #(tShrTop / 256)
+            }
+            Gen.Fmt();
+        }
+        resultTop();
+    }
+
     // The constant at X: C set and A = n if it is 2^n (n = 1 to 7)
     power()
     {
@@ -2308,6 +2408,37 @@ unit Expr
                     STA ZP.NEXT0, X
                     DEX
                     if (MI) { break; }
+                }
+            }
+            case Scanner.kShl:
+            {
+                LDX ZP.TOP0
+                loop
+                {
+                    CPX #0
+                    if (Z) { break; }
+                    ASL ZP.NEXT0
+                    ROL ZP.NEXT1
+                    ROL ZP.NEXT2
+                    ROL ZP.NEXT3
+                    DEX
+                }
+            }
+            case Scanner.kShr:
+            {
+                LDA exType
+                CMP #Gen.tLong
+                if (NZ) { STZ ZP.NEXT2 STZ ZP.NEXT3 }   // an integer's 16 bits
+                LDX ZP.TOP0
+                loop
+                {
+                    CPX #0
+                    if (Z) { break; }
+                    LSR ZP.NEXT3
+                    ROR ZP.NEXT2
+                    ROR ZP.NEXT1
+                    ROR ZP.NEXT0
+                    DEX
                 }
             }
             default: { Pas.ErrorType(); }

@@ -1,4 +1,3 @@
-
 # Pre-built units for asm
 
 A pre-built unit is a unit file that the IDE has already assembled for the board's `asm`
@@ -81,19 +80,19 @@ card, is not trusted and is made again. At 14.7456 MHz:
 
 | Unit | Source | Image | mku |
 |---|---:|---:|---:|
-| `float.asm` | 26,325 | 4,519 | 20,301,865 cycles (1.38 s) |
-| `long.asm` | 13,316 | 2,266 | 12,781,295 (0.87 s) |
-| `screen.asm` | 16,323 | 5,146 | 16,241,626 (1.10 s) |
-| `zeropage.asm` | 12,303 | 3,754 | 10,041,002 (0.68 s) |
-| `cmath.asm` | 10,439 | 1,449 | 6,320,591 (0.43 s) |
-| `cmath32.asm` | 7,234 | 1,047 | 5,180,491 (0.35 s) |
-| `coled.asm` | 13,417 | 2,554 | 9,360,855 (0.63 s) |
+| `float.asm` | 26,325 | 4,519 | 19,441,618 cycles (1.32 s) |
+| `long.asm` | 13,316 | 2,266 | 12,161,164 (0.82 s) |
+| `screen.asm` | 16,323 | 5,146 | 15,521,440 (1.05 s) |
+| `zeropage.asm` | 12,303 | 3,754 | 9,500,891 (0.64 s) |
+| `cmath.asm` | 10,439 | 1,449 | 6,140,608 (0.42 s) |
+| `cmath32.asm` | 7,234 | 1,047 | 5,040,467 (0.34 s) |
+| `coled.asm` | 13,417 | 2,554 | 9,080,853 (0.62 s) |
 
 These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath, CMath32 and COled
 on `czp.asm`, screen and ZeroPage on no other unit.
 
-`mku` with no unit takes 76,927,253 cycles (5.22 s) on a card with no images (all seven made),
-and 13,981,628 (0.95 s) when every image is up to date (it reads each source, and each unit an
+`mku` with no unit takes 73,606,406 cycles (4.99 s) on a card with no images (all seven made),
+and 13,261,378 (0.90 s) when every image is up to date (it reads each source, and each unit an
 image depends on, once for its checksum).
 
 mku's code is 20,104 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
@@ -207,10 +206,10 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,973,414 cycles | 3,055,805 |
-| asm `sieve.asm` | 5,155,107 (0.35 s) | 5,265,222 (0.36 s) |
-| asm `snake.asm` | 30,759,282 (2.09 s) | 23,664,113 (1.60 s) |
-| asm `fmandel.asm` | 38,373,285 (2.60 s) | 29,383,900 (1.99 s) |
+| `cc hello` (cc, cc2, then asm) | 2,951,819 cycles | 3,035,451 |
+| asm `sieve.asm` | 5,100,012 (0.35 s) | 5,211,399 (0.35 s) |
+| asm `snake.asm` | 30,203,501 (2.05 s) | 23,027,498 (1.56 s) |
+| asm `fmandel.asm` | 37,593,754 (2.55 s) | 28,479,350 (1.93 s) |
 | Free after `hello.asm` | 32,388 bytes | 32,148 |
 | Free after `sieve.asm` | 29,871 | 29,631 |
 | Free after `snake.asm` | 9,377 | 12,672 |

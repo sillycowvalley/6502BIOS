@@ -55,6 +55,46 @@ unit PRuntime
         STA ZP.NEXT3
     }
 
+    // TOP = NEXT shl TOP (integers; a count past 15 gives 0)
+    Shl()
+    {
+        LDX ZP.TOP0
+        LDA ZP.TOP1
+        if (NZ) { LDX #16 }
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            DEX
+        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+    }
+
+    // TOP = NEXT shr TOP (integers, 0s in from the left)
+    Shr()
+    {
+        LDX ZP.TOP0
+        LDA ZP.TOP1
+        if (NZ) { LDX #16 }
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            LSR ZP.NEXT1
+            ROR ZP.NEXT0
+            DEX
+        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+    }
+
     // A spaces
     Spaces()
     {

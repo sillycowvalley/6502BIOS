@@ -205,7 +205,7 @@ answer both with `InvalidSystemCall`.
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
 `FileLoad` loads a whole file in one call, straight from the card to `IDX`
-(about 17 cycles a byte on the v2 board, against about 55 through FileNextStream and a copy). A file longer
+(about 17 cycles a byte on the v2 board, against about 50 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
 progress and may change `FileDataBuffer` (it reads the file's chain through it). FileSize keeps a
 load or save in progress.
