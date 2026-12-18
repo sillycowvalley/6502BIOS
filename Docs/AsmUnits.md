@@ -1,7 +1,3 @@
-
-`mku` with no unit takes 78,007,298 cycles (5.29 s) on a card with no images (all seven made),
-and 13,701,557 (0.93 s) when every image is up to date (it reads each source, and each unit an
-image depends on, once for its checksum).
 # Pre-built units for asm
 
 A pre-built unit is a unit file that the IDE has already assembled for the board's `asm`
@@ -84,18 +80,22 @@ card, is not trusted and is made again. At 14.7456 MHz:
 
 | Unit | Source | Image | mku |
 |---|---:|---:|---:|
-| `float.asm` | 25,313 | 4,461 | 20,961,993 cycles (1.42 s) |
-| `long.asm` | 13,316 | 2,266 | 12,941,265 (0.88 s) |
-| `screen.asm` | 16,301 | 5,146 | 16,401,605 (1.11 s) |
-| `zeropage.asm` | 12,303 | 3,754 | 10,080,962 (0.68 s) |
-| `cmath.asm` | 9,756 | 1,284 | 6,140,583 (0.42 s) |
-| `cmath32.asm` | 7,234 | 1,047 | 5,260,498 (0.36 s) |
-| `coled.asm` | 13,417 | 2,554 | 9,400,854 (0.64 s) |
+| `float.asm` | 26,325 | 4,519 | 19,441,618 cycles (1.32 s) |
+| `long.asm` | 13,316 | 2,266 | 12,161,164 (0.82 s) |
+| `screen.asm` | 16,323 | 5,146 | 15,521,440 (1.05 s) |
+| `zeropage.asm` | 12,303 | 3,754 | 9,500,891 (0.64 s) |
+| `cmath.asm` | 10,439 | 1,449 | 6,140,608 (0.42 s) |
+| `cmath32.asm` | 7,234 | 1,047 | 5,040,467 (0.34 s) |
+| `coled.asm` | 13,417 | 2,554 | 9,080,853 (0.62 s) |
 
 These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath, CMath32 and COled
 on `czp.asm`, screen and ZeroPage on no other unit.
 
-mku's code is 20,452 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
+`mku` with no unit takes 73,606,406 cycles (4.99 s) on a card with no images (all seven made),
+and 13,261,378 (0.90 s) when every image is up to date (it reads each source, and each unit an
+image depends on, once for its checksum).
+
+mku's code is 20,104 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
 its lists in 0xBE00-0xCFFF. It reads every unit from its source (as the IDE does), so that it sees
 what each depends on.
 
@@ -206,16 +206,16 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,957,395 cycles | 3,041,080 |
-| asm `sieve.asm` | 5,106,233 (0.35 s) | 5,217,470 (0.35 s) |
-| asm `snake.asm` | 30,208,056 (2.05 s) | 23,034,817 (1.56 s) |
-| asm `fmandel.asm` | 37,598,095 (2.55 s) | 28,488,362 (1.93 s) |
-| Free after `hello.asm` | 32,144 bytes | 31,904 |
-| Free after `sieve.asm` | 29,539 | 29,299 |
-| Free after `snake.asm` | 8,577 | 11,872 |
-| Free after `fmandel.asm` | 2,421 | 6,950 |
+| `cc hello` (cc, cc2, then asm) | 2,951,819 cycles | 3,035,451 |
+| asm `sieve.asm` | 5,100,012 (0.35 s) | 5,211,399 (0.35 s) |
+| asm `snake.asm` | 30,203,501 (2.05 s) | 23,027,498 (1.56 s) |
+| asm `fmandel.asm` | 37,593,754 (2.55 s) | 28,479,350 (1.93 s) |
+| Free after `hello.asm` | 32,388 bytes | 32,148 |
+| Free after `sieve.asm` | 29,871 | 29,631 |
+| Free after `snake.asm` | 9,377 | 12,672 |
+| Free after `fmandel.asm` | 3,529 | 8,058 |
 
-asm's code is 14,569 bytes and ends at 0x43E8, so its arena starts at 0x4400.
+asm's code is 14,571 bytes and ends at 0x43EA, so its arena starts at 0x4400.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
