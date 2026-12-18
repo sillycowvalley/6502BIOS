@@ -1467,24 +1467,38 @@ CALL:
             LDA T1
             STA CODEH
             LDY T0
-            // a method starts with ENTER: run it without a dispatch, and ENTER 0 (no locals)
+            // every method starts with ENTER: run it without a dispatch, and ENTER 0 (no locals)
             // here: BP = X once the stack's headroom is checked
+callEnter:
+            INY
+            if (Z) { INC CODEH }
             LDA [CODE], Y
-            CMP # OpCode.ENTER
-            if (Z)
-            {
-                INY
-                if (Z) { INC CODEH }
-                LDA [CODE], Y
-                if (NZ) { JMP ENTER }
-                INY
-                if (Z) { INC CODEH }
-                CPX # headroom
-                if (NC) { STY PCY StackOverflow(); }
-                STX BP
-                Next();
-            }
+            if (NZ) { JMP ENTER }
+            INY
+            if (Z) { INC CODEH }
+            CPX # headroom
+            if (NC) { STY PCY StackOverflow(); }
+            STX BP
             Next();
+            // the bytes this saved, kept: the handlers after it stay where they were
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
 ENTER:
             // the operand: the locals, zeroed; BP = X after them
             Fetch();
@@ -3162,15 +3176,32 @@ CALLI:
             LDA T1
             STA CODEH
             LDY T0
-            LDA [CODE], Y
-            CMP # OpCode.ENTER
-            if (Z)
-            {
-                INY
-                if (Z) { INC CODEH }
-                JMP ENTER
-            }
-            Next();
+            JMP callEnter         // every method starts with ENTER
+            // the bytes this saved, kept: the handlers after it stay where they were (moved, their
+            // branches cross pages differently, and Mandelbrot loses what Fibo gains)
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
+            NOP
 #ifdef FLOAT
 // ---- float (hvmf only): two values like a long, the low word on top; System/Float.asm's
 // IEEE single, through NEXT and TOP as the long handlers use them

@@ -50,6 +50,7 @@ public static class Hasm
         int entry = -1;
         byte flags = 0;   // bit 0: a float instruction or a float service: the program needs hvmf; bit 1: LINE, a debug build (hvmd)
         string function = "";
+        bool needsEnter = false;           // a .FUNC starts with ENTER: CALL takes its operand without a test
         var section = Section.None;
         var lines = source.Replace("\r", "").Split('\n');
 
@@ -127,6 +128,7 @@ public static class Hasm
                         result.Functions[function] = image.Count;
                         if (first == ".MAIN") entry = image.Count;
                         section = Section.Code;
+                        needsEnter = first == ".FUNC";
                         break;
                     default: Error(line, $"unknown section {first}"); break;
                 }
@@ -189,6 +191,8 @@ public static class Hasm
                         if (tokens.Count == 1) break;
                     }
                     if (!OpCodes.TryParse(tokens[i], out var op)) { Error(line, $"unknown instruction '{tokens[i]}'"); break; }
+                    if (needsEnter && op != OpCode.ENTER) { Error(line, "a .FUNC starts with ENTER"); break; }
+                    needsEnter = false;
                     var kind = OpCodes.OperandOf(op);
                     var parts = OpCodes.PartsOf(kind);
                     int count = tokens.Count - i - 1;
