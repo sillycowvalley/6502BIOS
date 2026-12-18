@@ -16,10 +16,11 @@ unit Store
     //   Num b0 b1 b2 b3        a number (32-bit)
     //   Byte b                 a number 0-255
     //   Str n c1 .. cn         a string's characters (escapes done)
-    //   StrBack f o0 o1 o2 lL lH c  big mode: a const string's value that is not kept: where the
+    //   StrBack o0 o1 o2       big mode: a const string's value that is not kept: where the
     //                          line with its first string starts (as Body; Source.StrBack)
-    //   Body f o0 o1 o2 lL lH c  big mode: a method's body that is not kept, after its '{': where
-    //                          the line with the '{' starts in file f, its line, inComment there
+    //   Body o0 o1 o2          big mode: a method's body that is not kept, after its '{': where
+    //                          the line with the '{' starts in its declaration's file (o0 its
+    //                          place in chunk o1-o2; bit 7 of o2: it starts in a comment)
     //                          (Source.BodyBack reads it back)
     //   Image f eL eH data     a pre-built unit (file f): its block, then the tokens of the units
     //                          it uses, up to e (Source.image, Decls.parseImage)
@@ -160,7 +161,7 @@ unit Store
     }
 
     // Each token kind's size, Eof ... StrBack (0: from the count after it); a symbol's is 1.
-    const byte[] sizes = { 1, 1, 2, 2, 4, 8, 5, 2, 0, 8 };
+    const byte[] sizes = { 1, 1, 2, 2, 4, 4, 5, 2, 0, 4 };
 
     // Moves past line marks (counting lines) and file marks at AZ.tok.
     Skip()

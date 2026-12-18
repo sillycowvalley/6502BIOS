@@ -187,8 +187,8 @@ out and the program file (as it was opened, with or without the `.asm` its name 
 over 64 KB or twice the arena, it goes from one pass straight to big (`Driver.bigBySize`); after pass 1, if what pass 1 kept and 4 bytes for each line of the
 reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). Big mode:
 
-1. It reads every file once; after each body's `{` a `Body` token says where the line with the
-   `{` starts in its file, and on what line (`Source.inject`). A `const string`'s value is not
+1. It reads every file once; after each body's `{` a `Body` token (4 bytes) says where the line
+   with the `{` starts in the method's file (`Source.inject`). A `const string`'s value is not
    kept either: its first string becomes a `StrBack` token that says where its line starts, and
    the rest of the value (`+` and strings) goes up to its `;` (`Source.bigStr`); Decls reads it
    back to work out its size, and Gen again to place it (`Source.StrBack`). Declarations,

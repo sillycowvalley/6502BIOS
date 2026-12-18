@@ -1330,7 +1330,7 @@ lineEnd:
     // ---- big (AZ.fMode 3; Docs/Asm.md, "Memory") ----
     //
     // No method's body (but an inline method's) is kept: after its '{' a Body token says where
-    // the line with the '{' starts in its file (Tk.Body: file, offset 0-2, line, inComment).
+    // the line with the '{' starts in its file (Tk.Body: its place, chunk and inComment).
     // When Gen compiles the method, BodyBack reads those lines back with FileReadAt (no file is
     // being written then: Driver keeps the program in temporary files, Big), tokenises them after
     // the token store, and Gen reads the body there.
@@ -1463,7 +1463,7 @@ lineEnd:
 
     // The '{' that starts a body was kept (AZ.q past it): the Body token after it (bgInject 1);
     // or a const string's value is not kept (bgInject 2): the StrBack token for it (bigStr). The
-    // rest of the line's tokens (AZ.tok to tokW) move up if they are closer than 8 bytes.
+    // rest of the line's tokens (AZ.tok to tokW) move up if they are closer than 4 bytes.
     inject()
     {
         LDA bgInject
@@ -1478,12 +1478,12 @@ lineEnd:
         if (Z)
         {
             LDA AZ.t0
-            CMP #8
+            CMP #4
             if (NC)
             {
-                // move [tok, tokW) up by 8 - gap, from its end
+                // move [tok, tokW) up by 4 - gap, from its end
                 SEC
-                LDA #8
+                LDA #4
                 SBC AZ.t0
                 STA AZ.t0                    // d
                 SEC
@@ -1527,9 +1527,6 @@ lineEnd:
         LDY #0
         STA [AZ.q], Y
         INY
-        LDA AZ.file
-        STA [AZ.q], Y
-        INY
         LDA bgLine
         STA [AZ.q], Y
         INY
@@ -1537,19 +1534,12 @@ lineEnd:
         STA [AZ.q], Y
         INY
         LDA bgLine+2
-        STA [AZ.q], Y
-        INY
-        LDA AZ.lineL
-        STA [AZ.q], Y
-        INY
-        LDA AZ.lineH
-        STA [AZ.q], Y
-        INY
-        LDA AZ.inComment
+        LDX AZ.inComment
+        if (NZ) { ORA #0x80 }
         STA [AZ.q], Y
         CLC
         LDA AZ.qL
-        ADC #8
+        ADC #4
         STA AZ.qL
         if (C) { INC AZ.qH }
     }
@@ -1657,8 +1647,8 @@ lineEnd:
     // its first string, and AZ.tok goes there.
     readFrom()
     {
-        // where: the file's path (pathBuf), the chunk, the line
-        LDY #2
+        // where: the file's path (pathBuf; the declaration's file), the chunk, the line
+        LDY #1
         LDA [AZ.tok], Y
         PHA                                  // the line's place in its chunk
         INY
@@ -1666,12 +1656,12 @@ lineEnd:
         STA AZ.rdChunksL
         INY
         LDA [AZ.tok], Y
-        STA AZ.rdChunksH
-        LDY #7
-        LDA [AZ.tok], Y
+        AND #0x80
         STA AZ.inComment
-        LDY #1
-        LDA [AZ.tok], Y
+        EOR [AZ.tok], Y
+        STA AZ.rdChunksH
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
         TAX
         rbFileX();
         FilePath();
