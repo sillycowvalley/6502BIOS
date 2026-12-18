@@ -12,7 +12,7 @@ The goal: close to native speed, with 16-bit work as easy as in a high-level lan
 | 1 | **D: Hybrid** (A, with chosen functions compiled to native code, each a page that starts with E's `NATIVE`) | ~1 x | ~1.3 x | ~0.9 x | ~0.9 x | **Yes**, for the functions made native; the rest stays small |
 | 2 | **E: Inline 6502** in `.vma` (`NATIVE` ... `RESUME`; measured, then taken out) | **1.3 x** (measured) | not possible | needs helpers | needs helpers | **Yes**, where a whole loop nest is inline |
 | 3 | **C: Native** (the language compiled to 6502 code with 16-bit helpers) | ~1 x | ~1.3 x | ~0.9 x | ~0.9 x | **Yes**; code 2.5-5 x bigger than bytecode; no VM |
-| 4 | **A: Stack** (today's VM, faster MUL/DIV, a few new instructions) | 7.7 x | 10.8 x | **1.7 x** (measured) | **2.4 x** (measured) | Only where multiply and divide dominate |
+| 4 | **A: Stack** (today's VM, faster MUL/DIV, a few new instructions) | 7.7 x | 10.8 x | **1.63 x** (measured) | **2.4 x** (measured) | Only where multiply and divide dominate |
 | 5 | **B: Register** (a new VM with locals in zero page) | ~5.4 x | ~6 x | ~1.2 x | ~1.8 x | No; a new VM for a 1.4 x gain |
 
 The ranking is by speed. **The maintainer chose A**: bytecode only, so C, D and E are not built.
@@ -596,7 +596,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | Question | Answer |
 |---|---|
 | Which design? | **A** (the maintainer): the VM improved, bytecode only; C, D and E not built |
-| A, done so far | cc's multiply and divide in the VM: Mandelbrot 2.0 x to 1.7 x assembly, Crunch 3.2 x to 2.4 x (less than the 1.4 x and 2.1 x estimated: about 100 cycles of each multiply or divide is the VM's own work around it). `GOTO id` was not added: no benchmark needs it |
+| A, done so far | cc's multiply and divide in the VM, then `MULIB` and `DIVIB` (by a byte constant): Mandelbrot 2.0 x to 1.63 x assembly, Crunch 3.2 x to 2.4 x (less than the 1.4 x and 2.1 x estimated: about 100 cycles of each multiply or divide is the VM's own work around it). `GOTO id` was not added: no benchmark needs it |
 | Where does the compiler run? | On the board only |
 | The shape? | **Shapes 1 and 2 together** (the maintainer): a live page image with tasks, [section 7](#7-the-chosen-design-a-live-page-image-with-tasks) |
 | The name? | **Folio** |
