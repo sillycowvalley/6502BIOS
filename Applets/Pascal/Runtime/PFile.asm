@@ -562,8 +562,12 @@ unit PFile
         PHA
         INC ZP.IDYL
         if (Z) { INC ZP.IDYH }
+        LDA ZP.IDYL
+        STA work+4
+        LDA ZP.IDYH
+        STA work+5
         PLA
-        Chars();
+        chars();
     }
 
     // A, Y = "TRUE" or "FALSE", as TOP0 (a boolean)
