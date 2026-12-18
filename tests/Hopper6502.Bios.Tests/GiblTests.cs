@@ -564,10 +564,10 @@ public class GiblVasmMandelbrotTests
     public void Mandelbrot() => GiblMandelbrot.Check(log, GiblVasmTests.VasmMachine(), "giblv", Recorded);
 }
 
-/// <summary>Mandelbrot.bas on giblc (C): 7.8 billion cycles (four minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
+/// <summary>Mandelbrot.bas on giblc (C): 6.7 billion cycles (three minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
 public class GiblCMandelbrotTests
 {
-    public const long Recorded = 7_827_660_216;
+    public const long Recorded = 6_685_849_139;
     private readonly ITestOutputHelper log;
 
     public GiblCMandelbrotTests(ITestOutputHelper log) { this.log = log; }
