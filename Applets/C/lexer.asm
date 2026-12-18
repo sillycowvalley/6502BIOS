@@ -1,6 +1,6 @@
 unit Lexer
 {
-    friend Tokens;
+    friend Tokens, Tree;
       
     uses "../System/Definitions"
     uses "../System/File"
@@ -42,6 +42,7 @@ unit Lexer
     const byte fracDigits    = keywordEntry;  // scanFraction's digits after the '.' (not while a keyword is checked)
     
     const byte maxTokenLength = 64;
+    const byte[] refills      = { 0, 0 };  // the chunks read (Tree.flushAndRead reads them again)
     
     // Initialize lexer
     Initialize()
@@ -74,6 +75,8 @@ unit Lexer
         STZ TokenType
         
         // Prime the pump - get first chunk
+        STZ refills
+        STZ refills+1
         refillBuffer();
         if (NC) 
         { 
@@ -153,6 +156,8 @@ unit Lexer
             CLC
             return;
         }
+        INC refills
+        if (Z) { INC refills+1 }
         
         STZ bufferIndexL
         STZ bufferIndexH

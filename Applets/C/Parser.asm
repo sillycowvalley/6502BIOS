@@ -161,7 +161,7 @@ unit Parser
             {
                 // a new entry at the head of the list
                 PHX
-                Memory.AllocateRaw(); // -> IDX
+                Tree.AllocP(); // -> IDX (persistent, even in a body)
                 PLX
                 if (NC)
                 {
@@ -225,7 +225,7 @@ unit Parser
             TYA
             STA ZP.ACCL
             STZ ZP.ACCH
-            Memory.Allocate(); // -> IDX
+            Tree.Alloc(); // -> IDX
             if (NC) 
             { 
                 LDA # Error.OutOfMemory
@@ -419,6 +419,61 @@ unit Parser
     }
     
     
+    // The array initializer's bytes (bufferSize of them, at STR, a heap block) copied into the
+    // tree; the block freed. Out: STR = the copy, C set; C clear on no memory (shown).
+    bytesToTree()
+    {
+        LDA bufferSizeL
+        STA ZP.ACCL
+        LDA bufferSizeH
+        STA ZP.ACCH
+        Tree.Alloc();
+        if (NC) { Errors.OutOfMemory(); return; }
+        LDA ZP.STRL
+        STA ZP.IDYL
+        LDA ZP.STRH
+        STA ZP.IDYH
+        LDA ZP.IDXL
+        STA ZP.STRL
+        PHA
+        LDA ZP.IDXH
+        STA ZP.STRH
+        PHA
+        LDX ZP.ACCH
+        LDY #0
+        loop
+        {
+            CPY ZP.ACCL
+            if (Z)
+            {
+                CPX #0
+                if (Z) { break; }
+            }
+            LDA [ZP.IDY], Y
+            STA [ZP.IDX], Y
+            INY
+            if (Z)
+            {
+                INC ZP.IDYH
+                INC ZP.IDXH
+                DEX
+            }
+        }
+        PLA
+        STA ZP.STRH
+        PLA
+        STA ZP.STRL
+        // the block: back to the heap
+        SEC
+        LDA ZP.IDYH
+        SBC ZP.ACCH
+        STA ZP.IDXH
+        LDA ZP.IDYL
+        STA ZP.IDXL
+        Memory.Free();
+        SEC
+    }
+
     // The array initializer's next byte: IDX and IDY (the count) on, the buffer grown when it is
     // full. C clear on no memory (shown).
     nextByte()
@@ -639,6 +694,8 @@ unit Parser
             // Expect '}'
             LDA #Token.RightBrace
             expect();
+            if (NC) { break; }
+            bytesToTree();              // STR = them, in the tree
             if (NC) { break; }
             
             // Create StringLit node
@@ -1056,7 +1113,9 @@ unit Parser
             expect();
             if (NC) { break; }
             
-            // Parse compound statement (function body)
+            // Parse compound statement (function body), in the arena (Tree)
+            Tree.BodyStart();
+            if (NC) { break; }
             parseCompoundStatement(); // -> IDY
             if (NC)
             {
@@ -2932,7 +2991,7 @@ unit Parser
         LDA # 4
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate(); // -> IDX
+        Tree.Alloc(); // -> IDX
         if (NC)
         {
             AST.PopIdx();
@@ -2991,7 +3050,7 @@ unit Parser
                 LDA # 4
                 STA ZP.ACCL
                 STZ ZP.ACCH
-                Memory.Allocate(); // -> IDX
+                Tree.Alloc(); // -> IDX
                 if (NC)
                 {
                     AST.PopIdx();
@@ -3042,7 +3101,7 @@ unit Parser
                 LDA #1
                 STA ZP.ACCL
                 STZ ZP.ACCH
-                Memory.Allocate(); // -> IDX
+                Tree.Alloc(); // -> IDX
                 if (NC)
                 {
                     AST.PopIdx();
@@ -3419,7 +3478,7 @@ LDA #'p' Print.Char();
         LDA #4
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();          // IDX = its value (zeroed)
+        Tree.Alloc();          // IDX = its value (zeroed)
         if (NC) { PLA PLA PLA Errors.OutOfMemory(); return; }
         TSX
         LDA 0x0103, X               // (0x0101-2: the node)
@@ -4369,6 +4428,9 @@ LDA #'x' Print.Char();
                     // Add function (or variable) to AST root
                     AST.GetRoot(); // -> IDX
                     AST.AddChild(); // IDX = root, IDY = function/variable  
+                    LDA [ZP.IDY]
+                    CMP #AST.NodeType.Function
+                    if (Z) { Tree.BodyEnd(); }  // Signs, and persistent again
                 }
                 default:
                 {

@@ -195,8 +195,10 @@ The two-pass figures are from before `CMath`'s unrolled routines and its split i
 `CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
 been measured again.
 
-C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
-lines) builds, and at 60 `cc` runs out of memory.
+C programs are limited by asm: `fmandel.c` with 120 small functions added (1,200 lines, none of
+them called, so the two passes drop them) builds, and at 125 asm runs out of memory. GIBL in C
+(`giblc.c`) goes through `cc` and `cc2` ([CC.md](../Applets/C/Docs/CC.md#two-programs)) but its
+`.asm`, 172 KB, is far past the arena: asm stops with out of memory.
 
 ## Open issues
 

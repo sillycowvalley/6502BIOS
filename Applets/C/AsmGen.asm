@@ -8385,6 +8385,14 @@ unit AsmGen
     // The Function node in IDX
     genFunction()
     {
+        LDY #fnIndex
+        LDA [ZP.IDX], Y
+        Tree.Body();                // its body in memory (a batch)
+        LDY #fnBase
+        LDA [ZP.IDX], Y
+        STA pBase
+        placeFunction();            // its variables where planFrames put them
+        STZ pBase
         LDA ZP.IDXL
         STA functionNodeL
         LDA ZP.IDXH
@@ -8574,6 +8582,26 @@ unit AsmGen
         LDA pBase
         LDY #fnBase
         STA [ZP.IDX], Y
+    }
+
+    // Places the parameters of the Function node in IDX after its locals (fnLocals), as
+    // placeFunction does, with pBase. Preserves: IDX
+    placeParams()
+    {
+        AST.PushIdx();
+        LDY #fnLocals
+        LDA [ZP.IDX], Y
+        STA gTemp
+        child();
+        loop
+        {
+            next();
+            nodeType();
+            CMP #AST.NodeType.VarDecl
+            if (NZ) { break; }
+            placeVar();
+        }
+        AST.PopIdx();
     }
 
     // The VarDecl in IDX goes at frame offset gTemp, or at pBase + gTemp in zero page (and gTemp
@@ -8890,8 +8918,6 @@ unit AsmGen
                 LDY #1
                 LDA ZP.IDXH
                 STA [rowB], Y
-                placeFunction();
-                piPlanFn();
                 INC fnCount
             }
             next();
@@ -8905,6 +8931,10 @@ unit AsmGen
             CMP fnCount
             if (Z) { break; }
             fnNode();
+            LDA fI
+            Tree.Body();                // its body in memory (a batch)
+            placeFunction();            // in the frame for now (pBase 0)
+            piPlanFn();
             LDA ZP.IDXL
             STA functionNodeL           // (typeOf finds its variables)
             LDA ZP.IDXH
@@ -9017,15 +9047,20 @@ unit AsmGen
             }
             LDY #fnBase
             STA [ZP.IDX], Y
+            CMP #0
             if (NZ)
             {
-                // a candidate: its pointer loops' bytes too
+                // a candidate: its pointer loops' bytes too (over 255: not a candidate)
                 LDY #fnPiNeed
                 LDA [ZP.IDX], Y
                 CLC
                 LDY #fnSize
                 ADC [ZP.IDX], Y
-                if (C) { LDA #0xFF }
+                if (C)
+                {
+                    LDA #0
+                    LDY #fnBase
+                }
                 STA [ZP.IDX], Y
             }
             // its place: after the globals for now
@@ -9124,7 +9159,30 @@ unit AsmGen
                 if (C) { STZ pBase }
                 CMP #(zpEnd+1)
                 if (C) { STZ pBase }
-                placeFunction();    // fnBase = pBase: 0 back to the frame
+                // fnBase = pBase: 0 back to the frame (fnSize less its pointer loops' bytes);
+                // its parameters placed (its locals are placed when it is written)
+                LDY #fnSize
+                LDA [ZP.IDX], Y
+                SEC
+                LDY #fnPiNeed
+                SBC [ZP.IDX], Y         // its variables' bytes
+                LDX pBase
+                if (NZ)
+                {
+                    CLC
+                    ADC pBase
+                    LDY #fnPiBase
+                    STA [ZP.IDX], Y
+                }
+                else
+                {
+                    LDY #fnSize
+                    STA [ZP.IDX], Y
+                }
+                TXA
+                LDY #fnBase
+                STA [ZP.IDX], Y
+                placeParams();
             }
             LDY #fnBase
             LDA [ZP.IDX], Y
@@ -9181,6 +9239,8 @@ unit AsmGen
             CMP fnCount
             if (Z) { break; }
             fnNode();
+            LDA fI
+            Tree.Body();
             second();               // past its name
             scanTaken();
             INC fI
