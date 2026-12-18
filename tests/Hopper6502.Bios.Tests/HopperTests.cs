@@ -766,6 +766,66 @@ public class HopperTests
     }
 
     /// <summary>
+    /// The instructions the opcode audit found cold, behind EXT now, compute as they did: XOR, NEG,
+    /// DIV, MOD, ADDULL, AGETLL, AGETLLB, ASETLLB, PSUBI, DROP, JGTU, and near and (a long body) far
+    /// AGETGLBJZB and JNZ, whose sizes the jumps' reach counts with the EXT byte.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheColdFormsBehindExtComputeAsBefore(bool far)
+    {
+        string filler = far ? string.Concat(Enumerable.Repeat("            spare = spare + 1;\n", 40)) : "";
+        string text = Run($$"""
+            int spare = 0;
+            int a = 7;
+            int b = -3;
+            int x = a ^ 5;
+            int n = -a;
+            int d = (a + 1) / b;
+            int m = (a + 1) % b;
+            uint u = 5;
+            uint v = 9;
+            u = u + v;
+            int[4] la;
+            byte[4] lb;
+            uint k = 2;
+            la[k] = 11;
+            lb[k] = 12;
+            int e = la[k] + lb[k];
+            int p = a - 3;
+            _ = Seven();
+            uint w = 20;
+            while (w > u)
+            {
+                w = w - 1;
+            }
+            uint i = 0;
+            int count = 0;
+            while (i < 10)
+            {
+                if (marks[i])
+                {
+                    count++;
+            {{filler}}
+                }
+                i++;
+            }
+            bool going = true;
+            int turns = 0;
+            while (going)
+            {
+                turns++;
+                going = turns < 3;
+            {{filler}}
+            }
+            IO.WriteLn(x.ToString() + " " + n.ToString() + " " + d.ToString() + " " + m.ToString() + " " + u.ToString()
+                + " " + e.ToString() + " " + p.ToString() + " " + w.ToString() + " " + count.ToString() + " " + turns.ToString());
+            """, "    bool[10] marks;\n    int Seven() { marks[3] = true; marks[8] = true; return 7; }\n");
+        Assert.Equal("2 -7 -2 2 14 23 4 14 2 3\n", text);
+    }
+
+    /// <summary>
     /// MOVL, AGETGLBJZB and ADDLWINCJLELI give what the instructions they fuse give, near and (a long
     /// body) far: a local copied, a byte array's element tested, a long sum's loop; and its overflow.
     /// </summary>
