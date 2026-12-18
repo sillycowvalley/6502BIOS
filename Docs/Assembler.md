@@ -228,9 +228,13 @@ A program bigger than memory keeps part of its code in overlay files beside it (
 - `program Name at address`: the program is assembled to run at that address (a constant, worked
   out once the units are read) and written as data, not a program to run (`AssemblyResult.IsAt`).
   An overlay is such a program: it `uses "demo.sym"` (a `uses` path with an extension other than
-  `.asm` is taken as it is when `name.asm` is not there), calls the program's code by its
+  `.asm` is taken as it is when `name.asm` is not there), calls the program's own code by its
   constants (`JSR DemoSym.Demo_Shared`), and starts with its entries' jump table:
-  `Hopper() noopt { JMP first  JMP second ... }`, so entry KK is at the area + 3 KK.
+  `Hopper() noopt { JMP first  JMP second ... }`, so entry KK is at the area + 3 KK. A unit the
+  program has is called by its own names (`Print.Char();`): a method, string or array with a
+  constant `Unit_Name` in the unit that has `Overlays` is not assembled again, its address is
+  the constant's. The overlay may `uses` the unit for its constants and the rest of its methods
+  (assembled into the overlay).
 - The program calls an overlay's entry through a stub that `Overlay.Call` reads:
   `Greet() noopt { JSR Overlay.Call  BIT 0x8001 }` (`BIT 0x8000 + KK * 256 + NN`: overlay NN, entry
   KK). Its `Hopper()` first calls `Overlay.Start` with the number of overlays, which takes the area

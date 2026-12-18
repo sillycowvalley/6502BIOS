@@ -114,7 +114,8 @@ unit Exports
         eachDecl();
     }
 
-    // A = 0: notes each unit's name; 1: writes an entry for each placed method, string, array
+    // A = 0: notes each unit's name; 1: writes an entry for each placed method, string, array;
+    // 2: the .sym's constants (Resident)
     eachDecl()
     {
         STA xs
@@ -143,7 +144,12 @@ unit Exports
                     if (Z) { break; }
                     LDA xs
                     if (Z) { aUnit(); }
-                    else   { anEntry(); }
+                    else
+                    {
+                        CMP #1
+                        if (Z) { anEntry(); }
+                        else   { aResident(); }
+                    }
                     LDY # Names.dNext
                     LDA [AZ.decl], Y
                     TAX
@@ -233,6 +239,205 @@ unit Exports
         text();
     }
 
+
+    // ---- a program "at" an exporting program's symbols ----
+
+    // Resident's state: the .sym's file, AZ.p and AZ.decl kept, the value, the unit's name entry,
+    // the name's length and its unit part's
+    const byte[] rs = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte rsFile  = 0;
+    const byte rsP     = 1;
+    const byte rsDecl  = 3;
+    const byte rsValue = 5;
+    const byte rsUnit  = 7;
+    const byte rsLen   = 9;
+    const byte rsULen  = 10;
+
+    // Each method, string and array the exporting program has (its .sym's constants Unit_Name,
+    // the .sym being the unit with the constant Overlays) is used already, at its address there:
+    // it is not assembled again (Docs/Asm.md, "Overlays")
+    Resident()
+    {
+        LDA #(tAreaIs % 256)
+        STA AZ.qL
+        LDA #(tAreaIs / 256)
+        STA AZ.qH
+        LDA #8
+        STA AZ.len
+        Names.Intern();
+        LDY # Names.oDecls
+        LDA [AZ.name], Y
+        STA AZ.declL
+        INY
+        LDA [AZ.name], Y
+        STA AZ.declH
+        loop
+        {
+            LDA AZ.declH
+            if (Z) { return; }              // no .sym
+            LDY # Names.dKind
+            LDA [AZ.decl], Y
+            CMP # Names.Kind.Const
+            if (Z) { break; }
+            LDY # Names.dNext
+            LDA [AZ.decl], Y
+            TAX
+            INY
+            LDA [AZ.decl], Y
+            STA AZ.declH
+            STX AZ.declL
+        }
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        STA rs+rsFile
+        unitNames();
+        LDA #2
+        eachDecl();
+    }
+
+    // AZ.decl (of name AZ.p): a constant Unit_Name of the .sym: Unit.Name is used, at its value
+    aResident()
+    {
+        LDY # Names.dKind
+        LDA [AZ.decl], Y
+        CMP # Names.Kind.Const
+        if (NZ) { return; }
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        CMP rs+rsFile
+        if (NZ) { return; }
+        // the '_' after the unit's name
+        LDY # Names.oLen
+        LDA [AZ.p], Y
+        STA rs+rsLen
+        LDX #0
+        LDY # Names.oChars
+        loop
+        {
+            CPX rs+rsLen
+            if (Z) { return; }              // (Overlays)
+            LDA [AZ.p], Y
+            CMP #'_'
+            if (Z) { break; }
+            INY
+            INX
+        }
+        CPX #0
+        if (Z) { return; }
+        STX rs+rsULen
+        INX
+        CPX rs+rsLen
+        if (Z) { return; }                  // nothing after it
+        LDA AZ.pL
+        STA rs+rsP
+        LDA AZ.pH
+        STA rs+rsP+1
+        LDA AZ.declL
+        STA rs+rsDecl
+        LDA AZ.declH
+        STA rs+rsDecl+1
+        // its value
+        STZ AZ.vflags
+        Expr.ValueOf();
+        LDA AZ.val0
+        STA rs+rsValue
+        LDA AZ.val1
+        STA rs+rsValue+1
+        // the unit's name entry
+        CLC
+        LDA rs+rsP
+        ADC # Names.oChars
+        STA AZ.qL
+        LDA rs+rsP+1
+        ADC #0
+        STA AZ.qH
+        LDA rs+rsULen
+        STA AZ.len
+        Names.Intern();
+        LDA AZ.nameL
+        STA rs+rsUnit
+        LDA AZ.nameH
+        STA rs+rsUnit+1
+        // the name after the '_'
+        SEC
+        LDA rs+rsP
+        ADC # Names.oChars
+        STA AZ.qL
+        LDA rs+rsP+1
+        ADC #0
+        STA AZ.qH
+        CLC
+        LDA AZ.qL
+        ADC rs+rsULen
+        STA AZ.qL
+        if (C) { INC AZ.qH }
+        CLC
+        LDA rs+rsLen
+        SBC rs+rsULen
+        STA AZ.len
+        Names.Intern();
+        // each of its declarations in that unit: a method, string or array, used at the value
+        LDY # Names.oDecls
+        LDA [AZ.name], Y
+        STA AZ.declL
+        INY
+        LDA [AZ.name], Y
+        STA AZ.declH
+        loop
+        {
+            LDA AZ.declH
+            if (Z) { break; }
+            LDY # Names.dKind
+            LDA [AZ.decl], Y
+            CMP # Names.Kind.Method
+            if (C)
+            {
+                LDY # Names.dFile
+                LDA [AZ.decl], Y
+                TAX
+                LDA uNameLo, X
+                CMP rs+rsUnit
+                if (Z)
+                {
+                    LDA uNameHi, X
+                    CMP rs+rsUnit+1
+                    if (Z)
+                    {
+                        LDY # Names.dState
+                        LDA [AZ.decl], Y
+                        ORA # Names.Flag.Used
+                        STA [AZ.decl], Y
+                        LDY # Names.dValue
+                        LDA rs+rsValue
+                        STA [AZ.decl], Y
+                        INY
+                        LDA rs+rsValue+1
+                        STA [AZ.decl], Y
+                        INY
+                        LDA #0
+                        STA [AZ.decl], Y
+                        INY
+                        STA [AZ.decl], Y
+                    }
+                }
+            }
+            LDY # Names.dNext
+            LDA [AZ.decl], Y
+            TAX
+            INY
+            LDA [AZ.decl], Y
+            STA AZ.declH
+            STX AZ.declL
+        }
+        LDA rs+rsP
+        STA AZ.pL
+        LDA rs+rsP+1
+        STA AZ.pH
+        LDA rs+rsDecl
+        STA AZ.declL
+        LDA rs+rsDecl+1
+        STA AZ.declH
+    }
     // AZ.name = the name of AZ.decl's unit (its file's)
     unitOf()
     {

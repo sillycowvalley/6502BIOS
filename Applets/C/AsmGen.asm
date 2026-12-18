@@ -78,7 +78,7 @@ unit AsmGen
     // The frame planner (planFrames): a function that can never be active twice at once (it is
     // not recursive) keeps its locals and parameters at fixed zero page addresses after the
     // globals; functions that can be active together get places that do not overlap.
-    const byte planL       = 0xD8;          // its block: reach bits (64 x 8), functions (64 x 2), places (64)
+    const byte planL       = 0xD8;          // its block, for n functions: reach bits (n x 16), their nodes (n x 2), places (n)
     const byte planH       = 0xD9;
     const byte fnCount     = 0xDA;
     const byte fI          = 0xDB;
@@ -92,10 +92,9 @@ unit AsmGen
     const byte rowB        = 0x66;
     const byte rowBL       = 0x66;
     const byte rowBH       = 0x67;
-    const byte maxFunctions = 64;
-    const uint planSize    = 704;
-    const uint planTable   = 512;           // the functions' nodes
-    const uint planPlaces  = 640;           // their zero page places
+    const byte maxFunctions = 127;
+    const byte[] planTable = { 0, 0 };      // the functions' nodes (planL/H + n x 16)
+    const byte[] planPlaces = { 0, 0 };     // their zero page places (planTable + n x 2)
     const byte zpEnd       = 0xE0;          // 0xE0-0xFF: the board's I/O
 
     // a Function node's bytes
@@ -257,6 +256,7 @@ unit AsmGen
     const string tFWrite   = "CFile.FWrite";
     const string tLdyTop0  = "LDY ZP.TOP0";
     const string tConstStr = "const string ";
+    const string tConstBytes = "const byte[] ";
     const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n\n";
     const string tHopper   = "Hopper()\n{\n    CRuntime.Start();\n    if (C)\n    {\n";
     const string tHopperNoFrames = "Hopper()\n{\n    cmain();\n}\n}\n";
@@ -355,8 +355,8 @@ unit AsmGen
         LDA #CType.Void
     }
 
-    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x01 };   // the last: in unitsMore
-    const byte[] unitsMore   = { 0 };       // more units the program calls: bit 0 CShift
+    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x01, 0x02 };   // the last two: in unitsMore
+    const byte[] unitsMore   = { 0 };       // more units the program calls: bit 0 CShift, bit 1 CZP (none other)
     const byte unitFloat     = 0x40;
     // each Builtin's unit (in Builtin's order; None: none)
     const byte[] builtinUnits = {
@@ -365,12 +365,20 @@ unit AsmGen
         0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
         0x00 };
-    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0cshift\0";
+    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0cshift\0czp\0";
     const string tUsesPrefix = "uses \"/usr/include/c/";
 
-    // Writes the uses lines for the runtime units the program called (unitsUsed, unitsMore).
+    // Writes the uses lines for the runtime units the program called (unitsUsed, unitsMore); for
+    // one that calls none, CZP (the zero page names and HOPPER_BIOS_APPLET, which every unit uses).
     writeUses()
     {
+        LDA unitsUsed
+        ORA unitsMore
+        if (Z)
+        {
+            LDA #0x02
+            STA unitsMore           // the bit after CShift's: CZP
+        }
         LDA #(tUnitPaths % 256)
         STA gNameL
         LDA #(tUnitPaths / 256)
@@ -405,7 +413,7 @@ unit AsmGen
                 if (Z) { break; }
             }
             INX
-            CPX #9
+            CPX #10
             if (Z) { break; }
         }
         AsmOut.NewLine();
@@ -8728,10 +8736,44 @@ unit AsmGen
     {
         STZ planL
         STZ planH
-        LDA #(planSize % 256)
+        // n, the functions
+        STZ fnCount
+        AST.GetRoot();
+        child();
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            nodeType();
+            CMP #AST.NodeType.Function
+            if (Z) { INC fnCount }
+            next();
+        }
+        LDA fnCount
+        CMP #(maxFunctions + 1)
+        if (C)
+        {
+            AST.GetRoot();
+            failNI();               // too many functions
+            return;
+        }
+        reachRow();                 // rowA = n x 16 (planL/H are 0)
+        LDX #3
+        loop
+        {
+            CLC
+            LDA rowAL
+            ADC fnCount
+            STA rowAL
+            if (C) { INC rowAH }
+            DEX
+            if (Z) { break; }
+        }
+        LDA rowAL
         STA ZP.ACCL
-        LDA #(planSize / 256)
+        LDA rowAH
         STA ZP.ACCH
+        INC ZP.ACCL                 // (never 0 bytes)
         Memory.Allocate();          // zeroed
         if (NC)
         {
@@ -8744,6 +8786,23 @@ unit AsmGen
         STA planL
         LDA ZP.IDXH
         STA planH
+        LDA fnCount
+        reachRow();
+        LDA rowAL
+        STA planTable
+        LDA rowAH
+        STA planTable+1
+        CLC
+        LDA fnCount
+        ADC fnCount
+        PHP
+        ADC rowAL
+        STA planPlaces
+        LDA rowAH
+        ADC #0
+        PLP
+        ADC #0
+        STA planPlaces+1
 
         // number the functions, each placed in the frame for now
         STZ fnCount
@@ -8759,12 +8818,6 @@ unit AsmGen
             if (Z)
             {
                 LDA fnCount
-                CMP #maxFunctions
-                if (Z)
-                {
-                    failNI();    // too many functions
-                    return;
-                }
                 LDY #fnIndex
                 STA [ZP.IDX], Y
                 tableEntry();
@@ -8830,7 +8883,7 @@ unit AsmGen
                 testBit();
                 if (NZ)
                 {
-                    LDY #7
+                    LDY #15
                     loop
                     {
                         LDA [rowA], Y
@@ -9020,25 +9073,22 @@ unit AsmGen
         }
         STZ pBase
     }
-    const byte placesPtr = 0x68;    // 0x68-0x69: the places (planL/H + planPlaces)
+    const byte placesPtr = 0x68;    // 0x68-0x69: the places (planPlaces)
 
     // rowB = the table entry for function A
     tableEntry()
     {
         ASL A
         CLC
-        ADC planL
+        ADC planTable
         STA rowBL
-        LDA planH
-        ADC #(planTable / 256)
+        LDA planTable+1
+        ADC #0
         STA rowBH
         // placesPtr too
-        CLC
-        LDA planL
-        ADC #(planPlaces % 256)
+        LDA planPlaces
         STA placesPtr
-        LDA planH
-        ADC #(planPlaces / 256)
+        LDA planPlaces+1
         STA placesPtr+1
     }
 
@@ -9060,8 +9110,11 @@ unit AsmGen
         STZ rowAH
         ASL A
         ASL A
+        ROL rowAH
         ASL A
-        ROL rowAH                   // A * 8 (A < 64: one bit over)
+        ROL rowAH
+        ASL A
+        ROL rowAH                   // A * 16 (A < 128: three bits over)
         CLC
         ADC planL
         STA rowAL
@@ -9361,7 +9414,8 @@ unit AsmGen
         }
     }
 
-    // A const char* in IDX: "const string cname = "...";"
+    // A const char* in IDX: "const string cname = "...";", or from bytes ({ 1, 0, 2 }) a byte array,
+    // 0s and all, 16 to a line: "const byte[] cname = {", "1,0,2", "};"
     constString()
     {
         LDY #AST.iConstType
@@ -9369,8 +9423,34 @@ unit AsmGen
         tokenType();
         CMP #CType.Ptr
         if (NZ) { return; }
-        LDA #(tConstStr % 256)
-        LDY #(tConstStr / 256)
+        AST.PushIdx();
+        child();
+        next();
+        nodeType();
+        CMP #AST.NodeType.StringLit
+        if (NZ)
+        {
+            AST.PopIdx();
+            LDA #Error.ExpressionExpected
+            fail();
+            return;
+        }
+        LDY #AST.iStrFlags
+        LDA [ZP.IDX], Y
+        STA gTemp
+        AST.PopIdx();
+        LDA gTemp
+        CMP #StringType.Hex
+        if (Z)
+        {
+            LDA #(tConstBytes % 256)
+            LDY #(tConstBytes / 256)
+        }
+        else
+        {
+            LDA #(tConstStr % 256)
+            LDY #(tConstStr / 256)
+        }
         AsmOut.Text();
         childName();
         LDA #'c'
@@ -9383,17 +9463,63 @@ unit AsmGen
         LDA #' '
         AsmOut.Char();
         next();
-        nodeType();
-        CMP #AST.NodeType.StringLit
+        idName();
+        LDA gTemp
+        CMP #StringType.Hex
         if (NZ)
         {
-            LDA #Error.ExpressionExpected
-            fail();
+            LDA #0
+            quoted();
+            LDA #';'
+            charLine();
             return;
         }
-        idName();
-        LDA #0
-        quoted();
+        LDA #'{'
+        charLine();
+        LDA ZP.STRL
+        STA gPtrL
+        CLC
+        LDY #AST.iOffset
+        ADC [ZP.IDX], Y
+        STA gTemp
+        LDA ZP.STRH
+        STA gPtrH
+        INY
+        ADC [ZP.IDX], Y
+        STA gTemp2                  // gTemp, gTemp2: the end
+        LDX #0
+        loop
+        {
+            LDA gPtrL
+            CMP gTemp
+            if (Z)
+            {
+                LDA gPtrH
+                CMP gTemp2
+                if (Z) { break; }
+            }
+            CPX #0
+            if (NZ)
+            {
+                LDA #','
+                AsmOut.Char();
+                CPX #16
+                if (Z)
+                {
+                    AsmOut.NewLine();
+                    LDX #0
+                }
+            }
+            LDA [gPtr]
+            AsmOut.Decimal();
+            INX
+            INC gPtrL
+            if (Z) { INC gPtrH }
+        }
+        CPX #0
+        if (NZ) { AsmOut.NewLine(); }
+        LDA #'}'
+        AsmOut.Char();
         LDA #';'
         charLine();
     }

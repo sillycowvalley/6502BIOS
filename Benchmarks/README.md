@@ -94,7 +94,7 @@ without its title.
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
 | BYTE sieve | `Sieve.hs` | 109,766,946 | 7.44 | 10.4 x |
-| Fibo | `Fibo.hs` | 1,843,980 | 0.13 | 15 x |
+| Fibo | `Fibo.hs` | 1,814,344 | 0.12 | 15 x |
 | Mandelbrot | `Mandelbrot.hs` | 83,195,751 | 5.64 | 1.9 x |
 | NRL | `NRL.hs` (a long sum) | 2,779,741 | 0.19 | 1.9 x |
 | Interface Age | `Crunch.hs` | 72,107,942 | 4.89 | 2.6 x |
@@ -165,11 +165,11 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 |---|---:|---:|---:|
 | Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
 | GIBL in VM assembly (`giblv`) | 18,375,379,673 | 1,246.16 | 14.4 x |
-| GIBL in Hopper (hvm) | 32,738,037,255 | 2,220.19 | 25.7 x |
+| GIBL in Hopper (hvm) | 27,616,944,863 | 1,872.89 | 21.6 x |
 
 GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
-routines in Hopper, run by `hvm gibl`; the other programs take it 4,032,415,423 (`sieve.bas`),
-1,807,979,375 (`nrl.bas`) and 384,692,943 cycles (`prime.bas`), 27 to 29 times the native port.
+routines in Hopper, run by `hvm gibl`; the other programs take it 3,359,886,292 (`sieve.bas`),
+1,520,580,805 (`nrl.bas`) and 322,891,690 cycles (`prime.bas`), 22 to 24 times the native port.
 Its tests are `tests/Hopper6502.Bios.Tests/HopperGiblTests.cs`; `Mandelbrot.bas` and `byte.bas` are
 opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
 

@@ -113,7 +113,7 @@ public enum OpCode : ushort
     EQ = 0x19E, NE = 0x1A0, LT = 0x1A2, LE = 0x1A4, GT = 0x1A6, GE = 0x1A8, LTU = 0x1AA, LEU = 0x1AC, GTU = 0x1AE, GEU = 0x1B0,
     SWAP = 0x1B2, DUP = 0x1B4, DROP2 = 0x1B6, PUSHIM1 = 0x1B8, ANEW = 0x1BA, RET2 = 0x1BC, COM = 0x1BE,
     // cold in the opcode audit over the benchmarks and the ordinary programs: fused and typed forms no
-    // program ran, then the rarely run (ENTER stays: CALL looks for it at a method's start)
+    // program ran, then the rarely run
     AGETGLBJZB = 0x1C0, AGETLL = 0x1C2, AGETLLB = 0x1C4, ASETLLB = 0x1C6, XOR = 0x1C8, NEG = 0x1CA, DIV = 0x1CC,
     ADDULL = 0x1CE, MOD = 0x1D0, JGTU = 0x1D2, JNZ = 0x1D4, DROP = 0x1D6, PSUBI = 0x1D8,
 }

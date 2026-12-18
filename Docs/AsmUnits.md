@@ -210,12 +210,12 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 | asm `sieve.asm` | 5,100,012 (0.35 s) | 5,211,399 (0.35 s) |
 | asm `snake.asm` | 30,203,501 (2.05 s) | 23,027,498 (1.56 s) |
 | asm `fmandel.asm` | 37,593,754 (2.55 s) | 28,479,350 (1.93 s) |
-| Free after `hello.asm` | 31,342 bytes | 31,102 |
-| Free after `sieve.asm` | 28,825 | 28,585 |
-| Free after `snake.asm` | 8,331 | 11,626 |
-| Free after `fmandel.asm` | 2,483 | 7,012 |
+| Free after `hello.asm` | 31,086 bytes | 30,846 |
+| Free after `sieve.asm` | 28,569 | 28,329 |
+| Free after `snake.asm` | 8,075 | 11,370 |
+| Free after `fmandel.asm` | 2,227 | 6,756 |
 
-asm's code is 15,434 bytes and ends at 0x4749, so its arena starts at 0x4800.
+asm's code is 15,785 bytes and ends at 0x48A8, so its arena starts at 0x4900.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,

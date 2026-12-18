@@ -662,15 +662,66 @@ public class CcTests
     }
 
     /// <summary>
-    /// fmandel.c with 57 more functions of 8 lines each (about 630 lines): cc's tree and cc2's
-    /// tables fit (Docs/CC.md, "Two programs": 57 fit, 58 do not; one program took 40).
+    /// A const char* from bytes keeps every byte, 0s too: cc2 writes it as a const byte[] (a
+    /// string would end at the first 0), and the bytes are read back as they were written.
+    /// </summary>
+    [Fact]
+    public void ByteArraysKeepTheirZeros()
+    {
+        var m = Card(Sample("hello.c"), ("c/bytes.c",
+            "const char* data = { 1, 0, 2, 'A', 0, 255, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 };\n" +
+            "void main() {\n    int i;\n    int s;\n    s = 0;\n" +
+            "    for (i = 0; i < 22; i++) { s = s + data[i]; }\n" +
+            "    printf(\"%d %d %d %d\\n\", s, data[1], data[2], data[21]);\n}\n"));
+        Build(m, "bytes");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/bytes.asm"));
+        Assert.Contains("const byte[] cdata = {", asm);
+        string text = Run(m, "/c/bytes");
+        log.WriteLine(text);
+        Assert.Equal("491 0 2 18\n", text);
+    }
+
+    /// <summary>
+    /// A program that calls nothing in the runtime still uses CZP (its zero page names and
+    /// HOPPER_BIOS_APPLET), so asm on the board takes it.
+    /// </summary>
+    [Fact]
+    public void AProgramWithoutRuntimeCallsAssembles()
+    {
+        var m = Card(Sample("hello.c"), ("c/quiet.c", "int g;\nvoid main() {\n    g = 3;\n}\n"));
+        Build(m, "quiet");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/quiet.asm"));
+        Assert.Contains("uses \"/usr/include/c/czp\"", asm);
+    }
+
+    /// <summary>
+    /// 112 functions, each calling the one before: more than the 64 cc2 once took (it takes
+    /// AsmGen.maxFunctions, 127).
+    /// </summary>
+    [Fact]
+    public void ManyFunctions()
+    {
+        var sb = new StringBuilder("int f0(int a) { return a; }\n");
+        for (int i = 1; i < 112; i++)
+            sb.Append($"int f{i}(int a) {{ return f{i - 1}(a) + 1; }}\n");
+        sb.Append("void main() {\n    printf(\"%d\\n\", f111(1));\n}\n");
+        var m = Card(Sample("hello.c"), ("c/many.c", sb.ToString()));
+        Build(m, "many");
+        string text = Run(m, "/c/many");
+        log.WriteLine(text);
+        Assert.Equal("112\n", text);
+    }
+
+    /// <summary>
+    /// fmandel.c with 56 more functions of 8 lines each (about 620 lines): cc's tree and cc2's
+    /// tables fit (Docs/CC.md, "Two programs": 56 fit, 57 do not; one program took 40).
     /// </summary>
     [Fact]
     public void ALargeProgramFits()
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 57; i++)
+        for (int i = 0; i < 56; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
