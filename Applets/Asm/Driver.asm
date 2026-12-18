@@ -23,6 +23,44 @@ unit Driver
         Build();
     }
 
+    // Out of memory in two passes too (Store.noRoom): starts again keeping no method's body,
+    // each read back from its file when it is assembled (Big; Docs/Asm.md, "Memory").
+    BigRetry()
+    {
+        LDX AZ.savedSP
+        TXS
+        LDA #3
+        STA AZ.fMode
+        Build();
+    }
+
+    // After pass 1: pass 2 keeps what pass 1 kept and the rest of the reached methods' bodies,
+    // about 4 bytes a line more (Decls.reachedLines). If that is more than the arena holds,
+    // pass 2 would run out of memory too: big at once (Docs/Asm.md, "Memory").
+    passTwoFits()
+    {
+#ifndef MKU
+        LDA Decls.reachedLines
+        STA AZ.t0
+        LDA Decls.reachedLines+1
+        ASL AZ.t0
+        ROL A
+        ASL AZ.t0
+        ROL A
+        if (C) { BigRetry(); }
+        STA AZ.t1                             // t0-t1: 4 x the lines
+        CLC
+        LDA AZ.tokWL
+        ADC AZ.t0
+        STA AZ.t0
+        LDA AZ.tokWH
+        ADC AZ.t1
+        if (C) { BigRetry(); }
+        CMP AZ.symTopH                        // past the declarations' end: it cannot fit
+        if (C) { BigRetry(); }
+#endif
+    }
+
     // Out of memory in one pass (Store.noRoom): starts again with two, keeping only the
     // methods reached from Hopper() (Docs/Asm.md, "Memory").
     Retry()
@@ -34,11 +72,37 @@ unit Driver
 #else
         LDX AZ.savedSP
         TXS
+        bigBySize();                          // big at once, for a file far past the arena
         LDA #1
         STA AZ.fMode
         Build();
 #endif
     }
+
+#ifndef MKU
+    // After one pass ran out: a program file over 64 KB, or over twice the arena, holds more than
+    // two passes can keep (its bodies are the program's own): BigRetry.
+    bigBySize()
+    {
+        LDA AZ.argPathL
+        STA ZP.STRL
+        LDA AZ.argPathH
+        STA ZP.STRH
+        LDA # File.FileType.Any
+        File.Size();
+        if (NC) { return; }                   // (".asm" left off: two passes, as before)
+        LDA ZP.TOP3
+        ORA ZP.TOP2
+        if (NZ) { BigRetry(); }
+        SEC
+        LDA #(AZ.ramStart / 256)
+        SBC AZ.baseH                          // the arena's pages
+        ASL A
+        if (C) { return; }
+        CMP ZP.TOP1
+        if (NC) { BigRetry(); }
+    }
+#endif
 
     // Assembles the program (AZ.fMode: 0 in one pass, 1 in two) and says how big it is.
     Build()
@@ -58,11 +122,17 @@ unit Driver
         STZ AZ.symTopL                        // AZ.symStart
         LDA #(AZ.symStart / 256)
         STA AZ.symTopH
+        STZ Source.bgReading                  // (fixed RAM: not cleared when asm starts)
+        STZ Source.bgInject
+        LDA AZ.fMode
+        CMP #3
+        if (Z) { Source.BigBegin(); }        // big: bodies read back (Source.BodyBack)
         Names.Initialize();
         LDA AZ.noImg
         if (Z) { Source.ImageIndex(); }      // the units with pre-built images
         LDA AZ.fMode
-        if (NZ)
+        CMP #1
+        if (Z)
         {
             // pass 1: every file, keeping only the names in method bodies, to find what is reached
             Source.ReadProgram();
@@ -72,6 +142,7 @@ unit Driver
             STA AZ.symTop1+1
             Decls.Parse();
             Decls.Reach();
+            passTwoFits();                    // else big at once (BigRetry)
             // pass 2: again, keeping the bodies of the methods reached; pass 1's declarations go
             LDA AZ.symTop1
             STA AZ.symTopL
@@ -87,6 +158,10 @@ unit Driver
         }
         Source.ReadProgram();
         Decls.Parse();
+        LDA AZ.tokWL
+        STA Source.bgStoreEnd
+        LDA AZ.tokWH
+        STA Source.bgStoreEnd+1
         Gen.Run();
         // "name: N bytes"
         LDA #(AZ.pathBuf2 % 256)
@@ -217,6 +292,11 @@ unit Driver
         ErrorFile.Stop();
         LDX AZ.savedSP
         TXS
+#ifndef MKU
+        LDA AZ.fMode
+        CMP #3
+        if (Z) { bigDelete(); }               // big: no piece is left behind
+#endif
         LDA ZP.LastError
         if (Z)
         {
@@ -248,14 +328,168 @@ unit Driver
         LDA AZ.outPathH
         if (Z) { Source.DropExtension(); }
         Source.CopyPath();
+        STZ AZ.outLen
+#ifndef MKU
+        STZ bgFill
+        STZ bgFill+1
+        STZ bgOut
+        LDA AZ.fMode
+        CMP #3
+        if (Z) { return; }                    // big: the program goes to temporary files first
+#endif
         LDA #(AZ.pathBuf2 % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
         STA ZP.STRH
         File.StartSave();
         if (NC) { cannotWrite(); }
-        STZ AZ.outLen
     }
+
+#ifndef MKU
+    // Big: the program is made in pieces of 4 KB, each a whole temporary file (/.asm0 ...), so
+    // that the method bodies can be read back between them (no file may be read while one is
+    // being written); CloseOutput then writes the program from them (FileLoad may be used while
+    // a file is being written).
+    const uint bgFill  = 0xDFD0;              // bytes in the piece (2)
+    const uint bgOut   = 0xDFD2;              // pieces written
+    const uint bgPiece = Source.bigBelow;     // the piece (4 KB, below readBuf)
+    const string bgName = "/.asm0";
+
+    // The flush of outBuf (A = 1: 256 bytes, else AZ.outLen) into the piece; a full piece written.
+    bigFlush()
+    {
+        LDX AZ.outLen
+        CMP #0
+        if (NZ) { LDX #0 }                    // 0: 256
+        LDA bgFill
+        STA AZ.pL
+        CLC
+        LDA bgFill+1
+        ADC #(bgPiece / 256)
+        STA AZ.pH
+        LDY #0
+        loop
+        {
+            LDA AZ.outBuf, Y
+            STA [AZ.p], Y
+            INY
+            DEX
+            if (Z) { break; }
+        }
+        CLC
+        TYA
+        if (Z) { INC bgFill+1 }               // 256
+        else
+        {
+            ADC bgFill
+            STA bgFill
+            if (C) { INC bgFill+1 }
+        }
+        STZ AZ.outLen
+        LDA bgFill+1
+        CMP #0x10
+        if (Z) { bigPiece(); }
+    }
+
+    // The piece as /.asmN
+    bigPiece()
+    {
+        LDA bgFill
+        ORA bgFill+1
+        if (Z) { return; }
+        LDX bgOut
+        bigName();
+        File.StartSave();
+        if (NC) { cannotWrite(); }
+        LDA #(bgPiece % 256)
+        STA File.SectorSourceL
+        LDA #(bgPiece / 256)
+        STA File.SectorSourceH
+        LDA bgFill
+        STA File.TransferLengthL
+        LDA bgFill+1
+        STA File.TransferLengthH
+        File.AppendStream();
+        if (NC) { cannotWrite(); }
+        LDA # File.Flags.Data
+        File.EndSave();
+        if (NC) { cannotWrite(); }
+        INC bgOut
+        STZ bgFill
+        STZ bgFill+1
+    }
+
+    // STR = /.asmN, N = X (0-9)
+    bigName()
+    {
+        TXA
+        CLC
+        ADC #'0'
+        STA bgName+5
+        LDA #(bgName % 256)
+        STA ZP.STRL
+        LDA #(bgName / 256)
+        STA ZP.STRH
+    }
+
+    // Big: the program from the pieces, then the pieces deleted
+    bigClose()
+    {
+        bigPiece();                           // the last
+        LDA #(AZ.pathBuf2 % 256)
+        STA ZP.STRL
+        LDA #(AZ.pathBuf2 / 256)
+        STA ZP.STRH
+        File.StartSave();
+        if (NC) { cannotWrite(); }
+        LDX #0
+        loop
+        {
+            CPX bgOut
+            if (Z) { break; }
+            PHX
+            bigName();
+            LDA #(bgPiece % 256)
+            STA ZP.IDXL
+            LDA #(bgPiece / 256)
+            STA ZP.IDXH
+            STZ ZP.ACCL
+            LDA #0x10
+            STA ZP.ACCH
+            LDA # File.FileType.Any
+            File.Load();
+            if (NC) { cannotWrite(); }
+            LDA #(bgPiece % 256)
+            STA File.SectorSourceL
+            LDA #(bgPiece / 256)
+            STA File.SectorSourceH
+            LDA ZP.ACCL
+            STA File.TransferLengthL
+            LDA ZP.ACCH
+            STA File.TransferLengthH
+            File.AppendStream();
+            if (NC) { cannotWrite(); }
+            PLX
+            INX
+        }
+    }
+
+    // Big: the pieces deleted (once the program is saved)
+    bigDelete()
+    {
+        LDX #0
+        loop
+        {
+            CPX bgOut
+            if (Z) { break; }
+            PHX
+            bigName();
+            File.Delete();
+            PLX
+            INX
+        }
+    }
+#endif
 
     // A = the next byte of the program
     OutByte()
@@ -277,6 +511,11 @@ unit Driver
     // A = 1 for a full buffer, else AZ.outLen bytes: to the file
     flush()
     {
+#ifndef MKU
+        LDX AZ.fMode
+        CPX #3
+        if (Z) { bigFlush(); return; }
+#endif
         LDX #(AZ.outBuf % 256)
         STX File.SectorSourceL
         LDX #(AZ.outBuf / 256)
@@ -297,11 +536,19 @@ unit Driver
             LDA #0
             flush();
         }
+#ifndef MKU
+        LDA AZ.fMode
+        CMP #3
+        if (Z) { bigClose(); }
+#endif
         LDA # File.Flags.Executable
         LDX Decls.Header+Decls.hAtTok+1
         if (NZ) { LDA #0 }                    // a program "at" elsewhere (an overlay): data
         File.EndSave();
 #ifndef MKU
+        LDA AZ.fMode
+        CMP #3
+        if (Z) { bigDelete(); }
         LDA Decls.Header+Decls.hExports
         if (NZ) { Exports.Write(); }
 #endif

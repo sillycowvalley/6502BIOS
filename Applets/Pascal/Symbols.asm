@@ -443,28 +443,106 @@ unit Symbols
         nameLen();
         LDA #0xFF
         STA symMask
-        LDA SymCount
-        LDX SymCountH
-        loop
-        {
-            CMP #0
-            if (Z)
-            {
-                CPX #0
-                if (Z) { CLC return; }
-                DEX
-            }
-            DEC A
-            At();
-            same();
-            if (Z) { break; }
-            LDA SymIndex
-            LDX SymIndexH
-        }
+        STZ stopAt
+        STZ stopAt+1
+        search();
+        if (NC) { return; }
         LDY #eKind
         LDA [SymPtr], Y
         SEC
     }
+
+    // From the newest entry back to entry stopAt: C set at the first whose name is IdBuf's
+    // (symLen; all of its length byte: a hidden name's bit 7 is set): SymPtr, SymIndex
+    const byte[] stopAt = { 0, 0 };
+    search()
+    {
+        LDA SymCount
+        LDX SymCountH
+        CMP stopAt
+        if (Z)
+        {
+            CPX stopAt+1
+            if (Z) { CLC return; }
+        }
+        LDA stopAt
+        LDX stopAt+1
+        At();
+        LDA SymPtrL
+        STA stopPtr
+        LDA SymPtrH
+        STA stopPtr+1
+        LDA SymCount
+        LDX SymCountH
+        CMP #0
+        if (Z) { DEX }
+        DEC A
+        At();                               // the newest entry, then each one before it
+        STZ steps
+        LDX #0                              // the steps back (steps: their high byte)
+        loop
+        {
+            LDY #(eName + 1)
+            LDA [SymPtr], Y
+            STA namePtr+1
+            DEY
+            LDA [SymPtr], Y
+            STA namePtr
+            LDA [namePtr]
+            CMP symLen
+            if (Z)
+            {
+                TAY
+                loop
+                {
+                    LDA [namePtr], Y
+                    CMP Fail.IdBuf - 1, Y
+                    if (NZ) { break; }
+                    DEY
+                    if (Z) { break; }
+                }
+                if (Z)                      // the name: SymIndex less the steps
+                {
+                    STX steps+1
+                    SEC
+                    LDA SymIndex
+                    SBC steps+1
+                    STA SymIndex
+                    LDA SymIndexH
+                    SBC steps
+                    STA SymIndexH
+                    SEC
+                    return;
+                }
+            }
+            LDA SymPtrL
+            CMP stopPtr
+            if (Z)
+            {
+                LDY SymPtrH
+                CPY stopPtr+1
+                if (Z)
+                {
+                    LDA stopAt
+                    STA SymIndex
+                    LDA stopAt+1
+                    STA SymIndexH
+                    CLC
+                    return;
+                }
+            }
+            SEC
+            SBC #entry
+            STA SymPtrL
+            if (NC) { DEC SymPtrH }
+            INX
+            if (Z) { INC steps }
+        }
+    }
+    const byte[] stopPtr = { 0, 0 };        // entry stopAt's address
+    const byte[] steps   = { 0, 0 };        // search's steps: high byte, then low (a moment)
+
+    const byte namePtr = ZP.M14;            // Find: an entry's name (M14-M15: no BIOS call in between)
 
     // Adds the name in IdBuf (a name already in the current routine is an error).
     // Out: SymPtr, SymIndex: the new entry, cleared but for its name
@@ -476,25 +554,12 @@ unit Symbols
         LDA symLen
         if (NZ)                             // (an anonymous record type: no name to clash)
         {
-            LDA SymCount
-            LDX SymCountH
-            loop
-            {
-                CMP ScopeStart
-                if (Z)
-                {
-                    CPX ScopeStartH
-                    if (Z) { break; }
-                }
-                CMP #0
-                if (Z) { DEX }
-                DEC A
-                At();
-                same();
-                if (Z) { Fail.ErrorDuplicate(); }
-                LDA SymIndex
-                LDX SymIndexH
-            }
+            LDA ScopeStart
+            STA stopAt
+            LDA ScopeStartH
+            STA stopAt+1
+            search();
+            if (C) { Fail.ErrorDuplicate(); }
         }
         // room for the entry and the name between them
         LDA symVars+symEnd

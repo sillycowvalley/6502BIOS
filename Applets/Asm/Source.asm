@@ -302,6 +302,9 @@ unit Source
         PHA                                  // its #if levels must all be closed at its end
         loop
         {
+            LDA AZ.fMode
+            CMP #3
+            if (Z) { lineStart(); }           // big: where each line starts, for a body's
             readLine();
             if (NC) { break; }
             processLine();
@@ -456,8 +459,17 @@ unit Source
     // Reads the file's next chunk into FileDataBuffer. Out: C clear at the end of the file.
     nextChunk()
     {
-        File.NextStream();
-        if (NC) { return; }
+        LDA bgReading
+        if (NZ)
+        {
+            readBack();
+            if (NC) { return; }
+        }
+        else
+        {
+            File.NextStream();
+            if (NC) { return; }
+        }
         LDA File.TransferLengthL
         ORA File.TransferLengthH
         if (Z) { CLC return; }
@@ -468,6 +480,91 @@ unit Source
         INC AZ.rdChunksL
         if (Z) { INC AZ.rdChunksH }
         SEC
+    }
+
+    // Big: chunk rdChunks of pathBuf's file into FileDataBuffer, from readBuf, which is filled
+    // 2 KB at a time by FileReadAt (each one walks the file's chain from its start: fewer, larger
+    // reads). Out: C clear at its end; TransferLength = the bytes, as NextStream leaves it.
+    readBack()
+    {
+        // in readBuf? chunk - rbFirst below its chunks
+        SEC
+        LDA AZ.rdChunksL
+        SBC rbFirst
+        TAX
+        LDA AZ.rdChunksH
+        SBC rbFirst+1
+        if (NZ) { LDX #8 }                   // (far: not in it)
+        if (NC) { LDX #8 }                   // (before it)
+        CPX #8
+        if (C) { LDX #8 }
+        TXA
+        CMP rbBytes+1                        // whole chunks held (8 at most), and a part
+        if (NC) { fromBuffer(); return; }
+        if (Z)
+        {
+            LDA rbBytes
+            if (NZ) { fromBuffer(); return; }
+        }
+        LDA #(AZ.pathBuf % 256)
+        STA ZP.STRL
+        LDA #(AZ.pathBuf / 256)
+        STA ZP.STRH
+        STZ ZP.TOP0
+        LDA AZ.rdChunksL
+        STA ZP.TOP1
+        STA rbFirst
+        LDA AZ.rdChunksH
+        STA ZP.TOP2
+        STA rbFirst+1
+        LDA #(readBuf % 256)
+        STA ZP.IDXL
+        LDA #(readBuf / 256)
+        STA ZP.IDXH
+        STZ ZP.ACCL
+        LDA #8
+        STA ZP.ACCH
+        LDA # File.FileType.Any
+        File.ReadAt();
+        if (NC) { return; }
+        LDA ZP.ACCL
+        STA rbBytes
+        LDA ZP.ACCH
+        STA rbBytes+1
+        ORA rbBytes
+        if (Z) { CLC return; }               // past the end
+        LDX #0
+        fromBuffer();
+    }
+
+    // X = the chunk's place in readBuf: it into FileDataBuffer, TransferLength = its bytes
+    fromBuffer()
+    {
+        TXA
+        CLC
+        ADC #(readBuf / 256)
+        STA AZ.pH
+        STZ AZ.pL
+        LDY #0
+        loop
+        {
+            LDA [AZ.p], Y
+            STA File.FileDataBuffer, Y
+            INY
+            if (Z) { break; }
+        }
+        STZ File.TransferLengthH
+        CPX rbBytes+1
+        if (NC)
+        {
+            STZ File.TransferLengthL         // a whole chunk: 256
+            INC File.TransferLengthH
+            SEC
+            return;
+        }
+        LDA rbBytes                          // the last, a part (0: none, the end)
+        STA File.TransferLengthL
+        CMP #1
     }
 
     // Reads a line into lineBuf (no CR or LF). Out: C clear at the end of the file.
@@ -1204,11 +1301,333 @@ lineEnd:
             }
             LDA AZ.t3
             Store.addTok();
+            LDA bgInject
+            if (NZ) { inject(); }
         }
         LDA AZ.qL
         STA AZ.tokWL
         LDA AZ.qH
         STA AZ.tokWH
+    }
+
+    // ---- big (AZ.fMode 3; Docs/Asm.md, "Memory") ----
+    //
+    // No method's body (but an inline method's) is kept: after its '{' a Body token says where
+    // the line with the '{' starts in its file (Tk.Body: file, offset 0-2, line, inComment).
+    // When Gen compiles the method, BodyBack reads those lines back with FileReadAt (no file is
+    // being written then: Driver keeps the program in temporary files, Big), tokenises them after
+    // the token store, and Gen reads the body there.
+
+    const uint bgLine     = 0xDFC0;          // the line being read starts here in its file (3)
+    const uint bgInject   = 0xDFC3;          // not 0: a Body token follows the '{' just kept
+    const uint bgInline   = 0xDFC4;          // not 0: the method being declared is inline
+    const uint bgStoreEnd = 0xDFC5;          // the token store's end (2)
+    const uint bgMethod   = 0xDFC7;          // the method whose body was read back last (2)
+    const uint bgStart    = 0xDFC9;          // its '{' (2)
+    const uint bgReading  = 0xDFCB;          // not 0: nextChunk reads with FileReadAt
+    const uint bgDepth    = 0xDFCC;          // braces open in the body read back
+    const uint bgFound    = 0xDFCD;          // its '{' is found
+    const uint bgScan     = 0xDFCE;          // the next token to look at (2)
+    const uint rbFirst    = 0xDFD4;          // readBuf holds chunks rbFirst ... (2)
+    const uint rbBytes    = 0xDFD6;          // its bytes (2; 0: none)
+    const uint rbFile     = 0xDFD8;          // of this file
+    const uint readBuf    = 0xC700;          // what was read back (2 KB: 8 chunks at a time)
+    const uint bigBelow   = 0xB700;          // symStart less the piece buffer and readBuf
+
+    // Driver.Build in big mode: the names and declarations start below the two buffers
+    BigBegin()
+    {
+        LDA #(bigBelow / 256)
+        STA AZ.symTopH
+        STZ bgInject
+        STZ bgInline
+        STZ bgReading
+        STZ bgMethod
+        STZ bgMethod+1
+        STZ Driver.bgOut                     // no pieces yet (Driver.Stop deletes them)
+        STZ rbBytes
+        STZ rbBytes+1
+    }
+
+    // bgLine = where the next line starts: the chunk being read (rdChunks less one) and rdPos,
+    // or the next chunk if this one is used up
+    lineStart()
+    {
+        LDA AZ.rdEmpty
+        if (NZ)
+        {
+            STZ bgLine
+            LDA AZ.rdChunksL
+            STA bgLine+1
+            LDA AZ.rdChunksH
+            STA bgLine+2
+            return;
+        }
+        LDA AZ.rdPos
+        STA bgLine
+        SEC
+        LDA AZ.rdChunksL
+        SBC #1
+        STA bgLine+1
+        LDA AZ.rdChunksH
+        SBC #0
+        STA bgLine+2
+    }
+
+    // The '{' that starts a body was kept (AZ.q past it): the Body token after it, the rest of
+    // the line's tokens (AZ.tok to tokW) moved up if they are closer than 8 bytes.
+    inject()
+    {
+        STZ bgInject
+        SEC
+        LDA AZ.tokL
+        SBC AZ.qL
+        STA AZ.t0
+        LDA AZ.tokH
+        SBC AZ.qH
+        if (Z)
+        {
+            LDA AZ.t0
+            CMP #8
+            if (NC)
+            {
+                // move [tok, tokW) up by 8 - gap, from its end
+                SEC
+                LDA #8
+                SBC AZ.t0
+                STA AZ.t0                    // d
+                SEC
+                LDA AZ.tokWL
+                SBC AZ.tokL
+                TAY                          // its bytes (one line's: under 256)
+                loop
+                {
+                    CPY #0
+                    if (Z) { break; }
+                    DEY
+                    LDA [AZ.tok], Y
+                    PHY
+                    PHA
+                    TYA
+                    CLC
+                    ADC AZ.t0
+                    TAY
+                    PLA
+                    STA [AZ.tok], Y
+                    PLY
+                }
+                CLC
+                LDA AZ.tokL
+                ADC AZ.t0
+                STA AZ.tokL
+                if (C) { INC AZ.tokH }
+                CLC
+                LDA AZ.tokWL
+                ADC AZ.t0
+                STA AZ.tokWL
+                if (C) { INC AZ.tokWH }
+                Store.checkRoom();
+            }
+        }
+        LDY #0
+        LDA # Store.Tk.Body
+        STA [AZ.q], Y
+        INY
+        LDA AZ.file
+        STA [AZ.q], Y
+        INY
+        LDA bgLine
+        STA [AZ.q], Y
+        INY
+        LDA bgLine+1
+        STA [AZ.q], Y
+        INY
+        LDA bgLine+2
+        STA [AZ.q], Y
+        INY
+        LDA AZ.lineL
+        STA [AZ.q], Y
+        INY
+        LDA AZ.lineH
+        STA [AZ.q], Y
+        INY
+        LDA AZ.inComment
+        STA [AZ.q], Y
+        CLC
+        LDA AZ.qL
+        ADC #8
+        STA AZ.qL
+        if (C) { INC AZ.qH }
+    }
+
+    // Gen, at AZ.method's body (AZ.tok at its '{'): if it was not kept (big), it is read back
+    // after the token store and AZ.tok goes to its '{' there.
+    BodyBack()
+    {
+        LDA AZ.fMode
+        CMP #3
+        if (NZ) { return; }
+        LDY #1
+        LDA [AZ.tok], Y
+        CMP # Store.Tk.Body
+        if (NZ) { return; }
+        LDA AZ.methodL
+        CMP bgMethod
+        if (Z)
+        {
+            LDA AZ.methodH
+            CMP bgMethod+1
+            if (Z)
+            {
+                LDA bgStart                  // read back already
+                STA AZ.tokL
+                LDA bgStart+1
+                STA AZ.tokH
+                return;
+            }
+        }
+        LDA AZ.methodL
+        STA bgMethod
+        LDA AZ.methodH
+        STA bgMethod+1
+        // where (the Body token after the '{'): the file's path (pathBuf), the chunk, the line
+        LDY #3
+        LDA [AZ.tok], Y
+        PHA                                  // the line's place in its chunk
+        INY
+        LDA [AZ.tok], Y
+        STA AZ.rdChunksL
+        INY
+        LDA [AZ.tok], Y
+        STA AZ.rdChunksH
+        LDY #8
+        LDA [AZ.tok], Y
+        STA AZ.inComment
+        LDY #2
+        LDA [AZ.tok], Y
+        TAX
+        CPX rbFile
+        if (NZ)
+        {
+            STX rbFile
+            STZ rbBytes                      // readBuf holds another file's
+            STZ rbBytes+1
+        }
+        LDA AZ.fileLo, X
+        STA AZ.nameL
+        LDA AZ.fileHi, X
+        STA AZ.nameH
+        LDY # Names.oLen
+        LDA [AZ.name], Y
+        TAX
+        LDY # Names.oChars
+        loop
+        {
+            LDA [AZ.name], Y
+            PHX
+            PHA
+            TYA
+            SEC
+            SBC # Names.oChars
+            TAX
+            PLA
+            STA AZ.pathBuf, X
+            INX
+            STZ AZ.pathBuf, X
+            PLX
+            INY
+            DEX
+            if (Z) { break; }
+        }
+        // read it: from the chunk, the line's place in it
+        LDA bgStoreEnd
+        STA AZ.tokWL
+        STA bgScan
+        LDA bgStoreEnd+1
+        STA AZ.tokWH
+        STA bgScan+1
+        STZ bgFound
+        STZ bgDepth
+        STZ AZ.pendNL
+        STZ AZ.condSP
+        LDA #1
+        STA AZ.active
+        STA bgReading
+        STA AZ.rdEmpty
+        STZ AZ.fMode                         // (tokeniseLine keeps every token)
+        nextChunk();
+        PLA
+        STA AZ.rdPos
+        if (NC) { Driver.Syntax(); }
+        loop
+        {
+            readLine();
+            if (NC) { Driver.Syntax(); }
+            processLine();
+            INC AZ.pendNL
+            // the braces in its new tokens
+            LDA bgScan
+            STA AZ.tokL
+            LDA bgScan+1
+            STA AZ.tokH
+            loop
+            {
+                LDA AZ.tokL
+                CMP AZ.tokWL
+                LDA AZ.tokH
+                SBC AZ.tokWH
+                if (C) { break; }
+                LDA [AZ.tok]
+                CMP # Store.Tk.LBrace
+                if (Z)
+                {
+                    LDA bgFound
+                    if (Z)
+                    {
+                        INC bgFound
+                        LDA AZ.tokL
+                        STA bgStart
+                        LDA AZ.tokH
+                        STA bgStart+1
+                    }
+                    INC bgDepth
+                }
+                else
+                {
+                    CMP # Store.Tk.RBrace
+                    if (Z)
+                    {
+                        LDA bgFound
+                        if (NZ)
+                        {
+                            DEC bgDepth
+                            if (Z) { break; }
+                        }
+                    }
+                }
+                Store.Size();
+                Store.addTok();
+            }
+            LDA bgFound
+            if (NZ)
+            {
+                LDA bgDepth
+                if (Z) { break; }            // the body's end
+            }
+            LDA AZ.tokL
+            STA bgScan
+            LDA AZ.tokH
+            STA bgScan+1
+        }
+        LDA # Store.Tk.Eof                   // (a stop after the body)
+        Store.Put();
+        STZ bgReading
+        LDA #3
+        STA AZ.fMode
+        LDA bgStart
+        STA AZ.tokL
+        LDA bgStart+1
+        STA AZ.tokH
     }
 
     // The token at AZ.tok. Out: C set to keep it.
@@ -1237,6 +1656,21 @@ lineEnd:
                 LDA [AZ.owner], Y
                 AND # Names.Reached
                 if (NZ) { LDA #0 } else { LDA #2 }
+            }
+            CPX #3
+            if (Z)
+            {
+                // big: an inline method's body is kept, any other read back (BodyBack)
+                LDA bgInline
+                if (Z)
+                {
+                    INC bgInject             // (tokeniseLine, after this '{')
+                    LDA #2
+                }
+                else
+                {
+                    LDA #0
+                }
             }
             STA AZ.fDrop
             INC AZ.fBody
@@ -1295,12 +1729,22 @@ lineEnd:
         if (C)
         {
             LDX AZ.fParen
-            if (NZ) { SEC return; }           // after a method's ')': 'inline' or 'noopt'
+            if (NZ)
+            {
+                // after a method's ')': 'inline' or 'noopt'
+                Store.IdFirst();
+                LDA # Names.Kw.Inline
+                Names.Is();
+                if (Z) { INC bgInline }
+                SEC
+                return;
+            }
             Store.IdFirst();
             LDA AZ.nameL
             STA AZ.ownerL
             LDA AZ.nameH
             STA AZ.ownerH
+            STZ bgInline
         }
         STZ AZ.fParen
         SEC
