@@ -384,13 +384,10 @@ begin
 end;
 
 { NEXT v, after the checks: v + step, then v and the limit on the stack for GTR (both inverted
-  for a negative step). In two, so that each is a small method for asm. }
-procedure nextStep(f, y : integer);
+  for a negative step). In parts, so that each is a small method for asm. }
+procedure nextPush(f, y : integer);
 var k : integer;
 begin
-  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) * 256 + Ord(ram[f + 3]) + Ord(ram[f + 4]) * 256;
-  ram[vL + y] := Chr(regB and 255);
-  ram[vH + y] := Chr(hi(regB));
   ram[arith + ap] := ram[vL + y];
   ram[arith + ap + 1] := ram[vH + y];
   ram[arith + ap + 2] := ram[f + 1];
@@ -399,4 +396,12 @@ begin
   if (Ord(ram[f + 4]) and 128) <> 0 then
     for k := 1 to 4 do
       ram[arith + ap - k] := Chr(255 - Ord(ram[arith + ap - k]))
+end;
+
+procedure nextStep(f, y : integer);
+begin
+  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) * 256 + Ord(ram[f + 3]) + Ord(ram[f + 4]) * 256;
+  ram[vL + y] := Chr(regB and 255);
+  ram[vH + y] := Chr(hi(regB));
+  nextPush(f, y)
 end;

@@ -22,6 +22,9 @@ public abstract class GiblSessions
     /// <summary>The board with this GIBL in /bin and the samples in the root folder.</summary>
     protected abstract BiosMachine NewMachine();
 
+    /// <summary>Whether ? and ! reach the board's memory (giblp's reach its own array).</summary>
+    protected virtual bool ReachesBoardMemory => true;
+
 
 
     /// <summary>A board, not booted, with the commands and the samples (Applets/GIBL/Samples) in the root folder.</summary>
@@ -275,7 +278,7 @@ public abstract class GiblSessions
         string[] numbers = text.Split('\n')[^3].Split(' ');
         int t = int.Parse(numbers[0]), ms10 = int.Parse(numbers[1]);
         Assert.InRange(t, 20, 2000);
-        Assert.InRange(t - ms10, -1, 1);
+        if (ReachesBoardMemory) Assert.InRange(t - ms10, -1, 1);       // the BIOS's TICK, read with ?
     }
 
     [Fact]
@@ -467,6 +470,8 @@ public class GiblPascalTests : GiblSessions
     public GiblPascalTests(ITestOutputHelper log) : base(log) { }
 
     protected override string Command => "giblp";
+
+    protected override bool ReachesBoardMemory => false;
 
     protected override BiosMachine NewMachine() => PascalMachine();
 
