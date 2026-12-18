@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (12,501 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (12,703 bytes).
 
 | File | What it is |
 |---|---|
@@ -133,7 +133,7 @@ on Ctrl+C. A program with no tasks ends with `main`, as before.
 | Rule | How folio keeps it |
 |---|---|
 | `wait` and `yield` only in a task's own body | Anywhere else: `only in a task`. A task has no frame, and each statement leaves nothing on the stack, so it may wait between any two |
-| A task keeps nothing on the stack | Its `var`s are in its own bytes of the globals page (two tasks may each have a `c`), and so are the hidden counters and bounds of its `for` and `repeat` loops. `repeat` in a task is a `for` on its own hidden counter |
+| A task keeps nothing on the stack | Its `var`s are in its own bytes of the globals page (two tasks may each have a `c`), and so are the hidden counters and bounds of its `for` and `repeat` loops. Redefined, it keeps its bytes while its variables fit them (or grows in place when its bytes are the last in use), else it moves above the others; bytes at the end that no one uses any more are given back. `repeat` in a task is a `for` on its own hidden counter |
 | A task is started, not called | `t()` or `t` in an expression: `a task, not a function: t`; `start f` for a def: `not a task: f` |
 | At most 7 tasks | With `main`, the 8 vm runs at once. An 8th: `too many tasks` |
 | Functions a task calls | Run to their end without waiting, as any function |
@@ -307,5 +307,5 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
+| A redefined task that needs more bytes while other bytes of the globals page follow its own | It moves above them; its old bytes are not used again |
 | Removing a global or a function | Not possible yet |

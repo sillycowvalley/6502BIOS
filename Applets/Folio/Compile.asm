@@ -11,7 +11,20 @@ unit Compile
 
     // ---- The function --------------------------------------------------------------------------
 
+    // A task whose variables no longer fit its old bytes is compiled again above the others'
+    const byte[] moving = { 0, 0 };   // 1: compiling again; the base
+
     Function()
+    {
+        loop
+        {
+            once();
+            if (NC) { break; }
+        }
+    }
+
+    // C set when it is to be compiled again (a task moved)
+    once()
     {
         LDA SrcBufL
         STA PosL
@@ -52,7 +65,6 @@ unit Compile
             LDA RenameOf              // a rename in EDIT: the old function's place (Files.renaming)
             if (NZ)
             {
-                STZ RenameOf
                 DEC A
                 STA FnIdx
                 LDA # Found.Function
@@ -61,6 +73,7 @@ unit Compile
                 SEC
             }
         }
+        STZ RenameOf
         if (C)
         {
             PHX
@@ -106,20 +119,11 @@ unit Compile
                 Names.defined();
             }
             LDA IsTask
-            if (NZ)                   // its old bytes again, when they are the last in use
+            if (NZ)                   // its old bytes first (spans: moved if they do not fit)
             {
                 INY
                 LDA [FRec], Y
                 STA TaskBase
-                INY
-                CLC
-                ADC [FRec], Y
-                CMP GUsed
-                if (NZ)
-                {
-                    LDA GUsed
-                    STA TaskBase
-                }
             }
         }
         else
@@ -180,7 +184,15 @@ unit Compile
             EmitByte();
             finish();
             commit();
+            CLC
             return;
+        }
+        LDA moving
+        if (NZ)                       // compiled again, at the top of the others' bytes
+        {
+            LDA moving + 1
+            STA TaskBase
+            STZ moving
         }
         LDA TaskBase
         STA TaskNext
@@ -227,8 +239,115 @@ unit Compile
             STA [CodeBuf], Y
             epilogue();
         }
+        LDA IsTask
+        if (NZ)
+        {
+            Spans();
+            if (C)                    // its variables meet another's bytes: again, at the top
+            {
+                LDA Restore
+                if (NZ)
+                {
+                    LDY #31
+                    loop
+                    {
+                        LDA Backup, Y
+                        STA [FRec], Y
+                        DEY
+                        if (MI) { break; }
+                    }
+                    STZ Restore
+                    LDA Slot
+                    INC A
+                    STA RenameOf      // (a rename finds its place again)
+                }
+                LDA spans
+                STA moving + 1
+                LDA #1
+                STA moving
+                SEC
+                return;
+            }
+        }
         finish();
         commit();
+        CLC
+    }
+
+    // The globals page: spans the byte after the last in use, without the function being
+    // redefined (Restore: Slot); C set when TaskBase .. TaskNext meets the bytes of another
+    // global or task
+    const byte[] spans = { 0, 0, 0, 0 };   // the top, a clash, the span's first byte, a count
+
+    Spans()
+    {
+        STZ spans
+        STZ spans + 1
+        STZ spans + 3
+        loop                          // the globals
+        {
+            LDA spans + 3
+            CMP GCount
+            if (Z) { break; }
+            LDX # GTab
+            Names.Point();
+            LDY # Field.Offset
+            LDA [Rec], Y
+            STA spans + 2
+            DEY
+            LDA [Rec], Y
+            Names.Size();
+            CLC
+            ADC spans + 2
+            span();
+            INC spans + 3
+        }
+        STZ spans + 3
+        loop                          // the tasks
+        {
+            LDA spans + 3
+            CMP FCount
+            if (Z) { break; }
+            LDX Restore
+            if (NZ)
+            {
+                CMP Slot
+                if (Z) { INC spans + 3 continue; }
+            }
+            LDX # FTab
+            Names.Point();
+            LDY # Field.Task
+            LDA [Rec], Y
+            if (NZ)
+            {
+                INY
+                LDA [Rec], Y
+                STA spans + 2
+                INY
+                CLC
+                ADC [Rec], Y
+                span();
+            }
+            INC spans + 3
+        }
+        LDA spans + 1
+        CMP #1
+    }
+
+    // A span from spans + 2 to A (the byte after it): the top, and a clash
+    span()
+    {
+        STA Tmp3
+        CMP spans
+        if (C) { STA spans }
+        LDA spans + 2
+        CMP TaskNext
+        if (NC)
+        {
+            LDA TaskBase
+            CMP Tmp3
+            if (NC) { INC spans + 1 }
+        }
     }
 
     // A redefinition. Of a function only declared: its arguments and type must be the declared
@@ -548,10 +667,13 @@ unit Compile
             STA [FRec], Y
             INY
             LDA TaskNext
-            STA GUsed
             SEC
             SBC TaskBase
             STA [FRec], Y
+            LDA TaskNext              // in use: up to the last byte of any
+            CMP spans
+            if (NC) { LDA spans }
+            STA GUsed
         }
         LDA NewFn
         if (NZ)
