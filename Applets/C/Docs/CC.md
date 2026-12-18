@@ -708,6 +708,9 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ..., a list of lengths and letters, so a name that differs is passed in one step), and `main`
   by its letters: they are not in the name table.
+- The batches (Tree's passes and cc2's loading) made `cc` 0.9 KB and `cc2` 0.6 KB larger, which
+  every compile loads: `cc hello` takes 28,700 cycles (0.9%) more for it, while the larger samples
+  compile faster with the tree's own memory (`snake.c` 1.1%). A size pass could win it back.
 - Programs with more than 126 functions are not taken (error 0x0C; `AsmGen.maxFunctions`). cc2's
   table of them takes 19 bytes a function: which each can reach (16), its node (2), its place (1),
   and two more rows of 16 (the functions whose names are used as values, and those that call
