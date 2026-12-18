@@ -432,20 +432,22 @@ program GIBL
             {
                 // a string test: the string follows, its last character's top bit set
                 while (mem[cursor] == 32) { cursor++; }
-                uint y = 0;
+                uint p = pc;
+                uint m = cursor;
                 loop
                 {
-                    uint c = il[pc + y];
-                    if ((c & 0x7F) != mem[cursor + y])
+                    uint c = il[p];
+                    if ((c & 0x7F) != mem[m])
                     {
                         pc = target;        // failed
                         break;
                     }
-                    y++;
+                    p++;
+                    m++;
                     if ((c & 0x80) != 0)
                     {
-                        cursor = cursor + y;
-                        pc = pc + y;
+                        cursor = m;
+                        pc = p;
                         break;
                     }
                 }
