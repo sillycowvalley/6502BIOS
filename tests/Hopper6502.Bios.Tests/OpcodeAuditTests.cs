@@ -63,6 +63,7 @@ public class OpcodeAuditTests
         ("tests/TestData/Hopper/Corpus/Newton.hs", "newton", ""),
         ("tests/TestData/Hopper/Corpus/Switch.hs", "switch", ""),
         ("Applets/Hopper/Samples/Basic/basic.hs", "basic", " sieve.bas"),
+        ("Applets/Hopper/Samples/Basic/basic.hs", "gibl", " nrl.bas"),
         ("Applets/Hopper/Samples/Tetris/tetris.hs", "tetris", " -d"),
     };
 
@@ -70,12 +71,14 @@ public class OpcodeAuditTests
     private static readonly Dictionary<string, (string Name, string File)[]> Inputs = new()
     {
         ["basic"] = new[] { ("sieve.bas", "Applets/Hopper/Samples/Basic/sieve.bas") },
+        ["gibl"] = new[] { ("nrl.bas", "Applets/Hopper/Samples/Basic/GIBL/nrl.bas") },
     };
 
     /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames, so its trace is cut.</summary>
     private static readonly Dictionary<string, long> Limits = new()
     {
         ["tetris"] = 150_000_000,
+        ["gibl"] = 400_000_000,
     };
 
     /// <summary>
