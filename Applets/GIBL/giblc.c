@@ -731,21 +731,16 @@ void poke(int a, int v) {
 
 // the high byte of a 16-bit value
 int hi(int v) {
-    return (v - (v & 255)) / 256;
+    return (v >> 8) & 255;
 }
 
 int rd(char* p) {
-    return p[0] + p[1] * 256;
+    return p[0] + (p[1] << 8);
 }
 
 void wr(char* p, int v) {
     p[0] = v & 255;
     p[1] = hi(v);
-}
-
-// the byte EOR his eorOP makes (cc has no ^)
-int eor8(int a, int b) {
-    return (a | b) - (a & b);
 }
 
 //********************************************************************************
@@ -910,7 +905,7 @@ void skipSpaces() {
 
 // testFail: the IL word at pc (the fail address) becomes pc
 void testFail() {
-    pc = il[pc] + il[pc + 1] * 256;
+    pc = il[pc] + (il[pc + 1] << 8);
 }
 
 void ilReturn() {
@@ -1021,7 +1016,7 @@ void ilExec() {
         lo = il[pc];
         h = il[pc + 1];
         pc += 2;
-        v = (h & 31) * 256 + lo;
+        v = ((h & 31) << 8) + lo;
         if ((h & 224) == 0) {
             ml(v);
         } else if (h & 32) {
@@ -1244,7 +1239,7 @@ void stmtNext() {
             progFin();
             return;
         }
-        line = h * 256 + cursor[2];
+        line = (h << 8) + cursor[2];
         cursor += 4;
     }
     pc = ilStatement;
@@ -1258,7 +1253,7 @@ void progStart() {
         progFin();
         return;
     }
-    line = h * 256 + cursor[1];
+    line = (h << 8) + cursor[1];
     cursor += 3;
     runMod = 1;
 }
@@ -1275,7 +1270,7 @@ void doGoto() {
         progErr(eNOGO);
         return;
     }
-    line = cursor[0] * 256 + cursor[1];
+    line = (cursor[0] << 8) + cursor[1];
     runMod = 1;
     cursor += 3;
     pc = ilStatement;
@@ -1368,8 +1363,8 @@ void nextV() {
         return;
     }
     ap--;
-    step = f[3] + f[4] * 256;
-    regB = vL[y] + vH[y] * 256 + step;
+    step = f[3] + (f[4] << 8);
+    regB = vL[y] + (vH[y] << 8) + step;
     vL[y] = regB & 255;
     vH[y] = hi(regB);
     as[ap] = vL[y];
@@ -1611,7 +1606,7 @@ void getRnd() {
     }
     t = ((rndY * 2) & 255) + rndX + c;
     y = t & 255;
-    as[ap] = eor8(y, rndX);
+    as[ap] = y ^ rndX;
     as[ap + 1] = y & 127;
     ap += 2;
 }
@@ -1696,8 +1691,8 @@ void orOP() {
 }
 
 void eorOP() {
-    as[ap - 4] = eor8(as[ap - 2], as[ap - 4]);
-    as[ap - 2] = eor8(as[ap - 1], as[ap - 2]);
+    as[ap - 4] = as[ap - 2] ^ as[ap - 4];
+    as[ap - 2] = as[ap - 1] ^ as[ap - 2];
     ap -= 2;
 }
 
@@ -1873,7 +1868,7 @@ void listProg() {
     resetCursor();
     vL[0] = 4;                          // @: the width, so five columns
     while ((cursor[0] & 128) == 0) {
-        regA = cursor[0] * 256 + cursor[1];
+        regA = (cursor[0] << 8) + cursor[1];
         pDec();
         putChar(' ');
         y = 3;
@@ -2057,7 +2052,7 @@ void doSv() {
     saving = 1;
     resetCursor();
     while ((cursor[0] & 128) == 0) {
-        regA = cursor[0] * 256 + cursor[1];
+        regA = (cursor[0] << 8) + cursor[1];
         pDec();
         y = 3;
         while (cursor[y] != 13) {
