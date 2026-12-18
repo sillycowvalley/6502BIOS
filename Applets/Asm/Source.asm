@@ -1295,6 +1295,7 @@ lineEnd:
         STZ bgReading
         STZ bgMethod
         STZ bgMethod+1
+        STZ Driver.bgOut                     // no pieces yet (Driver.Stop deletes them)
     }
 
     // bgLine = where the next line starts: the chunk being read (rdChunks less one) and rdPos,

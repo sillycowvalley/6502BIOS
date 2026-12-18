@@ -236,6 +236,11 @@ unit Driver
         ErrorFile.Stop();
         LDX AZ.savedSP
         TXS
+#ifndef MKU
+        LDA AZ.fMode
+        CMP #3
+        if (Z) { bigDelete(); }               // big: no piece is left behind
+#endif
         LDA ZP.LastError
         if (Z)
         {

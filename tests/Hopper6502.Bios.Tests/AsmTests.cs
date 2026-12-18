@@ -308,6 +308,17 @@ public class AsmTests
         Assert.True(plain.Success, string.Join("\n", plain.Messages));
         Assert.Equal(Hex(plain.Image), Hex(output!));
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/.asm", StringComparison.Ordinal));
+
+        // a card with room for the pieces but not for the program as well: "cannot write", and
+        // the pieces are deleted all the same
+        var full = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        full.Disk.Write("filler", new byte[(int)full.Disk.FreeBytes - output!.Length * 3 / 2], false);
+        long free = full.Disk.FreeBytes;
+        var (failed, none) = Assemble(full, "/h/t/main.asm");
+        Assert.Null(none);
+        Assert.Contains("cannot write", failed);
+        Assert.DoesNotContain(full.Disk.AllFiles(), f => f.Path.StartsWith("/.asm", StringComparison.Ordinal));
+        Assert.Equal(free, full.Disk.FreeBytes);
     }
 
     [Theory]
