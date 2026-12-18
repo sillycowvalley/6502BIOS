@@ -6,9 +6,11 @@ program Basic
     // them (Eval and Run). The language: variables A to Z (16-bit, wrapping), + - * / % NOT, the
     // comparisons, AND, OR; PRINT (PR), LET or v = e, v++, IF b [THEN], GOTO, GOSUB, RETURN,
     // FOR v = a TO b [STEP s] ... NEXT [v], DO ... UNTIL b, INPUT, VDU, RND = s, END, REM; the
-    // functions RND, GET and TOP; ?a, !a and @(a, b) to read and write BASIC's 2048 bytes of
-    // memory, and $v the string at v. Commands: NEW, LIST, RUN, CLEAR, LOAD name, SAVE name, DIR,
-    // BYE; a line typed without a number runs at once. hvm basic NAME loads NAME and runs it.
+    // functions RND, GET and TOP; ?a, !a and @(a, b) to read and write BASIC's 8 KB of memory
+    // (TOP the first free byte, !160 TIME in centiseconds), and $v the string at v; it runs
+    // Gordon's GIBL programs (GIBL/) as they are. Commands: NEW, LIST, RUN, CLEAR, LOAD name,
+    // SAVE name, DIR, BYE; a line typed without a number runs at once. hvm basic NAME loads NAME
+    // and runs it.
     #define UNCHECKED
 
     uses "/Source/System/System"
@@ -17,7 +19,6 @@ program Basic
     uses "/Source/System/Input"
     uses "/Source/System/File"
     uses "/Source/System/Directory"
-    uses "/Source/System/FileText"
     uses "Eval"
     uses "Errors"
     uses "Source"
@@ -52,9 +53,11 @@ program Basic
         if (!File.Exists(name)) { IO.WriteLn("no file " + name); return false; }
         Source.Clear();
         Eval.Clear();
-        <string> lines = FileText.ReadAllLines(name);
-        foreach (var line in lines)
+        file f = File.Open(name);       // a line at a time: a line read is a string with room to grow
+        loop
         {
+            string line = f.ReadLine();
+            if (!f.IsValid()) { break; }
             uint n;
             string text;
             if (lineNumber(Text.Trim(line), ref n, ref text)) { Source.Add(n, text); }

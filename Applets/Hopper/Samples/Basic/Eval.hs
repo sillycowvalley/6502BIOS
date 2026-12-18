@@ -4,9 +4,11 @@ unit Eval
     // the expression parser (Expression) calls these as it reads an expression, and they work on
     // a stack of values here instead of writing Hopper VM code to run later. The variables A to
     // Z; BASIC's memory, MemorySize bytes that ?, ! and @ and the $ strings reach (TOP its first
-    // free byte, 0); the condition that stops a line (an error, Escape, END); the text helpers.
+    // free byte, 512: below it GIBL's own, !160 the TIME word in centiseconds); the condition
+    // that stops a line (an error, Escape, END); the text helpers.
     uses "/Source/System/System"
     uses "/Source/System/IO"
+    uses "/Source/System/Time"
     uses "Errors"
 
     flags Conditions
@@ -22,7 +24,9 @@ unit Eval
         Add, Sub, Mul, Div, Mod, Lt, Le, Gt, Ge, Eq, Ne, And, Or, Not,
     }
 
-    const uint MemorySize = 2048;
+    const uint MemorySize = 8192;
+    const uint Top = 512;          // the first free byte (GIBL's TOP)
+    const uint TimeWord = 160;     // !160: TIME, in centiseconds
 
     Conditions condition;
     uint lineNumber;            // the line running (10000 for a command typed without one)
@@ -30,6 +34,7 @@ unit Eval
     int[32] stack;
     uint sp;
     byte[MemorySize] memory;
+    long timeBase;                 // Time.Millis when !160 was 0
 
     Conditions Condition { get { return condition; } set { condition = value; } }
     uint LineNumber { get { return lineNumber; } set { lineNumber = value; } }
@@ -60,7 +65,7 @@ unit Eval
     int Variable(byte index) { return variables[index]; }
     SetVariable(byte index, int value) { variables[index] = value; }
     Negate() { Push(-Pop()); }
-    PushTOP() { Push(0); }
+    PushTOP() { Push(int(Top)); }
     Rnd() { Push(int(UInt.Random())); }
     Seed(int seed) { UInt.Seed(uint(seed)); }
 
@@ -117,15 +122,22 @@ unit Eval
     PeekW()
     {
         int address = Pop();
+        if (address == int(TimeWord))
+        {
+            long centiseconds = (Time.Millis - timeBase) / 10;
+            Push(int(uint(centiseconds & 0xFFFF)));
+            return;
+        }
         if (!inMemory(address, 2)) { Push(0); return; }
         uint a = uint(address);
         Push(int(uint(memory[a]) + (uint(memory[a + 1]) << 8)));
     }
 
+    // @(a, b): bit b of the bits from a (byte a + b / 8, bit b % 8)
     PeekBit()
     {
         int bit = Pop();
-        int address = Pop();
+        int address = Pop() + int(uint(bit) >> 3);
         if (!inMemory(address, 1)) { Push(0); return; }
         Push(int((uint(memory[uint(address)]) >> (uint(bit) & 7)) & 1));
     }
@@ -138,6 +150,11 @@ unit Eval
 
     PokeW(int address, int value)
     {
+        if (address == int(TimeWord))
+        {
+            timeBase = Time.Millis - long(value) * 10;
+            return;
+        }
         if (!inMemory(address, 2)) { return; }
         uint a = uint(address);
         uint v = uint(value);
@@ -147,6 +164,7 @@ unit Eval
 
     PokeBit(int address, int bit, int value)
     {
+        address = address + int(uint(bit) >> 3);
         if (!inMemory(address, 1)) { return; }
         uint a = uint(address);
         uint mask = 1 << (uint(bit) & 7);
@@ -177,36 +195,78 @@ unit Eval
         memory[a + s.Length] = 0;
     }
 
-    // ---- reading a line's text (TiggerBASIC's own helpers) ----
+    // ---- reading a line's text: the line, and a cursor in it ----
 
-    // the next character past spaces, in upper case (0 at the end)
-    char Peek(ref string content)
+    string text;               // the line being read
+    uint at;                   // where the reading is
+
+    string Text { get { return text; } }
+    uint At { get { return at; } set { at = value; } }
+
+    // the line to read, from its start
+    Read(string line)
     {
-        while (content.StartsWith(' ')) { content = content.Substring(1); }
-        return (content.Length > 0) ? Char.ToUpper(content[0]) : char(0);
+        text = line;
+        at = 0;
     }
 
-    char PeekNth(ref string content, uint nth)
+    bool AtEnd { get { return at >= text.Length; } }
+
+    // the character at the cursor as it is (0 at the end)
+    char Here { get { return (at < text.Length) ? text[at] : char(0); } }
+
+    // the spaces at the cursor passed over
+    SkipSpaces()
     {
-        while (content.StartsWith(' ')) { content = content.Substring(1); }
-        return (content.Length > nth) ? Char.ToUpper(content[nth]) : char(0);
+        uint n = text.Length;
+        while ((at < n) && (text[at] == ' ')) { at++; }
+    }
+
+    // the next character past spaces, in upper case (0 at the end)
+    char Peek()
+    {
+        SkipSpaces();
+        return (at < text.Length) ? Char.ToUpper(text[at]) : char(0);
+    }
+
+    char PeekNth(uint nth)
+    {
+        SkipSpaces();
+        uint i = at + nth;
+        return (i < text.Length) ? Char.ToUpper(text[i]) : char(0);
     }
 
     // the token, in either case, else error 3 (or 9 at the end)
-    Consume(char token, ref string content)
+    Consume(char token)
     {
-        while (content.StartsWith(' ')) { content = content.Substring(1); }
-        if ((content.Length > 0) && (Char.ToUpper(content[0]) == token))
+        SkipSpaces();
+        if ((at < text.Length) && (Char.ToUpper(text[at]) == token))
         {
-            content = content.Substring(1);
+            at++;
             return;
         }
-        if (content.Length != 0) { Error(3, content[0]); } else { Error(9); }
+        if (at < text.Length) { Error(3, text[at]); } else { Error(9); }
     }
 
-    TrimFront(uint count, ref string content)
+    // count characters passed over, then the spaces after them
+    Skip(uint count)
     {
-        content = content.Substring(count);
-        while (content.StartsWith(' ')) { content = content.Substring(1); }
+        at = at + count;
+        if (at > text.Length) { at = text.Length; }
+        SkipSpaces();
+    }
+
+    // whether the text at the cursor is the word (either case): passed over if so
+    bool Word(string w)
+    {
+        SkipSpaces();
+        uint n = w.Length;
+        if (at + n > text.Length) { return false; }
+        for (uint i = 0; i < n; i++)
+        {
+            if (Char.ToUpper(text[at + i]) != w[i]) { return false; }
+        }
+        Skip(n);
+        return true;
     }
 }

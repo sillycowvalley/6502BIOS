@@ -1,9 +1,9 @@
 unit Run
 {
     // TiggerBASIC's statements, run as they are read (in place of its Tokenizer, which compiled
-    // each line to Hopper VM code): the program runs from a place, a line's index and the text
-    // left of it; a jump (GOTO, GOSUB and RETURN, NEXT, UNTIL) sets a new place. FOR, DO and
-    // GOSUB keep the place to come back to on their own stacks.
+    // each line to Hopper VM code): the program runs from a place, a line's index and a position
+    // in its text (Eval's cursor); a jump (GOTO, GOSUB and RETURN, NEXT, UNTIL) sets a new place.
+    // FOR, DO and GOSUB keep the place to come back to on their own stacks.
     uses "/Source/System/System"
     uses "/Source/System/Text"
     uses "/Source/System/IO"
@@ -13,28 +13,29 @@ unit Run
     uses "Expression"
     uses "Source"
 
+    const uint Typed = 0xFFFF;  // the line index of the command typed without a line number
+
     <uint> lines;             // the program's line numbers, in order
-    uint index;               // the line running
-    string rest;              // what is left of it
-    bool immediate;           // a command typed without a line number
-    bool jumped;              // the last statement set a new place (its text is not the statement's rest)
+    uint index;               // the line running (Typed for the typed command)
+    string command;           // the typed command
+    bool jumped;              // the last statement set a new place (not the statement's end)
 
     <uint> returnLines;       // GOSUB: where RETURN goes back to
-    <string> returnRests;
+    <uint> returnAts;
     <uint> forLines;          // FOR: where NEXT goes back to, the variable, its limit and step
-    <string> forRests;
+    <uint> forAts;
     <uint> forVariables;
     <int> forLimits;
     <int> forSteps;
     <uint> doLines;           // DO: where UNTIL goes back to
-    <string> doRests;
+    <uint> doAts;
     uint statements;          // since the last test for Escape
 
     clearStacks()
     {
-        returnLines.Clear(); returnRests.Clear();
-        forLines.Clear(); forRests.Clear(); forVariables.Clear(); forLimits.Clear(); forSteps.Clear();
-        doLines.Clear(); doRests.Clear();
+        returnLines.Clear(); returnAts.Clear();
+        forLines.Clear(); forAts.Clear(); forVariables.Clear(); forLimits.Clear(); forSteps.Clear();
+        doLines.Clear(); doAts.Clear();
     }
 
     // RUN: the variables cleared, from the first line
@@ -43,10 +44,9 @@ unit Run
         Eval.Clear();
         clearStacks();
         lines = Source.Lines;
-        immediate = false;
-        index = 0;
         if (lines.Count == 0) { return; }
-        load();
+        index = Typed - 1;
+        place(0, 0);
         execute();
     }
 
@@ -55,17 +55,28 @@ unit Run
     Immediate(string line)
     {
         lines = Source.Lines;
-        Eval.LineNumber = 10000;
-        immediate = true;
-        rest = line;
+        command = line;
+        index = Typed - 1;
+        place(Typed, 0);
         execute();
     }
 
-    load()
+    // the place to run from: a line (its index, or Typed) and a position in it
+    place(uint line, uint at)
     {
-        uint number = lines[index];
-        Eval.LineNumber = number;
-        rest = Source.GetLine(number);
+        if (line == Typed)
+        {
+            Eval.LineNumber = 10000;
+            if (index != Typed) { Eval.Read(command); }
+        }
+        else
+        {
+            uint number = lines[line];
+            Eval.LineNumber = number;
+            if (index != line) { Eval.Read(Source.GetLine(number)); }
+        }
+        index = line;
+        Eval.At = at;
     }
 
     // the index of line number n, or error 2
@@ -88,9 +99,7 @@ unit Run
     {
         uint found;
         if (!find(n, ref found)) { return; }
-        immediate = false;
-        index = found;
-        load();
+        place(found, 0);
         jumped = true;
     }
 
@@ -100,26 +109,27 @@ unit Run
         loop
         {
             if (Eval.Condition != Conditions.None) { break; }
-            TrimFront(0, ref rest);
-            if (rest.Length == 0)
+            char c = Peek();
+            if (c == char(0))
             {
-                if (immediate) { break; }       // the command is done
-                index++;
-                if (index >= lines.Count) { break; }   // the program's end
-                load();
+                if (index == Typed) { break; }          // the command is done
+                if (index + 1 >= lines.Count) { break; } // the program's end
+                place(index + 1, 0);
                 continue;
             }
-            if (rest[0] == ':')
+            if (c == ':')
             {
-                rest = rest.Substring(1);
+                Eval.At = Eval.At + 1;
                 continue;
             }
             jumped = false;
             statement();
             if (Eval.Condition != Conditions.None) { break; }
-            if (jumped) { continue; }
-            TrimFront(0, ref rest);
-            if ((rest.Length != 0) && (rest[0] != ':')) { Error(11); break; }   // EOL expected
+            if (!jumped)
+            {
+                c = Peek();
+                if ((c != char(0)) && (c != ':')) { Error(11); break; }   // EOL expected
+            }
             statements++;
             if ((statements & 0x3F) == 0)
             {
@@ -129,23 +139,10 @@ unit Run
         if (Eval.Condition == Conditions.Exit) { Eval.Condition = Conditions.None; }
     }
 
-    // whether rest starts with the word (either case), taken off it if so
-    bool word(string w)
-    {
-        uint n = w.Length;
-        if (rest.Length < n) { return false; }
-        for (uint i = 0; i < n; i++)
-        {
-            if (Char.ToUpper(rest[i]) != w[i]) { return false; }
-        }
-        TrimFront(n, ref rest);
-        return true;
-    }
-
     // an expression of that type, its value (error 15 or 23 if it is not)
     int value(ExpressionType wanted)
     {
-        ExpressionType t = ParseExpression(ref rest);
+        ExpressionType t = ParseExpression();
         if (Eval.Condition != Conditions.None) { return 0; }
         if (t != wanted)
         {
@@ -155,34 +152,54 @@ unit Run
         return Eval.Pop();
     }
 
+    // the text from the cursor to the next ", the cursor past it (error 10 if there is none)
+    bool quoted(ref string s)
+    {
+        string text = Eval.Text;
+        uint start = Eval.At + 1;
+        uint i = start;
+        while ((i < text.Length) && (text[i] != '"')) { i++; }
+        if (i >= text.Length) { Error(10); return false; }    // " expected
+        s = text.Substring(start, i - start);
+        Eval.At = i + 1;
+        return true;
+    }
+
     statement()
     {
-        if (word("RETURN")) { doReturn(); }
-        else if (word("PRINT")) { print(); }
-        else if (word("GOSUB")) { doGosub(); }
-        else if (word("INPUT")) { input(); }
-        else if (word("UNTIL")) { until(); }
-        else if (word("GOTO")) { int n = value(ExpressionType.Integer); if (Eval.Condition == Conditions.None) { jumpTo(n); } }
-        else if (word("NEXT")) { next(); }
-        else if (word("FOR")) { doFor(); }
-        else if (word("LET")) { assign(); }
-        else if (word("END")) { Eval.Condition = Conditions.Exit; }
-        else if (word("REM")) { rest = ""; }
-        else if (word("RND"))
+        char c = Peek();
+        if (Word("RETURN")) { doReturn(); }
+        else if (Word("PRINT")) { print(); }
+        else if (Word("GOSUB")) { doGosub(); }
+        else if (Word("INPUT")) { input(); }
+        else if (Word("UNTIL")) { until(); }
+        else if (Word("GOTO")) { int n = value(ExpressionType.Integer); if (Eval.Condition == Conditions.None) { jumpTo(n); } }
+        else if (Word("NEXT")) { next(); }
+        else if (Word("FOR")) { doFor(); }
+        else if (Word("LET")) { assign(); }
+        else if (Word("END")) { Eval.Condition = Conditions.Exit; }
+        else if (Word("REM")) { Eval.At = Eval.Text.Length; }
+        else if (Word("RND"))
         {
-            if (rest.StartsWith('=')) { TrimFront(1, ref rest); }
+            if (Peek() == '=') { Skip(1); }
             int seed = value(ExpressionType.Integer);
             if (Eval.Condition == Conditions.None) { Eval.Seed(seed); }
         }
-        else if (word("VDU"))
+        else if (Word("VDU"))
         {
-            int c = value(ExpressionType.Integer);
-            if (Eval.Condition == Conditions.None) { IO.Write(char(byte(uint(c) & 0xFF))); }
+            loop
+            {
+                int v = value(ExpressionType.Integer);
+                if (Eval.Condition != Conditions.None) { break; }
+                IO.Write(char(byte(uint(v) & 0xFF)));
+                if (Peek() != ',') { break; }
+                Skip(1);
+            }
         }
-        else if (word("IF")) { doIf(); }
-        else if (word("DO")) { doLines.Append(index); doRests.Append(rest); }
-        else if (word("PR")) { print(); }
-        else if (rest.StartsWith('!') || rest.StartsWith('?') || rest.StartsWith('@')) { poke(); }
+        else if (Word("IF")) { doIf(); }
+        else if (Word("DO")) { doLines.Append(index); doAts.Append(Eval.At); }
+        else if (Word("PR")) { print(); }
+        else if ((c == '!') || (c == '?') || (c == '@')) { poke(); }
         else { assign(); }
     }
 
@@ -193,23 +210,21 @@ unit Run
         bool noNewLine;
         loop
         {
-            TrimFront(0, ref rest);
-            if ((rest.Length == 0) || (rest[0] == ':')) { break; }
-            if (rest[0] == '"')
+            char c = Peek();
+            if ((c == char(0)) || (c == ':')) { break; }
+            if (c == '"')
             {
-                uint i = 1;
-                while ((i < rest.Length) && (rest[i] != '"')) { i++; }
-                if (i >= rest.Length) { Error(10); break; }    // " expected
-                IO.Write(rest.Substring(1, i - 1));
-                rest = rest.Substring(i + 1);
+                string s;
+                if (!quoted(ref s)) { break; }
+                IO.Write(s);
             }
             else
             {
                 char form = ' ';
-                if ((rest[0] == '~') || (rest[0] == '$'))
+                if ((c == '~') || (c == '$'))
                 {
-                    form = rest[0];
-                    TrimFront(1, ref rest);
+                    form = c;
+                    Skip(1);
                 }
                 int v = value(ExpressionType.Integer);
                 if (Eval.Condition != Conditions.None) { break; }
@@ -217,17 +232,19 @@ unit Run
                 else if (form == '$') { IO.Write(Eval.StringAt(v)); }
                 else { IO.Write(v.ToString()); }
             }
-            TrimFront(0, ref rest);
-            if (rest.StartsWith(','))
+            c = Peek();
+            if (c == ',')
             {
                 IO.Write(' ');
-                TrimFront(1, ref rest);
+                Skip(1);
+                c = Peek();
             }
-            if (rest.StartsWith(';'))
+            if (c == ';')
             {
-                TrimFront(1, ref rest);
+                Skip(1);
                 noNewLine = true;
-                if ((rest.Length != 0) && !rest.StartsWith(':')) { Error(11); break; }   // EOL expected
+                c = Peek();
+                if ((c != char(0)) && (c != ':')) { Error(11); break; }   // EOL expected
             }
         }
         if ((Eval.Condition == Conditions.None) && !noNewLine) { IO.WriteLn(); }
@@ -244,27 +261,27 @@ unit Run
         return s;
     }
 
-    // IF b [THEN] ...: when b is false, the rest of the line is not run; THEN n goes to line n
+    // IF b [THEN] ...: when b is false, the rest of the line is not run; THEN n goes to line n;
+    // otherwise the rest of the line runs as its statements
     doIf()
     {
         int b = value(ExpressionType.Boolean);
         if (Eval.Condition != Conditions.None) { return; }
         if (b == 0)
         {
-            rest = "";
+            Eval.At = Eval.Text.Length;
             return;
         }
-        if (word("THEN"))
+        if (Word("THEN"))
         {
-            TrimFront(0, ref rest);
-            if ((rest.Length > 0) && Char.IsDigit(rest[0]))
+            if (Char.IsDigit(Peek()))
             {
                 int n = value(ExpressionType.Integer);
                 if (Eval.Condition == Conditions.None) { jumpTo(n); }
                 return;
             }
         }
-        rest = ":" + rest;      // the rest of the line runs as its statements
+        jumped = true;          // no end of statement here: the next one follows
     }
 
     doGosub()
@@ -272,8 +289,8 @@ unit Run
         int n = value(ExpressionType.Integer);
         if (Eval.Condition != Conditions.None) { return; }
         if (returnLines.Count >= 64) { Error(7); return; }    // out of memory for the call stack
-        returnLines.Append(immediate ? 0xFFFF : index);
-        returnRests.Append(rest);
+        returnLines.Append(index);
+        returnAts.Append(Eval.At);
         jumpTo(n);
     }
 
@@ -281,45 +298,38 @@ unit Run
     {
         uint n = returnLines.Count;
         if (n == 0) { Error(8); return; }        // RETURN without GOSUB
-        uint line = returnLines[n - 1];
-        rest = returnRests[n - 1];
-        returnLines.Remove(n - 1);
-        returnRests.Remove(n - 1);
+        n--;
+        uint line = returnLines[n];
+        uint at = returnAts[n];
+        returnLines.Remove(n);
+        returnAts.Remove(n);
+        place(line, at);
         jumped = true;
-        if (line == 0xFFFF)
-        {
-            immediate = true;
-            Eval.LineNumber = 10000;
-            return;
-        }
-        immediate = false;
-        index = line;
-        Eval.LineNumber = lines[index];
     }
 
     // FOR v = a TO b [STEP s]
     doFor()
     {
-        char v = Peek(ref rest);
+        char v = Peek();
         if (!Char.IsUpper(v)) { Error(25); return; }   // variable name expected
-        TrimFront(1, ref rest);
-        Consume('=', ref rest);
+        Skip(1);
+        Consume('=');
         if (Eval.Condition != Conditions.None) { return; }
         int from = value(ExpressionType.Integer);
         if (Eval.Condition != Conditions.None) { return; }
-        if (!word("TO")) { Error(12); return; }   // TO expected
+        if (!Word("TO")) { Error(12); return; }   // TO expected
         int limit = value(ExpressionType.Integer);
         if (Eval.Condition != Conditions.None) { return; }
         int step = 1;
-        if (word("STEP"))
+        if (Word("STEP"))
         {
             step = value(ExpressionType.Integer);
             if (Eval.Condition != Conditions.None) { return; }
         }
         byte variable = byte(byte(v) - 65);
         Eval.SetVariable(variable, from);
-        forLines.Append(immediate ? 0xFFFF : index);
-        forRests.Append(rest);
+        forLines.Append(index);
+        forAts.Append(Eval.At);
         forVariables.Append(variable);
         forLimits.Append(limit);
         forSteps.Append(step);
@@ -332,11 +342,11 @@ unit Run
         if (n == 0) { Error(14); return; }       // NEXT without FOR
         n--;
         uint variable = forVariables[n];
-        char v = Peek(ref rest);
+        char v = Peek();
         if (Char.IsUpper(v))
         {
             if (byte(v) - 65 != variable) { Error(14); return; }
-            TrimFront(1, ref rest);
+            Skip(1);
         }
         int step = forSteps[n];
         int limit = forLimits[n];
@@ -345,10 +355,11 @@ unit Run
         bool again = (step >= 0) ? (x <= limit) : (x >= limit);
         if (!again)
         {
-            forLines.Remove(n); forRests.Remove(n); forVariables.Remove(n); forLimits.Remove(n); forSteps.Remove(n);
+            forLines.Remove(n); forAts.Remove(n); forVariables.Remove(n); forLimits.Remove(n); forSteps.Remove(n);
             return;
         }
-        goBack(forLines[n], forRests[n]);
+        place(forLines[n], forAts[n]);
+        jumped = true;
     }
 
     // UNTIL b: back to after its DO while b is false
@@ -362,34 +373,25 @@ unit Run
         if (b != 0)
         {
             doLines.Remove(n);
-            doRests.Remove(n);
+            doAts.Remove(n);
             return;
         }
-        goBack(doLines[n], doRests[n]);
-    }
-
-    goBack(uint line, string text)
-    {
-        rest = text;
+        place(doLines[n], doAts[n]);
         jumped = true;
-        if (line == 0xFFFF) { return; }          // the loop is on the typed command's line
-        immediate = false;
-        index = line;
-        Eval.LineNumber = lines[index];
     }
 
     // INPUT v (a number) or INPUT $v (a string to the address v holds)
     input()
     {
         bool isString;
-        if (rest.StartsWith('$'))
+        if (Peek() == '$')
         {
-            TrimFront(1, ref rest);
+            Skip(1);
             isString = true;
         }
-        char v = Peek(ref rest);
+        char v = Peek();
         if (!Char.IsUpper(v)) { Error(25); return; }   // variable name expected
-        TrimFront(1, ref rest);
+        Skip(1);
         byte variable = byte(byte(v) - 65);
         loop
         {
@@ -409,36 +411,41 @@ unit Run
         }
     }
 
-    // v = e, v++, $v = "text"
+    // v = e, v++, $v = "text", $v = $w
     assign()
     {
         bool isString;
-        if (rest.StartsWith('$'))
+        if (Peek() == '$')
         {
-            TrimFront(1, ref rest);
+            Skip(1);
             isString = true;
         }
-        char v = Peek(ref rest);
-        if (!Char.IsUpper(v)) { Error(3, rest[0]); return; }   // unexpected character
-        TrimFront(1, ref rest);
+        char v = Peek();
+        if (!Char.IsUpper(v)) { Error(3, Eval.Here); return; }   // unexpected character
+        Skip(1);
         byte variable = byte(byte(v) - 65);
-        if (!isString && Text.StartsWith(rest, "++"))
+        if (!isString && (Peek() == '+') && (PeekNth(1) == '+'))
         {
-            TrimFront(2, ref rest);
+            Skip(2);
             Eval.SetVariable(variable, Eval.Variable(variable) + 1);
             return;
         }
-        Consume('=', ref rest);
+        Consume('=');
         if (Eval.Condition != Conditions.None) { return; }
         if (isString)
         {
-            TrimFront(0, ref rest);
-            if (!rest.StartsWith('"')) { Error(10); return; }    // " expected
-            uint i = 1;
-            while ((i < rest.Length) && (rest[i] != '"')) { i++; }
-            if (i >= rest.Length) { Error(10); return; }
-            Eval.PokeString(Eval.Variable(variable), rest.Substring(1, i - 1));
-            rest = rest.Substring(i + 1);
+            char c = Peek();
+            if (c == '$')
+            {
+                // $b = $a: the string copied
+                Skip(1);
+                int from = value(ExpressionType.Integer);
+                if (Eval.Condition == Conditions.None) { Eval.PokeString(Eval.Variable(variable), Eval.StringAt(from)); }
+                return;
+            }
+            if (c != '"') { Error(10); return; }    // " expected
+            string s;
+            if (quoted(ref s)) { Eval.PokeString(Eval.Variable(variable), s); }
             return;
         }
         int x = value(ExpressionType.Integer);
@@ -448,12 +455,12 @@ unit Run
     // ?a = v, !a = v, @(a, b) = v
     poke()
     {
-        char kind = rest[0];
-        TrimFront(1, ref rest);
-        ExpressionType t = ParseArguments(ref rest, (kind == '@') ? 2 : 1);
+        char kind = Peek();
+        Skip(1);
+        ExpressionType t = ParseArguments((kind == '@') ? 2 : 1);
         if (Eval.Condition != Conditions.None) { return; }
         if (t != ExpressionType.Integer) { Error(15); return; }
-        Consume('=', ref rest);
+        Consume('=');
         if (Eval.Condition != Conditions.None) { return; }
         int x = value(ExpressionType.Integer);
         if (Eval.Condition != Conditions.None) { return; }

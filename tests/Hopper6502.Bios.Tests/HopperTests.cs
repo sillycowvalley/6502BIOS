@@ -735,6 +735,26 @@ public class HopperTests
             """, "    byte[4] gb;\n    bool[4] marks;\n    char[4] chars;\n"));
     }
 
+    /// <summary>
+    /// The typed word-array forms (AGETGL ASETGL AGETLL ASETLL): a word element by a local index keeps
+    /// its high byte, in local and global int and uint arrays.
+    /// </summary>
+    [Fact]
+    public void WordArraysByALocalIndex()
+    {
+        Assert.Equal("-300 1000 | -3 65535\n", Run("""
+            int[4] local;
+            uint i = 2;
+            local[i] = -300;
+            gw[i] = 1000;
+            IO.Write(local[i].ToString() + " " + gw[i].ToString() + " | ");
+            byte j = 3;
+            gi[j] = -3;
+            gw[j] = 65535;
+            IO.WriteLn(gi[j].ToString() + " " + gw[j].ToString());
+            """, "    uint[4] gw;\n    int[4] gi;\n"));
+    }
+
     [Theory]
     [InlineData("byte[4] a;\n uint i = 4;\n a[i] = 1;")]
     [InlineData("byte[4] a;\n uint i = 4;\n byte b = a[i];")]

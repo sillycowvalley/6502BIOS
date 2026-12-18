@@ -1,209 +1,167 @@
 unit Expression
 {
-    // TiggerBASIC's recursive descent expression parser, as it was but for what it does with what
-    // it reads: where it wrote Hopper VM code (HopperCode) it now works the value out at once
-    // (Eval), so an expression is evaluated as it is read. Booleans are 1 and 0.
+    // TiggerBASIC's recursive descent expression parser, its grammar, its order and its errors as
+    // they were, but for two things: where it wrote Hopper VM code (HopperCode) it now works the
+    // value out at once (Eval), so an expression is evaluated as it is read; and it reads the line
+    // through Eval's cursor where it took the string apart a character at a time (a copy each).
+    // Booleans are 1 and 0.
     uses "/Source/System/System"
     uses "Eval"
     uses "Errors"
-    uses "/Source/System/Input"
 
     enum ExpressionType
     {
         Undefined, Integer, Boolean,
     }
-    
-    ExpressionType ParsePrimary(ref string eContent)
+
+    bool isHex(char c)
+    {
+        return Char.IsDigit(c) || ((c >= 'A') && (c <= 'F')) || ((c >= 'a') && (c <= 'f'));
+    }
+
+    ExpressionType ParsePrimary()
     {
         ExpressionType expressionType = ExpressionType.Undefined;
         loop // ParseUnary
         {
-            char operator = Peek(ref eContent);
+            char operator = Peek();
             if (   (operator == '+') || (operator == '-')
-                || ((operator == 'N') && (PeekNth(ref eContent, 1) == 'O') && (PeekNth(ref eContent, 2) == 'T'))
+                || ((operator == 'N') && (PeekNth(1) == 'O') && (PeekNth(2) == 'T'))
                )
             {
-                Consume(operator, ref eContent);
+                Consume(operator);
                 if (operator == 'N')
                 {
-                    Consume('O', ref eContent);
-                    Consume('T', ref eContent);
+                    Consume('O');
+                    Consume('T');
                     operator = '~';
                 }
             }
-            
+
             loop // ParsePrimary start
             {
-                char token = (eContent.Length > 0) ? Char.ToUpper(eContent[0]) : char(0);
-                loop // argumentless functions: TOP, RND, GET
+                char token = Peek();
+                // argumentless functions: TOP, GET, RND
+                if ((token == 'T') && (PeekNth(1) == 'O') && (PeekNth(2) == 'P'))
                 {
-                    if (   (token == 'T')    
-                        && (eContent.Length > 2)
-                        && ((eContent[1] == 'O') || (eContent[1] == 'o'))
-                        && ((eContent[2] == 'P') || (eContent[2] == 'p'))
-                       )
-                    {
-                        TrimFront(3, ref eContent);
-                        Eval.PushTOP();
-                        return ExpressionType.Integer;
-                    }
-                    else if (   (token == 'G')    
-                        && (eContent.Length > 2)
-                        && ((eContent[1] == 'E') || (eContent[1] == 'e'))
-                        && ((eContent[2] == 'T') || (eContent[2] == 't'))
-                       )
-                    {
-                        TrimFront(3, ref eContent);
-                        Eval.Get();
-                        return ExpressionType.Integer;
-                    }
-                    else if (   (token == 'R')    
-                        && (eContent.Length > 2)
-                        && ((eContent[1] == 'N') || (eContent[1] == 'n'))
-                        && ((eContent[2] == 'D') || (eContent[2] == 'd'))
-                       )
-                    {
-                        TrimFront(3, ref eContent);
-                        Eval.Rnd();
-                        return ExpressionType.Integer;
-                    }
-                    
+                    Skip(3);
+                    Eval.PushTOP();
+                    expressionType = ExpressionType.Integer;
                     break;
-                } // loop argumentless functions
-                
-                eContent = eContent.Substring(1);
-                loop
+                }
+                if ((token == 'G') && (PeekNth(1) == 'E') && (PeekNth(2) == 'T'))
                 {
-                    if (Char.IsDigit(token))
+                    Skip(3);
+                    Eval.Get();
+                    expressionType = ExpressionType.Integer;
+                    break;
+                }
+                if ((token == 'R') && (PeekNth(1) == 'N') && (PeekNth(2) == 'D'))
+                {
+                    Skip(3);
+                    Eval.Rnd();
+                    expressionType = ExpressionType.Integer;
+                    break;
+                }
+                Eval.At = Eval.At + 1;
+                if (Char.IsDigit(token))
+                {
+                    // integer literal
+                    long integer = byte(token) - 48;
+                    loop
                     {
-                        // integer literal
-                        uint iEnd;
-                        char ch;
-                        int integer;
-                        string numberString = "" + token;
-                        while (iEnd < eContent.Length)
-                        {
-                            ch = eContent[iEnd];
-                            if (!Char.IsDigit(ch))
-                            {
-                                break;
-                            }
-                            iEnd++;
-                            numberString = numberString + ch;
-                        }
-                        
-                        if (iEnd > 0)
-                        {
-                            eContent = eContent.Substring(iEnd);
-                        }
-                        
-                        if (!Input.TryParseInt(numberString, ref integer))
-                        {
-                            Error(4, eContent[0]);  // Integer expected        
-                            break;
-                        }
-                        Eval.PushInt(integer);
-                        // integer literal
-                        expressionType = ExpressionType.Integer;
+                        char ch = Eval.Here;
+                        if (!Char.IsDigit(ch)) { break; }
+                        Eval.At = Eval.At + 1;
+                        integer = integer * 10 + (byte(ch) - 48);
+                        if (integer > 32767) { break; }
                     }
-                    else if (Char.IsUpper(token))
+                    if (integer > 32767)
                     {
-                        Eval.GetVariable(byte(byte(token) - 65));
-                        expressionType = ExpressionType.Integer;
+                        Error(4, Eval.Here);  // Integer expected
+                        break;
                     }
-                    else if (token == '(')
+                    Eval.PushInt(int(integer));
+                    expressionType = ExpressionType.Integer;
+                }
+                else if (Char.IsUpper(token))
+                {
+                    Eval.GetVariable(byte(byte(token) - 65));
+                    expressionType = ExpressionType.Integer;
+                }
+                else if (token == '(')
+                {
+                    expressionType = ParseExpression();
+                    if (Eval.Condition != Conditions.None) { break; }
+                    SkipSpaces();
+                    if (Eval.Here != ')')
                     {
-                        expressionType = ParseExpression(ref eContent);
-                        if (Eval.Condition != Conditions.None) { break; }
-                        TrimFront(0, ref eContent);
-                        if (!eContent.StartsWith(')'))
-                        {
-                            Error(17); // ')' expected.
-                            break;        
-                        }
-                        TrimFront(1, ref eContent);
+                        Error(17); // ')' expected.
+                        break;
                     }
-                    else if ((token == '&'))
+                    Skip(1);
+                }
+                else if (token == '&')
+                {
+                    // & prefix for hex
+                    uint digits = 0;
+                    uint ui = 0;
+                    loop
                     {
-                        // & prefix for hex
-                        int integer;
-                        loop 
-                        {
-                            string hex;
-                            loop
-                            {
-                                if (eContent.Length == 0)
-                                {
-                                    break;
-                                }
-                                char ch = eContent[0];
-                                if (!Char.IsHexDigit(ch))
-                                {
-                                    break;
-                                }
-                                eContent = eContent.Substring(1);
-                                hex = hex + ch;    
-                            }
-                            if ((hex.Length == 0) || (hex.Length > 4))
-                            {
-                                Error(24); // Invalid hexadecimal literal
-                                break;
-                            }
-                            uint ui = 0;
-                            for (uint h = 0; h < hex.Length; h++)
-                            {
-                                char d = Char.ToUpper(hex[h]);
-                                ui = (ui << 4) + ((d >= 'A') ? (byte(d) - 55) : (byte(d) - 48));
-                            }
-                            integer = int(ui);
-                            break;
-                        } // loop
-                        if (Eval.Condition != Conditions.None) { break; }
-                        Eval.PushInt(integer);
-                        // integer literal
-                        expressionType = ExpressionType.Integer;
+                        char ch = Eval.Here;
+                        if (!isHex(ch)) { break; }
+                        Eval.At = Eval.At + 1;
+                        digits++;
+                        char d = Char.ToUpper(ch);
+                        ui = (ui << 4) + ((d >= 'A') ? (byte(d) - 55) : (byte(d) - 48));
                     }
-                    else if ((token == '!') || (token == '?') || (token == '@'))
+                    if ((digits == 0) || (digits > 4))
                     {
-                        byte argumentsExpected = 1;
-                        if (token == '@')
-                        {
-                            argumentsExpected = 2;
-                        }
-                        expressionType = ParseArguments(ref eContent, argumentsExpected);
-                        if (Eval.Condition != Conditions.None) { break; }
-                        if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
-                        if (token == '!')
-                        {
-                            Eval.PeekW();
-                        }
-                        else if (token == '?')
-                        {
-                            Eval.PeekB();
-                        }
-                        else
-                        {
-                            Eval.PeekBit();
-                        }
+                        Error(24); // Invalid hexadecimal literal
+                        break;
+                    }
+                    Eval.PushInt(int(ui));
+                    expressionType = ExpressionType.Integer;
+                }
+                else if ((token == '!') || (token == '?') || (token == '@'))
+                {
+                    byte argumentsExpected = 1;
+                    if (token == '@')
+                    {
+                        argumentsExpected = 2;
+                    }
+                    expressionType = ParseArguments(argumentsExpected);
+                    if (Eval.Condition != Conditions.None) { break; }
+                    if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
+                    if (token == '!')
+                    {
+                        Eval.PeekW();
+                    }
+                    else if (token == '?')
+                    {
+                        Eval.PeekB();
                     }
                     else
                     {
-                        Error(3, token); // Unexpected character in expression
+                        Eval.PeekBit();
                     }
-                    break;
-                } // loop primaries
+                }
+                else
+                {
+                    Error(3, token); // Unexpected character in expression
+                }
                 break;
             } // loop ParsePrimary end
-            
+
             if (Eval.Condition != Conditions.None) { break; }
             if ((operator == '+') || (operator == '-') || (operator == '~'))
             {
                 if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
-                if (operator == '-') 
+                if (operator == '-')
                 {
                     Eval.Negate();
                 }
-                else if (operator == '~') 
+                else if (operator == '~')
                 {
                     Eval.Operation(Op.Not);
                 }
@@ -212,21 +170,21 @@ unit Expression
         } // loop ParseUnary
         return expressionType;
     }
-    
-    ExpressionType ParseFactor(ref string eContent)
+
+    ExpressionType ParseFactor()
     {
-        ExpressionType expressionType = ParsePrimary(ref eContent);
+        ExpressionType expressionType = ParsePrimary();
         loop
         {
             if (Eval.Condition != Conditions.None) { break; }
-            char operator = Peek(ref eContent);
-            if (   (operator == '*') || (operator == '/') || (operator == '%'))
+            char operator = Peek();
+            if ((operator == '*') || (operator == '/') || (operator == '%'))
             {
-                if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected    
-                Consume(operator, ref eContent);
-                expressionType = ParsePrimary(ref eContent);
+                if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
+                Consume(operator);
+                expressionType = ParsePrimary();
                 if (Eval.Condition != Conditions.None) { break; }
-                if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected 
+                if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
                 if (operator == '*')
                 {
                     Eval.Operation(Op.Mul);
@@ -239,59 +197,60 @@ unit Expression
                 {
                     Eval.Operation(Op.Mod);
                 }
-                
                 continue;
             }
             break;
         } // loop
         return expressionType;
     }
-    ExpressionType ParseTerm(ref string eContent)
+
+    ExpressionType ParseTerm()
     {
-        ExpressionType expressionType = ParseFactor(ref eContent);
+        ExpressionType expressionType = ParseFactor();
         loop
         {
             if (Eval.Condition != Conditions.None) { break; }
-            char operator = Peek(ref eContent);
+            char operator = Peek();
             if ((operator == '+') || (operator == '-'))
             {
                 if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
-                Consume(operator, ref eContent);
-                expressionType = ParseFactor(ref eContent);
+                Consume(operator);
+                expressionType = ParseFactor();
                 if (Eval.Condition != Conditions.None) { break; }
                 if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
-                if (operator == '+')         { Eval.Operation(Op.Add); }
-                else                         { Eval.Operation(Op.Sub); }
+                if (operator == '+') { Eval.Operation(Op.Add); }
+                else                 { Eval.Operation(Op.Sub); }
                 continue;
             }
             break;
         } // loop
         return expressionType;
     }
-    ExpressionType ParseComparison(ref string eContent)
+
+    ExpressionType ParseComparison()
     {
-        ExpressionType expressionType = ParseTerm(ref eContent); 
+        ExpressionType expressionType = ParseTerm();
         loop
         {
             if (Eval.Condition != Conditions.None) { break; }
-            char operator = Peek(ref eContent);
+            char operator = Peek();
             if ((operator == '<') || (operator == '>') || (operator == '='))
             {
                 // =, <, >,
-                if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected    
-                Consume(operator, ref eContent);
+                if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
+                Consume(operator);
                 char operator2;
                 if ((operator == '<') || (operator == '>'))
                 {
-                    operator2 = Peek(ref eContent);
+                    operator2 = Peek();
                     if ((operator2 == '=') || (operator2 == '>'))
                     {
-                        // <=, >=, <> 
-                        Consume(operator2, ref eContent);
+                        // <=, >=, <>
+                        Consume(operator2);
                     }
                 }
-                
-                expressionType = ParseTerm(ref eContent);
+
+                expressionType = ParseTerm();
                 if (Eval.Condition != Conditions.None) { break; }
                 if (expressionType != ExpressionType.Integer) { Error(15); } // integer expression expected
                 if (operator == '<')
@@ -300,7 +259,7 @@ unit Expression
                     else if (operator2 == '>') { Eval.Operation(Op.Ne); }
                     else                       { Eval.Operation(Op.Lt); }
                 }
-                else if (operator == '>')  
+                else if (operator == '>')
                 {
                     if (operator2 == '=')      { Eval.Operation(Op.Ge); }
                     else                       { Eval.Operation(Op.Gt); }
@@ -310,32 +269,24 @@ unit Expression
                 break;
             }
             break;
-        } // loop   
+        } // loop
         return expressionType;
     }
-    ExpressionType ParseAnd(ref string eContent)
+
+    ExpressionType ParseAnd()
     {
-        ExpressionType expressionType = ParseComparison(ref eContent);
+        ExpressionType expressionType = ParseComparison();
         loop
         {
             if (Eval.Condition != Conditions.None) { break; }
-            char operator = Peek(ref eContent);
-            if (    ((operator == 'A') && (PeekNth(ref eContent, 1) == 'N') && (PeekNth(ref eContent, 2) == 'D'))
-                 || ((operator == 'I') && (PeekNth(ref eContent, 1) == 'F')) // chained 'IF's behave like AND's
+            char operator = Peek();
+            if (    ((operator == 'A') && (PeekNth(1) == 'N') && (PeekNth(2) == 'D'))
+                 || ((operator == 'I') && (PeekNth(1) == 'F')) // chained 'IF's behave like AND's
                )
             {
                 if (expressionType != ExpressionType.Boolean) { Error(23); } // boolean expression expected
-                Consume(operator, ref eContent);
-                if (operator == 'A')
-                {
-                    Consume('N', ref eContent);
-                    Consume('D', ref eContent);
-                }
-                else
-                {
-                    Consume('F', ref eContent);
-                }
-                expressionType = ParseComparison(ref eContent);
+                Skip((operator == 'A') ? 3 : 2);
+                expressionType = ParseComparison();
                 if (Eval.Condition != Conditions.None) { break; }
                 if (expressionType != ExpressionType.Boolean) { Error(23); } // boolean expression expected
                 Eval.Operation(Op.And);
@@ -345,19 +296,19 @@ unit Expression
         } // loop
         return expressionType;
     }
-    ExpressionType ParseExpression(ref string eContent)
+
+    ExpressionType ParseExpression()
     {
-        ExpressionType expressionType = ParseAnd(ref eContent);
+        ExpressionType expressionType = ParseAnd();
         loop
         {
             if (Eval.Condition != Conditions.None) { break; }
-            char operator = Peek(ref eContent);
-            if ((operator == 'O') && (PeekNth(ref eContent, 1) == 'R'))
+            char operator = Peek();
+            if ((operator == 'O') && (PeekNth(1) == 'R'))
             {
                 if (expressionType != ExpressionType.Boolean) { Error(23); } // boolean expression expected
-                Consume(operator, ref eContent);
-                Consume('R', ref eContent);
-                expressionType = ParseAnd(ref eContent);
+                Skip(2);
+                expressionType = ParseAnd();
                 if (Eval.Condition != Conditions.None) { break; }
                 if (expressionType != ExpressionType.Boolean) { Error(23); } // boolean expression expected
                 Eval.Operation(Op.Or);
@@ -367,55 +318,48 @@ unit Expression
         } // loop
         return expressionType;
     }
-    
-    ExpressionType ParseArguments(ref string eContent, byte argumentsExpected)
+
+    // Used by '!', '?' and '@' for both Peek and Poke. Either the arguments are in parens like
+    //   ?(M+L) = A  or A = ?(M+L)  or @(F, I)
+    // or the argument is a single primary like
+    //   !160=0 or PRINT !160
+    // Calling ParseExpression(..) directly for this would continue through the expression and
+    // confuse the assignment '=' with the comparison operator for equality.
+    ExpressionType ParseArguments(byte argumentsExpected)
     {
         ExpressionType expressionType = ExpressionType.Undefined;
-        // Used by '!' and '?' for both Peek and Poke
-        // Either the argument is in parens like:
-        //   ?(M+L) = A  or A = ?(M+L)
-        // Or the argument is a single primary like:
-        //   !160=0 or PRINT !160
-        // Calling ParseExpression(..) directly for this would continue
-        // through the expression and confuse the assignment '=' with the
-        // comparison operator for equality.
-        char token = (eContent.Length > 0) ? Char.ToUpper(eContent[0]) : char(0);
-        loop
+        if (Peek() == '(')
         {
-            if (token == '(')
+            Skip(1);
+            loop
             {
-                eContent = eContent.Substring(1);
-                expressionType = ParseExpression(ref eContent);
-                if (Eval.Condition != Conditions.None)
-                {
-                    break;
-                }
-                TrimFront(0, ref eContent);
+                expressionType = ParseExpression();
+                if (Eval.Condition != Conditions.None) { break; }
+                SkipSpaces();
                 argumentsExpected--;
-                
                 if (argumentsExpected != 0)
                 {
-                    if (!eContent.StartsWith(','))
+                    if (Eval.Here != ',')
                     {
                         Error(26); // ',' expected.
-                        break;        
+                        break;
                     }
-                    eContent = "(" + eContent.Substring(1);   // (ported: the next argument read as the first was)
+                    Skip(1);
                     continue; // next argument
                 }
-                if (!eContent.StartsWith(')'))
+                if (Eval.Here != ')')
                 {
                     Error(17); // ')' expected.
-                    break;        
+                    break;
                 }
-                TrimFront(1, ref eContent);
+                Skip(1);
+                break;
             }
-            else
-            {
-                expressionType = ParsePrimary(ref eContent);
-            }
-            break;
-        } // loop
+        }
+        else
+        {
+            expressionType = ParsePrimary();
+        }
         return expressionType;
-    } 
+    }
 }

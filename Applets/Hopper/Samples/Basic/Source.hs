@@ -46,7 +46,14 @@ unit Source
             if (changed)
             {
                 numbers.Clear();
-                foreach (var entry in sourceLines) { numbers.Append(entry.key); }
+                foreach (var entry in sourceLines)
+                {
+                    // in order: the dictionary keeps no order of its own
+                    uint n = entry.key;
+                    uint i = numbers.Count;
+                    while ((i > 0) && (numbers[i - 1] > n)) { i--; }
+                    numbers.Insert(i, n);
+                }
                 changed = false;
             }
             return numbers;
