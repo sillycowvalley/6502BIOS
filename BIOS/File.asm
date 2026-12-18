@@ -1063,28 +1063,12 @@ unit File
         LDA half
         if (Z)                          // the first half: the whole sector, read once
         {
-            LDA sectorL
-            LDX sectorH
-            isData();
-            if (NC)
-            {
-                STZ mode                // the chain ends early: corrupt
-                badChain();
-                return;
-            }
-            STA CompactFlash.lbaL
-            STX CompactFlash.lbaH
-            STZ CompactFlash.bufferL
-            LDA #(Buffers.FileDataBuffer / 256)
-            STA CompactFlash.bufferH
-            CompactFlash.startRead();
+            readSector();
             if (NC)
             {
                 STZ mode
                 return;
             }
-            CompactFlash.readPage();
-            CompactFlash.readStreamPage();  // the second half waits in StreamBuffer
         }
         else                            // the second half, from StreamBuffer
         {
@@ -1146,6 +1130,142 @@ unit File
         LDY #1
         LDA [ptr], Y
         STA sectorH
+        SEC
+    }
+
+    // The sector at sectorL/H: its first half into FileDataBuffer, its second into
+    // StreamBuffer. Out: C clear on a disk error or a chain that leads out of the data.
+    readSector()
+    {
+        LDA sectorL
+        LDX sectorH
+        isData();
+        if (NC)
+        {
+            badChain();
+            return;
+        }
+        STA CompactFlash.lbaL
+        STX CompactFlash.lbaH
+        STZ CompactFlash.bufferL
+        LDA #(Buffers.FileDataBuffer / 256)
+        STA CompactFlash.bufferH
+        CompactFlash.startRead();
+        if (NC) { return; }
+        CompactFlash.readPage();
+        CompactFlash.readStreamPage();
+        SEC
+    }
+
+    // STR = path, A = DirWalkAction, TOP = where in the file (24 bits), IDX = where to put the
+    // bytes, ACC = the most bytes. Reads from the middle of a file: the sectors before are only
+    // followed in the table. Out: C set and ACC = bytes read (fewer at the end of the file, 0
+    // past it); C clear with FileNotFound or a disk error. TOP is changed. Closes a load in
+    // progress.
+    ReadAt()
+    {
+        STA type
+        STZ mode
+        open();
+        if (NC) { return; }
+        SEC                             // length = the bytes from TOP on (none past the end)
+        LDA length0
+        SBC ZP.TOP0
+        STA length0
+        LDA length1
+        SBC ZP.TOP1
+        STA length1
+        LDA length2
+        SBC ZP.TOP2
+        if (NC)
+        {
+            STZ length0
+            STZ length1
+            LDA #0
+        }
+        if (Z)                          // ACC = the smaller of ACC and length
+        {
+            LDA ZP.ACCL
+            CMP length0
+            LDA ZP.ACCH
+            SBC length1
+            if (C)
+            {
+                LDA length0
+                STA ZP.ACCL
+                LDA length1
+                STA ZP.ACCH
+            }
+        }
+        loop                            // past the sectors before TOP: 512 bytes each
+        {
+            LDA ZP.TOP2
+            if (Z)
+            {
+                LDA ZP.TOP1
+                CMP #2
+                if (NC) { break; }
+            }
+            nextSector();
+            if (NC) { return; }
+            SEC
+            LDA ZP.TOP1
+            SBC #2
+            STA ZP.TOP1
+            if (NC) { DEC ZP.TOP2 }
+        }
+        LDA ZP.IDXL                     // chain: where the next byte goes
+        STA chainL
+        LDA ZP.IDXH
+        STA chainH
+        LDA ZP.ACCL                     // length: the bytes still to copy
+        STA length0
+        LDA ZP.ACCH
+        STA length1
+        LDY ZP.TOP0                     // Y and TOP1 (the half): where in the sector
+        loop
+        {
+            LDA length0
+            ORA length1
+            if (Z) { break; }
+            PHY
+            readSector();
+            PLY
+            if (NC) { return; }
+            loop
+            {
+                LDA ZP.TOP1
+                if (Z)
+                {
+                    LDA Buffers.FileDataBuffer, Y
+                }
+                else
+                {
+                    LDA Buffers.StreamBuffer, Y
+                }
+                STA [chainL]
+                INC chainL
+                if (Z) { INC chainH }
+                LDA length0
+                if (Z) { DEC length1 }
+                DEC length0
+                INY
+                if (Z)
+                {
+                    INC ZP.TOP1
+                    LDA ZP.TOP1
+                    CMP #2
+                    if (Z) { break; }   // the end of the sector
+                }
+                LDA length0
+                ORA length1
+                if (Z) { break; }
+            }
+            STZ ZP.TOP1
+            nextSector();
+            if (NC) { return; }
+            LDY #0
+        }
         SEC
     }
 
