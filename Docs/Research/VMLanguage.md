@@ -589,7 +589,7 @@ compiler that only ever compiles one function into one page. Written in Hopper A
 | Editing a function | Both: typed at the prompt, and in EDIT (`edit sieve`) |
 | Where the compiler is built | On the board only (no C# copy in the IDE) |
 | Pages loaded on demand | Now: `FileReadAt` (PR 0) first, then `vm` and `folio` (PR 7) |
-| Tasks at once | Open: 8 recommended |
+| Tasks at once | 8 |
 
 ## Decisions and open questions
 
