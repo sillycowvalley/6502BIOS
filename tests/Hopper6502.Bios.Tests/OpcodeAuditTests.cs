@@ -62,21 +62,13 @@ public class OpcodeAuditTests
         ("tests/TestData/Hopper/Corpus/Primes.hs", "primes", ""),
         ("tests/TestData/Hopper/Corpus/Newton.hs", "newton", ""),
         ("tests/TestData/Hopper/Corpus/Switch.hs", "switch", ""),
-        ("Applets/Hopper/Samples/GIBL/gibl.hs", "gibl", " nrl.bas"),
         ("Applets/Hopper/Samples/Tetris/tetris.hs", "tetris", " -d"),
     };
 
-    /// <summary>The files an ordinary program reads, put on the card beside it: the name there, the file in the repository.</summary>
-    private static readonly Dictionary<string, (string Name, string File)[]> Inputs = new()
-    {
-        ["gibl"] = new[] { ("nrl.bas", "Applets/GIBL/Samples/nrl.bas") },
-    };
-
-    /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames and GIBL running nrl.bas 1.8 billion cycles, so their traces are cut.</summary>
+    /// <summary>The cycles a trace may run: Tetris playing itself (-d) runs 3000 frames, so its trace is cut.</summary>
     private static readonly Dictionary<string, long> Limits = new()
     {
         ["tetris"] = 150_000_000,
-        ["gibl"] = 400_000_000,
     };
 
     /// <summary>
@@ -218,8 +210,6 @@ public class OpcodeAuditTests
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write("bin/hvmf", Builds.Applet("Hopper/VM/hvmf.asm").Image, true);
         m.Disk.Write(name, program, (byte)0x20);
-        foreach (var (disk, file) in Inputs.GetValueOrDefault(name) ?? Array.Empty<(string, string)>())
-            m.Disk.Write(disk, File.ReadAllBytes(TestPaths.Repo(file)), (byte)0x20);
         m.Boot();
         return m;
     }

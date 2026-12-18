@@ -1,0 +1,39 @@
+; Three tasks at once: blink blinks the LED on pin 0 (half a second on, half off), echo prints
+; back every key typed and counts them, counter prints the count every 5 seconds. main starts
+; the three; the program runs until Ctrl+C (or the NMI button). The same work as
+; Applets/VM/Samples/Tasks.vma.
+var presses : word
+
+task blink
+  pin 0 out
+  forever
+    pin 0 := 1
+    wait 500 ms
+    pin 0 := 0
+    wait 500 ms
+  end
+end
+
+task echo
+  var c : char
+  forever
+    wait key
+    c := key
+    print char c
+    presses += 1
+  end
+end
+
+task counter
+  forever
+    wait 5000 ms
+    print "\n", presses, " keys\n"
+  end
+end
+
+def main
+  presses := 0
+  start blink
+  start echo
+  start counter
+end

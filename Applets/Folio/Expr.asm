@@ -362,6 +362,19 @@ unit Expr
             return;
         }
         LDA TokKw
+        CMP # Kw.Key
+        if (Z)                        // key: the next character typed (it waits for one)
+        {
+            LDA # OpCode.SYSCALL
+            LDX # SysCall.SerialWaitForChar
+            Emit2();
+            LDA # OpCode.PUSHA
+            EmitByte();
+            byteOnStack();
+            Lexer.Next();
+            return;
+        }
+        LDA TokKw
         CMP # Kw.Alloc
         if (Z)
         {
@@ -395,6 +408,7 @@ unit Expr
         CMP # Found.Function
         if (Z)
         {
+            notTask();
             LDY # Field.Type
             LDA [Rec], Y
             if (Z)
@@ -775,8 +789,22 @@ unit Expr
 
     // A call (Rec: the function's record, FnIdx: its number): a word for its value if it has a
     // type, the arguments (each as wide as it is), CALL, the arguments dropped. CRet: its type.
+    // A task is started, not called
+    notTask()
+    {
+        LDY # Field.Task
+        LDA [Rec], Y
+        if (NZ)
+        {
+            LDA #(MsgIsTask % 256)
+            LDY #(MsgIsTask / 256)
+            ErrorName();
+        }
+    }
+
     Call()
     {
+        notTask();
         LDA FnIdx
         ASL A
         CLC

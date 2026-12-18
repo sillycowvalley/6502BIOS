@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (8,494 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (9,325 bytes).
 
 | File | What it is |
 |---|---|
@@ -16,6 +16,7 @@ The compiler runs on the board only. It is `folio` in `/bin` (8,494 bytes).
 | `Compile.asm` | One function: its frame, its statements, its strings |
 | `Expr.asm` | Expressions: values held until they are used, then pushed |
 | `Flow.asm` | Conditions, branches, `if`, the loops, `break` |
+| `Tasks.asm` | `start`, `wait`, `yield`, `pin` |
 | `Image.asm` | The image file: saved, loaded |
 | `Samples/*.fol` | The benchmarks in Folio, as typed at the prompt |
 
@@ -54,7 +55,8 @@ total 51!
 |---|---|
 | `var a, b : type` | Globals, in the globals page (256 bytes). The image is saved |
 | `def name(a : type, ...) : type` | A function. Its lines follow at the `. ` prompt, up to its `end`. The arguments and the type are optional. It is compiled and the image saved: `name: N bytes` |
-| `def` with a name already there | Replaces only that function. If the new one does not compile, the old one stays |
+| `task name` | A task: its lines follow as for a `def`, up to its `end` |
+| `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
 | `run` | Saves, then the shell runs `vm name`, then `folio name` again (also after Ctrl+C) |
@@ -79,6 +81,8 @@ the shell also runs it by its name.
 | Conditions | `= <> < <= > >=`, `and`, `or`, `not`; an expression alone is true when it is not 0 |
 | Output | `print "text", n, char c`: strings, numbers in decimal (signed for `int` and `char`), characters |
 | Calls | `f(a, b)` as a statement, or in an expression when `f` has a type; `f` alone with no arguments |
+| Tasks | `start name` starts a task; in a task, `wait 500 ms`, `wait key`, `wait pin 3 = 1` and `yield` let the others run |
+| Keys and pins | `key` is the next character typed (it waits for one); `pin 0 out`, `pin 0 in` set a pin's direction, `pin 0 := 1` sets it |
 | Return | `return e` (a function with a type), `return` (one without) |
 | Expressions | `+ - * / %` with the usual precedence, `-e`, brackets; a string is its address (a `ptr`) |
 | Numbers | `42`, `0x2A`, `'A'`, `'\n'` (also `\t`, `\0`) |
@@ -94,7 +98,27 @@ the shell also runs it by its name.
 | A sum or difference going into a byte is a byte sum (`ADDB`) | The low byte is the same |
 | `for` counts up: its step is positive. A loop that steps past 255 (a byte) or 65535 never ends | The test is `v <= b` after the step |
 
-A sample of each: `Samples/Sieve.fol`, `Fibo.fol`, `Mandel.fol` and `Crunch.fol`, the benchmarks of
+## Tasks
+
+A task is written as a `def` with `task` in its place: no arguments and no type. `start name` adds
+it to the tasks vm runs (`START`); each runs until it waits, then the next one runs, in turn. Its
+body ends with `STOP`, and so does a `return` in it. When the program has tasks, `main`'s start ends
+with `STOP` too, so the tasks run on after `main` ends; the program ends when the last task does, or
+on Ctrl+C. A program with no tasks ends with `main`, as before.
+
+| Rule | How folio keeps it |
+|---|---|
+| `wait` and `yield` only in a task's own body | Anywhere else: `only in a task`. A task has no frame, and each statement leaves nothing on the stack, so it may wait between any two |
+| A task keeps nothing on the stack | Its `var`s are in its own bytes of the globals page (two tasks may each have a `c`), and so are the hidden counters and bounds of its `for` and `repeat` loops. `repeat` in a task is a `for` on its own hidden counter |
+| A task is started, not called | `t()` or `t` in an expression: `a task, not a function: t`; `start f` for a def: `not a task: f` |
+| At most 7 tasks | With `main`, the 8 vm runs at once. An 8th: `too many tasks` |
+| Functions a task calls | Run to their end without waiting, as any function |
+
+`wait N ms` takes N up to 32767. `wait pin P = L` takes numbers: the pin (0-15) and the level (0
+or 1).
+
+A sample of each: `Samples/Tasks.fol` (three tasks at once), and `Sieve.fol`, `Fibo.fol`, `Mandel.fol` and
+`Crunch.fol`, the benchmarks of
 [Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-several-languages).
 
 ## The code it makes
@@ -159,7 +183,7 @@ at the end of the code.
 |---|---|
 | `VMB`, the functions + 1, the data size (0) | 6 |
 | Each function's size | 2 each |
-| Function 0, the start: `ENTER n`, `CALL main`, `HALT` (`n`: main's value and arguments, as zeros); `HALT` alone with no functions | 5 |
+| Function 0, the start: `ENTER n`, `CALL main`, `HALT` (`n`: main's value and arguments, as zeros); with tasks, the zeros dropped, `LEAVE` and `STOP` in place of `HALT`; `HALT` alone with no def | 5 or more |
 | Each function's code, in order | |
 | `FOL`, 1 (the version), the globals, the bytes of the globals page in use, the functions | 7 |
 | Each global's record | 32 each |
@@ -179,6 +203,8 @@ A record (`Names.asm`):
 | 20-24 | | Where its code and source are while `folio` runs (no meaning in the file), its code's size |
 | 25-26 | | Its source's length |
 | 27 | | Its arguments' bytes on the stack |
+| 28 | | 1: a task |
+| 29-30 | | A task's first byte in the globals page, and how many it has |
 
 ## Limits
 
@@ -191,6 +217,7 @@ A record (`Names.asm`):
 | A function's code and strings | 255 bytes |
 | A function's strings, returns, breaks | 32 each |
 | Loops inside each other | 8 |
+| Tasks | 7, and `main` |
 | A function's source | about 1,800 characters |
 | A line | 127 characters |
 
@@ -201,6 +228,10 @@ A record (`Names.asm`):
 | `line N: syntax error` | Line N of the function (its `def` is line 1). At the prompt, no line. Also `break` outside a loop |
 | `unknown name x` | Not a local, an argument, a global or a function |
 | `already defined: x` | A name used twice |
+| `only in a task` | `wait` or `yield` outside a task |
+| `a task, not a function: t` | A task called |
+| `not a task: f` | `start` for a def |
+| `too many tasks` | An 8th task |
 | `wrong number of arguments` | A call with more or fewer than the function takes |
 | `no value: f` | A function without a type, used in an expression |
 | `too many names` | Over a limit above |
@@ -216,10 +247,11 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| Tasks: `task`, `start`, `wait`, `yield` | Not yet (step 5) |
 | `edit name` in EDIT | Not yet (step 6) |
 | A function is called only once it is defined | It may call itself; two functions cannot call each other |
 | Changing a function's arguments or type | Its callers are not compiled again: redefine them too |
 | Brackets around conditions, `else if` | Not yet: nest an `if` in the `else` |
 | Words through a pointer | Only bytes: `[p]` |
+| Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
+| Reading a pin | Not yet: `wait pin` waits for a level |
 | Removing a global or a function | Not possible yet |

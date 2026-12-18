@@ -41,6 +41,12 @@ Folio prints
 when it is compiled.
 A function with the name of one already there replaces it.
 .TP
+.BI task " name"
+A task, typed as a function (no arguments, no type).
+.B start
+.I name
+starts it; it runs beside the others until it ends.
+.TP
 .BI list " name"
 Its source.
 .B list
@@ -107,6 +113,23 @@ and
 .BI free " p"
 take and give back memory.
 .PP
+In a task:
+.BI wait " N " ms ,
+.BR "wait key" ,
+.BI "wait pin " P " = " L
+and
+.B yield
+let the other tasks run (only in a task).
+A task's variables are in the globals page; at most 7 tasks, with
+.BR main .
+.B key
+is the next character typed;
+.BI pin " P " out ,
+.BI pin " P " in
+and
+.BI pin " P " := " e"
+set a pin.
+.PP
 Expressions have
 .BR + ,
 .BR - ,
@@ -132,6 +155,10 @@ Backspace takes back a character; Ctrl-C abandons the line, or the function bein
 .BI "no value: " f
 (a function without a type in an expression),
 .BR "too many names" ,
+.BR "only in a task" ,
+.BI "a task, not a function: " t ,
+.BI "not a task: " f ,
+.BR "too many tasks" ,
 and
 .IB name ": " N " bytes, too big for a page"
 (a function is at most 255 bytes: split it).
