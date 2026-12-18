@@ -183,6 +183,8 @@ POPGW        0x76  + byte           // Pop word to global[offset]
 ```
 BLEWR        0x78  + byte           // Pop 2 words, branch reverse if NEXT <= TOP (unsigned)
 BGTWF        0x7A  + byte           // Pop 2 words, branch forward if NEXT > TOP (unsigned)
+BEQWF        0xEE  + byte           // Pop 2 words, branch forward if NEXT == TOP (EQW and BNZF in one)
+BNEWF        0xF0  + byte           // Pop 2 words, branch forward if NEXT != TOP (EQW and BZF in one)
 BRAF         0x7C  + byte           // Branch forward by byte (0-255)
 BRAR         0x7E  + byte           // Branch reverse by byte (0-255)
 BZF          0x80  + byte           // Branch forward by byte if TOS is zero
@@ -292,7 +294,7 @@ typed and prints their count every 5 seconds, all at once.
 ### Branch Offset Handling
 
 All branch instructions use positive byte offsets (0-255):
-- **Forward branches** (BRAF, BZF, BNZF, BGTWF, BGTLF): Add offset to PC of next instruction
+- **Forward branches** (BRAF, BZF, BNZF, BGTWF, BGTLF, BEQWF, BNEWF): Add offset to PC of next instruction
 - **Reverse branches** (BRAR, BZR, BNZR, BLEWR, BLELR): Subtract offset from PC of next instruction
 - Branches are guaranteed to stay within the current 256-byte page
 - No page crossing checks needed

@@ -195,7 +195,7 @@ public class SameWorkTests
         public const long SieveHvm = 217_878_697;
         public const long CrunchAsm = 29_339_959;
         public const long CrunchC = 25_690_080;
-        public const long CrunchVm = 70_373_077;
+        public const long CrunchVm = 66_977_412;
         public const long CrunchHvm = 90_226_102;
     }
 }

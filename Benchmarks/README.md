@@ -208,7 +208,7 @@ The Folio column is the same programs in Folio (`Applets/Folio/Samples/*.fol`), 
 `folio` on the board and run by `vm` ([Folio.md](../Applets/Folio/Docs/Folio.md#speed)); `FolioTests` types
 them in and measures them the same way, on a card with only `folio` and `vm` in `/bin`. Starting a
 program there takes about 0.26 M cycles less than on the full card the other columns use; on the
-same card the hand-written VM versions take within 0.5% of Folio's for Sieve, Fibo and Crunch, and
+same card the hand-written VM versions take within 0.5% of Folio's for Sieve and Fibo, 1.7% less for Crunch, and
 Mandelbrot's is 3.6% faster.
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
@@ -281,12 +281,13 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM | Folio | Hopper |
 |---|---:|---:|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.77 | 4.75 | 4.88 |
-| Cycles | 29,339,959 | 25,690,080 | 70,373,077 | 70,012,805 | 71,951,928 |
-| Against assembly | 1 x | 0.88 x | 2.4 x | 2.4 x | 2.5 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 4.54 | 4.60 | 4.88 |
+| Cycles | 29,339,959 | 25,690,080 | 66,977,412 | 67,866,072 | 71,951,928 |
+| Against assembly | 1 x | 0.88 x | 2.3 x | 2.3 x | 2.5 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
-`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with
+`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW` (and its tests with
+`BEQWF`, compare and branch in one), Hopper with
 its checked `DIVU` and `MULU`. The
 assembly's `udivide` shifts and subtracts only for the quotient's bits that can be set: a divisor
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N
