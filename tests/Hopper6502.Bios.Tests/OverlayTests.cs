@@ -7,9 +7,9 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// Overlays (Docs/Asm.md, Overlays; Applets/System/Overlay.asm): tests/TestData/Overlays has a
 /// program that exports its symbols (demo.asm) and two overlays assembled at its
-/// DemoSym.Overlays (ov1.asm, ov2.asm). asm builds all three on the board, the program runs and
-/// calls into both overlays, which call each other and the program back; and the IDE's
-/// assembler makes the same bytes and the same symbols.
+/// DemoSym.Overlays (ov1.asm, ov2.asm). asm builds all three on the board, in one pass and in
+/// big mode, the program runs and calls into both overlays, which call each other and the
+/// program back; and the IDE's assembler makes the same bytes and the same symbols.
 /// </summary>
 public class OverlayTests
 {
@@ -19,10 +19,13 @@ public class OverlayTests
 
     private const string Folder = "h/tests/TestData/Overlays";
 
-    private static BiosMachine Board()
+    private static BiosMachine Board(bool big = false)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        var asmA = Builds.Applet("Asm/asm.asm");
+        byte[] img = (byte[])asmA.Image.Clone();
+        if (big) img[asmA.Symbols["Asm.startMode"] - asmA.Origin] = 3;
+        m.Disk.Write("bin/asm", img, true);
         foreach (string f in new[] { "h", "h/Applets", "h/Applets/System", "h/Interface", "h/tests", "h/tests/TestData", Folder })
             m.Disk.MakeFolder(f);
         foreach (var (repo, card) in new[] { ("Applets/System", "h/Applets/System"), ("Interface", "h/Interface") })
@@ -46,10 +49,12 @@ public class OverlayTests
             .Select(l => l["const uint ".Length..].TrimEnd(';').Split(" = "))
             .ToDictionary(p => p[0], p => p[1]);
 
-    [Fact]
-    public void BuiltAndRunOnTheBoard()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BuiltAndRunOnTheBoard(bool big)
     {
-        var m = Board();
+        var m = Board(big);
         m.Command("cd /" + Folder);
         foreach (string line in new[] { "asm demo.asm", "asm ov1.asm demo.001", "asm ov2.asm demo.002" })
         {

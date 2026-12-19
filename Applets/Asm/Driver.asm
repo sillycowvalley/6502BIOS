@@ -569,7 +569,15 @@ unit Driver
         CMP #3
         if (Z) { bigDelete(); }
         LDA Decls.Header+Decls.hExports
-        if (NZ) { Exports.Write(); }
+        if (NZ)
+        {
+            LDA AZ.fMode
+            PHA
+            STZ AZ.fMode                      // (the .sym is written straight, not in pieces)
+            Exports.Write();
+            PLA
+            STA AZ.fMode
+        }
 #endif
     }
 }
