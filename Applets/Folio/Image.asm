@@ -15,8 +15,13 @@ unit Image
     const string mainName = "main";
 
     // Writes the image. A failure says so and goes back to the prompt.
+    // 1 while a change is not in the file yet (run saves only then)
+    const byte[] Unsaved = { 0 };
+
     Save()
     {
+        LDA #1
+        STA Unsaved
         LDA Batch
         if (NZ) { return; }           // loading a file: saved at its end
         nameToStr();
@@ -212,6 +217,7 @@ unit Image
         LDA # File.Flags.VM          // the shell runs it through vm
         File.EndSave();
         if (NC) { cannotSave(); }
+        STZ Unsaved
     }
 
     // The start for function A (Rec: its record): ENTER n (its value and arguments, as zeros), CALL

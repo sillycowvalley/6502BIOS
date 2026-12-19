@@ -545,11 +545,11 @@ public class FolioTests
     /// Folio.md (Compile speed), within 10%.
     /// </summary>
     [Theory]
-    [InlineData("sieve", 428_169)]
-    [InlineData("fibo", 258_629)]
-    [InlineData("mandel", 556_289)]
-    [InlineData("crunch", 385_239)]
-    [InlineData("tasks", 456_379)]
+    [InlineData("sieve", 394_746)]
+    [InlineData("fibo", 241_330)]
+    [InlineData("mandel", 516_609)]
+    [InlineData("crunch", 353_813)]
+    [InlineData("tasks", 422_593)]
     public void LoadIsQuick(string name, long recorded)
     {
         var m = UsrBoard();
@@ -563,6 +563,40 @@ public class FolioTests
         log.WriteLine($"load {name}.fol: {cycles:N0} cycles, {cycles / 14_745.6:F1} ms");
         Assert.True(cycles <= recorded * 11 / 10, $"load {name}.fol: {cycles} cycles, recorded {recorded}");
         Quit(m);
+    }
+
+    /// <summary>run saves the image only when a change is not in it yet: every change is saved as it is made.</summary>
+    [Fact]
+    public void RunSavesOnlyWhatIsNotSaved()
+    {
+        var m = Board();
+        Start(m, "quick");
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print \"x\\n\"", "end"));
+        m.Mark();
+        m.Type("run\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        m.WaitFor("x\n", 400_000_000);
+        long cycles = m.LastMatchCycle - start;
+        log.WriteLine($"run to its output: {cycles:N0} cycles");
+        Assert.True(cycles <= 163_950 * 11 / 10, $"run: {cycles} cycles, recorded 163950");
+        Assert.EndsWith("folio: quick, 1 function\n", m.WaitFor("> ", 400_000_000).Replace("\r", "")[..^2]);
+        Quit(m);
+        Assert.Equal("x\n", m.Command("quick").Replace("\r", ""));
+        m.Disk.Check();
+    }
+
+    /// <summary>A load file's lines: CR LF ends, tabs, a line over 127 characters cut, no new line at the end.</summary>
+    [Fact]
+    public void LoadTakesAnyLineEnds()
+    {
+        var m = UsrBoard(("ends.fol", "; " + new string('-', 140) + "\r\ndef main\r\n\tprint \"a\\tb\", 1 + 2\r\n\tprint \"\\n\"\r\nend"));
+        Start(m, "ends");
+        Assert.Matches(@"^main: \d+ bytes\n$", Line(m, "load ends.fol", "> ", 2_000_000_000));
+        Assert.Equal("def main\n print \"a\\tb\", 1 + 2\n print \"\\n\"\nend\n", Line(m, "list main"));
+        Assert.Equal("a\tb3\nfolio: ends, 1 function\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
     }
 
     [Fact]
