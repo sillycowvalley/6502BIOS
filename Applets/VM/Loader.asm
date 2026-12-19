@@ -38,6 +38,115 @@ unit Loader
     const string msgFileNotFound = "File not found";
     const string msgOutOfMemory  = "Out of memory";
     const string msgBadBinary    = "Bad Binary";
+    const string msgBadStart     = "Bad function\n";
+
+    // "-f N": the program starts at its function N, as if function 0 were ENTER 2 (a word for
+    // N's value, if it has one), CALL N, HALT. startAt + 3: N's slot, (N + 1) x 2; 0 without -f.
+    const byte[] startAt = { OpCode.ENTER, 2, OpCode.CALL, 0, OpCode.HALT };
+
+    // C clear if the arguments after the name are "-f" and not a number under 127 (said)
+    options()
+    {
+        STZ startAt + 3
+        LDA #2
+        Args.GetArg();
+        if (NC) { SEC return; }       // the name alone
+        LDY #0
+        LDA [ZP.STR], Y
+        CMP #'-'
+        if (NZ) { SEC return; }       // another argument: the program's
+        INY
+        LDA [ZP.STR], Y
+        CMP #'f'
+        if (NZ) { SEC return; }
+        INY
+        LDA [ZP.STR], Y
+        if (NZ) { SEC return; }
+        LDA #3
+        Args.GetArg();
+        if (NC) { badStart(); return; }
+        STZ ZP.ACCL                   // N
+        LDY #0
+        LDA [ZP.STR], Y
+        if (Z) { badStart(); return; }
+        loop
+        {
+            LDA [ZP.STR], Y
+            if (Z) { break; }
+            SEC
+            SBC #'0'
+            CMP #10
+            if (C) { badStart(); return; }
+            TAX
+            LDA ZP.ACCL
+            CMP #13
+            if (C) { badStart(); return; }
+            ASL A                     // N x 10 + the digit
+            ASL A
+            ADC ZP.ACCL
+            ASL A
+            STA ZP.ACCL
+            TXA
+            ADC ZP.ACCL
+            STA ZP.ACCL
+            CMP #127
+            if (C) { badStart(); return; }
+            INY
+        }
+        LDA ZP.ACCL
+        if (NZ)                       // (-f 0: as without it)
+        {
+            INC A
+            ASL A
+            STA startAt + 3
+        }
+        SEC
+    }
+
+    badStart()
+    {
+        LDA #(msgBadStart % 256)
+        LDY #(msgBadStart / 256)
+        say();
+        CLC
+    }
+
+    // With -f, the program in memory: function 0's slot points at startAt
+    begin()
+    {
+        LDA startAt + 3
+        if (Z) { return; }
+        LDY #2
+        LDA #(startAt % 256)
+        STA [programMemory], Y
+        INY
+        LDA #(startAt / 256)
+        STA [programMemory], Y
+    }
+
+#ifdef DEMAND
+    // With -f, the program read when called: startAt over function 0 in its page (read first,
+    // and pinned, so it stays; CALLD from it comes back to it as to function 0)
+    beginCached()
+    {
+        LDA startAt + 3
+        if (Z) { return; }
+        LDY #2
+        LDA [programMemory], Y
+        STA indexL
+        INY
+        LDA [programMemory], Y
+        STA indexH
+        LDY #4
+        loop
+        {
+            LDA startAt, Y
+            STA [index], Y
+            DEY
+            if (MI) { break; }
+        }
+    }
+#endif
     const string handOnTo        = "@hvm";          // vm makes it "@vmd" for a program too big
     
     // Another program runs it: the shell runs handOnTo ("@hvm" for a Hopper program, "@vmd" for a VM
@@ -396,6 +505,7 @@ unit Loader
         STA Runtime.CacheFirst
         Runtime.Demand();             // .MAIN read; CALL, RET, START read functions when called
         if (NC) { return; }
+        beginCached();
         LDA programMemoryH
         PHA
         Runtime.Initialize();
@@ -428,6 +538,8 @@ unit Loader
             Print.String();
             return;
         }
+        options();
+        if (NC) { return; }
         // "<program>" -> STR
         getFilename();
         
@@ -521,6 +633,13 @@ unit Loader
         Memory.Free();
         PLP
         if (NC) { return; }          // not a VM program: stop here
+        LDA functionCount            // -f N: N must be one of its functions
+        ASL A
+        if (NC)
+        {
+            CMP startAt + 3
+            if (NC) { badStart(); return; }
+        }
         
         // Allocate 2K (including the 2 byte size field = 0x800 - 2 = 0x7FE)
         // - 256 bytes for function table
@@ -768,6 +887,7 @@ unit Loader
         STA ZP.IDXH
         Memory.Free();
         
+        begin();
         LDA programMemoryH // Runtime also uses zero page slots 0x60..0x6F
         PHA
         

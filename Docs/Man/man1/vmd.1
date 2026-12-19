@@ -4,13 +4,21 @@ vmd \- run a VM program too big for memory
 .SH SYNOPSIS
 .B vmd
 .I name
+.br
+.B vmd
+.I name
+.B \-f
+.I N
 .SH DESCRIPTION
 .B vmd
 runs the VM program
 .I name
 as
 .BR vm (1)
-does.
+does, and takes
+.B \-f
+.I N
+as it does.
 When the program does not fit in memory,
 .B vmd
 keeps its function table, globals and data in memory and reads each function from
