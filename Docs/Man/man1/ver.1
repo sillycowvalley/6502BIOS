@@ -1,0 +1,21 @@
+.TH VER 1
+.SH NAME
+ver \- print the BIOS version
+.SH SYNOPSIS
+.B ver
+.SH DESCRIPTION
+.B ver
+prints the version of the BIOS the board runs, as
+.B BIOS 1.11
+\&. It is the number the banner shows after a reset
+.RB ( "system ready 1.11" ).
+The programs in
+.I /bin
+are built for one BIOS: on an older one they can fail without saying why, so check it first.
+.PP
+If the BIOS has no banner text,
+.B ver
+says
+.BR "ver: no BIOS version found" .
+.SH "SEE ALSO"
+.BR sh (1)
