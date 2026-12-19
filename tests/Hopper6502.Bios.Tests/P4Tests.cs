@@ -19,10 +19,13 @@ public class P4Tests
             .Select(f => ("usr/src/pas/" + Path.GetFileName(f), File.ReadAllText(f).Replace("\r", ""))).ToList();
         string[] samples = { "hello", "qsort", "roman" };
         foreach (var n in samples)
+            files.Add(("usr/src/pas/" + n + ".pas", File.ReadAllText(TestPaths.TestData("P4/" + n + ".pas")).Replace("\r", "")));
+        foreach (var n in samples)
             files.Add(("usr/src/pas/" + n + ".p4", File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", "")));
         var m = PasTests.Board(d =>
         {
             d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true);
+            d.Write("usr/src/pas/pcom.bin", P4Code.Assemble(File.ReadAllText(TestPaths.TestData("P4/pcom.p4")), PrunStore), false);
             foreach (var n in samples)
                 d.Write("usr/src/pas/" + n + ".bin", P4Code.Assemble(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore), false);
         }, files.ToArray());
@@ -45,6 +48,19 @@ public class P4Tests
             start = m.Cycles;
             Assert.Equal(expected, m.Command("prun " + n + ".bin", 20_000_000_000).Replace("\r", ""));
             log.WriteLine($"prun {n}: {m.Cycles - start:N0} cycles");
+        }
+        // pcom on the board: its code file compiles each sample to the P-code pcom gives on a PC
+        // (but for the spaces between fields), which pint then runs
+        static string Fields(string p) => System.Text.RegularExpressions.Regex.Replace(p.Replace("\r", ""), " +", " ");
+        foreach (var n in samples)
+        {
+            long start = m.Cycles;
+            string listing = m.Command("prun pcom.bin " + n + ".pas " + n + ".pc", 20_000_000_000).Replace("\r", "");
+            log.WriteLine($"pcom {n}: {m.Cycles - start:N0} cycles\n{listing}");
+            Assert.Equal(Fields(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4"))),
+                Fields(System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/" + n + ".pc"))));
+            m.Command("cp " + n + ".pc prd");
+            Assert.Equal(File.ReadAllText(TestPaths.TestData("P4/" + n + ".out")).Replace("\r", ""), m.Command("pint", 20_000_000_000).Replace("\r", ""));
         }
     }
 

@@ -7,8 +7,8 @@ program prun(input,output,prd,prr);
 
 label 1;
 const storemax    = 10239;  (* the store: bytes 0..storemax; the code file is made for it *)
-      npages      =   32;   (* the pages of instructions kept: 64 instructions, 256 bytes each *)
-      maxpage     =  511;   (* the code's last page: 32,768 instructions *)
+      npages      =   28;   (* the pages of instructions kept: 64 instructions, 256 bytes each *)
+      maxpage     =  255;   (* the code's last page: 16,384 instructions *)
       inputadr    =   14;
       outputadr   =   15;
       prdadr      =   16;
@@ -19,7 +19,7 @@ type  beta        = packed array[1..25] of char; (*error message*)
       int2        = integer;   (* 2 bytes *)
       real4       = real;      (* 4 bytes *)
 
-var   code        : array[0..2047] of   (* the pages kept: npages * 64 *)
+var   code        : array[0..1791] of   (* the pages kept: npages * 64 *)
                       record op, p: char; q: integer end;
       map         : array[0..maxpage] of integer;  (* a page's place in code, or -1 *)
       owner       : array[0..31] of integer;       (* the page in each place, or -1 *)
