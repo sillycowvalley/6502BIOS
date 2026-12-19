@@ -1,11 +1,13 @@
 program Mandelbrot
 {
-    // The integer Mandelbrot of Gordon's TinyBasic: the Mandelbrot set in characters, 79
-    // columns by 25 rows, in whole numbers. A number is held in fiftieths, 50 being 1. Column
-    // x (-49 to 29) and row y (-12 to 12) are the point c = x*229/100 + y*416/100 i, and
-    // z = z*z + c from z = c until z is outside the circle of radius about 2, or 16 times; the
-    // character is the count, ".,'~=+:;*%&$OXB#", and a point that stays inside is a blank.
-    // 1975 points, 13396 steps. This times arithmetic. The C listing, which this follows:
+    // The integer Mandelbrot of Gordon's TinyBasic: the Mandelbrot set in
+    // characters, 79 columns by 25 rows, in whole numbers. A number is held in
+    // fiftieths, 50 being 1. Column x (-49 to 29) and row y (-12 to 12) are
+    // the point c = x*229/100 + y*416/100 i, and z = z*z + c from z = c until
+    // z is outside the circle of radius about 2, or 16 times; the character is
+    // the count, ".,'~=+:;*%&$OXB#", and a point that stays inside is a blank.
+    // 1975 points, 13396 steps. This times arithmetic. The C listing, which
+    // this follows:
     //
     //     for (y = -12; y <= 12; y++) {
     //         for (x = -49; x <= 29; x++) {
@@ -32,9 +34,10 @@ program Mandelbrot
     //         putchar('\n');
     //     }
     //
-    // Every multiplication and division the listing writes is made. q * 50 and 2 * are shifts
-    // and adds, as a compiler makes them; the rest go through multiply() and divide().
-    // Every quotient is truncated toward zero, as TinyBasic's / truncates.
+    // Every multiplication and division the listing writes is made. q * 50 and
+    // 2 * are shifts and adds, as a compiler makes them; the rest go through
+    // multiply() and divide(). Every quotient is truncated toward zero, as
+    // TinyBasic's / truncates.
 
     #define CPU_65C02S
 
@@ -83,10 +86,11 @@ program Mandelbrot
 
     const string glyphs = ".,'~=+:;*%&$OXB#";
 
-    // mR = mA * mB, the low 16 bits (the same for signed and unsigned operands).
-    // Both are made positive (the sign kept for the end) and the smaller is the multiplier.
-    // Both under 256 (nearly every product here): 8 passes, the product built in A and mRL;
-    // else a pass for each bit of the multiplier, stopping when none is left.
+    // mR = mA * mB, the low 16 bits (the same for signed and unsigned
+    // operands). Both are made positive (the sign kept for the end) and the
+    // smaller is the multiplier. Both under 256 (nearly every product here): 8
+    // passes, the product built in A and mRL; else a pass for each bit of the
+    // multiplier, stopping when none is left.
     // Munts: A, X, Y, mA, mB, dNeg
     multiply()
     {
@@ -140,7 +144,8 @@ program Mandelbrot
         ORA mBH
         if (Z)
         {
-            // 8 x 8 bits: the product's high byte in A, its low byte shifted into mRL
+            // 8 x 8 bits: the product's high byte in A, its low byte shifted
+            // into mRL
             LDA mBL
             STA mRL
             LDA #0
@@ -198,11 +203,12 @@ program Mandelbrot
         }
     }
 
-    // dN = dN / A, truncated toward zero; A is the divisor, 1 to 127 (here 50 or 100).
-    // A negative dividend is divided as its magnitude and the quotient negated. The remainder
-    // stays in A (under 128, so shifting it never carries out); when the dividend's high byte
-    // is under the divisor the quotient's high byte is 0 and the remainder starts as that
-    // byte: 8 passes, else 16.
+    // dN = dN / A, truncated toward zero; A is the divisor, 1 to 127 (here 50
+    // or 100). A negative dividend is divided as its magnitude and the
+    // quotient negated. The remainder stays in A (under 128, so shifting it
+    // never carries out); when the dividend's high byte is under the divisor
+    // the quotient's high byte is 0 and the remainder starts as that byte: 8
+    // passes, else 16.
     // Munts: A, X, dD, dNeg
     divide()
     {
@@ -513,7 +519,8 @@ program Mandelbrot
             STA wL
             LDA wH
             ADC mRH
-            if (NZ) { break; }      // the sum is never negative: a high byte means >= 256
+            // the sum is never negative: a high byte means >= 256
+            if (NZ) { break; }
             LDA wL
             CMP #5
             if (C) { break; }

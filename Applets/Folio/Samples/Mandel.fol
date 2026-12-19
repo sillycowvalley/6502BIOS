@@ -1,5 +1,6 @@
-; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
-; (50 = 1). The same work as Applets/VM/Samples/Mandel.vma: prints the picture.
+; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in
+; fiftieths (50 = 1). The same work as Applets/VM/Samples/Mandel.vma: prints
+; the picture.
 def main
   var x, y, a, b, c, d, p, q, s, t : int
   var n : byte

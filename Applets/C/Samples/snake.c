@@ -1,16 +1,17 @@
-// Snake that plays itself, on a 128 x 64 OLED (the OLED at 0x3C on the I2C header). After
-// Wren's OledThing Snake. The snake heads for the blinking food, steering round the walls and
-// its own body and away from dead ends; it grows a cell each time it eats, and when it is
-// boxed in it shows GAME OVER and its score, then starts again. Any key ends it.
+// Snake that plays itself, on a 128 x 64 OLED (the OLED at 0x3C on the I2C
+// header). After Wren's OledThing Snake. The snake heads for the blinking
+// food, steering round the walls and its own body and away from dead ends; it
+// grows a cell each time it eats, and when it is boxed in it shows GAME OVER
+// and its score, then starts again. Any key ends it.
 //
-// The board is 31 x 15 cells of 4 x 4 pixels inside a border. Which cells the snake fills is
-// kept in grid, a byte a cell, so a move is checked without searching the body; the body
-// itself is a ring of cells, head at sx[head], sy[head]. (CC has no arrays: these are
-// buffers from malloc.)
+// The board is 31 x 15 cells of 4 x 4 pixels inside a border. Which cells the
+// snake fills is kept in grid, a byte a cell, so a move is checked without
+// searching the body; the body itself is a ring of cells, head at sx[head],
+// sy[head]. (CC has no arrays: these are buffers from malloc.)
 
 const int W = 31;               // cells across
 const int H = 15;               // and down
-const int RING = 64;            // the body's ring: the longest snake is RING - 1
+const int RING = 64;            // the body's ring: at most RING - 1 cells long
 
 char* sx;
 char* sy;
@@ -140,7 +141,8 @@ int nextY(int d) {
     return sy[head] + (d == 1) - (d == 3);
 }
 
-// What a move in direction d is worth (lower is better), 32767 if it cannot be made.
+// What a move in direction d is worth (lower is better), 32767 if it cannot be
+// made.
 int cost(int d) {
     int nx;
     int ny;
@@ -160,7 +162,7 @@ int cost(int d) {
         s += 200;                               // a dead end
     }
     if (d == dir) {
-        s--;                                    // straight on, other things equal
+        s--;                                    // straight on, all else equal
     }
     return s;
 }

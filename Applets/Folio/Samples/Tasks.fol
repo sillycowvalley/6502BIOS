@@ -1,7 +1,7 @@
-; Three tasks at once: blink blinks the LED on pin 0 (half a second on, half off), echo prints
-; back every key typed and counts them, counter prints the count every 5 seconds. main starts
-; the three; the program runs until Ctrl+C (or the NMI button). The same work as
-; Applets/VM/Samples/Tasks.vma.
+; Three tasks at once: blink blinks the LED on pin 0 (half a second on, half
+; off), echo prints back every key typed and counts them, counter prints the
+; count every 5 seconds. main starts the three; the program runs until Ctrl+C
+; (or the NMI button). The same work as Applets/VM/Samples/Tasks.vma.
 var presses : word
 
 task blink

@@ -1,12 +1,14 @@
 program Crunch
 {
-    // Interface Age, June 1980, "Assignment: Benchmark": the Prime Number Cruncher. For each
-    // N to 1000 the K from 2 to 500, L = INT(N / K): L of 0 prints N; L of 1 goes on; N/K
-    // with a fraction goes on; a whole N/K ends N unprinted; a K loop that runs out prints N.
-    // It prints 1 and the 168 primes to 997, 169 numbers, after 60195 trials of a K.
+    // Interface Age, June 1980, "Assignment: Benchmark": the Prime Number
+    // Cruncher. For each N to 1000 the K from 2 to 500, L = INT(N / K): L of 0
+    // prints N; L of 1 goes on; N/K with a fraction goes on; a whole N/K ends
+    // N unprinted; a K loop that runs out prints N. It prints 1 and the 168
+    // primes to 997, 169 numbers, after 60195 trials of a K.
     //
-    // The magazine allowed integer variables, so this follows the integer listing every
-    // compiled language uses (M > L is "L times K is short of N"):
+    // The magazine allowed integer variables, so this follows the integer
+    // listing every compiled language uses (M > L is "L times K is short of
+    // N"):
     //
     //     printf("Starting:\n");
     //     for (n = 1; n <= 1000; n++) {
@@ -29,9 +31,10 @@ program Crunch
     //     }
     //     printf("%c\nFinished.\n", 7);
     //
-    // Every division and multiplication is made, unsigned (every operand is positive).
-    // Time it with the shell's time (`time crunch`). The same work in C and VM assembly:
-    // Applets/C/Samples/crunch.c and Applets/VM/Samples/Crunch.vma.
+    // Every division and multiplication is made, unsigned (every operand is
+    // positive). Time it with the shell's time (`time crunch`). The same work
+    // in C and VM assembly: Applets/C/Samples/crunch.c and
+    // Applets/VM/Samples/Crunch.vma.
 
     #define CPU_65C02S
 
@@ -67,11 +70,12 @@ program Crunch
     const string startingText = "Starting:\n";
     const string finishedText = "Finished.\n";
 
-    // dN = dN / dV (unsigned 16 bit), dR = dN % dV: shift and subtract, a pass for each
-    // quotient bit that can be set. A divisor under 256 keeps the remainder in A (C its 9th
-    // bit); when the dividend's high byte is under the divisor, the quotient's high byte is 0
-    // and the remainder starts as that byte: 8 passes. A divisor of 256 or more makes a
-    // quotient under 256: 8 passes, the remainder starting as the high byte.
+    // dN = dN / dV (unsigned 16 bit), dR = dN % dV: shift and subtract, a pass
+    // for each quotient bit that can be set. A divisor under 256 keeps the
+    // remainder in A (C its 9th bit); when the dividend's high byte is under
+    // the divisor, the quotient's high byte is 0 and the remainder starts as
+    // that byte: 8 passes. A divisor of 256 or more makes a quotient under
+    // 256: 8 passes, the remainder starting as the high byte.
     // Munts: A, X, Y
     udivide()
     {
@@ -160,7 +164,8 @@ program Crunch
             LDA dRL
             if (C)
             {
-                SBC dVL                         // (C set: past 16 bits, so past the divisor)
+                // C set: past 16 bits, so past the divisor
+                SBC dVL
                 STA dRL
                 LDA dRH
                 SBC dVH
@@ -186,7 +191,8 @@ program Crunch
         }
     }
 
-    // mR = mA * mB (unsigned 16 bit): a pass for each bit of mB, until none is left
+    // mR = mA * mB (unsigned 16 bit): a pass for each bit of mB, until none
+    // is left
     // Munts: A, mA, mB
     umultiply()
     {

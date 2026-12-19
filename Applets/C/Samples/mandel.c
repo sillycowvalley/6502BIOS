@@ -1,6 +1,6 @@
-// The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
-// (fixed point, 50 = 1). The same work as Benchmarks/Mandelbrot.asm: prints the picture
-// (time it with `time mandel`).
+// The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in
+// fiftieths (fixed point, 50 = 1). The same work as Benchmarks/Mandelbrot.asm:
+// prints the picture (time it with `time mandel`).
 void main() {
     char* glyphs;
     int x;

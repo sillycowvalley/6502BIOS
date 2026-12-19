@@ -320,7 +320,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,120,589 | 211.6 ms |
 | Run the compiled `hello` | 66,715 | 4.5 ms |
 | `vasm vhello` | 306,653 | 20.8 ms |
-| `vasm vsieve` (Sieve.vma, 148 lines) | 678,774 | 46.0 ms |
+| `vasm vsieve` (Sieve.vma, 144 lines) | 679,237 | 46.1 ms |
 | `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 180,255 | 12.2 ms |
 | `hvm hhello` (a Hopper program; loading hvm, 17 KB, is most of it) | 380,107 | 25.8 ms |
 | `systest MATH` (Long maths) | 1,495,642 | 101.4 ms |

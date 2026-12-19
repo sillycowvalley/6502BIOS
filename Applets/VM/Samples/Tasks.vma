@@ -1,10 +1,11 @@
-; Three tasks at once: Blink blinks the LED on pin 0 (half a second on, half off), Echo prints
-; back every key typed and counts them, Counter prints the count every 5 seconds. .MAIN starts
-; the three and stops; the program runs until Ctrl+C (or the NMI button).
+; Three tasks at once: Blink blinks the LED on pin 0 (half a second on, half
+; off), Echo prints back every key typed and counts them, Counter prints the
+; count every 5 seconds. .MAIN starts the three and stops; the program runs
+; until Ctrl+C (or the NMI button).
 ;
-; Each task is a function that runs until it waits (WAITMS, WAITKEY) and then the next one
-; runs. A task waits only with nothing of its own on the stack, and keeps what it needs in the
-; globals page (here the count, GP.Keys).
+; Each task is a function that runs until it waits (WAITMS, WAITKEY) and then
+; the next one runs. A task waits only with nothing of its own on the stack,
+; and keeps what it needs in the globals page (here the count, GP.Keys).
 .CONST
     ZP.TOP0             0x12
     ZP.STR              0x1E

@@ -1,9 +1,10 @@
 program Sieve
 {
-    // The BYTE sieve: Jim Gilbreath, "A High-Level Language Benchmark", BYTE, September 1981.
-    // The Sieve of Eratosthenes over odd numbers, SIZE = 8190, ten iterations. Each iteration
-    // sets all 8191 flags, scans every one, strikes out the multiples of each prime it finds
-    // and counts the primes. The answer is 1899. Gilbreath's C listing, which this follows:
+    // The BYTE sieve: Jim Gilbreath, "A High-Level Language Benchmark", BYTE,
+    // September 1981. The Sieve of Eratosthenes over odd numbers, SIZE = 8190,
+    // ten iterations. Each iteration sets all 8191 flags, scans every one,
+    // strikes out the multiples of each prime it finds and counts the primes.
+    // The answer is 1899. Gilbreath's C listing, which this follows:
     //
     //     printf("10 iterations\n");
     //     for (iter = 1; iter <= 10; iter++) {
@@ -23,10 +24,10 @@ program Sieve
     //     }
     //     printf("\n%d primes\n", count);
     //
-    // The flags are 8191 bytes from the heap, starting on a page boundary, so flags[i] is
-    // [ptr], Y with ptr = the page of i and Y = the low byte of i. A strike keeps the address
-    // of flags[k] and tests it against the address of flags[8190].
-    // Time it with the shell's time: `time sieve`.
+    // The flags are 8191 bytes from the heap, starting on a page boundary, so
+    // flags[i] is [ptr], Y with ptr = the page of i and Y = the low byte of i.
+    // A strike keeps the address of flags[k] and tests it against the address
+    // of flags[8190]. Time it with the shell's time: `time sieve`.
 
     #define CPU_65C02S
 

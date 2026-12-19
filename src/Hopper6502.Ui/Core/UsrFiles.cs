@@ -32,10 +32,27 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// </summary>
 public static class UsrFiles
 {
-    /// <summary>The folders, each after the one it goes in.</summary>
     /// <summary>The largest file the BIOS takes (larger ones are left out).</summary>
     public const int MaxFileSize = 0x7FFF;
 
+    /// <summary>
+    /// The widest line a source in /usr/src may have: 79 columns, so <c>cat</c> or <c>more</c>
+    /// shows it on the board's 80-column console without wrapping. A line of exactly 80 leaves
+    /// the cursor past the last column: the IDE's console waits for the next character to wrap,
+    /// as a VT100 does, but many terminals wrap at once, and <c>more</c> counts such a line as two. Tabs count to the next multiple of 8, as the console shows them
+    /// (<see cref="Columns"/>).
+    /// </summary>
+    public const int MaxSourceColumns = 79;
+
+    /// <summary>The columns a line takes on the console, a tab moving to the next multiple of 8.</summary>
+    public static int Columns(string line)
+    {
+        int column = 0;
+        foreach (char c in line) column = c == '\t' ? (column / 8 + 1) * 8 : c == '\r' ? column : column + 1;
+        return column;
+    }
+
+    /// <summary>The folders, each after the one it goes in.</summary>
     public static readonly string[] Folders =
     {
         "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",

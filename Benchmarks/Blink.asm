@@ -1,7 +1,8 @@
 program Blink
 {
-    // Blink the LED on pin 0 (PA0): one second on, one second off, as Applets/C/Samples/blink.c
-    // and VM/Samples/Blink.vma do. Not a benchmark: the native version to set beside them.
+    // Blink the LED on pin 0 (PA0): one second on, one second off, as
+    // Applets/C/Samples/blink.c and VM/Samples/Blink.vma do. Not a benchmark:
+    // the native version to set beside them.
     //
     //     pinMode(0, OUTPUT);
     //     while (kbhit() == 0) {
@@ -13,7 +14,8 @@ program Blink
     //     getch();
     //     printf("Stopped\n");
     //
-    // Any key, Ctrl+C or the NMI button stops it (IsAvailable is true for a break too).
+    // Any key, Ctrl+C or the NMI button stops it (IsAvailable is true for a
+    // break too).
 
     #define CPU_65C02S
 

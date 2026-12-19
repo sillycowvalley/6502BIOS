@@ -1,6 +1,7 @@
-; Blink the LED on pin 0 (PA0): one second on, one second off, as C/Samples/blink.c and
-; Benchmarks/Blink.asm do. Any key, Ctrl+C or the NMI button stops it (IsAvailable is true
-; for a break too); the key is taken and "Stopped" printed.
+; Blink the LED on pin 0 (PA0): one second on, one second off, as
+; C/Samples/blink.c and Benchmarks/Blink.asm do. Any key, Ctrl+C or the NMI
+; button stops it (IsAvailable is true for a break too); the key is taken and
+; "Stopped" printed.
 ;
 ;     pinMode(0, OUTPUT);
 ;     while (kbhit() == 0) {

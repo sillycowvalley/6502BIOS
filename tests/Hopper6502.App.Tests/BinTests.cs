@@ -186,6 +186,30 @@ public class BinTests
         Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
     }
 
+    /// <summary>
+    /// Every source Install /usr puts in /usr/src shows on the board's 80-column console without
+    /// wrapping: no line is wider than UsrFiles.MaxSourceColumns (79), a tab counted as the
+    /// console shows it (to the next multiple of 8). Names each file and line that is wider.
+    /// </summary>
+    [Fact]
+    public void EveryUsrSourceLineFitsTheConsole()
+    {
+        var wide = new List<string>();
+        foreach (var file in UsrFiles.Find().Where(f => f.Path.StartsWith("/usr/src/", StringComparison.Ordinal)))
+        {
+            string[] lines = System.Text.Encoding.Latin1.GetString(file.Data).Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int columns = UsrFiles.Columns(lines[i]);
+                if (columns > UsrFiles.MaxSourceColumns) wide.Add($"{file.Path} line {i + 1}: {columns} columns");
+            }
+        }
+        Assert.True(wide.Count == 0, string.Join("\n", wide));
+        Assert.Equal(79, UsrFiles.MaxSourceColumns);
+        Assert.Equal(17, UsrFiles.Columns("\tab\tc"));
+        Assert.Equal(8, UsrFiles.Columns("abcdefg\t"));
+    }
+
     [Fact]
     public void UsrFilesDropCarriageReturns()
     {

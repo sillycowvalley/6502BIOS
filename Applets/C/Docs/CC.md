@@ -122,10 +122,10 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `hello.c` | 3,120,589 | 0.21 s | 7% | 11% | 51% | 31% | 66% |
-| `sieve.c` | 8,506,821 | 0.58 s | 10% | 21% | 58% | 11% | 36% |
-| `mandel.c` | 12,341,266 | 0.84 s | 9% | 23% | 60% | 8% | 31% |
-| `fmandel.c` | 33,119,740 | 2.25 s | 3% | 8% | 85% | 3% | 27% |
-| `snake.c` | 38,246,121 | 2.59 s | 11% | 27% | 60% | 3% | 24% |
+| `sieve.c` | 8,504,197 | 0.58 s | 10% | 21% | 58% | 11% | 36% |
+| `mandel.c` | 12,380,541 | 0.84 s | 9% | 23% | 60% | 8% | 31% |
+| `fmandel.c` | 33,070,723 | 2.24 s | 3% | 8% | 85% | 3% | 27% |
+| `snake.c` | 37,770,994 | 2.56 s | 11% | 27% | 60% | 3% | 24% |
 
 Where it goes, for `snake.c`:
 
@@ -769,8 +769,9 @@ no C line numbers into its output, so the code follows the C in order but is not
 ### The C source
 
 ```c
-// The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10 iterations.
-// The same work as Benchmarks/Sieve.asm and VM/Samples/Sieve.vma: prints "1899 primes". Time it with `time sieve`.
+// The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10
+// iterations. The same work as Benchmarks/Sieve.asm and VM/Samples/Sieve.vma:
+// prints "1899 primes". Time it with `time sieve`.
 const int size = 8190;
 
 void main() {
