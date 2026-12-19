@@ -541,6 +541,25 @@ public class FolioTests
     }
 
     /// <summary>
+    /// load of a file that is not text (here the image itself: "folio mandel" made it, and
+    /// "load mandel" names it, not mandel.fol) reads it to its first 0 byte, says what it could
+    /// not take, and comes back to the prompt. It used to stop at the 0 without moving past it,
+    /// forever.
+    /// </summary>
+    [Fact]
+    public void LoadOfTheImageComesBack()
+    {
+        var m = UsrBoard();
+        Assert.Equal("folio: mandel, 0 functions\n", Start(m, "mandel"));
+        Assert.Equal("did not expect VMB\n", Line(m, "load mandel", "> ", 50_000_000));
+        Assert.Equal("main: 208 bytes\n", Line(m, "load mandel.fol", "> ", 2_000_000_000));
+        Quit(m);
+        Assert.Equal("folio: mandel, 1 function\n", Start(m, "mandel"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>
     /// How long load takes for each sample, from the Enter to the next prompt: the figures in
     /// Folio.md (Compile speed), within 10%.
     /// </summary>

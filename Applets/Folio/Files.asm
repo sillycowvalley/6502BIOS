@@ -146,6 +146,8 @@ unit Files
             LDA FeedH
             SBC FeedEndH
             if (C) { break; }
+            LDA [Feed]
+            if (Z) { break; }             // a 0: the text ends there (an image, not a text file)
             step();
         }
         STZ FeedOn

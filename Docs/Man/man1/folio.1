@@ -80,6 +80,10 @@ in a text file, as if typed, and says each:
 for a function or task,
 .IB name ": var"
 for each global, or the error.
+The file is read to its first 0 byte, so naming the image itself
+(not its
+.I .fol
+file) gives an error.
 The samples are in
 .I /usr/src/folio
 once Install /usr has run.
