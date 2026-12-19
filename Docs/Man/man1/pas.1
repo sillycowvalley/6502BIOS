@@ -3,6 +3,7 @@
 pas \- Pascal compiler
 .SH SYNOPSIS
 .B pas
+.RB [ \-k ]
 .RB [ \-r ]
 .I name
 .SH DESCRIPTION
@@ -14,13 +15,18 @@ compiles the Pascal program
 may be left off) to Hopper Assembly in one pass, writing
 .IR name .asm
 beside it, and chains
-.B asm
+.B "asm \-d"
 .IR name .asm
 as a quiet line (see
 .BR sh (1)),
 which makes the program
 .IR name ,
-ready to run.
+ready to run, and deletes
+.IR name .asm
+once it is made.
+After an assembly error
+.IR name .asm
+stays, so that the line asm names can be read.
 An error says its line and stops the chain: no
 .IR name .asm
 is left, nothing runs, and the exit status is a failure (see
@@ -46,11 +52,22 @@ A program pas makes stops on Ctrl+C or the NMI button, wherever it is, back to t
 .BR turbo (1),
 which chained it).
 .TP
+.B \-k
+Keep
+.IR name .asm
+beside the source:
+.B asm
+is chained without
+.BR \-d .
+.TP
 .B \-r
 Run the program too, if it compiled and assembled: the
 .B \-r
 is passed on to
 .BR asm (1).
+.PP
+The options may be given together, as
+.BR \-rk .
 .PP
 The program uses the C runtime in
 .B /usr/include/c
@@ -78,7 +95,10 @@ when it is run from another folder
 the source
 .TP
 .IR name .asm
-the assembly
+the assembly; deleted by
+.B asm
+once the program is made, unless
+.B \-k
 .TP
 /usr/include/pas
 the Pascal runtime

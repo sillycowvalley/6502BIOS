@@ -475,7 +475,7 @@ Arguments are as typed: letters (either case), digits, `.`, `-` and `/` (the she
 
 **Chain** ([Shell.md](Shell.md#chained-commands)). The BIOS copies the line, so it may be anywhere,
 also in the heap. When the program returns, the shell prints its prompt and the line (not for a
-quiet line, one that starts with `@`: `@asm -r sieve.asm`), then runs it exactly as if it had been typed (built-in commands, the current folder then `/bin`, arguments
+quiet line, one that starts with `@`: `@asm -rd sieve.asm`), then runs it exactly as if it had been typed (built-in commands, the current folder then `/bin`, arguments
 as usual). Lines wait in a queue of 120 bytes: a program's lines run in the order it chained
 them, ahead of the lines that were waiting when it started, so a program can chain `child args`
 and then a line that runs itself again to finish. An empty line cancels the program's own lines.

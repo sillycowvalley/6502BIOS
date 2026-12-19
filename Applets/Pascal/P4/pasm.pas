@@ -1,10 +1,10 @@
 {$S+}
-(* pasm name: Pascal-P4's P-code (name.p4) into the pieces of a code file for
-   prun (Applets/Pascal/Docs/P4.md): name.j- (the header and the constants)
-   and name.j0, name.j1 ... (the instructions, 4 KB each), for a store of
-   storetop bytes; join name.bin -p name.j makes the code file. The P-code is
-   read a piece at a time (ReadAt), twice: first for its labels, then for its
-   instructions *)
+(* pasm name: Pascal-P4's P-code (name.p4) into the code file name.bin for
+   prun (Applets/Pascal/Docs/P4.md): its pieces name.j- (the header and the
+   constants), name.j0 ... (the instructions, 4 KB each), for a store of
+   storetop bytes, then joined into name.bin and deleted by the "join -d" it
+   chains. The P-code is read a piece at a time (ReadAt), twice: first for its
+   labels, then for its instructions *)
 
 program pasm(input, output);
 
@@ -59,6 +59,7 @@ begin
   finish;
   writeln(oname, ': ', count, ' instructions, ', storetop - kp,
     ' bytes of constants');
-  writeln('join ', oname, '.bin -p ', oname, '.j');
+  fname := '@join -d ' + oname + '.bin -p ' + oname + '.j';
+  Chain(fname);
 1:
 end.

@@ -7,6 +7,8 @@ program Asm
     // byte for byte.
     // Docs/Asm.md says what it takes; it runs as a 65C02S program.
     // "asm -r source": then runs the program, if it assembled (it chains "@name", a quiet line).
+    // "asm -d source": deletes the source once the program is saved (cc2 and pas chain it, so
+    // that a build leaves no .asm; after an error the source stays).
     // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
 
     #define CPU_65C02S
@@ -31,7 +33,7 @@ program Asm
     uses "Driver"
     uses "Exports"
 
-    const string msgUsage  = "usage: asm [-r] source [program]\n";
+    const string msgUsage  = "usage: asm [-d] [-r] source [program]\n";
     const byte[] startMode = { 0 };
 
     Hopper()
@@ -39,24 +41,35 @@ program Asm
         TSX
         STX AZ.savedSP
         STZ AZ.run
-        LDA #1
-        Args.GetArg();
-        if (C)
+        STZ AZ.drop
+        LDX #1                                // the options first: -r, -d, or both as -rd
+        loop
         {
+            PHX
+            TXA
+            Args.GetArg();
+            PLX                             // (the BIOS's ArgGet does not keep X)
+            if (NC) { break; }
             LDA [ZP.STR]
             CMP #'-'
-            if (Z)
+            if (NZ) { break; }
+            LDY #1
+            loop
             {
-                LDY #1
                 LDA [ZP.STR], Y
+                if (Z) { break; }
                 CMP #'r'
-                if (Z) { INC AZ.run }
+                if (Z) { STA AZ.run }
+                CMP #'d'
+                if (Z) { STA AZ.drop }
+                INY
             }
+            INX
         }
+        STX AZ.t0                             // the source's argument
         Args.Count();
-        SEC
-        SBC AZ.run
-        CMP #2
+        CLC
+        SBC AZ.t0                             // the count less 1 is below it: no source
         if (NC)
         {
             LDA #(msgUsage % 256)
@@ -64,8 +77,7 @@ program Asm
             Driver.PrintAY();
             Driver.Stop();
         }
-        LDA AZ.run
-        INC A
+        LDA AZ.t0
         Args.GetArg();
         LDA ZP.STRL
         STA AZ.argPathL
@@ -73,8 +85,7 @@ program Asm
         STA AZ.argPathH
         STZ AZ.outPathL
         STZ AZ.outPathH
-        LDA AZ.run
-        INC A
+        LDA AZ.t0
         INC A
         Args.GetArg();
         if (C)

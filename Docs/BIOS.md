@@ -318,8 +318,8 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `ls -l` of a folder of 100 entries | 3,111,092 | 211.0 ms |
 | Load `/bin/cc` (11.5 KB) | 257,404 | 17.5 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 632,386 | 42.9 ms |
-| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 3,018,012 | 204.7 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,120,589 | 211.6 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`, which deletes it) | 3,187,922 | 216.2 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,302,495 | 224.0 ms |
 | Run the compiled `hello` | 66,715 | 4.5 ms |
 | `vasm vhello` | 306,653 | 20.8 ms |
 | `vasm vsieve` (Sieve.vma, 144 lines) | 679,237 | 46.1 ms |

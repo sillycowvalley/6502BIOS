@@ -3476,6 +3476,8 @@ unit Parse
                     CMP #(Symbols.bHalt + 1)
                     if (NC) { wayOut(); return; }
                 }
+                CMP #Symbols.bChain
+                if (Z) { Expr.ChainLine(); return; }
                 CMP #Symbols.bGet
                 if (Z) { getPut(); return; }
                 CMP #Symbols.bPut
@@ -3494,7 +3496,7 @@ unit Parse
         }
     }
 
-    const string tPushAddr = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
+    // (the templates for pushing TOP and pulling IDY are Expr.tPushTop and Desig.tPullIdy: one copy each)
     const string tMemWrite = "PLA|STA ZP.IDYH|PLA|STA ZP.IDYL|LDA ZP.TOP0|STA [ZP.IDYL]|";
 
     // Mem[address] := value (Tok is MEM): the value's low byte there (an integer, char, boolean
@@ -3502,8 +3504,8 @@ unit Parse
     memWrite()
     {
         Expr.MemAddress();
-        LDA #(tPushAddr % 256)
-        LDY #(tPushAddr / 256)
+        LDA #(Expr.tPushTop % 256)
+        LDY #(Expr.tPushTop / 256)
         Gen.Fmt();
         LDA #Scanner.tAssign
         Expect();
@@ -3647,8 +3649,8 @@ unit Parse
         LDA Gen.dKind
         CMP #Gen.kInd
         if (Z) { LDX #Gen.D LDA Gen.dType Gen.LoadTop(); }
-        LDA #(tPullIdy % 256)
-        LDY #(tPullIdy / 256)
+        LDA #(Desig.tPullIdy % 256)
+        LDY #(Desig.tPullIdy / 256)
         Gen.Fmt();
         PLA
         STA Gen.tType
@@ -3682,8 +3684,8 @@ unit Parse
             LDA Gen.dKind
             CMP #Gen.kInd
             if (Z) { LDX #Gen.D LDA Gen.dType Gen.LoadTop(); }
-            LDA #(tPullIdy % 256)
-            LDY #(tPullIdy / 256)
+            LDA #(Desig.tPullIdy % 256)
+            LDY #(Desig.tPullIdy / 256)
             Gen.Fmt();
             LDA #Gen.tChar
             STA Gen.tType
@@ -3709,7 +3711,6 @@ unit Parse
     }
 
     const string tPushIdy = "LDA ZP.IDYL|PHA|LDA ZP.IDYH|PHA|";
-    const string tPullIdy = "PLA|STA ZP.IDYH|PLA|STA ZP.IDYL|";
     const string tInc     = "INC %d|";
     const string tIncHi   = "BNE +2|INC %d|";
 
@@ -3871,8 +3872,8 @@ unit Parse
         LDA Gen.dKind
         CMP #Gen.kInd
         if (Z) { LDX #Gen.D LDA Gen.dType Gen.LoadTop(); }
-        LDA #(tPullIdy % 256)
-        LDY #(tPullIdy / 256)
+        LDA #(Desig.tPullIdy % 256)
+        LDY #(Desig.tPullIdy / 256)
         Gen.Fmt();
         Symbols.Pop();
         elementT();
@@ -5558,8 +5559,6 @@ unit Parse
     const string tFReadChar = "PFile.ReadChar();|STA ZP.TOP0|";
     const string tFReadInt  = "PFile.ReadInt();|";
     const string tFReadReal = "PRead.ReadReal();|";
-    const string tFPushTop  = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
-    const string tFPullIdy  = "PLA|STA ZP.IDYH|PLA|STA ZP.IDYL|";
     const string tFStore    = "LDY #%n|LDA ZP.TOP%k|STA [ZP.IDYL], Y|";
 
     // Assign(f, name), Reset(f), Rewrite(f), Close(f), Read([f,] v, ...), ReadLn([f,] v, ...)
@@ -5588,8 +5587,8 @@ unit Parse
         CMP #Symbols.bAssign
         if (Z)
         {
-            LDA #(tFPushTop % 256)
-            LDY #(tFPushTop / 256)
+            LDA #(Expr.tPushTop % 256)
+            LDY #(Expr.tPushTop / 256)
             Gen.Fmt();
             LDA #Scanner.tComma
             Expect();
@@ -5692,8 +5691,8 @@ unit Parse
         LDX #Gen.D
         LDA #Gen.tInt
         Gen.LoadTop();
-        LDA #(tFPushTop % 256)
-        LDY #(tFPushTop / 256)
+        LDA #(Expr.tPushTop % 256)
+        LDY #(Expr.tPushTop / 256)
         Gen.Fmt();
         LDA Expr.exType
         CMP #Gen.tLong
@@ -5744,8 +5743,8 @@ unit Parse
                 Gen.FileCall();
             }
         }
-        LDA #(tFPullIdy % 256)
-        LDY #(tFPullIdy / 256)
+        LDA #(Desig.tPullIdy % 256)
+        LDY #(Desig.tPullIdy / 256)
         Gen.Fmt();
         PLA
         STA Gen.genWidth

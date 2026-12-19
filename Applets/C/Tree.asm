@@ -1089,39 +1089,54 @@ unit Tree
         Name();
     }
 
-    const byte run = 0x59;                // 1 with -r: compile, assemble and run
+    const byte run = 0x59;                // bit 0 with -r: compile, assemble and run; bit 1 with -k: keep the .asm
 
-    // "-r" first on the command line: run = 1. Then the source's path: C clear if there is none
-    // (shown), else sourceName = STR = it, ".c" added when its last part has no '.'.
+    // The options first ("-r", "-k", or both as "-rk"): run. Then the source's path: C clear if
+    // there is none (shown), else sourceName = STR = it, ".c" added when its last part has no '.'.
     Arguments()
     {
         STZ run
-        LDA #1
-        Args.GetArg();
-        if (C)
+        LDX #1
+        loop
         {
+            PHX
+            TXA
+            Args.GetArg();
+            PLX                             // (the BIOS's ArgGet does not keep X)
+            if (NC) { break; }
             LDA [ZP.STR]
             CMP #'-'
-            if (Z)
+            if (NZ) { break; }
+            LDY #1
+            loop
             {
-                LDY #1
                 LDA [ZP.STR], Y
+                if (Z) { break; }
                 CMP #'r'
-                if (Z) { INC run }
+                if (Z) { LDA #1 }
+                else
+                {
+                    CMP #'k'
+                    if (Z) { LDA #2 } else { LDA #0 }
+                }
+                TSB run
+                INY
             }
+            INX
         }
+        PHX
         Args.Count();
-        SEC
-        SBC run
-        CMP #2
+        PLX
+        STX ZP.TEMP
+        CLC
+        SBC ZP.TEMP                     // the count less 1 is below the source's argument: none
         if (NC)
         {
             LDA # Error.SourceNotFound
             Errors.Show();
             return;
         }
-        LDA run
-        INC A
+        LDA ZP.TEMP
         Args.GetArg();
 
         LDX #0          // not 0 once a '.' is seen in the last part

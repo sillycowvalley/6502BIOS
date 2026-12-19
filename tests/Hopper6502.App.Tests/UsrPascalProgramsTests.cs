@@ -8,7 +8,8 @@ namespace Hopper6502.IdeTests;
 /// GIBL in Pascal in /usr/src/gibl and Pascal-P4 in /usr/src/p4, with pcom's code file in the
 /// pieces join takes. From that card alone, the board builds giblp and runs it, and builds prun,
 /// joins pcom's pieces and compiles hello.pas to the P-code pcom gives on a PC, and builds pint and
-/// pasm and runs hello with each: the commands GIBL.md and P4.md give. ls and ls -l run first.
+/// pasm and runs hello with each (pasm joins hello's code file itself): the commands GIBL.md and
+/// P4.md give. A build leaves no .asm. ls and ls -l run first.
 /// </summary>
 public class UsrPascalProgramsTests
 {
@@ -62,10 +63,14 @@ public class UsrPascalProgramsTests
         Assert.Contains("42", Run(board, "giblp\rPRINT 6*7\r\x04", 400_000_000));
 
         // Pascal-P4: cd /usr/src/p4, pas pint, pas prun, pas pasm; join pcom's pieces, prun pcom
-        // on hello.pas; pint on hello's P-code; pasm, join and prun on hello
+        // on hello.pas; pint on hello's P-code; pasm (which chains join -d) and prun on hello
         Run(board, "cd /usr/src/p4");
         Run(board, "ls -l");
         foreach (string program in new[] { "pint", "prun", "pasm" }) Build(board, "pas " + program, program, Seconds, Cycles);
+        var built = new BoardFileSystem(board.Session.CardSnapshot());
+        Assert.NotNull(built.Read("usr/src/p4/pasm"));
+        Assert.Null(built.Read("usr/src/p4/pasm.asm"));
+        Assert.Null(built.Read("usr/src/gibl/giblp.asm"));
         long start = Cycles();
         Assert.Equal("", Said(Run(board, "join pcom.bin -p pcom.j")));
         output.WriteLine($"join pcom.bin -p pcom.j: {Seconds(Cycles() - start):F1} s");
@@ -79,7 +84,10 @@ public class UsrPascalProgramsTests
         Run(board, "cp hello.p4 prd");
         Assert.Equal("Hello, world", Said(Run(board, "pint", 400_000_000)));
         output.WriteLine(Run(board, "pasm hello", 400_000_000));
-        Assert.Equal("", Said(Run(board, "join hello.bin -p hello.j")));
+        card = new BoardFileSystem(board.Session.CardSnapshot());
+        Assert.NotNull(card.Read("usr/src/p4/hello.bin"));
+        Assert.Null(card.Read("usr/src/p4/hello.j-"));
+        Assert.Null(card.Read("usr/src/p4/hello.j0"));
         Assert.Equal("Hello, world", Said(Run(board, "prun hello", 400_000_000)));
     }
 

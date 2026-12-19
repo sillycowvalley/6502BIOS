@@ -3,6 +3,7 @@
 cc2 \- the second half of the C compiler
 .SH SYNOPSIS
 .B cc2
+.RB [ \-k ]
 .RB [ \-r ]
 .IR name .c
 .SH DESCRIPTION
@@ -19,12 +20,25 @@ writes the Hopper Assembly as
 deletes
 .IR name .ast
 and chains
-.B asm
+.B "asm \-d"
 .IR name .asm
-.RB ( "asm \-r"
+.RB ( "asm \-rd"
 with
 .BR \-r ),
-as a quiet line, so that one command makes the program.
+as a quiet line, so that one command makes the program and
+.B asm
+deletes
+.IR name .asm
+once it is made.
+With
+.B \-k
+the
+.B \-d
+is left off and
+.IR name .asm
+is kept
+.RB ( "asm \-r"
+with both).
 A failure leaves a failed exit status (see
 .BR sh (1)).
 .SH FILES

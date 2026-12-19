@@ -1547,6 +1547,20 @@ unit Expr
         if (NZ) { LDX #1 }                  // a string: its length first
     }
 
+    const string tChain     = "PLY|PLA|LDX #%n|PRuntime.Chain();|";
+
+    // Chain(s) (a statement): asks the shell to run the line s when the program returns
+    ChainLine()
+    {
+        nameArg();
+        Fail.ExpectRParen();
+        STX Gen.FmtNumL
+        LDA #(tChain % 256)
+        LDY #(tChain / 256)
+        LDX #Gen.uPas
+        Gen.Call();
+    }
+
     const string tPushTop   = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
     const string tReadAt    = "PLA|STA ZP.IDXH|PLA|STA ZP.IDXL|PLA|STA ZP.ACCH|PLA|STA ZP.ACCL|PLY|PLA|LDX #%n|PRuntime.ReadAt();|";
 

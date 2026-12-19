@@ -3,9 +3,11 @@
 join \- save files one after the other as one file
 .SH SYNOPSIS
 .B join
+.RB [ \-d ]
 .I out in ...
 .br
 .B join
+.RB [ \-d ]
 .I out
 .B -p
 .I prefix
@@ -22,10 +24,20 @@ stands for every file of the current folder whose name starts with
 .IR prefix ,
 in name order (byte by byte), so that many pieces fit on a command line:
 .B "join pcom.bin -p pcom.j"
-joins the pieces pasm writes for Pascal-P4's prun.
+joins the pieces of pcom's code file for Pascal-P4's prun.
 It may be given among other
 .IR in s.
 An empty file adds nothing.
+.TP
+.B \-d
+Delete each
+.I in
+once
+.I out
+is saved: pasm chains
+.B "join \-d"
+.IB name ".bin -p" " name" .j
+so that its pieces go once the code file is made.
 .SH "SEE ALSO"
 .BR cp (1),
 .BR cat (1)

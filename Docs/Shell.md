@@ -175,7 +175,8 @@ sieve: 512 bytes
 
 The shell shows a chained line as if typed (its prompt, then the line), unless the line starts
 with `@`: a quiet line runs without either, so only the program's own output shows. `cc`, `cc2`,
-`asm -r` and `time` chain quiet lines (`cc` chains `@cc2 sieve.c`, which chains `@asm sieve.asm`).
+`asm -r` and `time` chain quiet lines (`cc` chains `@cc2 sieve.c`, which chains `@asm -d sieve.asm`:
+asm deletes `sieve.asm` once `sieve` is made, unless `cc -k`).
 
 The lines wait in a queue. A program's own lines run first, in the order it chained them, then
 the lines that were waiting when it started. So a program can run another and carry on after it:
