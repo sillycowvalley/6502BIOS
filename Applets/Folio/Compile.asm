@@ -675,6 +675,14 @@ unit Compile
             {
                 returnStatement();
             }
+            case Kw.Word:
+            {
+                wordAssignment();
+            }
+            case Kw.Int:
+            {
+                wordAssignment();
+            }
             case Kw.If:
             {
                 Flow.If();
@@ -921,6 +929,26 @@ unit Compile
                 STA StoreEnd
             }
         }
+    }
+
+    // word [e] := v, int [e] := v: WRITEW, the low byte first
+    wordAssignment()
+    {
+        Lexer.Next();
+        LDA #'['
+        Lexer.Expect();
+        Expression();
+        LDA #2
+        Push();
+        LDA #']'
+        Lexer.Expect();
+        LDA # Token.Assign
+        Lexer.Expect();
+        Expression();
+        LDA #2
+        Push();
+        LDA # OpCode.WRITEW
+        EmitByte();
     }
 
     // "[a] := e": the byte at a. WRITEBL for a local word and a constant, else WRITEB.

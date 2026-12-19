@@ -202,7 +202,7 @@ total 51!</pre>
         <h2>Statements</h2>
         <table class="grp tight">
           <tr><td class="k"><b>Assign</b></td><td><code>x := e</code> · <code>x += e</code> · <code>x -= e</code></td></tr>
-          <tr><td class="k"><b>Memory</b></td><td><code>[p]</code> the byte at <code>p</code> · <code>[p] := e</code> · <code>alloc n</code> (0: no room) · <code>free p</code></td></tr>
+          <tr><td class="k"><b>Memory</b></td><td><code>[p]</code> the byte at <code>p</code> · <code>[p] := e</code> · <code>word [p]</code>, <code>int [p]</code> the word (low byte first) · <code>alloc n</code> (0: no room) · <code>free p</code></td></tr>
           <tr><td class="k"><b>Choose</b></td><td><code>if c then</code> … <code>else if c</code> … <code>else</code> … <code>end</code> (one <code>end</code>)</td></tr>
           <tr><td class="k"><b>Loop</b></td><td><code>while c</code> … <code>end</code> · <code>repeat n</code> … <code>end</code> · <code>forever</code> … <code>end</code></td></tr>
           <tr><td class="k"></td><td><code>for v in a .. b</code> (inclusive; none when a &gt; b) · <code>by s</code> (up only) · <code>break</code></td></tr>
