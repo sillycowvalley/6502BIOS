@@ -928,6 +928,30 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// vm -f N starts a program at its function N (ENTER 2, CALL N, HALT) instead of function 0;
+    /// a bad N is refused. The image runs by its name with -f too.
+    /// </summary>
+    [Fact]
+    public void VmStartsAtAFunction()
+    {
+        var m = UsrBoard();
+        Start(m, "funs");
+        Assert.Matches(@"^a: \d+ bytes\n$", Define(m, "def a", "  print \"a\\n\"", "end"));
+        Assert.Matches(@"^b: \d+ bytes\n$", Define(m, "def b : word", "  print \"b\\n\"", "  return 7", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print \"main\\n\"", "end"));
+        Quit(m);
+        Assert.Equal("main\n", m.Command("vm funs").Replace("\r", ""));
+        Assert.Equal("a\n", m.Command("vm funs -f 1").Replace("\r", ""));
+        Assert.Equal("b\n", m.Command("vm funs -f 2").Replace("\r", ""));
+        Assert.Equal("main\n", m.Command("vm funs -f 0").Replace("\r", ""));
+        Assert.Equal("a\n", m.Command("funs -f 1").Replace("\r", ""));
+        foreach (string bad in new[] { "-f 4", "-f 200", "-f x", "-f 1x", "-f", "-f -1" })
+            Assert.Equal("Bad function\n", m.Command("vm funs " + bad).Replace("\r", ""));
+        Assert.Equal("a\n", m.Command("vmd funs -f 1").Replace("\r", ""));
+        m.Disk.Check();
+    }
+
     /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
     private static readonly string[][] OddEven =
     {
@@ -1116,6 +1140,7 @@ public class FolioTests
             foreach (int k in Calls(g)) text.Append($"  x := f{k}(x)\n");
             text.Append("  return x\nend\n");
         }
+        text.Append("def h\n  print g1(0), \"\\n\"\nend\n");      // ID 34: run alone by vm -f 34
         text.Append("task t\n  print \"task\\n\"\nend\n");
         text.Append("def main\n  var x : word\n  x := 0\n");
         for (int g = 1; g <= 3; g++) text.Append($"  x := g{g}(x)\n");
@@ -1123,6 +1148,8 @@ public class FolioTests
         for (int g = 1; g <= 3; g++) text.Append($"  x := g{g}(x)\n");
         text.Append("  print x, \"\\n\"\n  var p : ptr\n  p := keep\n  while [p] <> 0\n    print char [p]\n    p += 1\n  end\n");
         text.Append("  print \"\\n\"\n  start t\nend\n");
+        int alone = 0;
+        foreach (int k in Calls(1)) alone = F(k, alone);
         for (int g = 1; g <= 3; g++) foreach (int k in Calls(g)) x = F(k, x);
         int first = x;
         for (int g = 1; g <= 3; g++) foreach (int k in Calls(g)) x = F(k, x);
@@ -1130,25 +1157,27 @@ public class FolioTests
         Start(m, "big");
         string sizes = Line(m, "load big.fol", "> ", 8_000_000_000);
         log.WriteLine(sizes);
-        Assert.Equal(36, sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(37, sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.DoesNotContain(",", sizes);                     // no errors
         Quit(m);
         string expected = $"{first}\n{x}\nkept across calls\ntask\n";
-        long Run()
+        long Run(string line = "big", string? output = null)
         {
             m.Mark();
-            m.Type("big\r");
+            m.Type(line + "\r");
             m.WaitFor("\n", 50_000_000);
             long start = m.LastMatchCycle;
             string text;
             try { text = m.WaitFor("$ ", 2_000_000_000); }
             catch (TimeoutException) { log.WriteLine("STUCK:" + m.Output[^Math.Min(600, m.Output.Length)..]); throw; }
-            Assert.Equal(expected, BoardConsole.BeforePrompt(text).Replace("\r", ""));
+            Assert.Equal(output ?? expected, BoardConsole.BeforePrompt(text).Replace("\r", ""));
             return m.LastMatchCycle - start;
         }
         long inMemory = Run();
-        m.Sbc.Write(0x2B, 0x40);                                // RamTop: the heap ends at 0x4000
+        //Run("big -f 34", $"{alone}\n");                         // h alone (vm -f)
+        m.Sbc.Write(0x2B, 0x41);                                // RamTop: the heap ends at 0x4100
         long onDemand = Run();
+        Run("big -f 34", $"{alone}\n");                         // h alone, by vmd (vm hands -f on)
         m.Sbc.Write(0x2B, 0xE0);
         log.WriteLine($"big: {inMemory:N0} cycles in memory, {onDemand:N0} with its pages read when called");
         Assert.True(onDemand > inMemory, "the pages were not read when called");

@@ -91,6 +91,8 @@ ul.rules li::marker { color: var(--accent); }
   table.op td.k code { font-weight: bold; color: #0f1b2d; }
   .op .o { color: #0369a1; font-weight: normal; }
   .grp2 td:first-child { width: 96px; }
+  table.op td { line-height: 1.22; }
+  table.op + .sub2 { margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -119,6 +121,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k">&rarr; prints</td><td><code>VM Assembler v1.0</code> then <code>hello Created</code></td></tr>
           <tr><td class="k"><code>vm hello</code></td><td>loads the VM program and runs it</td></tr>
           <tr><td class="k"><code>hello</code></td><td>the same: the shell makes the line <code>vm hello</code></td></tr>
+          <tr><td class="k"><code>vm hello -f 3</code></td><td>starts at function 3 (0 is <code>.MAIN</code>), not at <code>.MAIN</code></td></tr>
           <tr><td class="k"><code>hello a b</code></td><td>arguments: <code>ArgGet</code> 0 = <code>vm</code>, 1 = <code>hello</code>, 2 = <code>a</code>, 3 = <code>b</code></td></tr>
         </table>
 <pre class="crt" style="margin-top:6px"><span class="in">/ $ cd /usr/src/vasm</span>
@@ -279,8 +282,7 @@ sieve Created
           <tr><td class="k"><code>PUSHB <span class="o">b</span></code> · <code>PUSHW <span class="o">w</span></code></td><td>push a byte · a word</td></tr>
           <tr><td class="k"><code>PUSHB0 PUSHB1</code></td><td>push the byte 0 · 1 (and <code>PUSHW0 PUSHW1</code>, the word)</td></tr>
           <tr><td class="k"><code>DUPB DUPW</code></td><td>copy the top byte · word (<code>DROPB DROPW</code> drop it)</td></tr>
-          <tr><td class="k"><code>SWAPB SWAPW</code></td><td>swap the top two</td></tr>
-          <tr><td class="k"><code>OVERW</code></td><td>copy the second word to the top</td></tr>
+          <tr><td class="k"><code>SWAPB SWAPW</code> · <code>OVERW</code></td><td>swap the top two · copy the second word to the top</td></tr>
           <tr><td class="k"><code>ROTB ROTW</code></td><td>the third byte · word to the top</td></tr>
           <tr><td class="k"><code>PICKW <span class="o">b</span></code> · <code>PUSHBP</code></td><td>copy word <span class="mono">b</span> (0 = the top) · push BP (a byte)</td></tr>
         </table>
@@ -291,8 +293,7 @@ sieve Created
           <tr><td class="k"><code>MULW DIVW MODW</code></td><td>&times; &divide; remainder, unsigned words</td></tr>
           <tr><td class="k"><code>MULI DIVI MODI</code></td><td>the same, signed <code>int</code> (toward zero)</td></tr>
           <tr><td class="k"><code>SQRW</code></td><td>the word on top squared</td></tr>
-          <tr><td class="k"><code>ANDB ORB XORB NOTB</code></td><td>bitwise, bytes</td></tr>
-          <tr><td class="k"><code>ANDW ORW XORW NOTW</code></td><td>bitwise, words</td></tr>
+          <tr><td class="k"><code>ANDB ORB XORB NOTB</code>, <code>…W</code></td><td>bitwise, bytes · words (<code>ANDW ORW XORW NOTW</code>)</td></tr>
           <tr><td class="k"><code>SHLW <span class="o">b</span></code> · <code>SHRW <span class="o">b</span></code></td><td>shift the top word <span class="mono">b</span> bits left · right</td></tr>
         </table>
         <div class="sub2">Compare <small>pop two, push 1 or 0, unsigned</small></div>
@@ -338,8 +339,7 @@ sieve Created
         <div class="sub2">BIOS</div>
         <table class="op tight">
           <tr><td class="k"><code>SYSCALL <span class="o">b</span></code> · <code>SYSCALLX <span class="o">b</span></code></td><td>call the BIOS · faster, no A Y C Z</td></tr>
-          <tr><td class="k"><code>POPA POPY</code></td><td>pop a byte for A · Y of the next <code>SYSCALL</code></td></tr>
-          <tr><td class="k"><code>PUSHA PUSHC PUSHZ</code></td><td>push A · C · Z of the last <code>SYSCALL</code></td></tr>
+          <tr><td class="k"><code>POPA POPY</code> · <code>PUSHA PUSHC PUSHZ</code></td><td>pop A · Y for the next <code>SYSCALL</code> · push A, C, Z of the last</td></tr>
         </table>
         <div class="sub2">Data and memory</div>
         <table class="op tight">

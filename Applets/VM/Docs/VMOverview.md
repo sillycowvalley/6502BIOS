@@ -522,6 +522,13 @@ READW                ; Read the word (LSB, MSB on stack)
 6. Build function table with page addresses
 7. Call main function (ID 2, since .MAIN is always function ID 2)
 
+`vm name -f N` (and `vmd`) starts at function N instead (0 is `.MAIN`; its ID is (N + 1) x 2):
+function 0's slot in the table points at `ENTER 2` (a word for N's value, if it has one), `CALL N`,
+`HALT`, which `vm` holds. `vmd` writes those 5 bytes over function 0 in its page, which is read
+first and pinned, so a return from N comes back to them. Without `-f`, or with `-f 0`, nothing
+changes; an N that is not a number under 127 or not one of the program's functions is refused:
+`Bad function`.
+
 ### Programs too big for memory: vmd
 
 When the whole program does not fit (`vm` cannot allocate its block), `vm` hands it to `vmd` (as it
