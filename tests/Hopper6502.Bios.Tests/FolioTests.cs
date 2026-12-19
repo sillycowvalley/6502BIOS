@@ -792,6 +792,52 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>The bytes of the globals page in use, from the image.</summary>
+    private static int GlobalsUsed(BiosMachine m, string name)
+    {
+        byte[] image = m.Disk.Read(name);
+        int at = Enumerable.Range(0, image.Length - 3).First(i => image[i] == 'F' && image[i + 1] == 'O' && image[i + 2] == 'L' && image[i + 3] == 1);
+        return image[at + 5];
+    }
+
+    /// <summary>
+    /// A redefined task keeps its bytes of the globals page while its variables fit them, grows
+    /// in place when they are the last in use, and else moves above the others: redefining
+    /// takes no more bytes each time, and no task's variables meet another's.
+    /// </summary>
+    [Fact]
+    public void ARedefinedTaskKeepsItsBytes()
+    {
+        var m = Board();
+        Start(m, "bytes");
+        Assert.Equal("", Line(m, "var g : word"));
+        Assert.Equal("", Line(m, "var h : byte"));
+        string[] a = { "task a", "  var c : word", "  c := 11", "  yield", "  print c, \" \", g, \" \", h, \" \"", "end" };
+        Assert.Matches(@"^a: \d+ bytes\n$", Define(m, a));
+        Assert.Equal("", Line(m, "var z : byte"));
+        Quit(m);
+        Assert.Equal(6, GlobalsUsed(m, "bytes"));       // g 0-1, h 2, a's c 3-4, z 5
+        Start(m, "bytes");
+        for (int i = 0; i < 3; i++) Assert.Matches(@"^a: \d+ bytes\n$", Define(m, a));
+        Quit(m);
+        Assert.Equal(6, GlobalsUsed(m, "bytes"));       // the same bytes each time
+        Start(m, "bytes");
+        Assert.Matches(@"^a: \d+ bytes\n$", Define(m,     // it grows: above z
+            "task a", "  var c, k : word", "  c := 11", "  k := 22", "  yield", "  print c, \" \", k, \" \", g, \" \", h, \" \"", "end"));
+        Assert.Matches(@"^b: \d+ bytes\n$", Define(m, "task b", "  var d : word", "  d := 33", "  yield", "  print d, \"\\n\"", "end"));
+        Assert.Matches(@"^b: \d+ bytes\n$", Define(m,     // the last: grows in place
+            "task b", "  var d, e : word", "  d := 33", "  e := 44", "  yield", "  print d, \" \", e, \"\\n\"", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  g := 1000", "  h := 7", "  start a", "  start b", "end"));
+        Assert.Equal("11 22 1000 7 33 44\nfolio: bytes, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        Assert.Equal(14, GlobalsUsed(m, "bytes"));      // a 6-9, b 10-13
+        Start(m, "bytes");
+        Assert.Matches(@"^b: \d+ bytes\n$", Define(m, "task b", "  print \"b\\n\"", "end"));
+        Quit(m);
+        Assert.Equal(10, GlobalsUsed(m, "bytes"));      // the last: given back
+        m.Disk.Check();
+    }
+
     /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
     private static readonly string[][] OddEven =
     {
