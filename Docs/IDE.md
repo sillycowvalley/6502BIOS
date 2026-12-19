@@ -285,7 +285,8 @@ the board, to compile, assemble or read there:
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
-| `/usr/src/gibl` | Gordon Henderson's GIBL programs (`Applets\GIBL\Samples\*.bas`), for `gibl` ([GIBL.md](../Applets/GIBL/Docs/GIBL.md)) |
+| `/usr/src/gibl` | Gordon Henderson's GIBL programs (`Applets\GIBL\Samples\*.bas`), for `gibl`, and GIBL in Pascal (`Applets\GIBL\giblp.pas` and `giblp1.inc` ... `giblp8.inc`), for `pas giblp` ([GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblp-gibl-in-pascal)) |
+| `/usr/src/p4` | Pascal-P4: pint, prun and pasm's sources (`Applets\Pascal\P4`), the samples and their P-code (`Applets\Pascal\P4\Samples`), and pcom's code file in the pieces `join` takes (`pcom.j-`, `pcom.j0` ... `pcom.jF`), made from `Applets\Pascal\P4\pcom.p4` as they are sent ([P4.md](../Applets/Pascal/Docs/P4.md#on-the-board-install-usr)) |
 | `/usr/src/folio` | The Folio programs (`Applets\Folio\Samples\*.fol`), for `folio`'s `load` ([Folio.md](../Applets/Folio/Docs/Folio.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
@@ -318,8 +319,8 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 25 s of the board's time for some 462 KB (sent as hex,
-file by file, it took 59 s).
+with the next Install /usr. It takes about 34 s of the board's time for 204 files, 687 KB
+(738 KB of the card; `ReceiveTests`); sent as hex, file by file, fewer files took 59 s.
 
 ### The transfer format
 

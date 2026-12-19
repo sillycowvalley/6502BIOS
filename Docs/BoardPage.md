@@ -82,7 +82,7 @@ board over its serial line and checks every file and flag against the release.
 | Piece | Where |
 |-------|-------|
 | The page | `src/Hopper6502.Board.Browser` (Avalonia.Browser, as the IDE in the browser), solution `Hopper6502.Browser.sln`. The console is the IDE's (`TerminalView`, `TerminalModel`); the sheet viewer is `SheetView`; the board is `EmulatorSession` on `HopperSbcV2`. |
-| The release | `BoardRelease` (`src/Hopper6502.Ui/Core`): the BIOS ROM and the card, written straight into the image with `CardWriter`. `src/Hopper6502.BoardImage` writes them to `obj/release` when the page is built, with the files `Build your own board` offers; the page carries them inside it (the card packed, about 480 KB). |
+| The release | `BoardRelease` (`src/Hopper6502.Ui/Core`): the BIOS ROM and the card, written straight into the image with `CardWriter`. `src/Hopper6502.BoardImage` writes them to `obj/release` when the page is built, with the files `Build your own board` offers; the page carries them inside it (the card packed, about 1.0 MB). |
 | The card in the browser | `ImageStore` and `wwwroot/cardstore.js`, shared with the IDE in the browser. |
 | The real board | `WebSerialLink` and `wwwroot/serial.js`, shared with the IDE in the browser. |
 | Publishing | `.github/workflows/web.yml`: the board page at the site's root, the IDE in `ide/`. |

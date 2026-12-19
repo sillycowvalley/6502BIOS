@@ -11,7 +11,7 @@ and modify for your own use; do not sell it).
 | `gibl.asm` | The port: his files as sections, in his Makefile's order, with his comments |
 | `giblv.vma` | GIBL in VM assembly: his IL and routines for `vm` ([below](#giblv-gibl-in-vm-assembly)) |
 | `giblc.c` | GIBL in C: his IL and routines for `cc` ([below](#giblc-gibl-in-c)) |
-| `giblp.pas`, `giblp1.inc` ... `giblp8.inc` | GIBL in Pascal: his IL and routines for `pas` ([below](#giblp-gibl-in-pascal)) |
+| `giblp.pas`, `giblp1.inc` ... `giblp8.inc` | GIBL in Pascal: his IL and routines for `pas` ([below](#giblp-gibl-in-pascal)): Install /usr puts them in `/usr/src/gibl` |
 | `MANUAL.TXT`, `LICENSE` | His, unchanged |
 | `examples/*.tb` | His examples, unchanged |
 | `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
@@ -152,7 +152,7 @@ sessions on both.
 
 | Typed at `/ $ ` | What happens |
 |---|---|
-| `pas giblp` (with its nine files in the folder) | Builds `giblp` (pas, then asm's big mode: about 25 seconds) |
+| `pas giblp` (with its nine files in the folder) | Builds `giblp` (pas, then asm's big mode: about 65 seconds on a card from Install /usr) |
 | `giblp`, `giblp name` | As `gibl`, `gibl name` |
 
 | Differs from `gibl` | Why |
@@ -163,7 +163,20 @@ sessions on both.
 The program is 31.5K, near the most a BIOS file holds (32K): the routines that run seldom (errors,
 files, `DIR`, the line editor, `LIST`) are small code (`{$S+}`), and no method may be over about
 600 lines of pas's output, which asm's big mode reads back whole (`ml`, the dispatch, is in four).
-Install /usr leaves the files out: together they are 40K.
+Install /usr puts the nine files (42,769 bytes, 44,544 of the card) in `/usr/src/gibl`, beside
+the samples. From a card filled by Install /bin and Install /usr:
+
+```
+cd /usr/src/gibl
+pas giblp
+giblp sieve
+```
+
+`pas giblp` writes `giblp.asm` and chains to asm, which says `giblp: 32147 bytes`; `giblp` is
+then in `/usr/src/gibl` (run it from there, or copy it to `/bin`). `giblp sieve` runs `sieve.bas`
+(about 76 s); `giblp` alone gives the `>` prompt, and Ctrl+D goes back to the shell. asm first
+tries with the pre-built units in `/usr/lib`, runs out of memory (an image is loaded whole), and
+starts again in big mode from their sources: about 12 of the 65 seconds.
 
 ## Benchmarks
 

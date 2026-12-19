@@ -192,7 +192,7 @@ public class BinTests
         Assert.Equal("a\nb\n"u8.ToArray(), UsrFiles.WithoutCarriageReturns("a\r\nb\r\n"u8.ToArray()));
         byte[] plain = "a\nb\n"u8.ToArray();
         Assert.Same(plain, UsrFiles.WithoutCarriageReturns(plain));
-        Assert.All(UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal)), f => Assert.DoesNotContain((byte)'\r', f.Data));
+        Assert.All(UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal) && !f.Path.Contains("/pcom.j", StringComparison.Ordinal)), f => Assert.DoesNotContain((byte)'\r', f.Data));
     }
 
     /// <summary>

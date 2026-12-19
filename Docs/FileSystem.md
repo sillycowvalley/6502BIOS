@@ -77,8 +77,8 @@ quick to search. A new file takes the first free entry below the end, else the e
 
 ### Directory filter
 
-A lookup that fails would read every directory sector up to the end (about 9 sectors with
-`/bin` and `/usr` installed, 130 entries). The BIOS keeps a filter in RAM (a Bloom filter,
+A lookup that fails would read every directory sector up to the end (about 17 sectors with
+`/bin` and `/usr` installed, about 270 entries). The BIOS keeps a filter in RAM (a Bloom filter,
 2048 bits at `0x0200`-`0x02FF`) so that most failed lookups read nothing:
 
 - Each entry sets two bits, chosen by a hash of its name (up to its first zero) and its folder

@@ -233,4 +233,6 @@ reading).
 - The source, and each unit the image depends on, is read in full for its checksum whenever the
   image is used (a unit two images depend on is read for each).
 - An image is loaded whole, even when only part of the unit is used, so two passes keep all of a
-  pre-built unit.
+  pre-built unit, and so does big mode: a program that big mode cannot fit with images (pas's
+  giblp, P4's prun) is assembled again from the units' sources (`Driver.BigNoImages`), which
+  costs the try (about 12 s for giblp).

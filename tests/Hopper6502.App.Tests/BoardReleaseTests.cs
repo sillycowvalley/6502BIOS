@@ -15,7 +15,7 @@ public class BoardReleaseTests
     });
 
     /// <summary>A board running the release's BIOS on a card, at the prompt.</summary>
-    private static Board Boot(byte[] card)
+    internal static Board Boot(byte[] card)
     {
         var board = new Board(ownThread: false);
         var (image, origin) = BoardRelease.ReadRomFile(BoardRelease.RomFile(release.Value.Bios));
