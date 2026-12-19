@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Hopper6502.Emu;
 
 namespace Hopper6502;
@@ -105,6 +106,7 @@ public sealed class BoardView : UserControl
 
     private readonly BoardDrive drive;
     private readonly EmulatorSession session;
+    private readonly BoardConsoles consoles;
     private readonly TerminalView terminal = new() { Margin = new Thickness(6), ShowStatus = false };
 
     /// <summary>The console's mode, VT100 or Reggie (and ^C BREAK), in the chip under it.</summary>
@@ -141,8 +143,9 @@ public sealed class BoardView : UserControl
         session.Reset();
         session.Run();
 
+        consoles = new BoardConsoles(session.Send, WriteReal, () => showingReal, () => realInstall is { Running: true });
         terminal.Model = emulatedConsole;
-        terminal.Send += OnConsoleKeys;
+        terminal.Send += consoles.Send;
         terminal.BreakRequested += () =>
         {
             if (!showingReal) session.SendBreak();
@@ -155,11 +158,8 @@ public sealed class BoardView : UserControl
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(terminal.SelectedText);
             terminal.ClearSelection();
         };
-        terminal.PasteRequested += async () =>
-        {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && await clipboard.GetTextAsync() is { Length: > 0 } text)
-                session.Send(TerminalModel.PasteBytes(text, terminal.Model.Extended));
-        };
+        terminal.PasteRequested += Paste;
+        AddHandler(PointerPressedEvent, OnPagePointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         (pauseChip, runChip) = (Chip("Pause", TogglePause), Chip("Reset", OnReset));
         (clockChip, flatChip) = (Chip("14.7456 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
@@ -481,16 +481,17 @@ public sealed class BoardView : UserControl
             },
         };
         screen.Child = terminal;
-        var termBar = new DockPanel { Margin = new Thickness(0, 5, 0, 0), LastChildFill = false };
+        var termBar = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
+        screen.SizeChanged += (_, e) => termBar.MaxWidth = e.NewSize.Width;      // a long status wraps under the console, never widens the pane
         var vt = new Border
         {
             Background = Panel, BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 1),
             Child = modeText,
         };
         DockPanel.SetDock(vt, Dock.Right);
-        DockPanel.SetDock(status, Dock.Left);
-        termBar.Children.Add(status);
+        status.TextWrapping = TextWrapping.Wrap;
         termBar.Children.Add(vt);
+        termBar.Children.Add(status);
 
         // Each view's rows share a cell with the other's, so switching never moves the console.
         var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, Shared(driveRow, realButtons), newerRelease, screen, termBar, Shared(monitorPanel, RealBoardPanel()) } };
@@ -546,11 +547,27 @@ public sealed class BoardView : UserControl
         terminal.Focus();
     }
 
-    /// <summary>Keys from the console: to the board it shows (none to your board while an install types for it).</summary>
-    private void OnConsoleKeys(byte[] bytes)
+    /// <summary>Pastes the clipboard into the board the console shows, or says why the browser would not give it.</summary>
+    private async void Paste()
     {
-        if (!showingReal) session.Send(bytes);
-        else if (realInstall is not { Running: true }) WriteReal(bytes);
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        string? problem = await consoles.PasteAsync(clipboard == null ? null : clipboard.GetTextAsync, terminal.Model.Extended);
+        if (problem != null) (showingReal ? realStatus : status).Text = problem;
+    }
+
+    /// <summary>
+    /// A right-click anywhere on the page pastes into the console that shows and gives it the keys.
+    /// Over the console the console decides (it pastes, Shift+right opens its menu, or the program
+    /// has the mouse); elsewhere Shift+right does nothing.
+    /// </summary>
+    private void OnPagePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed) return;
+        if (e.Source is Visual source && (source == terminal || terminal.IsVisualAncestorOf(source))) return;
+        e.Handled = true;
+        if ((e.KeyModifiers & KeyModifiers.Shift) != 0) return;
+        terminal.Focus();
+        Paste();
     }
 
     // ---- The real board: Install /bin and Install /usr over Web Serial ----
