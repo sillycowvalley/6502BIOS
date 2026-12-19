@@ -89,7 +89,7 @@ the C runtime
 /usr/src/asm
 the benchmarks and samples
 .TP
-/.asm0 ...
+/.asma ...
 the pieces of a program too large for memory, while it is made
 .TP
 /.turbo.err
@@ -105,5 +105,8 @@ while it is there, an error line is also written to it, for
 without a source;
 .B "syntax error"
 and others with the file and line;
+.B "the program is too big"
+when it would reach 0xE000 (a program may be larger than 32 KB: the shell loads it
+if it fits below the top of RAM);
 .B "cannot write"
 and the name when the program cannot be saved.

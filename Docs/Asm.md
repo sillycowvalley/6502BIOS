@@ -154,7 +154,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 17,329 bytes, from 0x0B00 to 0x4EB1 (79 bytes short of the next page). Its arena (the source's tokens, names and
+asm's code is 17,314 bytes, from 0x0B00 to 0x4EA2 (94 bytes short of the next page). Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -207,7 +207,7 @@ reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). B
    are given back with it when the method is written (`Opt.Done`). The method's room is taken
    back by the next.
 3. The program cannot be written while files are read (one file open at a time), so it goes
-   into 4 KB pieces, each written whole as a temporary file (`/.asm0`, `/.asm1` ...); at the end
+   into 4 KB pieces, each written whole as a temporary file (`/.asma`, `/.asmb` ...; at most 26); at the end
    asm opens the program and copies each piece in with `FileLoad` (which BIOS 1.10 allows while a
    file is being written), then deletes the pieces.
 
@@ -244,7 +244,9 @@ A method has at most 64 labels of its own (`too many labels in a method`), 256 l
 a program at most 256 methods and data together (`more than 256 methods and data`), or in big
 mode 255 methods and 255 strings and arrays besides: there the data used are listed apart, in two
 pages taken from `readBuf` (`Gen.DataUsed`, `Source.dataLo`); an expression at most 32 values
-waiting.
+waiting. A program must end below 0xE000 (`the program is too big`): it may be larger than 32 KB,
+since the shell loads a program of any size that fits below the top of RAM
+(`AsmTests.ProgramsPast32K`).
 
 ## Open issues
 
