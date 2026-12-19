@@ -12,11 +12,13 @@ procedure typ;
 var t: integer;
 begin
   t := -1;
-  case ch of 'a': t := 0; 'r': t := 1; 's': t := 2; 'b': t := 3; 'c': t := 4 end;
+  case ch of 'a': t := 0; 'r': t := 1; 's': t := 2; 'b': t := 3; 'c': t := 4
+  end;
   if t >= 0 then
     case op of
       0: op := 105 + t; 1: op := 65 + t; 2: op := 70 + t; 3: op := 75 + t;
-      6: op := 80 + t; 9: op := 85 + t; 10: op := 90 + t; 26: op := 95 + t; 57: op := 100 + t
+      6: op := 80 + t; 9: op := 85 + t; 10: op := 90 + t; 26: op := 95 + t;
+      57: op := 100 + t
     end
 end;
 
@@ -47,7 +49,8 @@ procedure assemble;
 var a, lb, ub: integer;
 begin
   op := 0;
-  while (op < 62) and ((mns[op*3+1] <> lin[1]) or (mns[op*3+2] <> lin[2]) or (mns[op*3+3] <> lin[3])) do op := op + 1;
+  while (op < 62) and ((mns[op*3+1] <> lin[1]) or (mns[op*3+2] <> lin[2])
+    or (mns[op*3+3] <> lin[3])) do op := op + 1;
   if op = 62 then fail(5);
   ch := ' '; if ll > 4 then ch := lin[4];
   lp := 5; p := 0; q := 0;
@@ -57,18 +60,21 @@ begin
     4: begin p := num; q := num end;
     12, 13: begin p := num; q := labelled end;
     11: p := num;
-    14: case ch of 'p': p := 0; 'i': p := 1; 'r': p := 2; 'c': p := 3; 'b': p := 4; 'a': p := 5 end;
+    14: case ch of 'p': p := 0; 'i': p := 1; 'r': p := 2; 'c': p := 3;
+          'b': p := 4; 'a': p := 5 end;
     5, 16, 55: q := num;
     1, 3, 9, 10, 57: begin typ; q := num end;
     23, 24, 25: q := labelled;
     15: begin q := 0;
-          while (sps[q*3+1] <> lin[ll-3]) or (sps[q*3+2] <> lin[ll-2]) or (sps[q*3+3] <> lin[ll-1]) do q := q + 1
+          while (sps[q*3+1] <> lin[ll-3]) or (sps[q*3+2] <> lin[ll-2])
+            or (sps[q*3+3] <> lin[ll-1]) do q := q + 1
         end;
     7: case ch of
          'i': begin p := 1; q := num end;
          'b': begin p := 3; q := num end;
          'n': ;
-         'c': begin p := 6; while lin[lp] <> '''' do lp := lp + 1; q := ord(lin[lp + 1]) end;
+         'c': begin p := 6; while lin[lp] <> '''' do lp := lp + 1;
+                q := ord(lin[lp + 1]) end;
          'r': fail(7);
          '(': begin op := 8; p := 4; setconst end
        end;
@@ -108,14 +114,16 @@ begin
                if (x < 0) or (x > maxlabel) then fail(2);
                labv[x] := v
              end;
-        'q': begin if seg = 1 then begin count := pc; pc := 0 end; seg := seg + 1 end;
+        'q': begin if seg = 1 then begin count := pc; pc := 0 end;
+               seg := seg + 1 end;
         'i': ;
       end
   until reof or (seg = 3);
   if count > 16384 then fail(8)
 end;
 
-(* the last instructions, then name.j-: the header and the constants, to a block's end *)
+(* the last instructions, then name.j-: the header and the constants, to a
+   block's end *)
 procedure finish;
 var a: integer;
 begin
@@ -128,7 +136,8 @@ begin
   iv.i := kp; write(f, iv.c[0], iv.c[1]);
   iv.i := storetop - kp; write(f, iv.c[0], iv.c[1]);
   iv.i := storetop; write(f, iv.c[0], iv.c[1]);
-  iv.i := (storetop - kp + 255) div 256 + 1; write(f, iv.c[0], iv.c[1]);  (* the code's first block *)
+  iv.i := (storetop - kp + 255) div 256 + 1; (* the code's first block *)
+  write(f, iv.c[0], iv.c[1]);
   for a := 12 to 255 do write(f, chr(0));
   for a := kp - (storetop - kmax) to kmax - 1 do write(f, kb[a]);
   for a := 1 to (256 - (storetop - kp) mod 256) mod 256 do write(f, chr(0));

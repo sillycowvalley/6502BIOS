@@ -2,22 +2,28 @@
 
 procedure andOP;
 begin
-    ram[arith + (ap - 4)] := Chr((Ord(ram[arith + (ap - 2)]) and Ord(ram[arith + (ap - 4)])));
-    ram[arith + (ap - 2)] := Chr((Ord(ram[arith + (ap - 1)]) and Ord(ram[arith + (ap - 2)])));
+    ram[arith + (ap - 4)] :=
+      Chr((Ord(ram[arith + (ap - 2)]) and Ord(ram[arith + (ap - 4)])));
+    ram[arith + (ap - 2)] :=
+      Chr((Ord(ram[arith + (ap - 1)]) and Ord(ram[arith + (ap - 2)])));
     ap := ap - 2
 end;
 
 procedure orOP;
 begin
-    ram[arith + (ap - 4)] := Chr((Ord(ram[arith + (ap - 2)]) or Ord(ram[arith + (ap - 4)])));
-    ram[arith + (ap - 2)] := Chr((Ord(ram[arith + (ap - 1)]) or Ord(ram[arith + (ap - 2)])));
+    ram[arith + (ap - 4)] :=
+      Chr((Ord(ram[arith + (ap - 2)]) or Ord(ram[arith + (ap - 4)])));
+    ram[arith + (ap - 2)] :=
+      Chr((Ord(ram[arith + (ap - 1)]) or Ord(ram[arith + (ap - 2)])));
     ap := ap - 2
 end;
 
 procedure eorOP;
 begin
-    ram[arith + (ap - 4)] := Chr((Ord(ram[arith + (ap - 2)]) xor Ord(ram[arith + (ap - 4)])));
-    ram[arith + (ap - 2)] := Chr((Ord(ram[arith + (ap - 1)]) xor Ord(ram[arith + (ap - 2)])));
+    ram[arith + (ap - 4)] :=
+      Chr((Ord(ram[arith + (ap - 2)]) xor Ord(ram[arith + (ap - 4)])));
+    ram[arith + (ap - 2)] :=
+      Chr((Ord(ram[arith + (ap - 1)]) xor Ord(ram[arith + (ap - 2)])));
     ap := ap - 2
 end;
 
@@ -266,7 +272,8 @@ begin
 end;
 {$S-}
 
-{ remDiv: his 16 steps of shift and subtract on the magnitudes (unsigned): QUOT and REM }
+{ remDiv: his 16 steps of shift and subtract on the magnitudes (unsigned):
+  QUOT and REM }
 function remDiv;
 var a, b, i, sgn : integer;
     carry : boolean;

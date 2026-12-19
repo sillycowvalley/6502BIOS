@@ -163,7 +163,7 @@ sessions on both.
 The program is 31.5K, near the most a BIOS file holds (32K): the routines that run seldom (errors,
 files, `DIR`, the line editor, `LIST`) are small code (`{$S+}`), and no method may be over about
 600 lines of pas's output, which asm's big mode reads back whole (`ml`, the dispatch, is in four).
-Install /usr puts the nine files (42,769 bytes, 44,544 of the card) in `/usr/src/gibl`, beside
+Install /usr puts the nine files (42,907 bytes, 44,544 of the card) in `/usr/src/gibl`, beside
 the samples, his `license` and his `manual.txt`. Nothing here is sold, so his licence's terms
 (use, copy and modify for your own use; no reselling) are kept. From a card filled by Install /bin and Install /usr:
 

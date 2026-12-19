@@ -1,6 +1,7 @@
 { giblp7.inc: part of giblp.pas (giblp.pas has the notes) }
 
-{ the file FNAME, to be typed in from the top of the program's block. 1 if it was. }
+{ the file FNAME, to be typed in from the top of the program's block. 1 if it
+  was. }
 function loadText;
 var p, q, n, c : integer;
     ch : char;
@@ -85,8 +86,8 @@ begin
   if IOResult <> 0 then progErr(eFILE)
 end;
 
-{ Ctrl+C: the BIOS's break (Mem[$0644] is 0, so pas leaves it to giblp). 1 (after BRK ERROR)
-  if there was one. }
+{ Ctrl+C: the BIOS's break (Mem[$0644] is 0, so pas leaves it to giblp). 1
+  (after BRK ERROR) if there was one. }
 function checkInt;
 begin
   checkInt := 0;
@@ -114,7 +115,8 @@ begin
 end;
 
 {$S-}
-{ the handlers by number, as the IL names them: in four, so that each is a small method for asm }
+{ the handlers by number, as the IL names them: in four, so that each is a
+  small method for asm }
 procedure ml0(n : integer);
 begin
   if n <= 9 then

@@ -296,6 +296,12 @@ the board, to compile, assemble or read there:
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
+Every line of a source in `/usr/src` is at most 79 columns (a tab to the next multiple of 8),
+so `cat` and `more` show it on the 80-column console without wrapping (`BinTests`). Left as they
+are: Pascal-P4's interpreter pint and the files it includes, the licences, Gordon's manual, and
+the string constants pas cannot split, since a string ends at its line's end (giblp's IL in
+`giblp1.inc`, pasm's table of mnemonics).
+
 Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage), and
 each C runtime unit of at least 5,000 bytes (CMath, CMath32, COled), gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
 gets `/usr/lib/system/float.u`), built here with the IDE's assembler: sources in `/usr/include`,

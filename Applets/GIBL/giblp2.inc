@@ -28,7 +28,8 @@ begin
   ram[p + 1] := Chr(hi(v))
 end;
 
-{ system: his putChar, newLine, getChar, putStr, checkInt (gibl.asm's system-hopper) }
+{ system: his putChar, newLine, getChar, putStr, checkInt (gibl.asm's
+  system-hopper) }
 
 procedure putChar(c : integer);
 begin

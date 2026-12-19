@@ -22,7 +22,8 @@ begin
     pc := pc + 2
 end;
 
-var tsY : integer; tsCh : integer;    { testStr's, at fixed addresses (faster than its frame) }
+{ testStr's, at fixed addresses (faster than its frame) }
+var tsY : integer; tsCh : integer;
 
 procedure testStr;
 begin
@@ -44,7 +45,8 @@ begin
     pc := pc + tsY
 end;
 
-var ieLo : integer; ieH : integer; ieV : integer;    { ilExec's, at fixed addresses (faster than its frame) }
+{ ilExec's, at fixed addresses (faster than its frame) }
+var ieLo : integer; ieH : integer; ieV : integer;
 
 procedure ilExec;
 begin

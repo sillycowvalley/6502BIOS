@@ -1,9 +1,10 @@
 {$S+}
-(* pasm name: Pascal-P4's P-code (name.p4) into the pieces of a code file for prun
-   (Applets/Pascal/Docs/P4.md): name.j- (the header and the constants) and name.j0, name.j1 ...
-   (the instructions, 4 KB each), for a store of storetop bytes; join name.bin -p name.j makes
-   the code file. The P-code is read a piece at a time (ReadAt), twice:
-   first for its labels, then for its instructions *)
+(* pasm name: Pascal-P4's P-code (name.p4) into the pieces of a code file for
+   prun (Applets/Pascal/Docs/P4.md): name.j- (the header and the constants)
+   and name.j0, name.j1 ... (the instructions, 4 KB each), for a store of
+   storetop bytes; join name.bin -p name.j makes the code file. The P-code is
+   read a piece at a time (ReadAt), twice: first for its labels, then for its
+   instructions *)
 
 program pasm(input, output);
 
@@ -14,7 +15,8 @@ const storetop    = 10240;   (* prun's store *)
       maxsets     =  100;
       begincode   =    3;
       mns : string[186] = 'lodldostrsroldalaostoldc...indincmstcupentretcspixaequneqgeqgrtleqlesujpfjpxjpchkeofadiadrsbisbrsgsfltflotrcngingrsqisqrabiabrnotandiordifintuniinnmododdmpimprdvidvrmovlcadecstpordchrujc';
-      sps : string[63] = 'getputrstrlnnewwlnwrselnwriwrrwrcrdirdrrdcsincosexplogsqtatnsav';
+      sps : string[63] =
+        'getputrstrlnnewwlnwrselnwriwrrwrcrdirdrrdcsincosexplogsqtatnsav';
 
 type  settype     = set of 0..47;
 
@@ -25,16 +27,21 @@ var   pname, oname, fname : string;
       lin         : array[0..255] of char;    (* a line of it *)
       ll, lp      : integer;
       labv        : array[0..maxlabel] of integer;
-      kb          : array[0..4095] of char;   (* the constants: the store's last kmax bytes *)
-      kp          : integer;                  (* the first constant's address *)
+      kb          : array[0..4095] of char;   (* the constants: the store's
+                                                 last kmax bytes *)
+      kp          : integer;                  (* the first constant's
+                                                 address *)
       setat       : array[1..maxsets] of integer;
       nsets       : integer;
-      buf0, bufc  : array[0..4095] of char;   (* the first 1,024 instructions; the 1,024 being made *)
+      buf0, bufc  : array[0..4095] of char;   (* the first 1,024 instructions;
+                                                 the 1,024 being made *)
       chunk       : integer;
       pc, count, op, p, q, seg, i, j, k : integer;
       ch          : char;
-      iv          : record case integer of 0: (i: integer); 1: (c: array[0..1] of char) end;
-      sv          : record case integer of 0: (s: settype); 1: (c: array[0..5] of char) end;
+      iv          : record case integer of 0: (i: integer);
+                      1: (c: array[0..1] of char) end;
+      sv          : record case integer of 0: (s: settype);
+                      1: (c: array[0..5] of char) end;
       f           : text;
 
 {$I pasm1.inc}
@@ -50,7 +57,8 @@ begin
   kp := storetop; nsets := 0; chunk := 0;
   pass(2);
   finish;
-  writeln(oname, ': ', count, ' instructions, ', storetop - kp, ' bytes of constants');
+  writeln(oname, ': ', count, ' instructions, ', storetop - kp,
+    ' bytes of constants');
   writeln('join ', oname, '.bin -p ', oname, '.j');
 1:
 end.

@@ -25,8 +25,9 @@ begin
 end;
 
 {$S+}
-{ port: after ESC, the rest of an escape sequence (an arrow key, Delete): ESC [ ... final
-  or ESC O final, the final character 64 or above. Left out, as int does. }
+{ port: after ESC, the rest of an escape sequence (an arrow key, Delete):
+  ESC [ ... final or ESC O final, the final character 64 or above. Left out,
+  as int does. }
 procedure skipEscape;
 var c : integer;
 begin
@@ -37,9 +38,9 @@ begin
     until c >= 64
 end;
 
-{ port: the line at lineInput in upper case, as int takes it, but for text in quotes and
-  the file name after LD, SV or CH (names keep their case). mode: 0 folding, 1 in quotes,
-  2 in a file name (to a colon). }
+{ port: the line at lineInput in upper case, as int takes it, but for text in
+  quotes and the file name after LD, SV or CH (names keep their case). mode: 0
+  folding, 1 in quotes, 2 in a file name (to a colon). }
 procedure foldLine;
 var y, c, mode, w : integer;
 begin

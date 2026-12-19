@@ -1,21 +1,24 @@
-{ giblp: Gordon Henderson's GIBL (release 4) in Pascal, for the board's pas. A port of
-  gibl.asm (Applets/GIBL/gibl.asm, his ca65 source in Hopper Assembly) that runs his IL: the
-  same IL table, with each IL word naming a handler by its number where gibl.asm names its
-  address, and one routine for each of his machine-code routines. Same output and errors as
-  gibl where Pascal can (Applets/GIBL/Docs/GIBL.md).
+{ giblp: Gordon Henderson's GIBL (release 4) in Pascal, for the board's pas. A
+  port of gibl.asm (Applets/GIBL/gibl.asm, his ca65 source in Hopper Assembly)
+  that runs his IL: the same IL table, with each IL word naming a handler by
+  its number where gibl.asm names its address, and one routine for each of his
+  machine-code routines. Same output and errors as gibl where Pascal can
+  (Applets/GIBL/Docs/GIBL.md).
 
-  gibl is Copyright (c) 2023 by Gordon Henderson, distributed under a "Source Available"
-  licence: Applets/GIBL/LICENSE. It is NOT Open source and must not be treated as such.
+  gibl is Copyright (c) 2023 by Gordon Henderson, distributed under a "Source
+  Available" licence: Applets/GIBL/LICENSE. It is NOT Open source and must not
+  be treated as such.
 
-  The IL is in giblp1.inc and the routines in giblp2.inc onwards, included with $I: pas holds
-  the file it reads whole, so each is kept under 6K.
+  The IL is in giblp1.inc and the routines in giblp2.inc onwards, included
+  with $I: pas holds the file it reads whole, so each is kept under 6K.
 
-  GIBL's memory is one array, RAM: an address is an index in it (? and ! reach RAM only, the
-  address taken modulo its size). RAM holds the workspace (the stacks, the variables, the input
-  line) from 0, then the program from PAGE.
+  GIBL's memory is one array, RAM: an address is an index in it (? and ! reach
+  RAM only, the address taken modulo its size). RAM holds the workspace (the
+  stacks, the variables, the input line) from 0, then the program from PAGE.
 
   giblp          the > prompt
-  giblp NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the shell
+  giblp NAME     types NAME in (NAME.bas if it has no dot), RUN, back to the
+                 shell
 
   Not in Pascal: CALL is STMT ERROR (no machine code). }
 
@@ -62,13 +65,16 @@ const
   memSize = 16384;      { RAM: the workspace and the program }
   memMask = 16383;
 
-  errBase = 795;   { his error messages, after the IL in IL: the top bit set on each one's last character }
+  { his error messages, after the IL in IL: the top bit set on each one's last
+    character }
+  errBase = 795;
 
-  { The IL program (his il.s, as gibl.asm has it): two bytes an IL word,
-    low first; the top three bits of the high byte are testBit ($20), jmpBit ($40) and callBit
-    ($80); the rest is an offset in IL for an IL jump, call or test, or a handler's number for a
-    machine-code call (ml). Then his error messages. In pieces of 255 bytes, a string's
-    longest. }
+  { The IL program (his il.s, as gibl.asm has it): two bytes an IL word, low
+    first; the top three bits of the high byte are testBit ($20), jmpBit ($40)
+    and callBit ($80); the rest is an offset in IL for an IL jump, call or
+    test, or a handler's number for a machine-code call (ml). Then his error
+    messages. In pieces of 255 bytes, a string's longest (one a line in
+    giblp1.inc: pas has no way to continue a string on the next line). }
 {$I giblp1.inc}
 
 var
@@ -105,7 +111,7 @@ var
 {$I giblp7.inc}
 {$I giblp8.inc}
 begin
-  Mem[$0644] := 0;                     { no break handler: Ctrl+C is GIBL's BRK }
+  Mem[$0644] := 0;                 { no break handler: Ctrl+C is GIBL's BRK }
   ilN := 0;
   ilLoad(il0);
   ilLoad(il1);
@@ -137,7 +143,8 @@ begin
       msg := 'FILE ERROR';
       putMsg;
       newLine;
-      Mem[1] := 2;                     { ZP.LastError: Failed, said why (the shell says no more) }
+      { ZP.LastError: Failed, said why (the shell says no more) }
+      Mem[1] := 2;
       Halt
     end;
     feedRun := 1;
@@ -151,5 +158,5 @@ begin
   end;
   pc := ilBegin;
   ilExec;
-  Mem[1] := 0                          { ZP.LastError: GIBL's own errors are not the shell's }
+  Mem[1] := 0           { ZP.LastError: GIBL's own errors are not the shell's }
 end.

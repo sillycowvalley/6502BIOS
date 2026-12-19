@@ -1,7 +1,8 @@
 { giblp6.inc: part of giblp.pas (giblp.pas has the notes) }
 
-{ MUL: the magnitudes multiplied, unsigned (VALU past 16 bits), then the sign. The product is
-  kept on the stack as it grows, as his code does, so VALU leaves the low 16 bits there. }
+{ MUL: the magnitudes multiplied, unsigned (VALU past 16 bits), then the sign.
+  The product is kept on the stack as it grows, as his code does, so VALU
+  leaves the low 16 bits there. }
 procedure MUL;
 var b, c, p, q, sgn : integer;
 begin
@@ -33,8 +34,9 @@ begin
     flipSign(arith + ap - 2)
 end;
 
-{ NEXT v, after the checks: v + step, then v and the limit on the stack for GTR (both inverted
-  for a negative step). In parts, so that each is a small method for asm. }
+{ NEXT v, after the checks: v + step, then v and the limit on the stack for
+  GTR (both inverted for a negative step). In parts, so that each is a small
+  method for asm. }
 procedure nextPush(f, y : integer);
 var k : integer;
 begin
@@ -50,7 +52,8 @@ end;
 
 procedure nextStep(f, y : integer);
 begin
-  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) shl 8 + Ord(ram[f + 3]) + Ord(ram[f + 4]) shl 8;
+  regB := Ord(ram[vL + y]) + Ord(ram[vH + y]) shl 8
+    + Ord(ram[f + 3]) + Ord(ram[f + 4]) shl 8;
   ram[vL + y] := Chr(regB and 255);
   ram[vH + y] := Chr(hi(regB));
   nextPush(f, y)
@@ -81,7 +84,8 @@ begin
   progErr(eSTMT)
 end;
 
-{$S+}  { small code for what runs seldom (errors, files, DIR), so that giblp fits a BIOS file }
+{$S+}  { small code for what runs seldom (errors, files, DIR), so that giblp
+         fits a BIOS file }
 procedure progErr;
 var i, k : integer;
 begin
@@ -115,7 +119,8 @@ begin
 end;
 
 {$S-}
-{ testNum: a number onto the stack (VALU if it grows past 15 bits, as he checks it) }
+{ testNum: a number onto the stack (VALU if it grows past 15 bits, as he
+  checks it) }
 procedure testNum;
 var r, orig, c : integer;
 begin
@@ -188,7 +193,8 @@ begin
 end;
 
 {$S+}
-{ the next line of a file being typed in; 0 at its end (then RUN, or the keyboard) }
+{ the next line of a file being typed in; 0 at its end (then RUN, or the
+  keyboard) }
 function feedLine;
 var n, c : integer;
 begin

@@ -13,12 +13,14 @@ begin
   goto 1
 end;
 
-(* instructions c * 1024 on (n bytes: buf0 for the first 1,024, else bufc) to the file name.jC *)
+(* instructions c * 1024 on (n bytes: buf0 for the first 1,024, else bufc) to
+   the file name.jC *)
 procedure write4(c, n: integer);
 var a: integer;
 begin
   fname := oname + '.j';
-  if c < 10 then fname := fname + chr(48 + c) else fname := fname + chr(55 + c);
+  if c < 10 then fname := fname + chr(48 + c)
+  else fname := fname + chr(55 + c);
   assign(f, fname); rewrite(f);
   if c = 0 then for a := 0 to n - 1 do write(f, buf0[a])
   else for a := 0 to n - 1 do write(f, bufc[a]);
@@ -32,13 +34,15 @@ begin ll := 0; done := false;
   while not done do
   begin
     if rpos = rlen then
-    begin rlen := ReadAt(pname, rblk, rb[0], 2048); rblk := rblk + 8; rpos := 0;
+    begin rlen := ReadAt(pname, rblk, rb[0], 2048); rblk := rblk + 8;
+      rpos := 0;
       if rlen = 0 then begin reof := true; done := true end
     end;
     if not done then
     begin c := rb[rpos]; rpos := rpos + 1;
       if c = chr(10) then done := true
-      else if (c <> chr(13)) and (ll < 255) then begin lin[ll] := c; ll := ll + 1 end
+      else if (c <> chr(13)) and (ll < 255) then
+        begin lin[ll] := c; ll := ll + 1 end
     end
   end
 end;
@@ -47,7 +51,8 @@ end;
 function num: integer;
 var v: integer; neg: boolean;
 begin
-  while (lp < ll) and (lin[lp] <> '-') and ((lin[lp] < '0') or (lin[lp] > '9')) do lp := lp + 1;
+  while (lp < ll) and (lin[lp] <> '-') and ((lin[lp] < '0') or (lin[lp] > '9'))
+    do lp := lp + 1;
   neg := false;
   if lp < ll then if lin[lp] = '-' then begin neg := true; lp := lp + 1 end;
   v := 0;
@@ -78,7 +83,8 @@ begin
   iv.i := q;
   if pc < 1024 then
   begin a := pc * 4;
-    buf0[a] := chr(op); buf0[a+1] := chr(p); buf0[a+2] := iv.c[0]; buf0[a+3] := iv.c[1]
+    buf0[a] := chr(op); buf0[a+1] := chr(p);
+    buf0[a+2] := iv.c[0]; buf0[a+3] := iv.c[1]
   end
   else
   begin
@@ -86,7 +92,8 @@ begin
     begin if chunk > 0 then write4(chunk, 4096); chunk := pc div 1024
     end;
     a := (pc mod 1024) * 4;
-    bufc[a] := chr(op); bufc[a+1] := chr(p); bufc[a+2] := iv.c[0]; bufc[a+3] := iv.c[1]
+    bufc[a] := chr(op); bufc[a+1] := chr(p);
+    bufc[a+2] := iv.c[0]; bufc[a+3] := iv.c[1]
   end;
   pc := pc + 1
 end;
