@@ -43,6 +43,7 @@ unit Gen
         LDA [AZ.decl], Y
         ORA # Names.Flag.Used
         STA [AZ.decl], Y
+        LDA AZ.nUsedM
         roomForOne();
         LDX AZ.nUsedM
         LDA AZ.declL
@@ -66,15 +67,28 @@ unit Gen
         LDA [AZ.decl], Y
         ORA # Names.Flag.Used
         STA [AZ.decl], Y
+        LDA AZ.nUsedD
         roomForOne();
-        LDA #255
-        SEC
-        SBC AZ.nUsedD
-        TAX
-        LDA AZ.declL
-        STA AZ.usedMLo, X
-        LDA AZ.declH
-        STA AZ.usedMHi, X
+        LDX AZ.fMode
+        CPX #3
+        if (Z)
+        {
+            TAX                               // big: the data's own list
+            LDA AZ.declL
+            STA Source.dataLo, X
+            LDA AZ.declH
+            STA Source.dataHi, X
+        }
+        else
+        {
+            LDA AZ.nUsedD
+            EOR #0xFF                         // 255 - n: from the shared list's end
+            TAX
+            LDA AZ.declL
+            STA AZ.usedMLo, X
+            LDA AZ.declH
+            STA AZ.usedMHi, X
+        }
         INC AZ.nUsedD
 #endif
     }
@@ -82,6 +96,16 @@ unit Gen
     // X = a data's number in the used list (its order of first use): AZ.decl = it. Preserves: X
     dataDecl()
     {
+        LDA AZ.fMode
+        CMP #3
+        if (Z)
+        {
+            LDA Source.dataLo, X              // big: the data's own list
+            STA AZ.declL
+            LDA Source.dataHi, X
+            STA AZ.declH
+            return;
+        }
         PHX
         TXA
         EOR #0xFF                             // 255 - X: data fill the list from its end
@@ -93,12 +117,19 @@ unit Gen
         PLX
     }
 
-    // Stops if the used list (methods and data, 256 in all) is full.
+    // A = the methods or the data used so far: stops if their list is full (methods and data,
+    // 256 in all; big: 255 of each, the data listed apart).
     roomForOne()
     {
-        CLC
-        LDA AZ.nUsedM
-        ADC AZ.nUsedD
+        LDX AZ.fMode
+        CPX #3
+        if (Z) { CMP #255 }
+        else
+        {
+            CLC
+            LDA AZ.nUsedM
+            ADC AZ.nUsedD
+        }
         if (C)
         {
             LDA #(msgTooMany % 256)

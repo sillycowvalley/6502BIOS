@@ -486,7 +486,7 @@ unit Source
     }
 
     // Big: chunk rdChunks of pathBuf's file into FileDataBuffer, from readBuf, which is filled
-    // 2 KB at a time by FileReadAt (each one walks the file's chain from its start: fewer, larger
+    // 1.5 KB at a time by FileReadAt (each one walks the file's chain from its start: fewer, larger
     // reads). Out: C clear at its end; TransferLength = the bytes, as NextStream leaves it.
     readBack()
     {
@@ -497,12 +497,12 @@ unit Source
         TAX
         LDA AZ.rdChunksH
         SBC rbFirst+1
-        if (NZ) { LDX #8 }                   // (far: not in it)
-        if (NC) { LDX #8 }                   // (before it)
-        CPX #8
-        if (C) { LDX #8 }
+        if (NZ) { LDX # rbChunks }                   // (far: not in it)
+        if (NC) { LDX # rbChunks }                   // (before it)
+        CPX # rbChunks
+        if (C) { LDX # rbChunks }
         TXA
-        CMP rbBytes+1                        // whole chunks held (8 at most), and a part
+        CMP rbBytes+1                        // whole chunks held (rbChunks at most), and a part
         if (NC) { fromBuffer(); return; }
         if (Z)
         {
@@ -525,7 +525,7 @@ unit Source
         LDA #(readBuf / 256)
         STA ZP.IDXH
         STZ ZP.ACCL
-        LDA #8
+        LDA # rbChunks
         STA ZP.ACCH
         LDA # File.FileType.Any
         File.ReadAt();
@@ -1348,7 +1348,10 @@ lineEnd:
     const uint rbFirst    = 0xDFD4;          // readBuf holds chunks rbFirst ... (2)
     const uint rbBytes    = 0xDFD6;          // its bytes (2; 0: none)
     const uint rbFile     = 0xDFD8;          // of this file
-    const uint readBuf    = 0xC700;          // what was read back (2 KB: 8 chunks at a time)
+    const uint readBuf    = 0xC700;          // what was read back (1.5 KB: 6 chunks at a time)
+    const byte rbChunks   = 6;
+    const uint dataLo     = 0xCD00;          // big: the used data's list (Gen.DataUsed), apart
+    const uint dataHi     = 0xCE00;          // from the methods' (AZ.usedMLo, AZ.usedMHi)
     const uint bigBelow   = 0xB700;          // symStart less the piece buffer and readBuf
     const uint bgMark     = 0xDFDC;          // AZ.symTop before the line, or the method (Opt.Start) (2)
     const uint bgKeep     = 0xDFDE;          // 0: the names the line makes are given back (bigRelease)
