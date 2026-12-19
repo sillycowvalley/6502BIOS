@@ -4,11 +4,11 @@ using System.Text;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Makes a binary code file for prun (Applets/Pascal/Docs/P4.md) from P4's P-code: the
-/// instructions as pint's loader makes them, 4 bytes each (op, p, q), and the constants at the
-/// top of a store of <c>storeTop</c> bytes. Block 0 (256 bytes) is the header: "P4", the
-/// instruction count, the constants' first address, their bytes and the store's size; the
-/// instructions from block 1, 64 a block; then the constants, from the next block.
+/// The code files pasm makes on the board (Applets/Pascal/Docs/P4.md) from P4's P-code, made
+/// here to check pasm's: the instructions as pint's loader makes them, 4 bytes each (op, p, q),
+/// 1,024 to a file (name.b0, name.b1 ...), and name.bin: a 256-byte header ("P4", the
+/// instruction count, the constants' first address, their bytes and the store's size), then the
+/// constants, placed down from the top of a store of <c>storeTop</c> bytes as they come.
 /// </summary>
 public static class P4Code
 {
@@ -28,16 +28,23 @@ public static class P4Code
 
     private const int BeginCode = 3;
 
-    private sealed class Ins { public int Op, P, Q; public bool Konst; }
+    private sealed class Ins { public int Op, P, Q; }
 
     /// <summary>The code file for <paramref name="text"/> (P-code as pcom writes it).</summary>
-    public static byte[] Assemble(string text, int storeTop)
+    public static Dictionary<string, byte[]> Assemble(string name, string text, int storeTop)
     {
         var cop = new Dictionary<int, int> { [0] = 105, [1] = 65, [2] = 70, [3] = 75, [6] = 80, [9] = 85, [10] = 90, [26] = 95, [57] = 100 };
         var code = new Dictionary<int, Ins>();
         var labels = new Dictionary<int, int>();
         var refs = new List<(Ins Ins, int Label)>();
-        var konst = new List<byte>();
+        var konst = new byte[storeTop];
+        int kp = storeTop;
+        int Konst(byte[] bytes)
+        {
+            kp -= bytes.Length;
+            bytes.CopyTo(konst, kp);
+            return kp;
+        }
         var sets = new List<(ulong Bits, int At)>();
         string[] lines = text.Replace("\r", "").Split('\n');
         int line = 0, pc = BeginCode;
@@ -105,13 +112,10 @@ public static class P4Code
                         case 'b': ins.P = 3; ins.Q = nums.Dequeue(); break;
                         case 'n': break;
                         case 'c': ins.P = 6; ins.Q = rest[rest.IndexOf('\'') + 1]; break;
-                        case 'r':
-                            ins.Op = 8; ins.P = 2; ins.Konst = true; ins.Q = konst.Count;
-                            konst.AddRange(BitConverter.GetBytes(float.Parse(rest.Trim(), CultureInfo.InvariantCulture)));
-                            break;
+                        case 'r': throw new InvalidDataException("real constants not taken");
                         case '(':
                         {
-                            ins.Op = 8; ins.P = 4; ins.Konst = true;
+                            ins.Op = 8; ins.P = 4;
                             ulong bits = 0;
                             foreach (string w in rest.TrimEnd().TrimEnd(')').Split(' ', StringSplitOptions.RemoveEmptyEntries))
                                 bits |= 1UL << int.Parse(w, CultureInfo.InvariantCulture);
@@ -119,9 +123,8 @@ public static class P4Code
                             if (at >= 0) ins.Q = sets[at].At;
                             else
                             {
-                                ins.Q = konst.Count;
+                                ins.Q = Konst(Enumerable.Range(0, 6).Select(k => (byte)(bits >> (8 * k))).ToArray());
                                 sets.Add((bits, ins.Q));
-                                for (int k = 0; k < 6; k++) konst.Add((byte)(bits >> (8 * k)));
                             }
                             break;
                         }
@@ -132,17 +135,11 @@ public static class P4Code
                     Type();
                     int lb = nums.Dequeue(), ub = nums.Dequeue();
                     if (ins.Op == 95) ins.Q = lb;
-                    else
-                    {
-                        ins.Konst = true; ins.Q = konst.Count;
-                        konst.AddRange(BitConverter.GetBytes((short)lb));
-                        konst.AddRange(BitConverter.GetBytes((short)ub));
-                    }
+                    else ins.Q = Konst(BitConverter.GetBytes((short)lb).Concat(BitConverter.GetBytes((short)ub)).ToArray());
                     break;
                 }
                 case 56:
-                    ins.Konst = true; ins.Q = konst.Count;
-                    konst.AddRange(Encoding.Latin1.GetBytes(rest[..^1]));   // the characters, less the closing quote
+                    ins.Q = Konst(Encoding.Latin1.GetBytes(rest[..^1]));   // the characters, less the closing quote
                     break;
                 case 6: Type(); break;
                 case 59: ins.P = Rel(ch); break;
@@ -156,19 +153,22 @@ public static class P4Code
         Segment();
         foreach (var (ins, l) in refs) ins.Q = labels[l];
         int count = code.Keys.Max() + 1;
-        int kbase = storeTop - konst.Count;
-        var file = new List<byte>(new byte[256]);
-        file[0] = (byte)'P'; file[1] = (byte)'4';
-        void Word(int at, int v) { file[at] = (byte)v; file[at + 1] = (byte)(v >> 8); }
-        Word(2, count); Word(4, kbase); Word(6, konst.Count); Word(8, storeTop);
-        for (int i = 0; i < count; i++)
+        var files = new Dictionary<string, byte[]>();
+        var header = new byte[256];
+        header[0] = (byte)'P'; header[1] = (byte)'4';
+        void Word(int at, int v) { header[at] = (byte)v; header[at + 1] = (byte)(v >> 8); }
+        Word(2, count); Word(4, kp); Word(6, storeTop - kp); Word(8, storeTop);
+        files[name + ".bin"] = header.Concat(konst[kp..]).ToArray();
+        for (int c = 0; c * 1024 < count; c++)
         {
-            var ins = code.TryGetValue(i, out var c) ? c : new Ins();
-            int q = ins.Konst ? ins.Q + kbase : ins.Q;
-            file.Add((byte)ins.Op); file.Add((byte)ins.P); file.Add((byte)q); file.Add((byte)(q >> 8));
+            var piece = new List<byte>();
+            for (int i = c * 1024; i < Math.Min(count, c * 1024 + 1024); i++)
+            {
+                var ins = code.TryGetValue(i, out var x) ? x : new Ins();
+                piece.Add((byte)ins.Op); piece.Add((byte)ins.P); piece.Add((byte)ins.Q); piece.Add((byte)(ins.Q >> 8));
+            }
+            files[name + ".b" + "0123456789ABCDEF"[c]] = piece.ToArray();
         }
-        while (file.Count % 256 != 0) file.Add(0);
-        file.AddRange(konst);
-        return file.ToArray();
+        return files;
     }
 }

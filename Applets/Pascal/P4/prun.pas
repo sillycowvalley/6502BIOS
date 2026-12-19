@@ -1,14 +1,15 @@
 {$S+}
-(* Pascal-P4's interpreter for a P-code program in a binary code file (Applets/Pascal/Docs/P4.md):
-   prun code [input [output]]. Its instructions are paged from the card as they are run, so a
-   program can be far bigger than memory; the rest is pint's (the store, the instructions) *)
+(* Pascal-P4's interpreter for a P-code program in a code file (Applets/Pascal/Docs/P4.md), as
+   pasm makes it: prun name [input [output]] runs name.bin and name.b0 ... Its instructions are
+   paged from the card as they are run, so a program can be far bigger than memory; the rest is
+   pint's (the store, the instructions) *)
 
 program prun(input,output,prd,prr);
 
 label 1;
 const storemax    = 10239;  (* the store: bytes 0..storemax; the code file is made for it *)
-      npages      =   28;   (* the pages of instructions kept: 64 instructions, 256 bytes each *)
-      maxpage     =  255;   (* the code's last page: 16,384 instructions *)
+      npages      =   14;   (* the pages of instructions kept: 128 instructions, 512 bytes each *)
+      maxpage     =  127;   (* the code's last page: 16,384 instructions *)
       inputadr    =   14;
       outputadr   =   15;
       prdadr      =   16;
@@ -19,11 +20,11 @@ type  beta        = packed array[1..25] of char; (*error message*)
       int2        = integer;   (* 2 bytes *)
       real4       = real;      (* 4 bytes *)
 
-var   code        : array[0..1791] of   (* the pages kept: npages * 64 *)
+var   code        : array[0..1791] of   (* the pages kept: npages * 128 *)
                       record op, p: char; q: integer end;
       map         : array[0..maxpage] of integer;  (* a page's place in code, or -1 *)
-      owner       : array[0..31] of integer;       (* the page in each place, or -1 *)
-      stamp       : array[0..31] of integer;       (* when each place was last turned to *)
+      owner       : array[0..13] of integer;       (* the page in each place, or -1 *)
+      stamp       : array[0..13] of integer;       (* when each place was last turned to *)
       clock       : integer;
       page, base0 : integer;   (* the page being run and its place's first instruction *)
       misses      : integer;
@@ -69,7 +70,9 @@ begin
   begin s := 0;
     for k := 1 to npages-1 do if stamp[k] < stamp[s] then s := k;
     if owner[s] >= 0 then map[owner[s]] := -1;
-    k := ReadAt(cname, pg+1, code[s*64], 256);
+    fname := cname + '.b';
+    if pg < 80 then fname := fname + chr(48 + pg div 8) else fname := fname + chr(55 + pg div 8);
+    k := ReadAt(fname, (pg mod 8) * 2, code[s*128], 512);
     map[pg] := s; owner[s] := pg; misses := misses+1
   end;
   clock := clock+1;
@@ -77,20 +80,21 @@ begin
   begin for k := 0 to npages-1 do stamp[k] := 0; clock := 1
   end;
   stamp[s] := clock;
-  page := pg; base0 := s*64
+  page := pg; base0 := s*128
 end;
 
 procedure start; (* the code file's header: its constants into the store *)
 var k: integer;
 begin
   cname := ParamStr(1);
-  k := ReadAt(cname, 0, store[0], 10);
+  fname := cname + '.bin';
+  k := ReadAt(fname, 0, store[0], 10);
   if (k <> 10) or (store[0] <> 'P') or (store[1] <> '4') then
   begin writeln('not a P-code file'); goto 1 end;
   if geti(8) <> storemax+1 then
   begin writeln('made for another store'); goto 1 end;
   kbase := geti(4);
-  k := ReadAt(cname, (geti(2)+63) div 64 + 1, store[kbase], geti(6));
+  k := ReadAt(fname, 1, store[kbase], geti(6));
   for k := 0 to maxpage do map[k] := -1;
   for k := 0 to npages-1 do begin owner[k] := -1; stamp[k] := 0 end;
   clock := 0; misses := 0; page := -1
@@ -98,7 +102,7 @@ end;
 
 begin (* main *)
   prrshut := true;
-  if ParamCount < 1 then begin writeln('usage: prun code [input [output]]'); goto 1 end;
+  if ParamCount < 1 then begin writeln('usage: prun name [input [output]]'); goto 1 end;
   start;
   usefile := ParamCount >= 2;
   if usefile then begin fname := ParamStr(2); assign(fin, fname); reset(fin) end;
@@ -117,8 +121,8 @@ begin (* main *)
   while interpreting do
   begin
     (*fetch*)
-    if (pc shr 6) <> page then turn(pc shr 6);
-    i := base0 + (pc and 63);
+    if (pc shr 7) <> page then turn(pc shr 7);
+    i := base0 + (pc and 127);
     op := ord(code[i].op); p := ord(code[i].p); q := code[i].q;
     pc := pc+1;
 

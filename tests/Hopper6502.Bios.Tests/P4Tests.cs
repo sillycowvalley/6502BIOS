@@ -18,25 +18,28 @@ public class P4Tests
             .Where(f => Path.GetFileName(f) is var n && n.StartsWith('p') && n != "pcom.pas")
             .Select(f => ("usr/src/pas/" + Path.GetFileName(f), File.ReadAllText(f).Replace("\r", ""))).ToList();
         string[] samples = { "hello", "qsort", "roman" };
+        foreach (var n in samples.Append("pcom"))
+            files.Add(("usr/src/pas/" + n + ".p4", File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", "")));
         foreach (var n in samples)
             files.Add(("usr/src/pas/" + n + ".pas", File.ReadAllText(TestPaths.TestData("P4/" + n + ".pas")).Replace("\r", "")));
-        foreach (var n in samples)
-            files.Add(("usr/src/pas/" + n + ".p4", File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", "")));
-        var m = PasTests.Board(d =>
-        {
-            d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true);
-            d.Write("usr/src/pas/pcom.bin", P4Code.Assemble(File.ReadAllText(TestPaths.TestData("P4/pcom.p4")), PrunStore), false);
-            foreach (var n in samples)
-                d.Write("usr/src/pas/" + n + ".bin", P4Code.Assemble(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore), false);
-        }, files.ToArray());
+        var m = PasTests.Board(d => d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true), files.ToArray());
         m.Command("cd /usr/src/pas");
-        foreach (var program in new[] { "pint", "prun" })
+        foreach (var program in new[] { "pint", "prun", "pasm" })
         {
             long start = m.Cycles;
             string built = m.Command("pas " + program, 40_000_000_000).Replace("\r", "");
             m.FollowChain();
             Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/" + program), built);
             log.WriteLine($"pas {program} and asm: {m.Cycles - start:N0} cycles, {m.Disk.Read("usr/src/pas/" + program).Length:N0} bytes\n{built}");
+        }
+        // pasm makes the code files on the board: as P4Code makes them
+        foreach (var n in samples.Append("pcom"))
+        {
+            long start = m.Cycles;
+            string said = m.Command("pasm " + n, 20_000_000_000).Replace("\r", "");
+            log.WriteLine($"pasm {n}: {m.Cycles - start:N0} cycles: {said.Trim()}");
+            foreach (var (name, bytes) in P4Code.Assemble(n, File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore))
+                Assert.True(bytes.SequenceEqual(m.Disk.Read("usr/src/pas/" + name)), name + " differs");
         }
         foreach (var n in samples)
         {
@@ -46,24 +49,23 @@ public class P4Tests
             Assert.Equal(expected, m.Command("pint", 20_000_000_000).Replace("\r", ""));
             log.WriteLine($"pint {n}: {m.Cycles - start:N0} cycles");
             start = m.Cycles;
-            Assert.Equal(expected, m.Command("prun " + n + ".bin", 20_000_000_000).Replace("\r", ""));
+            Assert.Equal(expected, m.Command("prun " + n, 20_000_000_000).Replace("\r", ""));
             log.WriteLine($"prun {n}: {m.Cycles - start:N0} cycles");
         }
-        // pcom on the board: its code file compiles each sample to the P-code pcom gives on a PC
-        // (but for the spaces between fields), which pint then runs
-        static string Fields(string p) => System.Text.RegularExpressions.Regex.Replace(p.Replace("\r", ""), " +", " ");
+        // pcom on the board compiles each sample to the P-code pcom gives on a PC, byte for byte,
+        // and pint runs it
         foreach (var n in samples)
         {
             long start = m.Cycles;
-            string listing = m.Command("prun pcom.bin " + n + ".pas " + n + ".pc", 20_000_000_000).Replace("\r", "");
+            string listing = m.Command("prun pcom " + n + ".pas " + n + ".pc", 20_000_000_000).Replace("\r", "");
             log.WriteLine($"pcom {n}: {m.Cycles - start:N0} cycles\n{listing}");
-            Assert.Equal(Fields(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4"))),
-                Fields(System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/" + n + ".pc"))));
+            Assert.Equal(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", ""),
+                System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/" + n + ".pc")));
             m.Command("cp " + n + ".pc prd");
             Assert.Equal(File.ReadAllText(TestPaths.TestData("P4/" + n + ".out")).Replace("\r", ""), m.Command("pint", 20_000_000_000).Replace("\r", ""));
         }
     }
 
-    /// <summary>The store prun is built for (its storemax + 1): its code files are made for it.</summary>
+    /// <summary>The store prun is built for (its storemax + 1, pasm's storetop).</summary>
     private const int PrunStore = 10240;
 }
