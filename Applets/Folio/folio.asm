@@ -657,12 +657,14 @@ program Folio
         }
     }
 
-    // Saves, then has the shell run "vm name" and, after it (or after Ctrl+C), "folio name".
+    // Saves (when a change is not in the file yet: each is saved as it is made), then has the
+    // shell run "vm name" and, after it (or after Ctrl+C), "folio name".
     run()
     {
         undefined();
         if (C) { CLC return; }
-        Image.Save();
+        LDA Image.Unsaved
+        if (NZ) { Image.Save(); }
         LDA #(chainVm % 256)
         LDY #(chainVm / 256)
         chainWith();
@@ -808,42 +810,57 @@ program Folio
     }
 
     // The next line of the file being loaded into [Ptr], as ReadLine (no echo): C clear at its end
+    // (the 0 after the file: Files.readFile). Y counts the line's bytes; Ptr and SrcLen move once.
     feedLine()
     {
-        LDA FeedL
-        CMP FeedEndL
-        LDA FeedH
-        SBC FeedEndH
-        if (C) { CLC return; }
-        STZ LineLen
+        LDA [Feed]
+        if (Z) { CLC return; }
+        LDY #0
         loop
         {
-            LDA FeedL
-            CMP FeedEndL
-            LDA FeedH
-            SBC FeedEndH
-            if (C) { break; }
             LDA [Feed]
+            if (Z) { break; }            // the end of the file
             INC FeedL
             if (Z) { INC FeedH }
+            CMP #' '
+            if (C)
+            {
+                CPY #127
+                if (NC)
+                {
+                    STA [Ptr], Y
+                    INY
+                }
+                continue;
+            }
             CMP #0x0A
             if (Z) { break; }
             CMP #0x09
-            if (Z) { LDA #' ' }
-            CMP #' '
-            if (NC) { continue; }        // CR and the other control characters
-            LDX LineLen
-            CPX #127
-            if (C) { continue; }
-            STA [Ptr]
-            INC LineLen
-            incPtr();
+            if (NZ) { continue; }        // CR and the other control characters
+            LDA #' '
+            CPY #127
+            if (NC)
+            {
+                STA [Ptr], Y
+                INY
+            }
         }
+        STY LineLen
         LDA #0x0A
-        STA [Ptr]
-        incPtr();
+        STA [Ptr], Y
+        INY
         LDA #0
-        STA [Ptr]
+        STA [Ptr], Y
+        TYA
+        CLC
+        ADC PtrL
+        STA PtrL
+        if (C) { INC PtrH }
+        TYA
+        CLC
+        ADC SrcLenL
+        STA SrcLenL
+        if (C) { INC SrcLenH }
         SEC
     }
 
