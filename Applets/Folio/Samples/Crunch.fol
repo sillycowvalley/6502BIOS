@@ -1,6 +1,6 @@
-; The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500. The same work as
-; Applets/VM/Samples/Crunch.vma: prints "Starting:", 1 and the 168 primes to 997, then
-; "Finished.".
+; The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500. The
+; same work as Applets/VM/Samples/Crunch.vma: prints "Starting:", 1 and the 168
+; primes to 997, then "Finished.".
 def main
   var n, k, l : word
   var composite : byte

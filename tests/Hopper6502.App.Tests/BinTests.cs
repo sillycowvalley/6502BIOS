@@ -186,6 +186,47 @@ public class BinTests
         Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
     }
 
+    /// <summary>
+    /// Every source Install /usr puts in /usr/src shows on the board's 80-column console without
+    /// wrapping: no line is wider than UsrFiles.MaxSourceColumns (79), a tab counted as the
+    /// console shows it (to the next multiple of 8). Names each file and line that is wider.
+    /// Left as they are: other people's text (Pascal-P4's interpreter pint and the files it
+    /// includes, the licences, Gordon's manual) and the string constants pas cannot split, since
+    /// a string ends at its line's end (giblp's IL, pasm's table of mnemonics). pcom's code file's
+    /// pieces are not text.
+    /// </summary>
+    [Fact]
+    public void EveryUsrSourceLineFitsTheConsole()
+    {
+        var asTheyAre = new HashSet<string>
+        {
+            "/usr/src/p4/pint.pas", "/usr/src/p4/pstore.inc", "/usr/src/p4/pload1.inc", "/usr/src/p4/pload2.inc",
+            "/usr/src/p4/pload3.inc", "/usr/src/p4/pexec1.inc", "/usr/src/p4/pexec2.inc", "/usr/src/p4/pexec3.inc",
+            "/usr/src/p4/pexec4.inc", "/usr/src/p4/license", "/usr/src/gibl/license", "/usr/src/gibl/manual.txt",
+        };
+        var strings = new HashSet<string> { "/usr/src/gibl/giblp1.inc 4", "/usr/src/gibl/giblp1.inc 5", "/usr/src/gibl/giblp1.inc 6",
+            "/usr/src/gibl/giblp1.inc 7", "/usr/src/p4/pasm.pas 17" };
+        var wide = new List<string>();
+        var sources = UsrFiles.Find().Where(f => f.Path.StartsWith("/usr/src/", StringComparison.Ordinal)).ToList();
+        Assert.Contains(sources, f => f.Path == "/usr/src/gibl/giblp1.inc");
+        Assert.Contains(sources, f => f.Path == "/usr/src/p4/pint.pas");
+        // not text: pcom's code file's pieces (pcom.j-, pcom.j0 ...) hold zeros
+        foreach (var file in sources.Where(f => !asTheyAre.Contains(f.Path) && !f.Data.Contains((byte)0)))
+        {
+            string[] lines = System.Text.Encoding.Latin1.GetString(file.Data).Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int columns = UsrFiles.Columns(lines[i]);
+                if (columns > UsrFiles.MaxSourceColumns && !strings.Contains($"{file.Path} {i + 1}"))
+                    wide.Add($"{file.Path} line {i + 1}: {columns} columns");
+            }
+        }
+        Assert.True(wide.Count == 0, string.Join("\n", wide));
+        Assert.Equal(79, UsrFiles.MaxSourceColumns);
+        Assert.Equal(17, UsrFiles.Columns("\tab\tc"));
+        Assert.Equal(8, UsrFiles.Columns("abcdefg\t"));
+    }
+
     [Fact]
     public void UsrFilesDropCarriageReturns()
     {

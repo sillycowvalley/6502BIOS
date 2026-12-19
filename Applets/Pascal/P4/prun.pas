@@ -1,14 +1,17 @@
 {$S+}
-(* Pascal-P4's interpreter for a P-code program in a code file (Applets/Pascal/Docs/P4.md), as
-   pasm and join make it: prun name [input [output]] runs name.bin. Its instructions are
-   paged from the card as they are run, so a program can be far bigger than memory; the rest is
-   pint's (the store, the instructions) *)
+(* Pascal-P4's interpreter for a P-code program in a code file
+   (Applets/Pascal/Docs/P4.md), as pasm and join make it: prun name [input
+   [output]] runs name.bin. Its instructions are paged from the card as they
+   are run, so a program can be far bigger than memory; the rest is pint's (the
+   store, the instructions) *)
 
 program prun(input,output,prd,prr);
 
 label 1;
-const storemax    = 10239;  (* the store: bytes 0..storemax; the code file is made for it *)
-      npages      =   14;   (* the pages of instructions kept: 128 instructions, 512 bytes each *)
+const storemax    = 10239;  (* the store: bytes 0..storemax; the code file is
+                               made for it *)
+      npages      =   14;   (* the pages of instructions kept: 128
+                               instructions, 512 bytes each *)
       maxpage     =  127;   (* the code's last page: 16,384 instructions *)
       inputadr    =   14;
       outputadr   =   15;
@@ -22,19 +25,26 @@ type  beta        = packed array[1..25] of char; (*error message*)
 
 var   code        : array[0..1791] of   (* the pages kept: npages * 128 *)
                       record op, p: char; q: integer end;
-      map         : array[0..maxpage] of integer;  (* a page's place in code, or -1 *)
-      owner       : array[0..13] of integer;       (* the page in each place, or -1 *)
-      stamp       : array[0..13] of integer;       (* when each place was last turned to *)
+      map         : array[0..maxpage] of integer;  (* a page's place in code,
+                                                      or -1 *)
+      owner       : array[0..13] of integer;       (* the page in each place,
+                                                      or -1 *)
+      stamp       : array[0..13] of integer;       (* when each place was last
+                                                      turned to *)
       clock       : integer;
-      page, base0 : integer;   (* the page being run and its place's first instruction *)
+      page, base0 : integer;   (* the page being run and its place's first
+                                  instruction *)
       misses      : integer;
       pc          : integer;   (*program address register*)
       op, p, q    : integer;   (*instruction register*)
 
       store       : array [0..storemax] of char;
-      iv          : record case integer of 0: (i: int2); 1: (c: array[0..1] of char) end;
-      rv          : record case integer of 0: (r: real4); 1: (c: array[0..3] of char) end;
-      sv          : record case integer of 0: (s: settype); 1: (c: array[0..5] of char) end;
+      iv          : record case integer of 0: (i: int2);
+                      1: (c: array[0..1] of char) end;
+      rv          : record case integer of 0: (r: real4);
+                      1: (c: array[0..3] of char) end;
+      sv          : record case integer of 0: (s: settype);
+                      1: (c: array[0..5] of char) end;
       mp,sp,np,ep : integer;  (* address registers *)
       kbase       : integer;  (* the constants: from kbase *)
       nilval      : integer;
@@ -60,8 +70,8 @@ var   code        : array[0..1791] of   (* the pages kept: npages * 128 *)
 {$I pexec1.inc}
 {$I pexec2.inc}
 
-(* to page pg of the code: read from the card into the place least lately turned to if it
-   is not kept *)
+(* to page pg of the code: read from the card into the place least lately
+   turned to if it is not kept *)
 procedure turn(pg: integer);
 var s, k: integer;
 begin
@@ -102,10 +112,12 @@ end;
 
 begin (* main *)
   prrshut := true;
-  if ParamCount < 1 then begin writeln('usage: prun name [input [output]]'); goto 1 end;
+  if ParamCount < 1 then
+    begin writeln('usage: prun name [input [output]]'); goto 1 end;
   start;
   usefile := ParamCount >= 2;
-  if usefile then begin fname := ParamStr(2); assign(fin, fname); reset(fin) end;
+  if usefile then
+    begin fname := ParamStr(2); assign(fin, fname); reset(fin) end;
   fname := 'prr';
   if ParamCount >= 3 then fname := ParamStr(3);
   assign(prr, fname);

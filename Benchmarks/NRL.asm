@@ -11,7 +11,7 @@ program NRLBenchmark
     // Document our zero page usage clearly
     const byte iCounter        = 0x80;  // Outer loop counter (1-10)
     const byte jCounterL       = 0x81;  // Inner loop counter low byte
-    const byte jCounterH       = 0x82;  // Inner loop counter high byte (1-1000)
+    const byte jCounterH       = 0x82;  // Inner loop counter high byte, 1-1000
     
     const byte sumL            = 0x83;  // Running sum low byte
     const byte sumH            = 0x84;  // Running sum high byte

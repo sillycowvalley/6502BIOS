@@ -1,6 +1,7 @@
-; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
-; (fixed point, 50 = 1). The same work as C/Samples/mandel.c and Benchmarks/Mandelbrot.asm:
-; prints the picture. Time it with the shell's time: `time mandel`.
+; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in
+; fiftieths (fixed point, 50 = 1). The same work as C/Samples/mandel.c and
+; Benchmarks/Mandelbrot.asm: prints the picture. Time it with the shell's time:
+; `time mandel`.
 ;
 ;     for (y = -12; y <= 12; y++) {
 ;         for (x = -49; x <= 29; x++) {
@@ -27,11 +28,11 @@
 ;         putchar('\n');
 ;     }
 ;
-; The variables are signed words (int) in zero page, the program's own (applets have
-; 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division the listing
-; writes is signed (truncated toward zero, as TinyBasic's / is): MULIB or DIVIB by a constant
-; under 256, MULI or DIVI otherwise; 2 * is an add. The loops end on x == 30 and y == 13,
-; which needs no signed compare.
+; The variables are signed words (int) in zero page, the program's own (applets
+; have 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division
+; the listing writes is signed (truncated toward zero, as TinyBasic's / is):
+; MULIB or DIVIB by a constant under 256, MULI or DIVI otherwise; 2 * is an
+; add. The loops end on x == 30 and y == 13, which needs no signed compare.
 .CONST
     Print.Char      0x24
     Print.NewLine   0x28

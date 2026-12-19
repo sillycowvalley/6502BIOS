@@ -1,5 +1,6 @@
-// Blink the LED on pin 0: one second on, one second off, as VM/Samples/Blink.vma and Benchmarks/Blink.asm do.
-// Any key, Ctrl+C or the NMI button stops it.
+// Blink the LED on pin 0: one second on, one second off, as
+// VM/Samples/Blink.vma and Benchmarks/Blink.asm do. Any key, Ctrl+C or the NMI
+// button stops it.
 const int LED = 0;
 const int OUTPUT = 1;
 

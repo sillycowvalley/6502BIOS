@@ -91,7 +91,7 @@ public class BenchmarkTests
         Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
-        Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
+        Report("vasm vsieve (Sieve.vma, 144 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         var h = HopperMachine();
         Report("hvm hhello (a Hopper program)", Measure(h, "hvm hhello"), Recorded.Hvm);
@@ -223,7 +223,7 @@ public class BenchmarkTests
         public const long CcHelloImages = 3_120_589;
         public const long RunHello = 66_715;
         public const long Vasm = 306_653;
-        public const long VasmSieve = 678_774;
+        public const long VasmSieve = 679_237;
         public const long Vm = 180_255;
         public const long Hvm = 389_582;
         public const long Math = 1_495_642;
@@ -240,9 +240,9 @@ public class BenchmarkTests
         public const long AsmSnakeCImages = 23_027_498;
         public const long AsmFmandelCImages = 28_479_350;
         public const long CcHelloCompile = 3_120_589;
-        public const long CcSieve = 8_506_821;
-        public const long CcMandel = 12_341_266;
-        public const long CcFmandel = 33_119_740;
-        public const long CcSnake = 38_246_121;
+        public const long CcSieve = 8_504_197;
+        public const long CcMandel = 12_380_541;
+        public const long CcFmandel = 33_070_723;
+        public const long CcSnake = 37_770_994;
     }
 }

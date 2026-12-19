@@ -1,6 +1,7 @@
-// A ball bounces round a 128 x 64 OLED (the OLED at 0x3C on the I2C header). After Wren's
-// OledThing Bounce, twice the size. Any key ends it. The box is drawn once; each frame
-// clears the ball where it was and draws it where it is.
+// A ball bounces round a 128 x 64 OLED (the OLED at 0x3C on the I2C header).
+// After Wren's OledThing Bounce, twice the size. Any key ends it. The box is
+// drawn once; each frame clears the ball where it was and draws it where it
+// is.
 
 void main() {
     int x;

@@ -1,7 +1,8 @@
-; Fibonacci by its recursion (Hopper's Fibo.hs), the same work as Benchmarks/Fibo.asm:
-; Fibo(n) is n for n of 1 or less, and otherwise Fibo(n - 1) + Fibo(n - 2). The argument
-; is 16: Fibo(16) = 987, in 3193 calls (1596 that call twice and 1597 leaves), 16 deep.
-; Prints "Fibo (16) = 987". Time it with the shell's time: `time fibo`.
+; Fibonacci by its recursion (Hopper's Fibo.hs), the same work as
+; Benchmarks/Fibo.asm: Fibo(n) is n for n of 1 or less, and otherwise
+; Fibo(n - 1) + Fibo(n - 2). The argument is 16: Fibo(16) = 987, in 3193 calls
+; (1596 that call twice and 1597 leaves), 16 deep. Prints "Fibo (16) = 987".
+; Time it with the shell's time: `time fibo`.
 ;
 ;     int fibo(int n)
 ;     {
@@ -11,9 +12,9 @@
 ;         return fibo(n - 1) + fibo(n - 2);
 ;     }
 ;
-; As in Fibo.asm, every one of the 3193 calls is a CALL that returns with RET, n is a byte
-; (the argument, at BP+5), and each leaf adds its n to one sum (a global word), so a call
-; keeps nothing but its frame.
+; As in Fibo.asm, every one of the 3193 calls is a CALL that returns with RET,
+; n is a byte (the argument, at BP+5), and each leaf adds its n to one sum (a
+; global word), so a call keeps nothing but its frame.
 .CONST
     ZP.TOP0         0x12
     ZP.STR          0x1E

@@ -1,6 +1,6 @@
-; The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10 iterations.
-; The same work as C/Samples/sieve.c and Benchmarks/Sieve.asm: prints "1899 primes".
-; Time it with the shell's time: `time sieve`.
+; The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10
+; iterations. The same work as C/Samples/sieve.c and Benchmarks/Sieve.asm:
+; prints "1899 primes". Time it with the shell's time: `time sieve`.
 ;
 ;     flags = malloc(size + 1);
 ;     printf("10 iterations\n");
@@ -22,11 +22,12 @@
 ;     printf("\n%d primes\n", count);
 ;     free(flags);
 ;
-; As Sieve.asm does, it keeps addresses rather than indexes: p is &flags[i], kp is &flags[k],
-; and both are compared with last, &flags[size]. Locals are used directly: READBL and WRITEBL
-; read and write through a local pointer, and each loop steps and tests at its bottom in one
-; instruction: NEXTLW (p++, while p <= last) and STEPLL (kp += prime, while kp <= last). The fill
-; and scan always run, and BGTLF skips the strike loop if kp > last.
+; As Sieve.asm does, it keeps addresses rather than indexes: p is &flags[i], kp
+; is &flags[k], and both are compared with last, &flags[size]. Locals are used
+; directly: READBL and WRITEBL read and write through a local pointer, and each
+; loop steps and tests at its bottom in one instruction: NEXTLW (p++, while
+; p <= last) and STEPLL (kp += prime, while kp <= last). The fill and scan
+; always run, and BGTLF skips the strike loop if kp > last.
 .CONST
     ZP.ACC          0x10
     ZP.TOP0         0x12

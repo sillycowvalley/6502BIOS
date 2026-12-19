@@ -1,6 +1,7 @@
-// The Mandelbrot set in floating point on a 128 x 64 OLED (oledBegin ...): each point is
-// iterated z = z * z + c up to 24 times; a point that never escapes is drawn. The picture
-// fills in a band of 8 rows at a time. Any key stops it.
+// The Mandelbrot set in floating point on a 128 x 64 OLED (oledBegin ...):
+// each point is iterated z = z * z + c up to 24 times; a point that never
+// escapes is drawn. The picture fills in a band of 8 rows at a time. Any key
+// stops it.
 const int width = 128;
 const int height = 64;
 const int maxIter = 24;

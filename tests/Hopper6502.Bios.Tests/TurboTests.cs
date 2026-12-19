@@ -212,11 +212,14 @@ public class TurboTests
 
     /// <summary>A line wider than the screen does not wrap: the lines under it stay on their own rows,
     /// so the cursor sits on the line it edits, and the view scrolls sideways to follow the cursor
-    /// along the long line (blink.c's first line is 110 characters).</summary>
+    /// along the long line (blink.c's code under a first line of 110 characters: the samples
+    /// themselves fit the console).</summary>
     [Fact]
     public void ALongLineScrollsSidewaysAndDoesNotPushTheLinesBelowDown()
     {
-        string blink = File.ReadAllText(TestPaths.Repo("Applets/C/Samples/blink.c"));
+        string code = File.ReadAllText(TestPaths.Repo("Applets/C/Samples/blink.c")).Replace("\r", "");
+        string blink = "// Blink the LED on pin 0: one second on, one second off, as VM/Samples/Blink.vma and Benchmarks/Blink.asm do.\n"
+            + "// Any key, Ctrl+C or the NMI button stops it.\n" + code[code.IndexOf("const ", StringComparison.Ordinal)..];
         var m = CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);

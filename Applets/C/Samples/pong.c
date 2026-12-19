@@ -1,14 +1,16 @@
-// Pong that plays itself, on a 128 x 64 OLED (the OLED at 0x3C on the I2C header). After
-// Wren's OledThing Pong. Each paddle follows the ball while it comes its way, aiming a little
-// off: each time the ball heads for it, a paddle picks an error of up to 14 pixels either way,
-// and it moves no faster than 2.5 pixels a frame, so a bad guess or a steep shot beats it.
-// Where the ball meets the paddle sets its angle, and every hit is a little faster. First to 9
-// wins; then a new game. Any key ends it.
+// Pong that plays itself, on a 128 x 64 OLED (the OLED at 0x3C on the I2C
+// header). After Wren's OledThing Pong. Each paddle follows the ball while it
+// comes its way, aiming a little off: each time the ball heads for it, a
+// paddle picks an error of up to 14 pixels either way, and it moves no faster
+// than 2.5 pixels a frame, so a bad guess or a steep shot beats it. Where the
+// ball meets the paddle sets its angle, and every hit is a little faster.
+// First to 9 wins; then a new game. Any key ends it.
 //
-// Positions and speeds are in quarter pixels, so the ball can move at shallow angles.
+// Positions and speeds are in quarter pixels, so the ball can move at shallow
+// angles.
 
 const int PH = 16;              // paddle height in pixels
-const int TOP = 192;            // the lowest a paddle's top can be: (64 - PH) * 4
+const int TOP = 192;            // lowest a paddle's top can be: (64 - PH) * 4
 
 int bx;                         // the ball's top-left corner
 int by;
@@ -16,7 +18,7 @@ int vx;                         // and its speed a frame
 int vy;
 int ly;                         // the paddles' tops
 int ry;
-int lerr;                       // where each paddle aims, off the ball's middle
+int lerr;                       // where each paddle aims off the ball's middle
 int rerr;
 int lscore;
 int rscore;
@@ -29,7 +31,8 @@ int random(int n) {
     return (seed / 65536 & 32767) % n;
 }
 
-// The paddle the ball now heads for picks its error: -14 to 14 pixels, in quarter pixels.
+// The paddle the ball now heads for picks its error: -14 to 14 pixels, in
+// quarter pixels.
 void aim() {
     if (vx < 0) {
         lerr = (random(15) - 7) * 8;
@@ -38,7 +41,8 @@ void aim() {
     }
 }
 
-// The ball from the middle, toward the left (-1) or the right (1), at a random angle.
+// The ball from the middle, toward the left (-1) or the right (1), at a random
+// angle.
 void serve(int toward) {
     bx = 62 * 4;
     by = 30 * 4;
@@ -100,7 +104,8 @@ void moveBall() {
             vy = 0 - vy;
         }
     }
-    // The left paddle's face is at x = 6, the right one's at 122 (the ball's right edge at 472 / 4 + 4).
+    // The left paddle's face is at x = 6, the right one's at 122 (the ball's
+    // right edge at 472 / 4 + 4).
     if (vx < 0 && bx <= 24 && bx - vx > 24) {
         if (by + 16 >= ly && by <= ly + PH * 4) {
             bounce(24, ly);
@@ -120,8 +125,8 @@ void moveBall() {
     }
 }
 
-// A paddle's new top: toward the ball, off by err, while it comes this way; back to the
-// middle otherwise.
+// A paddle's new top: toward the ball, off by err, while it comes this way;
+// back to the middle otherwise.
 int follow(int py, int coming, int err) {
     int target;
     if (coming) {

@@ -1,6 +1,7 @@
-// The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500, 60,195 trials.
-// The same work as Benchmarks/Crunch.asm and VM/Samples/Crunch.vma: prints "Starting:", 1 and
-// the 168 primes to 997 and "Finished." (time it with `time crunch`). Whole numbers, which the magazine
+// The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500,
+// 60,195 trials. The same work as Benchmarks/Crunch.asm and
+// VM/Samples/Crunch.vma: prints "Starting:", 1 and the 168 primes to 997 and
+// "Finished." (time it with `time crunch`). Whole numbers, which the magazine
 // allowed: L = N / K, and "M > L" is "L times K is short of N".
 void main() {
     int n;

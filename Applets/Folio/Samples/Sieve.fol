@@ -1,6 +1,6 @@
-; The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10 iterations.
-; The same work as Applets/VM/Samples/Sieve.vma: prints "1899 primes". Type it at folio's
-; prompt (folio sieve), then run.
+; The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10
+; iterations. The same work as Applets/VM/Samples/Sieve.vma: prints "1899
+; primes". Type it at folio's prompt (folio sieve), then run.
 def main
   var flags, last, p, k : ptr
   var prime, count : word

@@ -1,9 +1,10 @@
 program MandOled
 {
-    // The Mandelbrot set in IEEE floats on a 128 x 64 OLED, in Hopper Assembly: the same picture
-    // as Applets/C/Samples/fmandel.c. Each point is iterated z = z * z + c up to 24 times with
-    // System/Float.asm (its faster FloatMul and FloatAdd); a point that never escapes is drawn with the C runtime's COled unit.
-    // It fills in 8 rows at a time; any key stops it.
+    // The Mandelbrot set in IEEE floats on a 128 x 64 OLED, in Hopper
+    // Assembly: the same picture as Applets/C/Samples/fmandel.c. Each point is
+    // iterated z = z * z + c up to 24 times with System/Float.asm (its faster
+    // FloatMul and FloatAdd); a point that never escapes is drawn with the C
+    // runtime's COled unit. It fills in 8 rows at a time; any key stops it.
     //
     // Build it on the board, where Install /usr put the units it uses:
     //     cd /usr/src/asm
@@ -35,12 +36,12 @@ program MandOled
     const byte maxIter = 24;
 
     // IEEE single constants, low byte first
-    const byte[] stepX  = { 0x00, 0x00, 0xC0, 0x3C };     // 0.0234375: 3 / 128
-    const byte[] stepY  = { 0x00, 0x00, 0x20, 0x3D };     // 0.0390625: 2.5 / 64
-    const byte[] leftX  = { 0x66, 0x66, 0x06, 0xC0 };     // -2.1
-    const byte[] topY   = { 0x00, 0x00, 0xA0, 0xBF };     // -1.25
-    const byte[] two    = { 0x00, 0x00, 0x00, 0x40 };     // 2.0
-    const byte[] four   = { 0x00, 0x00, 0x80, 0x40 };     // 4.0
+    const byte[] stepX  = { 0x00, 0x00, 0xC0, 0x3C };    // 0.0234375: 3 / 128
+    const byte[] stepY  = { 0x00, 0x00, 0x20, 0x3D };    // 0.0390625: 2.5 / 64
+    const byte[] leftX  = { 0x66, 0x66, 0x06, 0xC0 };    // -2.1
+    const byte[] topY   = { 0x00, 0x00, 0xA0, 0xBF };    // -1.25
+    const byte[] two    = { 0x00, 0x00, 0x00, 0x40 };    // 2.0
+    const byte[] four   = { 0x00, 0x00, 0x80, 0x40 };    // 4.0
 
     const string noOled  = "No OLED on the I2C header\n";
     const string stopped = "Stopped\n";
