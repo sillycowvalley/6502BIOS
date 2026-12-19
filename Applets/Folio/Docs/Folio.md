@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (11,821 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (12,102 bytes).
 
 | File | What it is |
 |---|---|
@@ -57,6 +57,7 @@ total 51!
 | `var a, b : type` | Globals, in the globals page (256 bytes). The image is saved |
 | `def name(a : type, ...) : type` | A function. Its lines follow at the `. ` prompt, up to its `end`. The arguments and the type are optional. It is compiled and the image saved: `name: N bytes` |
 | `task name` | A task: its lines follow as for a `def`, up to its `end` |
+| `declare name(a : type, ...) : type` | A function that is not written yet, so others can call it before its `def` (two functions that call each other): `name: declared`. Its `def` must then have the same arguments and type. `run` waits until every declared function has its `def`; the image run by its name stops at a call to one |
 | `def` or `task` with a name already there | Replaces only that function or task (a def stays a def, a task a task). If the new one does not compile, the old one stays. Its arguments (their number or sizes) or its type may change only while no other function or task calls it: else `f: arguments changed; called by g, h`, and the old one stays |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
@@ -278,6 +279,9 @@ While a function is compiled, a message starts with its name and the line (its `
 |---|---|
 | `did not expect x` | `x` (a word, a sign, or `the end of the line`) cannot come there; also `break` outside a loop, an `else` too many |
 | `no such name: x` | Not a local, an argument, a global or a function |
+| `f: arguments differ from its declare` | A `def` or `declare` of `f` with other arguments or type than its `declare`; the declare stays |
+| `f: already defined` | `declare` for a function that has its `def` |
+| `not defined: f, g` | `run` while `f` and `g` are only declared |
 | `name taken: x` | A name used twice; a def and a task cannot replace each other |
 | `wrong number of arguments for f` | A call with more or fewer than `f` takes |
 | `gives no value: f` | A function without a type, used in an expression |
@@ -301,7 +305,6 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| A function is called only once it is defined | It may call itself; two functions cannot call each other |
 | Brackets around conditions, `else if` | Not yet: nest an `if` in the `else` |
 | Words through a pointer | Only bytes: `[p]` |
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |

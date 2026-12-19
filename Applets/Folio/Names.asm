@@ -22,6 +22,7 @@ unit Names
         Task     = 28,   // 1: a task (its variables are in the globals page:)
         TaskBase = 29,   // the first byte of them
         TaskSize = 30,   // and how many
+        Declared = 31,   // 1: declared, no body yet (its code a HALT, which stops if it is called)
     }
 
     // What Lookup found

@@ -608,6 +608,58 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
+    private static readonly string[][] OddEven =
+    {
+        new[] { "declare isodd(n : word) : byte" },
+        new[] { "def iseven(n : word) : byte", "  if n = 0", "    return 1", "  end", "  return isodd(n - 1)", "end" },
+        new[] { "def isodd(n : word) : byte", "  if n = 0", "    return 0", "  end", "  return iseven(n - 1)", "end" },
+        new[] { "def main", "  print iseven(10), \" \", isodd(7), \" \", iseven(7), \"\\n\"", "end" },
+    };
+
+    /// <summary>declare makes a function that others can call before its def: typed at the prompt, then from a file.</summary>
+    [Fact]
+    public void DeclareLetsTwoFunctionsCallEachOther()
+    {
+        var m = UsrBoard(("oddeven.fol", string.Concat(OddEven.Select(lines => string.Join("\n", lines) + "\n"))));
+        Start(m, "typed");
+        Assert.Equal("isodd: declared\n", Line(m, OddEven[0][0]));
+        Assert.Equal("declare isodd(n : word) : byte\n", Line(m, "list isodd"));
+        foreach (var lines in OddEven.Skip(1)) Assert.Matches(@"^\w+: \d+ bytes\n$", Define(m, lines));
+        Assert.Equal("1 1 0\nfolio: typed, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        Start(m, "loaded");
+        Assert.Matches(@"^isodd: declared\niseven: \d+ bytes\nisodd: \d+ bytes\nmain: \d+ bytes\n$", Line(m, "load oddeven.fol", "> ", 2_000_000_000));
+        Assert.Equal("1 1 0\nfolio: loaded, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// A def must match its declare; a declare for a function with a body, or for a task, is
+    /// refused; run refuses while a function has no body, and the image run by its name stops
+    /// cleanly at a call to one (its code is a HALT).
+    /// </summary>
+    [Fact]
+    public void DeclareIsCheckedAndRunWaitsForTheBody()
+    {
+        var m = Board();
+        Start(m, "decl");
+        Assert.Equal("f: declared\n", Line(m, "declare f(a : word) : byte"));
+        Assert.Equal("f: arguments differ from its declare\n", Define(m, "def f(a : byte) : byte", "  return a", "end"));
+        Assert.Equal("f: arguments differ from its declare\n", Line(m, "declare f(a : word)"));
+        Assert.Equal("declare f(a : word) : byte\n", Line(m, "list f"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print \"a\\n\"", "  print f(1)", "  print \"b\\n\"", "end"));
+        Assert.Equal("main: already defined\n", Line(m, "declare main"));
+        Assert.Contains("did not expect task", Line(m, "declare task t"));
+        Assert.Equal("not defined: f\n", Line(m, "run"));
+        Quit(m);
+        string text = m.Command("decl").Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal("a\n", text);
+        m.Disk.Check();
+    }
+
     /// <summary>
     /// A function's arguments or type may change only while nothing else calls it: with callers
     /// (a function and a task) it is refused and the old one stays; with none it is taken; a

@@ -228,6 +228,7 @@ program Folio
     const string MsgRun       = "cannot run ";
     const string MsgTaskOnly  = "only in a task";
     const string MsgNotTask   = "not a task: ";
+    const string msgNotDefined = "not defined: ";
     const string MsgIsTask    = "a task, not a function: ";
     const string MsgTasks     = "too many tasks";
     const string MsgTaskArgs  = "a task takes no arguments and has no type";
@@ -417,6 +418,8 @@ program Folio
             if (Z) { define(); CLC return; }
             CMP # Kw.Task
             if (Z) { define(); CLC return; }
+            CMP # Kw.Declare
+            if (Z) { Compile.Function(); CLC return; }
             ErrorSyntax();
         }
         switch (A)
@@ -430,6 +433,10 @@ program Folio
             case Kw.Task:
             {
                 define();
+            }
+            case Kw.Declare:
+            {
+                Compile.Function();   // one line: its header
             }
             case Kw.List:
             {
@@ -447,8 +454,7 @@ program Folio
             }
             case Kw.Run:
             {
-                run();
-                SEC
+                run();                // C: to vm; clear: refused, stays
                 return;
             }
             case Kw.Quit:
@@ -631,6 +637,8 @@ program Folio
     // Saves, then has the shell run "vm name" and, after it (or after Ctrl+C), "folio name".
     run()
     {
+        undefined();
+        if (C) { CLC return; }
         Image.Save();
         LDA #(chainVm % 256)
         LDY #(chainVm / 256)
@@ -638,6 +646,45 @@ program Folio
         LDA #(chainFolio % 256)
         LDY #(chainFolio / 256)
         chainWith();
+        SEC
+    }
+
+    // C set if a function is declared but has no body yet: "not defined: f, g" said
+    undefined()
+    {
+        STZ Tmp2
+        STZ Tmp3                      // how many
+        loop
+        {
+            LDA Tmp2
+            CMP FCount
+            if (Z) { break; }
+            LDX # FTab
+            Names.Point();
+            LDY # Field.Declared
+            LDA [Rec], Y
+            if (NZ)
+            {
+                LDA #(msgNotDefined % 256)
+                LDY #(msgNotDefined / 256)
+                LDX Tmp3
+                if (NZ)
+                {
+                    LDA #(msgCommaSp % 256)
+                    LDY #(msgCommaSp / 256)
+                }
+                text();
+                LDA RecL
+                LDY RecH
+                text();
+                INC Tmp3
+            }
+            INC Tmp2
+        }
+        LDA Tmp3
+        if (Z) { CLC return; }
+        Print.NewLine();
+        SEC
     }
 
     // Chains the string at A (low), Y (high) followed by the image's name (built in SrcBuf).

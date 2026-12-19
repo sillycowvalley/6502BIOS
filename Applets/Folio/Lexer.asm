@@ -57,14 +57,15 @@ unit Lexer
         Out     = 31,
         Load    = 32,
         Edit    = 33,
-        If      = 34,         // from here on: blocks that end with "end"
-        For     = 35,
-        While   = 36,
-        Repeat  = 37,
-        Forever = 38,
+        Declare = 34,
+        If      = 35,         // from here on: blocks that end with "end"
+        For     = 36,
+        While   = 37,
+        Repeat  = 38,
+        Forever = 39,
     }
 
-    const string keywords = "byte\0char\0word\0int\0ptr\0def\0var\0end\0print\0return\0list\0run\0quit\0task\0then\0else\0break\0alloc\0free\0and\0or\0not\0in\0by\0start\0wait\0yield\0key\0pin\0ms\0out\0load\0edit\0if\0for\0while\0repeat\0forever\0";
+    const string keywords = "byte\0char\0word\0int\0ptr\0def\0var\0end\0print\0return\0list\0run\0quit\0task\0then\0else\0break\0alloc\0free\0and\0or\0not\0in\0by\0start\0wait\0yield\0key\0pin\0ms\0out\0load\0edit\0declare\0if\0for\0while\0repeat\0forever\0";
 
     // The next token
     Next()
