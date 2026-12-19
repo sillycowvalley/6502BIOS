@@ -1510,31 +1510,9 @@ unit Expr
     // DirEntry(folder, n): the name of the folder's entry n (a string)
     dirEntry()
     {
-        Scanner.Next();
-        LDA Scanner.Tok
-        CMP #Scanner.tLParen
-        if (NZ) { Fail.ErrorArguments(); }
-        Scanner.Next();
-        Inner();                            // the folder: a string
-        LDX #Gen.D
-        Gen.StrAddr();
-        LDX #0                              // a C string
-        LDA Gen.dKind
-        CMP #Gen.kStr
-        if (NZ) { LDX #1 }                  // a string: its length first
+        nameArg();                          // the folder
         PHX
-        LDA #(tDirFolder % 256)
-        LDY #(tDirFolder / 256)
-        Gen.Fmt();
-        LDA #Scanner.tComma
-        Parse.Expect();
-        Inner();                            // n
-        LDA Gen.dType
-        CMP #Gen.tInt
-        if (NZ) { Fail.ErrorType(); }
-        LDX #Gen.D
-        LDA #Gen.tInt
-        Gen.LoadTop();
+        intArg();                           // n
         Fail.ExpectRParen();
         PLA
         STA Gen.FmtNumL
@@ -1546,6 +1524,77 @@ unit Expr
         STA Gen.dKind
         LDA #Gen.tStr
         STA Gen.dType
+    }
+
+    // (name: a string's address pushed (tDirFolder); X = 0 for a C string, 1 for a string (its
+    // length first)
+    nameArg()
+    {
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tLParen
+        if (NZ) { Fail.ErrorArguments(); }
+        Scanner.Next();
+        Inner();
+        LDX #Gen.D
+        Gen.StrAddr();
+        LDA #(tDirFolder % 256)
+        LDY #(tDirFolder / 256)
+        Gen.Fmt();
+        LDX #0                              // a C string
+        LDA Gen.dKind
+        CMP #Gen.kStr
+        if (NZ) { LDX #1 }                  // a string: its length first
+    }
+
+    const string tPushTop   = "LDA ZP.TOP0|PHA|LDA ZP.TOP1|PHA|";
+    const string tReadAt    = "PLA|STA ZP.IDXH|PLA|STA ZP.IDXL|PLA|STA ZP.ACCH|PLA|STA ZP.ACCL|PLY|PLA|LDX #%n|PRuntime.ReadAt();|";
+
+    // ReadAt(name, block, v, n): the bytes read of n from the file's block (256 bytes each) into
+    // the variable v (an integer)
+    readAt()
+    {
+        nameArg();
+        PHX
+        intArg();                           // block
+        pushTop();
+        LDA #Scanner.tComma
+        Parse.Expect();
+        Address();                          // v
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
+        pushTop();
+        intArg();                           // n
+        Fail.ExpectRParen();
+        PLA
+        STA Gen.FmtNumL
+        LDA #(tReadAt % 256)
+        LDY #(tReadAt / 256)
+        LDX #Gen.uPas
+        Gen.Call();
+        topInt();
+    }
+
+    pushTop()
+    {
+        LDA #(tPushTop % 256)
+        LDY #(tPushTop / 256)
+        Gen.Fmt();
+    }
+
+    // , then an integer into TOP
+    intArg()
+    {
+        LDA #Scanner.tComma
+        Parse.Expect();
+        Inner();
+        LDA Gen.dType
+        CMP #Gen.tInt
+        if (NZ) { Fail.ErrorType(); }
+        LDX #Gen.D
+        LDA #Gen.tInt
+        Gen.LoadTop();
     }
 
     // ---- sets ------------------------------------------------------------
@@ -1855,6 +1904,8 @@ unit Expr
         }
         CMP #Symbols.bDirEntry
         if (Z) { dirEntry(); return; }
+        CMP #Symbols.bReadAt
+        if (Z) { readAt(); return; }
         CMP #Symbols.bIsBreak
         if (Z)
         {

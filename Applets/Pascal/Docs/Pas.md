@@ -112,6 +112,10 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   (0: the name as typed; past the last, ''). `DirEntry(folder, n)` is the name of a folder's
   entry n (`''` the current folder; 0 the first; a folder's name with `/` after it; past the
   last, ''): asking for n + 1 after n carries on from n, so a listing from 0 up is quick.
+  `ReadAt(name, block, v, n)` reads n bytes of the file `name` from byte `block * 256` into the
+  variable `v` (any variable or element: the bytes go from its address on) and is the bytes read:
+  fewer at the file's end, 0 past it or with no such file (the BIOS's `FileReadAt`; the file is
+  not loaded whole, so it may be bigger than memory).
   `IsBreak` is true once for each Ctrl+C (or NMI) since it was last asked, for a program that
   sets `Mem[$0644] := 0` (no break handler: [API.md](../../../Docs/API.md#break-handler)) to
   keep running.
@@ -337,7 +341,7 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,357 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,557 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
 | `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,837 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,199 |
@@ -463,6 +467,8 @@ need: P4 is the planned overlay showcase.
 
 ### Code
 
+- An error in the program's own file after an `{$I name}` can be given the wrong line (prun.pas:
+  `line 36` for an error on line 66).
 - Pointer loops take arrays of bytes only, and one array a loop; outside them each `a[i]` adds
   `i` to the array's address. A `while` pointer loop works `e = a + b` and `p = a + v` out each
   time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when

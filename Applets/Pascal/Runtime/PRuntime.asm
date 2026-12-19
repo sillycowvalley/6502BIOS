@@ -18,6 +18,7 @@ unit PRuntime
     const byte sysIsAvailable = 0x1E;
     const byte sysIsBreak     = 0x20;
     const byte sysFileEntry   = 0x7E;
+    const byte sysFileReadAt  = 0x86;
     const byte sysArgCount    = 0x6C;
     const byte sysArgGet      = 0x6E;
 
@@ -194,6 +195,14 @@ unit PRuntime
     const byte[] dirLast   = { 0xFE, 0xFF, 0, 0 };   // the last n asked (0xFFFE: none), its entry
     DirEntry()
     {
+        cName();
+        dirFrom();
+    }
+
+    // the name (A, Y; X = 0: a C string, 1: a string, its length first) into dirFolder, a C
+    // string (31 characters at most). Uses IDX, prMag2
+    cName()
+    {
         STA ZP.IDXL
         STY ZP.IDXH
         LDY #0
@@ -219,6 +228,11 @@ unit PRuntime
         }
         LDA #0
         STA dirFolder, Y
+    }
+
+    // DirEntry's walk: dirFolder, n (TOP)
+    dirFrom()
+    {
         // from the last one asked when n is the next, else from the first
         STZ ZP.ACCL
         STZ ZP.ACCH
@@ -308,6 +322,51 @@ unit PRuntime
         STA dirName, Y
         LDA #(dirName % 256)
         LDY #(dirName / 256)
+    }
+
+    // ReadAt(name, block, v, n): the name (A, Y; X as DirEntry's), block (ACC: 256 bytes a
+    // block), v's address (IDX) and n (TOP): reads n bytes of the file from the block's start
+    // into v. TOP = the bytes read: fewer at the file's end, 0 past it or with no such file
+    ReadAt()
+    {
+        PHA
+        LDA ZP.IDXL
+        STA prMag0
+        LDA ZP.IDXH
+        STA prMag1
+        PLA
+        cName();
+        LDA prMag0
+        STA ZP.IDXL
+        LDA prMag1
+        STA ZP.IDXH
+        LDX ZP.ACCL
+        LDY ZP.ACCH
+        LDA ZP.TOP0
+        STA ZP.ACCL
+        LDA ZP.TOP1
+        STA ZP.ACCH
+        STX ZP.TOP1                         // where: block * 256
+        STY ZP.TOP2
+        STZ ZP.TOP0
+        STZ ZP.TOP3
+        LDA #(dirFolder % 256)
+        STA ZP.STRL
+        LDA #(dirFolder / 256)
+        STA ZP.STRH
+        LDA #2                              // DirWalkAction.FindFile
+        LDX #sysFileReadAt
+        bios();
+        if (NC)
+        {
+            STZ ZP.ACCL
+            STZ ZP.ACCH
+            STZ ZP.LastError                // no file is 0 bytes, not the program's failure
+        }
+        LDA ZP.ACCL
+        STA ZP.TOP0
+        LDA ZP.ACCH
+        STA ZP.TOP1
     }
 
     // TOP = the next key, not shown (Read(Kbd, c))

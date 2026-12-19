@@ -1,36 +1,3 @@
-(* the store: an integer, a real or a set at a byte address *)
-function geti(a: integer): integer;
-begin iv.c[0] := store[a]; iv.c[1] := store[a+1]; geti := iv.i
-end;
-
-procedure puti(a, v: integer);
-begin iv.i := v; store[a] := iv.c[0]; store[a+1] := iv.c[1]
-end;
-
-function getr(a: integer): real;
-begin rv.c[0] := store[a]; rv.c[1] := store[a+1];
-      rv.c[2] := store[a+2]; rv.c[3] := store[a+3]; getr := rv.r
-end;
-
-procedure putr(a: integer; v: real);
-begin rv.r := v; store[a] := rv.c[0]; store[a+1] := rv.c[1];
-      store[a+2] := rv.c[2]; store[a+3] := rv.c[3]
-end;
-
-procedure getset(a: integer);
-var k: integer;
-begin for k := 0 to 5 do sv.c[k] := store[a+k]
-end;
-
-procedure putset(a: integer);
-var k: integer;
-begin for k := 0 to 5 do store[a+k] := sv.c[k]
-end;
-
-procedure putb(a: integer; v: boolean);
-begin if v then store[a] := chr(1) else store[a] := chr(0)
-end;
-
 procedure load;
    const maxlabel = 400;
    type  labelst  = (entered,defined); (*label situation*)
@@ -102,6 +69,5 @@ procedure load;
          for i:= 1 to 10 do word[i]:= ' ';
          for i:= 0 to maxlabel do
              with labeltab[i] do begin val:=-1; st:= entered end;
-         assign(prd, 'prd'); (* the board: the P-code in the file prd *)
          reset(prd);
    end;(*init*)

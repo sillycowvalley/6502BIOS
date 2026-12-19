@@ -131,6 +131,7 @@ unit Symbols
     const byte bTrunc     = 40;           // Trunc(r)
     const byte bGet       = 41;           // Get(f), Put(f): a file's buffer variable f^ on
     const byte bPut       = 42;
+    const byte bReadAt    = 43;           // ReadAt(name, block, v, n): n bytes of a file into v (Expr.readAt)
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -185,6 +186,7 @@ unit Symbols
         "TRUNC", 0, sBuiltin, 0, bTrunc, 0,
         "GET", 0, sBuiltin, 0, bGet, 0,
         "PUT", 0, sBuiltin, 0, bPut, 0,
+        "READAT", 0, sBuiltin, 0, bReadAt, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count

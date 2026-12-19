@@ -1,19 +1,3 @@
-
-begin (* main *)
-  rewrite(prr);
-  load; (* assembles and stores code *)
-  writeln(output); (* for testing *)
-  pc := 0; sp := 0; mp := 0; np := kbase; ep := 14;
-  store[inputadr] := ' '; (* the board: input^ would wait for a line typed *)
-  store[prdadr] := prd^;
-  interpreting := true;
-
-  while interpreting do
-  begin
-    (*fetch*)
-    op := ord(code[pc].op); p := ord(code[pc].p); q := code[pc].q;
-    pc := pc+1;
-
     (*execute*)
     case op of
 

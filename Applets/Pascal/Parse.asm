@@ -3316,6 +3316,10 @@ unit Parse
         findLabel();
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y             // (a label's: not 0 when a routine goes to it)
+        TAX
+        LDA Gen.mute
+        if (NZ) { LDX #0 }                  // in a trial (deferTry) no method ends: the run stops before it
+        TXA
         if (NZ)
         {
             LDA #(tFarTail % 256)

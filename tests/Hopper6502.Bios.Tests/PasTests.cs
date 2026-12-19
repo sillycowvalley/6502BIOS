@@ -795,6 +795,44 @@ public class PasTests
     }
 
     /// <summary>
+    /// A long program's statements are put off in runs (trials first); a run that comes to a label
+    /// a routine goes to writes nothing of the program's strings while it is tried.
+    /// </summary>
+    [Fact]
+    public void StringsBeforeAFarLabel()
+    {
+        var b = new System.Text.StringBuilder("program Far;\nlabel 1;\nvar g : integer;\nprocedure Q;\nbegin\n  if g > 1000 then goto 1\nend;\n");
+        b.Append("begin\n  WriteLn('start');\n  g := 0;\n");
+        for (int i = 0; i < 120; i++) b.Append($"  g := g + {i % 7};\n");
+        b.Append("  Q;\n  WriteLn('ok ', g);\n1:\n  WriteLn('end')\nend.\n");
+        var m = Board(("usr/src/pas/far.pas", b.ToString()));
+        string built = Compile(m, "far");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/far"), built);
+        int sum = Enumerable.Range(0, 120).Sum(i => i % 7);
+        Assert.Equal($"start\nok {sum}\nend\n", m.Command("far", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// ReadAt(name, block, v, n) reads n bytes of a file from block * 256 into a variable (an
+    /// array element here) and gives the bytes read: fewer at the end, 0 past it or with no such
+    /// file; the name a string constant or a string variable.
+    /// </summary>
+    [Fact]
+    public void ReadAtReadsBlocks()
+    {
+        var data = new byte[600];
+        for (int i = 0; i < data.Length; i++) data[i] = (byte)(i * 7 + 3);
+        var m = Board(d => d.Write("usr/src/pas/data.bin", data, false), ("usr/src/pas/ra.pas",
+            "program Ra;\nvar a : array[0..299] of char; n, i : integer; f : string;\n" +
+            "begin\n  n := ReadAt('data.bin', 1, a[2], 256);\n  WriteLn(n, ' ', Ord(a[2]), ' ', Ord(a[257]), ' ', Ord(a[1]));\n" +
+            "  f := 'data.bin'; n := ReadAt(f, 2, a[0], 200); WriteLn(n, ' ', Ord(a[0]), ' ', Ord(a[87]));\n" +
+            "  WriteLn(ReadAt(f, 3, a[0], 10), ' ', ReadAt('none', 0, a[0], 10))\nend.\n"));
+        string built = Compile(m, "ra");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/ra"), built);
+        Assert.Equal($"256 {data[256]} {data[511]} 0\n88 {data[512]} {data[599]}\n0 0\n", m.Command("ra", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// The scanner looks a keyword up from its first letter: kwStart and kwToken match the keywords
     /// string (alphabetical), for each letter the first keyword at or after it.
     /// </summary>
@@ -920,7 +958,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 318 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 317 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -935,7 +973,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(318)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(317)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));

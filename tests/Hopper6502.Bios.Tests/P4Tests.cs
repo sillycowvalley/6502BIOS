@@ -3,7 +3,7 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// Pascal-P4 on the board (Applets/Pascal/Docs/P4.md): pas builds its interpreter pint, which
 /// runs P4's sample programs as P-code (tests/TestData/P4, made by Applets/Pascal/P4/pcom.pas) and gives the
-/// output P4's own pint gives.
+/// output P4's own pint gives; prun runs them as binary code files (P4Code) and gives the same.
 /// </summary>
 public class P4Tests
 {
@@ -14,25 +14,40 @@ public class P4Tests
     [Fact]
     public void PintRunsTheSamples()
     {
-        var files = Directory.GetFiles(TestPaths.Repo("Applets/Pascal/P4"), "pint*")
+        var files = Directory.GetFiles(TestPaths.Repo("Applets/Pascal/P4"))
+            .Where(f => Path.GetFileName(f) is var n && n.StartsWith('p') && n != "pcom.pas")
             .Select(f => ("usr/src/pas/" + Path.GetFileName(f), File.ReadAllText(f).Replace("\r", ""))).ToList();
         string[] samples = { "hello", "qsort", "roman" };
         foreach (var n in samples)
             files.Add(("usr/src/pas/" + n + ".p4", File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", "")));
-        var m = PasTests.Board(d => d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true), files.ToArray());
+        var m = PasTests.Board(d =>
+        {
+            d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true);
+            foreach (var n in samples)
+                d.Write("usr/src/pas/" + n + ".bin", P4Code.Assemble(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore), false);
+        }, files.ToArray());
         m.Command("cd /usr/src/pas");
-        long start = m.Cycles;
-        string built = m.Command("pas pint", 40_000_000_000).Replace("\r", "");
-        m.FollowChain();
-        log.WriteLine($"pas and asm: {m.Cycles - start:N0} cycles\n{built}");
-        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/pint"), built);
+        foreach (var program in new[] { "pint", "prun" })
+        {
+            long start = m.Cycles;
+            string built = m.Command("pas " + program, 40_000_000_000).Replace("\r", "");
+            m.FollowChain();
+            Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/" + program), built);
+            log.WriteLine($"pas {program} and asm: {m.Cycles - start:N0} cycles, {m.Disk.Read("usr/src/pas/" + program).Length:N0} bytes\n{built}");
+        }
         foreach (var n in samples)
         {
+            string expected = File.ReadAllText(TestPaths.TestData("P4/" + n + ".out")).Replace("\r", "");
             m.Command("cp " + n + ".p4 prd");
+            long start = m.Cycles;
+            Assert.Equal(expected, m.Command("pint", 20_000_000_000).Replace("\r", ""));
+            log.WriteLine($"pint {n}: {m.Cycles - start:N0} cycles");
             start = m.Cycles;
-            string output = m.Command("pint", 20_000_000_000).Replace("\r", "");
-            log.WriteLine($"{n}: {m.Cycles - start:N0} cycles");
-            Assert.Equal(File.ReadAllText(TestPaths.TestData("P4/" + n + ".out")).Replace("\r", ""), output);
+            Assert.Equal(expected, m.Command("prun " + n + ".bin", 20_000_000_000).Replace("\r", ""));
+            log.WriteLine($"prun {n}: {m.Cycles - start:N0} cycles");
         }
     }
+
+    /// <summary>The store prun is built for (its storemax + 1): its code files are made for it.</summary>
+    private const int PrunStore = 10240;
 }
