@@ -250,6 +250,16 @@ public class SysCallTests
         m.Disk.Check();
     }
 
+    /// <summary>FileReadAt keeps the last file it found: a read gives the file as it is now after a
+    /// save of it, another file's save, a rename, a delete, a folder change and a format.</summary>
+    [Fact]
+    public void FileReadAtForgetsItsFileOnEveryChange()
+    {
+        var m = WithSysTest();
+        Assert.Equal("aabb-b-xxy-\n", Run(m, "systest AC", 4_000_000_000));
+        m.Disk.Check();
+    }
+
     [Fact]
     public void DelayOfOneSecondTakesASecondOfTheBoardsClock()
     {

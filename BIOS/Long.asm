@@ -103,8 +103,8 @@ unit Long
         }
     }
 
-    // Prints TOP in decimal (with '-' if negative). TOP is preserved.
-    Print()
+    // M0..M3 = TOP. Uses X.
+    TopToM0()
     {
         LDX #3
         loop
@@ -114,6 +114,12 @@ unit Long
             DEX
             if (MI) { break; }
         }
+    }
+
+    // Prints TOP in decimal (with '-' if negative). TOP is preserved.
+    Print()
+    {
+        TopToM0();
         LDA ZP.M3
         if (MI)
         {

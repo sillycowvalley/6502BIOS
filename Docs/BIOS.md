@@ -10,13 +10,13 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,186 bytes | 0 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,183 bytes | 3 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.10**, shown at boot as `system ready 1.10`. The version is
+**Version.** The v2 BIOS is version **1.11**, shown at boot as `system ready 1.11`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
@@ -32,17 +32,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths and the directory filter) | 3,295 |
-| `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,310 |
+| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,635 |
+| `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,305 |
 | `Heap` | 746 |
-| `CFile` | 496 |
-| `Messages` | 425 |
-| `CompactFlash` (with its read loop, copied to RAM) | 372 |
-| `Shell` (its own methods and data) | 229 |
-| `SysCalls` (with a break's delivery at a call's return) | 188 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 749 |
-| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
-| **Total** | **7,922** (264 bytes left below the vectors) |
+| `CFile` | 494 |
+| `Messages` | 426 |
+| `CompactFlash` (with its read loop, copied to RAM) | 343 |
+| `Shell` (its own methods and data) | 221 |
+| `SysCalls` (with a break's delivery at a call's return) | 190 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 707 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 116 |
+| **Total** | **8,183** (3 bytes left below the vectors) |
 
 ## Source
 

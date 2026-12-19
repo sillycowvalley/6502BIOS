@@ -163,9 +163,7 @@ unit CFile
             topMinusOne();
             return;
         }
-        PHA
-        topZero();
-        PLA
+        topZero();                      // (keeps A)
         STA ZP.TOP0
         SEC
     }

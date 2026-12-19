@@ -38,9 +38,8 @@ unit Args
             if (Z) { break; }
             loop
             {
-                LDA Address.LineBuffer, X
                 INX
-                CMP #0
+                LDA Address.LineBuffer - 1, X
                 if (Z) { break; }
             }
             DEY
@@ -140,9 +139,8 @@ unit Args
             if (Z) { break; }
             loop                        // past this line's null
             {
-                LDA Buffers.ChainBuffer, X
                 INX
-                CMP #0
+                LDA Buffers.ChainBuffer - 1, X
                 if (Z) { break; }
             }
         }

@@ -54,14 +54,14 @@ unit Time
     {
         PHP
         SEI
-        LDA ZP.TICK0
-        STA ZP.TOP0
-        LDA ZP.TICK1
-        STA ZP.TOP1
-        LDA ZP.TICK2
-        STA ZP.TOP2
-        LDA ZP.TICK3
-        STA ZP.TOP3
+        LDX #3
+        loop
+        {
+            LDA ZP.TICK0, X
+            STA ZP.TOP0, X
+            DEX
+            if (MI) { break; }
+        }
         PLP
         SEC
     }
@@ -79,38 +79,29 @@ unit Time
             if (MI) { break; }
         }
         Millis();
-        LDX #3
-        loop
-        {
-            LDA ZP.TOP0, X
-            STA ZP.M0, X                // M0..M3 = start
-            DEX
-            if (MI) { break; }
-        }
+        Long.TopToM0();                 // M0..M3 = start
         loop
         {
             Millis();
-            SEC
-            LDA ZP.TOP0
-            SBC ZP.M0
-            STA ZP.TOP0
-            LDA ZP.TOP1
-            SBC ZP.M1
-            STA ZP.TOP1
-            LDA ZP.TOP2
-            SBC ZP.M2
-            STA ZP.TOP2
-            LDA ZP.TOP3
-            SBC ZP.M3
-            STA ZP.TOP3                 // TOP = elapsed
-            LDA ZP.TOP0
-            CMP ZP.M4
-            LDA ZP.TOP1
-            SBC ZP.M5
-            LDA ZP.TOP2
-            SBC ZP.M6
-            LDA ZP.TOP3
-            SBC ZP.M7
+            SEC                         // TOP = elapsed (X from -4: INX keeps C)
+            LDX #0xFC
+            loop
+            {
+                LDA ZP.TOP0 + 4, X
+                SBC ZP.M0 + 4, X
+                STA ZP.TOP0 + 4, X
+                INX
+                if (Z) { break; }
+            }
+            SEC                         // elapsed - delay
+            LDX #0xFC
+            loop
+            {
+                LDA ZP.TOP0 + 4, X
+                SBC ZP.M4 + 4, X
+                INX
+                if (Z) { break; }
+            }
             if (C) { break; }           // elapsed >= delay
         }
         LDX #3
@@ -128,14 +119,7 @@ unit Time
     Seconds()
     {
         Millis();
-        LDX #3
-        loop
-        {
-            LDA ZP.TOP0, X
-            STA ZP.M0, X
-            DEX
-            if (MI) { break; }
-        }
+        Long.TopToM0();
         LDX #3
         loop
         {
