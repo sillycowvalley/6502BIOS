@@ -640,7 +640,7 @@ PUSHIM1:
             LDA #0xFF
             STA VSLO, X
             STA VSHI, X
-            Next();
+            JMP nextShared
 
 // ---- locals: the operand is the slot's offset from BP
 PUSHL:
@@ -865,7 +865,7 @@ DROPR:
             INX
             Objects.Release();
             LDY PCY
-            Next();
+            JMP nextShared
 RELL:
             localSlot();
             LDA VSLO, Y
@@ -912,7 +912,7 @@ PUSHRL:
                 STA VSHI, X
             }
             LDY PCY
-            Next();
+            JMP nextShared
 STRL:
             localSlot();
             LDA VSLO, Y
@@ -946,14 +946,14 @@ DROP:
 DROP2:
             INX
             INX
-            Next();
+            JMP nextShared
 DUP:
             DEX
             LDA VSLO1, X
             STA VSLO, X
             LDA VSHI1, X
             STA VSHI, X
-            Next();
+            JMP nextShared
 SWAP:
             LDA VSLO, X
             STA T0
@@ -967,7 +967,7 @@ SWAP:
             STA VSLO1, X
             LDA T1
             STA VSHI1, X
-            Next();
+            JMP nextShared
 
 // ---- arithmetic on the two top values: the second op the top, checked
 ADD:
@@ -1038,7 +1038,7 @@ NEG:
             SBC VSHI, X
             STA VSHI, X
             if (V) { STY PCY Overflow(); }
-            Next();
+            JMP nextShared
 MUL:
             STY PCY
             IntMath.MulSigned();
@@ -1100,7 +1100,7 @@ DIV:
             LDA #0b00000010
             IntMath.Divide();
             LDY PCY
-            Next();
+            JMP nextShared
 MOD:
             STY PCY
             LDA #0b00000011
@@ -1153,7 +1153,7 @@ COM:
             LDA VSHI, X
             EOR #0xFF
             STA VSHI, X
-            Next();
+            JMP nextShared
 NOT:
             LDA VSLO, X
             EOR #1
@@ -1275,7 +1275,7 @@ GE:
             EOR #0x80
             ASL A
             boolFromC();
-            Next();
+            JMP nextShared
 GT:
             // top < second
             SEC
@@ -1286,7 +1286,7 @@ GT:
             if (V) { EOR #0x80 }
             ASL A
             boolFromC();
-            Next();
+            JMP nextShared
 LE:
             SEC
             LDA VSLO, X
@@ -1297,7 +1297,7 @@ LE:
             EOR #0x80
             ASL A
             boolFromC();
-            Next();
+            JMP nextShared
 LTU:
             // second - top borrows: second < top
             LDA VSLO1, X
@@ -1308,14 +1308,14 @@ LTU:
             EOR #1               // ... less is no carry
             LSR A
             boolFromC();
-            Next();
+            JMP nextShared
 GEU:
             LDA VSLO1, X
             CMP VSLO, X
             LDA VSHI1, X
             SBC VSHI, X
             boolFromC();
-            Next();
+            JMP nextShared
 GTU:
             LDA VSLO, X
             CMP VSLO1, X
@@ -1325,14 +1325,14 @@ GTU:
             EOR #1
             LSR A
             boolFromC();
-            Next();
+            JMP nextShared
 LEU:
             LDA VSLO, X
             CMP VSLO1, X
             LDA VSHI, X
             SBC VSHI1, X
             boolFromC();
-            Next();
+            JMP nextShared
 
 // ---- jumps: an address, or a signed byte from the byte after it
 JMP:
@@ -1371,13 +1371,13 @@ JNZ:
                 LDA [CODE], Y
                 STA CODEH
                 LDY T0
-                Next();
+                JMP nextShared
             }
             INY
             if (Z) { INC CODEH }
             INY
             if (Z) { INC CODEH }
-            Next();
+            JMP nextShared
 STLJMPB:
             // fused: STL l and JMPB r: the top popped into local l, then JMPB's jump (its own copy:
             // JNZB falls into JMPB)
@@ -1656,7 +1656,7 @@ NEGL:
             SBC VSHI1, X
             STA VSHI1, X
             if (V) { STY PCY Overflow(); }
-            Next();
+            JMP nextShared
 MULL:
             STY PCY
             LongMath.Load();
@@ -1686,7 +1686,7 @@ EQL:
             Long.EQ();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 NEL:
             STY PCY
             LongMath.Load();
@@ -1707,7 +1707,7 @@ LEL:
             Long.LE();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 GTL:
             STY PCY
             LongMath.Load();
@@ -1753,7 +1753,7 @@ ORL:
             STA VSHI3, X
             INX
             INX
-            Next();
+            JMP nextShared
 XORL:
             LDA VSLO2, X
             EOR VSLO, X
@@ -1769,7 +1769,7 @@ XORL:
             STA VSHI3, X
             INX
             INX
-            Next();
+            JMP nextShared
 COML:
             LDA VSLO, X
             EOR #0xFF
@@ -1783,7 +1783,7 @@ COML:
             LDA VSHI1, X
             EOR #0xFF
             STA VSHI1, X
-            Next();
+            JMP nextShared
 SHLL:
             // the count on top: 0..31; the long under it
             longShiftCount();
@@ -1797,7 +1797,7 @@ SHLL:
                 ROL VSHI1, X
                 DEC T0
             }
-            Next();
+            JMP nextShared
 SHRL:
             longShiftCount();
             loop
@@ -1810,12 +1810,12 @@ SHRL:
                 ROR VSLO, X
                 DEC T0
             }
-            Next();
+            JMP nextShared
 SCMP:
             STY PCY
             Objects.Compare();
             LDY PCY
-            Next();
+            JMP nextShared
 PUSHRLL:
             // a ref to a long or float: its two slots (the low word's index), or its four bytes
             localSlot();
@@ -1853,7 +1853,7 @@ PUSHRLL:
                 STA VSHI1, X
             }
             LDY PCY
-            Next();
+            JMP nextShared
 STRLL:
             localSlot();
             LDA VSLO, Y
@@ -1889,7 +1889,7 @@ STRLL:
             INX
             INX
             LDY PCY
-            Next();
+            JMP nextShared
 WIDEN:
             // an int to a long: its sign under it
             DEX
@@ -1922,7 +1922,7 @@ NARROWI:
             CMP VSHI1, X
             if (NZ) { STY PCY Overflow(); }
             bring();
-            Next();
+            JMP nextShared
 NARROWU:
             LDA VSLO1, X
             ORA VSHI1, X
@@ -2000,7 +2000,7 @@ ASETL:
             arrayOwn();
             arraySet();
             LDY PCY
-            Next();
+            JMP nextShared
 ASETG:
             fetchAddress();
             STY PCY
@@ -2341,7 +2341,7 @@ ADDW:
             ADC VSHI, X
             STA VSHI1, X
             INX
-            Next();
+            JMP nextShared
 SUBW:
             SEC
             LDA VSLO1, X
@@ -2351,12 +2351,12 @@ SUBW:
             SBC VSHI, X
             STA VSHI1, X
             INX
-            Next();
+            JMP nextShared
 MULW:
             STY PCY
             IntMath.MulWrap();
             LDY PCY
-            Next();
+            JMP nextShared
 NEGW:
             SEC
             LDA #0
@@ -2365,7 +2365,7 @@ NEGW:
             LDA #0
             SBC VSHI, X
             STA VSHI, X
-            Next();
+            JMP nextShared
 WADDL:
             CLC
             LDA VSLO2, X
@@ -2382,7 +2382,7 @@ WADDL:
             STA VSHI3, X
             INX
             INX
-            Next();
+            JMP nextShared
 WSUBL:
             SEC
             LDA VSLO2, X
@@ -2399,7 +2399,7 @@ WSUBL:
             STA VSHI3, X
             INX
             INX
-            Next();
+            JMP nextShared
 WNEGL:
             SEC
             LDA #0
@@ -2414,37 +2414,37 @@ WNEGL:
             LDA #0
             SBC VSHI1, X
             STA VSHI1, X
-            Next();
+            JMP nextShared
 DNEW:
             Fetch();
             STY PCY
             Dicts.New();
             LDY PCY
-            Next();
+            JMP nextShared
 DGET:
             Fetch();
             STY PCY
             Dicts.Get();
             LDY PCY
-            Next();
+            JMP nextShared
 DSET:
             Fetch();
             STY PCY
             Dicts.Set();
             LDY PCY
-            Next();
+            JMP nextShared
 DHAS:
             Fetch();
             STY PCY
             Dicts.Contains();
             LDY PCY
-            Next();
+            JMP nextShared
 DREM:
             Fetch();
             STY PCY
             Dicts.Remove();
             LDY PCY
-            Next();
+            JMP nextShared
 BOX:
             // a value boxed: its type number, then its exact type's id
             Fetch();
@@ -2453,24 +2453,24 @@ BOX:
             STY PCY
             Objects.Box();
             LDY PCY
-            Next();
+            JMP nextShared
 UNBOX:
             fetchAddress();
             STY PCY
             Objects.Unbox();
             LDY PCY
-            Next();
+            JMP nextShared
 TYPEV:
             STY PCY
             Objects.TypeOf();
             LDY PCY
-            Next();
+            JMP nextShared
 ADDLW:
             // the long local += the int local, widened: PUSHLL, PUSHL, WIDEN, ADDL, STLL in one
             twoLocals();
             addLongWord();
             LDY PCY
-            Next();
+            JMP nextShared
 ADDULL:
             twoLocals();
             STX SPX
@@ -2689,7 +2689,7 @@ AGETLL:
             slotElement();
             pushElement();
             LDY PCY
-            Next();
+            JMP nextShared
 ASETLL:
             twoLocals();
             LDA T2
@@ -2894,7 +2894,7 @@ LINE:
             Stub.Line();
             LDX SPX
             LDY PCY
-            Next();
+            JMP nextShared
 #endif
 
 // ---- services, the BIOS, memory
@@ -2924,7 +2924,7 @@ BIOS:
             STA VSLO, X
             STZ VSHI, X
             LDY PCY
-            Next();
+            JMP nextShared
 PUSHZP:
             Fetch();
             STY PCY
@@ -2935,7 +2935,7 @@ PUSHZP:
             LDA 0x0001, Y
             STA VSHI, X
             LDY PCY
-            Next();
+            JMP nextShared
 STZP:
             Fetch();
             STY PCY
@@ -2946,7 +2946,7 @@ STZP:
             STA 0x0001, Y
             INX
             LDY PCY
-            Next();
+            JMP nextShared
 READB:
             LDA VSLO, X
             STA T0
@@ -2955,7 +2955,7 @@ READB:
             LDA [T0]
             STA VSLO, X
             STZ VSHI, X
-            Next();
+            JMP nextShared
 WRITEB:
             // the byte on top, the address under it
             LDA VSLO1, X
@@ -2979,7 +2979,7 @@ READW:
             LDA [T0], Y
             STA VSHI, X
             LDY PCY
-            Next();
+            JMP nextShared
 WRITEW:
             STY PCY
             LDA VSLO1, X
@@ -2994,7 +2994,7 @@ WRITEW:
             INX
             INX
             LDY PCY
-            Next();
+            JMP nextShared
 RNEW:
             // a new record, its members 0 (T0/T1: its descriptor)
             fetchAddress();
@@ -3103,7 +3103,7 @@ RSETG:
             STA O0H
             recordSet();
             LDY PCY
-            Next();
+            JMP nextShared
 LNEW:
             // a new empty list of the operand's kind
             Fetch();
@@ -3148,7 +3148,7 @@ LINS:
             Lists.Slots();
             Lists.Insert();
             LDY PCY
-            Next();
+            JMP nextShared
 LREM:
             Fetch();
             STA T3
@@ -3156,7 +3156,7 @@ LREM:
             Lists.Slots();
             Lists.Remove();
             LDY PCY
-            Next();
+            JMP nextShared
 LCLR:
             Fetch();
             STA T3
@@ -3164,7 +3164,7 @@ LCLR:
             Lists.Slots();
             Lists.Clear();
             LDY PCY
-            Next();
+            JMP nextShared
 CALLI:
             // a call through the delegate on top (a method's address); 0 holds none: fault 0x0F
             LDA VSLO, X
@@ -3248,35 +3248,35 @@ FNEG:
             LDA VSHI1, X
             EOR #0x80
             STA VSHI1, X
-            Next();
+            JMP nextShared
 FEQ:
             STY PCY
             LongMath.Load();
             Float.EQ();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 FNE:
             STY PCY
             LongMath.Load();
             Float.NE();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 FLT:
             STY PCY
             LongMath.Load();
             Float.LT();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 FLE:
             STY PCY
             LongMath.Load();
             Float.LE();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 FGT:
             STY PCY
             LongMath.Load();
@@ -3290,7 +3290,7 @@ FGE:
             Float.GE();
             LongMath.Bool();
             LDY PCY
-            Next();
+            JMP nextShared
 FFROML:
             STY PCY
             floatOperand();
@@ -3306,7 +3306,7 @@ FTOL:
             if (NC) { Conversion(); }
             floatResult();
             LDY PCY
-            Next();
+            JMP nextShared
 #endif
 HALT:
             Exit();
@@ -3446,6 +3446,9 @@ divideStore:
             IntMath.divide();
             LDY PCY
             JMP STL              // the quotient on top: STL x takes it
+nextShared:
+            // the cold handlers' dispatch (the hot ones keep their own copy of Next)
+            Next();
         }
     }
 
