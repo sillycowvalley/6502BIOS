@@ -741,6 +741,8 @@ unit Desig
                 return;
             }
         }
+        LDA dz+dSizeH
+        if (Z) { elemIndex(); return; }     // a size under 256: PRuntime.ElemAt
         LDA dz+dSize
         STA Gen.FmtNumL
         LDA #(tScale % 256)
@@ -802,6 +804,69 @@ unit Desig
                 Gen.Fmt();
             }
         }
+        LDA #mIdy
+        STA dz+dMode
+    }
+
+    const string tElemAbs   = "LDX #%n|";
+    const string tElemAbs2  = "LDY #%n|";
+    const string tElemFp    = "LDX CRuntime.FPL|LDY CRuntime.FPH|";
+    const string tElemIdy   = "LDX ZP.IDYL|LDY ZP.IDYH|";
+    const string tElemAt    = "LDA #%n|PRuntime.ElemAt();|";
+
+    // IDY = the place so far (less its offset) + TOP times dSize (under 256, not a power of two),
+    // by PRuntime.ElemAt (the place in X, Y): mIdy, as addIndex
+    elemIndex()
+    {
+        LDA dz+dMode
+        switch (A)
+        {
+            case mAbs:
+            {
+                LDA dz+dOffL
+                STA Gen.FmtNumL
+                LDA #(tElemAbs % 256)
+                LDY #(tElemAbs / 256)
+                Gen.Fmt();
+                LDA dz+dOffH
+                STA Gen.FmtNumL
+                LDA #(tElemAbs2 % 256)
+                LDY #(tElemAbs2 / 256)
+                Gen.Fmt();
+                STZ dz+dOffL
+                STZ dz+dOffH
+            }
+            case mFrame:
+            {
+                LDA #(tElemFp % 256)
+                LDY #(tElemFp / 256)
+                Gen.Fmt();
+                CLC
+                LDA dz+dOffL
+                ADC Gen.FpShift
+                STA dz+dOffL
+                if (C) { INC dz+dOffH }
+            }
+            default:
+            {
+                LDA dz+dPushed
+                if (NZ)
+                {
+                    LDA #(tPullIdy % 256)
+                    LDY #(tPullIdy / 256)
+                    Gen.Fmt();
+                }
+                LDA #(tElemIdy % 256)
+                LDY #(tElemIdy / 256)
+                Gen.Fmt();
+            }
+        }
+        LDA dz+dSize
+        STA Gen.FmtNumL
+        LDA #(tElemAt % 256)
+        LDY #(tElemAt / 256)
+        LDX #Gen.uPas
+        Gen.Call();
         LDA #mIdy
         STA dz+dMode
     }

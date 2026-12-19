@@ -246,8 +246,10 @@ record that its frame (256 bytes) has no room for is in the data area instead, a
 puts every local by default (`{$A+}`): a routine that calls itself shares it. Where it is so far
 is a fixed address (the data area, zero page), a frame offset, or `ZP.IDY` and an offset; code
 is written only for what is not known when compiling: a pointer's value (into `ZP.IDY`), an
-index that is not a constant (times the element's size, by shifts or `CMath.Mul16`, added to the
-address). A constant index and a field are only an offset. The end is a scalar's operand (`LDA
+index that is not a constant (times the element's size by shifts and added to the address; a
+size under 256 that is not a power of two by `PRuntime.ElemAt`, the address in `X`, `Y`: 9 bytes
+where `CMath.Mul16` and the addition took 24, and a little faster; 256 and over by
+`CMath.Mul16`). A constant index and a field are only an offset. The end is a scalar's operand (`LDA
 0xDF94`, `[CRuntime.FP], Y`, `[ZP.IDYL], Y`), an address (a `var` argument), or a whole array or
 record, copied with `PRuntime.Move` (or `MoveN` past 255 bytes); an array or record by value is
 copied into the callee's frame the same way.
@@ -299,7 +301,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`, `PadOne`; `PushTop`, `PullTop` keep a value while its width is worked out), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`, `PadOne`; `PushTop`, `PullTop` keep a value while its width is worked out), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an element's address when its size is not a power of two (`ElemAt`), an array's memory (`Alloc`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PRead` | `Read` of a real (`ReadReal`: digits as a longint, then times or divided by 10) | It reads a real |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
@@ -335,7 +337,7 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,140 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,357 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
 | `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,837 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,199 |
@@ -349,7 +351,7 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 35,183 bytes (0x0B00-0x946F, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 35,439 bytes (0x0B00-0x956F, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 450 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,

@@ -139,6 +139,33 @@ unit PRuntime
         PHA
     }
 
+    // IDY = the address X (low), Y (high) + TOP times A: an array's element (A its size, not a
+    // power of two; TOP the index). Munts TOP
+    ElemAt()
+    {
+        STX ZP.IDYL
+        STY ZP.IDYH
+        STA prMag0
+        loop
+        {
+            LSR prMag0
+            if (C)
+            {
+                CLC
+                LDA ZP.IDYL
+                ADC ZP.TOP0
+                STA ZP.IDYL
+                LDA ZP.IDYH
+                ADC ZP.TOP1
+                STA ZP.IDYH
+            }
+            LDA prMag0
+            if (Z) { break; }
+            ASL ZP.TOP0
+            ROL ZP.TOP1
+        }
+    }
+
     // A = a char's field width: A - 1 spaces first (none for 0 or 1)
     PadOne()
     {

@@ -846,6 +846,39 @@ public class PasTests
     }
 
     /// <summary>
+    /// An element whose size is not a power of two (a record of 3 or 6 bytes) has its address worked
+    /// out by PRuntime.ElemAt: in a global array, a routine's own array (its frame), an array
+    /// reached through a var parameter and through a pointer, with negative indexes and a record
+    /// in a record.
+    /// </summary>
+    [Fact]
+    public void ElementsOfOddSize()
+    {
+        var m = Board(("usr/src/pas/odd.pas",
+            "program Odd;\ntype r3 = record a : integer; c : char end;\n" +
+            "     r6 = record x : integer; y : r3; z : char end;\n" +
+            "     a3 = array[-2..9] of r3; p6 = ^a6; a6 = array[1..5] of r6;\n" +
+            "var g : a3; h : a6; p : p6; i, s : integer;\n" +
+            "procedure Fill(var v : a3; k : integer);\nvar j : integer;\n" +
+            "begin for j := -2 to 9 do begin v[j].a := j * k; v[j].c := Chr(65 + j + 2) end end;\n" +
+            "function Local(n : integer) : integer;\nvar l : a6; j, t : integer;\n" +
+            "begin for j := 1 to 5 do begin l[j].x := j * n; l[j].y.a := j; l[j].z := 'q' end;\n" +
+            "  t := 0; for j := 1 to 5 do t := t + l[j].x + l[j].y.a; Local := t end;\n" +
+            "begin\n  Fill(g, 3); s := 0;\n  for i := -2 to 9 do s := s + g[i].a;\n" +
+            "  WriteLn(s, ' ', g[-2].c, g[9].c);\n" +
+            "  New(p); for i := 1 to 5 do begin p^[i].x := i; p^[i].y.c := Chr(96 + i); h[i] := p^[i] end;\n" +
+            "  s := 0; for i := 1 to 5 do s := s + h[i].x * 10 + Ord(p^[i].y.c) - 96;\n" +
+            "  WriteLn(s, ' ', h[5].y.c, ' ', Local(7))\nend.\n"));
+        string built = Compile(m, "odd");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/odd"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/odd.asm"));
+        Assert.Contains("PRuntime.ElemAt", asm);
+        Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/odd.asm"), m.Disk.Read("usr/src/pas/odd"));
+        // sum of j*3 for j = -2..9 = 3 * 42 = 126; 10*(1..5) + (1..5) = 165; 7*(1..5) + (1..5) = 120
+        Assert.Equal("126 AL\n165 e 120\n", m.Command("odd", 200_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
     /// A long method is split: once one has written 288 lines, its further statements (runs of them
     /// in a begin ... end) go in methods of their own, dLNNNN, compiled after the routine, so asm
     /// never reads one too long; a frame's variables still reach them, and a statement a goto comes
@@ -887,7 +920,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// The names that fit: 4 routines (both overlays loaded for each) and 324 constants compile (the
+    /// The names that fit: 4 routines (both overlays loaded for each) and 318 constants compile (the
     /// limit now; it moves with pas's size); far too many say so.
     /// </summary>
     [Fact]
@@ -902,7 +935,7 @@ public class PasTests
             b.Append("procedure Q;\nbegin\n  g := n0000\nend;\nbegin\n  P0; Q\nend.\n");
             return b.ToString();
         }
-        var m = Board(("usr/src/pas/lim.pas", Source(324)), ("usr/src/pas/over.pas", Source(600)));
+        var m = Board(("usr/src/pas/lim.pas", Source(318)), ("usr/src/pas/over.pas", Source(600)));
         string built = Compile(m, "lim");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/lim"), built);
         Assert.Contains("too many names or too much data", Compile(m, "over"));
