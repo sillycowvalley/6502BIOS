@@ -196,6 +196,8 @@ unit Driver
         LDA #(msgBytes % 256)
         LDY #(msgBytes / 256)
         Driver.PrintAY();
+        LDA AZ.drop
+        if (NZ) { dropSource(); }       // -d: the source deleted, now that the program is saved
         LDA AZ.run
         if (NZ)                         // -r: the shell runs the program next, quietly
         {
@@ -209,6 +211,22 @@ unit Driver
         }
 #endif
     }
+
+#ifndef MKU
+    // -d: the source (file 0, as it was opened) deleted; a delete that fails is no failure (the
+    // program is made).
+    dropSource()
+    {
+        LDX #0
+        Source.FilePath();
+        LDA #(AZ.pathBuf % 256)
+        STA ZP.STRL
+        LDA #(AZ.pathBuf / 256)
+        STA ZP.STRH
+        File.Delete();
+        STZ ZP.LastError
+    }
+#endif
 
     // ---- messages ----
 

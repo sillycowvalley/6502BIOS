@@ -106,14 +106,15 @@ public class CcTests
     }
 
     /// <summary>
-    /// Types "cc NAME" in /c: cc chains to "@cc2 NAME.c", which writes NAME.asm and chains to
-    /// "@asm NAME.asm", quiet lines the shell runs without showing them. Returns everything they
+    /// Types "cc -k NAME" in /c: cc chains to "@cc2 -k NAME.c", which writes NAME.asm and chains to
+    /// "@asm NAME.asm", quiet lines the shell runs without showing them; -k keeps NAME.asm for the
+    /// tests that read it (<paramref name="options"/> "" leaves it off). Returns everything they
     /// printed (without CRs).
     /// </summary>
-    internal static string Compile(BiosMachine m, string name)
+    internal static string Compile(BiosMachine m, string name, string options = "-k ")
     {
         m.Mark();
-        m.Type("cc " + name + "\r");
+        m.Type("cc " + options + name + "\r");
         m.WaitFor("\n", 50_000_000);
         string text = m.WaitFor("/c $ ", 20_000_000_000);
         text += m.FollowChain();            // cc2 (and the asm it chains to)
@@ -1162,5 +1163,41 @@ public class CcTests
         Assert.Contains("cmain()\n    {\n        TSX\n        STX 0x66\n        LDA #(cbreak % 256)\n        STA 0x0643\n        LDA #(cbreak / 256)\n        STA 0x0644\n", asm);
         Assert.Contains("cbreak()\n{\n    LDX 0x66\n    TXS\n}\n", asm);
         Assert.DoesNotContain("BBS0", asm);
+    }
+
+    /// <summary>
+    /// cc2 chains "asm -d": a build leaves the program and no .asm (nor the .ast); -k keeps the
+    /// .asm; after an assembly error (a runtime unit the .asm uses is not there: asm's "file not
+    /// found") it stays, and no program is made.
+    /// </summary>
+    [Fact]
+    public void TheAsmGoesOnceTheProgramIsMade()
+    {
+        var m = Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null,
+                     d => d.Write("bin/rm", Builds.Applet("Commands/rm.asm").Image, true));
+        bool Has(string name) => m.Disk.AllFiles().Any(f => f.Path == "/c/" + name);
+
+        Assert.Contains("hello: ", Compile(m, "hello", ""));
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));
+        Assert.True(Has("hello"));
+        Assert.False(Has("hello.asm"));
+        Assert.False(Has("hello.ast"));
+
+        Assert.Contains("Hello World!", Compile(m, "hello", "-r "));
+        Assert.False(Has("hello.asm"));
+
+        Compile(m, "hello");                              // -k
+        Assert.True(Has("hello.asm"));
+
+        Assert.Contains("Hello World!", Compile(m, "hello", "-rk "));
+        Assert.True(Has("hello.asm"));
+
+        m.Command("rm hello.asm hello /usr/include/c/czp.asm");
+        string failed = Compile(m, "hello", "");
+        Assert.Contains("Wrote hello.asm", failed);
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));        // Failed: asm's error
+        Assert.True(Has("hello.asm"));
+        Assert.False(Has("hello"));
+        m.Disk.Check();
     }
 }

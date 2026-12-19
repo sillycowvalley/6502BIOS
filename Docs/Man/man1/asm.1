@@ -3,6 +3,7 @@
 asm \- Hopper Assembly assembler
 .SH SYNOPSIS
 .B asm
+.RB [ \-d ]
 .RB [ \-r ]
 .I source
 .RI [ program ]
@@ -68,10 +69,24 @@ an address is assembled to run there and written as data (an overlay; see
 .BR Asm.md ),
 and calls what the program has by its own names, at its addresses there.
 .TP
+.B \-d
+Delete
+.I source
+once the program is saved
+.RB ( cc (1)
+and
+.BR pas (1)
+chain asm so, and their
+.B \-k
+leaves it off). After an error the source stays.
+.TP
 .B \-r
 Then run the program, if it assembled: asm chains its name as a quiet line (see
 .BR sh (1)).
 After an error nothing runs.
+.PP
+The options may be given together, as
+.BR \-rd .
 .PP
 A failure leaves a failed exit status (see
 .BR sh (1)).
@@ -101,7 +116,7 @@ while it is there, an error line is also written to it, for
 .BR vasm (1),
 .BR turbo (1)
 .SH DIAGNOSTICS
-.B "usage: asm [-r] source [program]"
+.B "usage: asm [-d] [-r] source [program]"
 without a source;
 .B "syntax error"
 and others with the file and line;

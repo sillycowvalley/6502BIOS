@@ -2,8 +2,9 @@ program Pas exports
 {
     // pas: compiles a Pascal program (Applets/Pascal/Docs/Pas.md) to Hopper Assembly in one
     // pass. "pas sieve" reads sieve.pas, writes sieve.asm and asks the shell to run
-    // "@asm sieve.asm" (the BIOS's Chain call, a quiet line), which makes the program sieve;
-    // "pas -r sieve" chains "@asm -r sieve.asm", which also runs it. A failure leaves the exit
+    // "@asm -d sieve.asm" (the BIOS's Chain call, a quiet line), which makes the program sieve
+    // and deletes sieve.asm ("pas -k" keeps it: "@asm sieve.asm"); "pas -r sieve" chains
+    // "@asm -rd sieve.asm", which also runs it. A failure leaves the exit
     // status Failed (Docs/Shell.md), and with /.turbo.err there the error line goes there too
     // (System/ErrorFile, for turbo). The source is loaded whole first: the
     // BIOS has one file open at a time, and the output is written as it is made.

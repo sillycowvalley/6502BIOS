@@ -2,8 +2,9 @@ program CC2
 {
     // cc2: the second half of cc (Docs/CC.md). "cc2 sieve.c" loads the tree cc saved as
     // sieve.ast (Tree), writes sieve.asm (AsmGen through AsmOut), deletes sieve.ast and chains to
-    // "asm sieve.asm" ("asm -r sieve.asm" for "cc2 -r"), so one command makes the program. cc
-    // chains to it; it is not typed.
+    // "asm -d sieve.asm" ("asm -rd sieve.asm" for "cc2 -r"), so one command makes the program and
+    // asm deletes sieve.asm once it is made ("cc2 -k" keeps it: "asm sieve.asm"). cc chains to it;
+    // it is not typed.
 
     #define CPU_65C02S
 
@@ -49,17 +50,51 @@ program CC2
     }
 
     const byte shift       = 0x5A;      // chainAsm: the prefix's length
-    const string asmPrefix = "@asm -r ";   // '@': a quiet line (Docs/Shell.md)
+    const string asmStart  = "@asm ";      // '@': a quiet line (Docs/Shell.md)
+    const byte[] asmPrefix = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // "@asm -rd "
 
-    // Asks the shell to run "asm <output>" ("asm -r <output>" with -r) when cc2 exits, quietly,
-    // so one command makes the program. The line is built over the start of the output name's
-    // block (its 72 bytes hold "@asm -r " and a name of up to 63 characters; the BIOS copies the
-    // line). Out: C set if chained.
+    // Asks the shell to run "asm -d <output>" when cc2 exits, quietly, so one command makes the
+    // program and leaves no .asm: "-rd" with -r (asm runs it too), none with -k (the .asm is
+    // kept), "-r" with both. The line is built over the start of the output name's block (its 76
+    // bytes hold "@asm -rd " and a name of up to 63 characters; the BIOS copies the line).
+    // Out: C set if chained.
     chainAsm()
     {
-        LDX #5
+        LDX #0
+        loop
+        {
+            LDA asmStart, X
+            if (Z) { break; }
+            STA asmPrefix, X
+            INX
+        }
         LDA Tree.run
-        if (NZ) { LDX #8 }
+        CMP #2
+        if (NZ)                         // anything but -k alone: options
+        {
+            LDA #'-'
+            STA asmPrefix, X
+            INX
+            LDA Tree.run
+            LSR A
+            if (C)
+            {
+                LDA #'r'
+                STA asmPrefix, X
+                INX
+            }
+            LDA Tree.run
+            AND #2
+            if (Z)
+            {
+                LDA #'d'
+                STA asmPrefix, X
+                INX
+            }
+            LDA #' '
+            STA asmPrefix, X
+            INX
+        }
         STX shift
         LDY #0
         loop
@@ -100,7 +135,7 @@ program CC2
     // Writes the output from the tree
     compile()
     {
-        LDA #72
+        LDA #76
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();

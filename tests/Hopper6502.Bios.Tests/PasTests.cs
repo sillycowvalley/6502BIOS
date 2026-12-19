@@ -67,11 +67,14 @@ public class PasTests
         }
     }
 
-    /// <summary>Compiles "name" with pas in /usr/src/pas (pas chains to asm); returns what they printed.</summary>
-    private string Compile(BiosMachine m, string name)
+    /// <summary>
+    /// Compiles "name" with pas in /usr/src/pas (pas chains to asm); returns what they printed.
+    /// -k keeps name.asm for the tests that read it (<paramref name="options"/> "" leaves it off).
+    /// </summary>
+    private string Compile(BiosMachine m, string name, string options = "-k ")
     {
         m.Command("cd /usr/src/pas");
-        string text = (m.Command("pas " + name, 8_000_000_000) + m.FollowChain()).Replace("\r", "");
+        string text = (m.Command("pas " + options + name, 8_000_000_000) + m.FollowChain()).Replace("\r", "");
         log.WriteLine($"$ pas {name}\n{text}");
         if (text.Contains("Wrote ")) Assert.DoesNotMatch("(?m)^file not found\\s*$", text);   // pas.001 not beside pas as typed is no error
         return text;
@@ -1112,7 +1115,7 @@ public class PasTests
     {
         var m = Board();
         Assert.Contains("file not found: none.pas", Compile(m, "none"));
-        Assert.Contains("usage: pas [-r] name", (m.Command("pas", 200_000_000)).Replace("\r", ""));
+        Assert.Contains("usage: pas [-k] [-r] name", (m.Command("pas", 200_000_000)).Replace("\r", ""));
     }
 
     /// <summary>
@@ -1149,7 +1152,7 @@ public class PasTests
         log.WriteLine($"{kind}: {text}");
         Assert.DoesNotContain("done", text);
         Assert.Equal(0, m.Sbc.PeekRam(0x0642));         // the exit status: success
-        Assert.Contains("usage: pas [-r] name", m.Command("pas", 200_000_000));
+        Assert.Contains("usage: pas [-k] [-r] name", m.Command("pas", 200_000_000));
     }
 
     /// <summary>pas -r compiles, assembles and runs.</summary>
@@ -1159,5 +1162,37 @@ public class PasTests
         var m = Board();
         string text = Compile(m, "-r fibo");
         Assert.Contains("Fibo (16) = 987", text);
+    }
+
+    /// <summary>
+    /// pas chains "asm -d": a build leaves the program and no .asm; -k keeps it; after an assembly
+    /// error (a forward heading with no body: asm's "no method") it stays, and no program is made.
+    /// -r with it ("-rd") runs the program after the .asm is gone.
+    /// </summary>
+    [Fact]
+    public void TheAsmGoesOnceTheProgramIsMade()
+    {
+        var m = Board(("usr/src/pas/t.pas", "program t;\nbegin\n  writeln('built')\nend.\n"),
+                      ("usr/src/pas/f.pas", "program f;\nprocedure p; forward;\nbegin\n  p\nend.\n"));
+        bool Has(string name) => m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/" + name);
+
+        Assert.Contains("t: ", Compile(m, "t", ""));
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));
+        Assert.True(Has("t"));
+        Assert.False(Has("t.asm"));
+
+        Assert.Contains("built", Compile(m, "-r t", ""));
+        Assert.False(Has("t.asm"));
+
+        Compile(m, "t");                                  // -k
+        Assert.True(Has("t"));
+        Assert.True(Has("t.asm"));
+
+        string failed = Compile(m, "f", "");
+        Assert.Contains("Wrote f.asm", failed);
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));        // Failed: asm's error
+        Assert.True(Has("f.asm"));
+        Assert.False(Has("f"));
+        m.Disk.Check();
     }
 }

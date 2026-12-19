@@ -13,13 +13,16 @@ sieve: 512 bytes
 
 cc is two programs ([below](#two-programs)): `cc` reads the source and saves its tree, then asks
 the BIOS to run `cc2` (the `Chain` system call, [API.md](../../../Docs/API.md)), which writes the
-`.asm` and asks for `asm` the same way. The lines are quiet (`@cc2 sieve.c`, `@asm sieve.asm`,
+`.asm` and asks for `asm` the same way. The lines are quiet (`@cc2 sieve.c`, `@asm -d sieve.asm`,
 [Shell.md](../../../Docs/Shell.md#chained-commands)): the shell runs them without showing them, so
-one command makes the program; an error stops the chain where it happens. If a line would be over
+one command makes the program; an error stops the chain where it happens. asm's `-d` deletes
+`sieve.asm` once `sieve` is saved, so a build leaves only the source and the program; after an
+assembly error the `.asm` stays, so the line asm names can be read. `cc -k sieve` keeps it (cc
+chains `@cc2 -k sieve.c`, which chains `@asm sieve.asm`). If a line would be over
 63 characters (a long path), the shell says `filename too long`; type the rest yourself.
 
 `cc -r sieve` compiles, assembles and runs: cc chains `cc2 -r sieve.c`, which chains
-`asm -r sieve.asm`, and asm chains `sieve`
+`asm -rd sieve.asm`, and asm chains `sieve`
 only if it assembled. A compile or assembly error stops there, so an old `sieve` never runs.
 A failing `cc`, `cc2` or `asm` leaves a failed exit status ([Shell.md](../../../Docs/Shell.md#exit-status))
 for the line after it.
@@ -36,7 +39,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 12.3 KB (12,600 bytes), `cc2` 21.2 KB (21,693).
+`.asm` it writes (kept with `cc -k`) can be read and changed. `cc` is 12.4 KB (12,654 bytes), `cc2` 21.5 KB (21,967).
 
 ## Two programs
 
@@ -121,11 +124,14 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,120,589 | 0.21 s | 7% | 11% | 51% | 31% | 66% |
-| `sieve.c` | 8,504,197 | 0.58 s | 10% | 21% | 58% | 11% | 36% |
-| `mandel.c` | 12,380,541 | 0.84 s | 9% | 23% | 60% | 8% | 31% |
-| `fmandel.c` | 33,070,723 | 2.24 s | 3% | 8% | 85% | 3% | 27% |
-| `snake.c` | 37,770,994 | 2.56 s | 11% | 27% | 60% | 3% | 24% |
+| `hello.c` | 3,302,495 | 0.22 s | 7% | 11% | 51% | 31% | 68% |
+| `sieve.c` | 8,620,603 | 0.58 s | 9% | 20% | 59% | 12% | 36% |
+| `mandel.c` | 12,513,913 | 0.85 s | 8% | 22% | 61% | 8% | 31% |
+| `fmandel.c` | 33,254,348 | 2.26 s | 3% | 8% | 86% | 3% | 27% |
+| `snake.c` | 37,920,169 | 2.57 s | 10% | 27% | 61% | 3% | 23% |
+
+Of each, deleting `NAME.asm` once the program is made (asm's `-d`) is about 0.11 M cycles
+(7.5 ms); `cc -k` leaves it, and takes that much less.
 
 Where it goes, for `snake.c`:
 
@@ -140,7 +146,7 @@ Where it goes, for `snake.c`:
   the BIOS 2.2 M, of which writing `snake.asm` (31.5 KB) is 1.7 M. AsmOut keeps the place of a
   line's next character in the window and stores the line's length once, when it ends, and
   writes a line's indent and text straight into its 256-byte buffer.
-- asm (22.7 M): [Asm.md](../../../Docs/Asm.md#speed).
+- asm (22.9 M): [Asm.md](../../../Docs/Asm.md#speed); deleting `snake.asm` is 0.11 M of it.
 
 The BIOS saves a 512-byte sector of a file in about 25,000 cycles (copying the bytes in, then
 writing the sector once; the allocation table's sector stays in RAM between sectors) and reads a

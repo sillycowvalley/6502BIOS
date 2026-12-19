@@ -11,7 +11,7 @@ unit AZ
 
     // ---- zero page ----
     const byte noImg    = 0x5C;     // not 0: pre-built units are not used (Driver.NoImages)
-    const byte run      = 0x5D;     // 1 with -r: run the program once it is made
+    const byte run      = 0x5D;     // not 0 with -r: run the program once it is made
     const byte symTop1  = 0x5E;     // symTop before pass 1's declarations (2)
     const byte tok      = 0x60;     // token cursor (read)
     const byte tokL     = 0x60;
@@ -171,7 +171,8 @@ unit AZ
     const uint loopBreak  = 0xD350; // and its break label (16)
     const uint userId     = 0xD360; // a method's own labels (64; Gen.userLabel): label number;
                                     // name entry in userName, userNameH (in 0xDA80-0xDAFF)
-                                    // 0xD3A0-0xD3BF: free
+    const uint drop       = 0xD3A0; // not 0 with -d: the source is deleted once the program is made
+                                    // 0xD3A1-0xD3BF: free
     const uint fileLo     = 0xD3C0; // each file's path (name entry): 32 files
     const uint fileHi     = 0xD3E0;
     const uint labelLo    = 0xD400; // each label's address (256 labels a method)

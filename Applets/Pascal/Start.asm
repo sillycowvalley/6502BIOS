@@ -6,13 +6,12 @@ unit Start
 
     friend Pas;
 
-    const byte run     = 0x5B;            // 1 with -r: compile, assemble and run
+    const byte run     = 0x5B;            // bit 0 with -r: compile, assemble and run; bit 1 with -k: keep the .asm
 
     const string extPas      = ".pas";
     const string extAsm      = ".asm";
     const string chainAsm    = "@asm ";       // '@': a quiet line (Docs/Shell.md)
-    const string chainAsmRun = "@asm -r ";
-    const string msgUsage    = "usage: pas [-r] name\n";
+    const string msgUsage    = "usage: pas [-k] [-r] name\n";
     const string msgCompiling = "Compiling ";
     const string msgWrote    = "Wrote ";
     const string msgNotFound = "file not found: ";
@@ -103,30 +102,47 @@ unit Start
         text();
     }
 
-    // "-r" first: run = 1. Then the source: Fail.srcName (".pas" added when its last part has no
-    // '.'), Fail.outName (it with ".asm" for its extension) and Fail.chainLine ("asm [-r] Fail.outName").
+    // The options first ("-r", "-k", or both as "-rk"): run. Then the source: Fail.srcName (".pas"
+    // added when its last part has no '.'), Fail.outName (it with ".asm" for its extension) and
+    // Fail.chainLine ("asm -d Fail.outName": "-rd" with -r, none with -k, "-r" with both).
     // C clear if there is no source (the usage shown).
     arguments()
     {
         STZ run
-        LDA #1
-        Args.GetArg();
-        if (C)
+        LDX #1
+        loop
         {
+            PHX
+            TXA
+            Args.GetArg();
+            PLX                             // (the BIOS's ArgGet does not keep X)
+            if (NC) { break; }
             LDA [ZP.STR]
             CMP #'-'
-            if (Z)
+            if (NZ) { break; }
+            LDY #1
+            loop
             {
-                LDY #1
                 LDA [ZP.STR], Y
+                if (Z) { break; }
                 CMP #'r'
-                if (Z) { INC run }
+                if (Z) { LDA #1 }
+                else
+                {
+                    CMP #'k'
+                    if (Z) { LDA #2 } else { LDA #0 }
+                }
+                TSB run
+                INY
             }
+            INX
         }
+        PHX
         Args.Count();
-        SEC
-        SBC run
-        CMP #2
+        PLX
+        STX ZP.TEMP
+        CLC
+        SBC ZP.TEMP                         // the count less 1 is below the source's argument: none
         if (NC)
         {
             ErrorFile.Start();
@@ -136,8 +152,7 @@ unit Start
             CLC
             return;
         }
-        LDA run
-        INC A
+        LDA ZP.TEMP
         Args.GetArg();
         LDX #0xFF                           // the '.' of the last part
         LDY #0
@@ -190,17 +205,40 @@ unit Start
             INX
             INY
         }
-        // Fail.chainLine = "asm " or "asm -r ", and Fail.outName
-        LDX #0
+        // Fail.chainLine = "@asm ", the options, and Fail.outName
         LDY #0
         loop
         {
-            LDA run
-            if (Z) { LDA chainAsm, X }
-            else   { LDA chainAsmRun, X }
+            LDA chainAsm, Y
             if (Z) { break; }
             STA Fail.chainLine, Y
-            INX
+            INY
+        }
+        LDA run
+        CMP #2
+        if (NZ)                             // anything but -k alone: options
+        {
+            LDA #'-'
+            STA Fail.chainLine, Y
+            INY
+            LDA run
+            LSR A
+            if (C)
+            {
+                LDA #'r'
+                STA Fail.chainLine, Y
+                INY
+            }
+            LDA run
+            AND #2
+            if (Z)
+            {
+                LDA #'d'
+                STA Fail.chainLine, Y
+                INY
+            }
+            LDA #' '
+            STA Fail.chainLine, Y
             INY
         }
         LDX #0

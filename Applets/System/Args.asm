@@ -4,7 +4,7 @@ unit Args
     // Input:  None
     // Output: A = argument count (1=command only, 2=command+1arg, etc.)
     //         C = set (always succeeds)
-    // Preserves: X, Y
+    // X and Y are not kept
     Count()
     {
         LDX # SysCall.ArgCount
@@ -15,7 +15,7 @@ unit Args
     // Input:  A = argument index (0=command, 1=first arg, 2=second arg, etc.)
     // Output: ZP.STR = pointer to null-terminated argument string
     //         C = set if successful, NC if argument index out of range
-    // Preserves: X, Y  
+    // X and Y are not kept
     GetArg()
     {
         LDX # SysCall.ArgGet

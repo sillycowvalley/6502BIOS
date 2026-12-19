@@ -219,8 +219,8 @@ public class BenchmarkTests
         public const long LsLong100 = 3_112_795;
         public const long LoadCc = 257_404;
         public const long Save32 = 632_386;
-        public const long CcHello = 3_018_012;
-        public const long CcHelloImages = 3_120_589;
+        public const long CcHello = 3_187_922;
+        public const long CcHelloImages = 3_302_495;
         public const long RunHello = 66_715;
         public const long Vasm = 306_653;
         public const long VasmSieve = 679_237;
@@ -233,16 +233,16 @@ public class BenchmarkTests
         public const long CFile = 486_353;
         public const long Hex = 25_136_670;
         public const long LoadVasm = 678_328;
-        public const long AsmSieveC = 5_100_012;
-        public const long AsmSnakeC = 30_203_501;
-        public const long AsmFmandelC = 37_593_754;
-        public const long AsmSieveCImages = 5_211_399;
-        public const long AsmSnakeCImages = 23_027_498;
-        public const long AsmFmandelCImages = 28_479_350;
-        public const long CcHelloCompile = 3_120_589;
-        public const long CcSieve = 8_504_197;
-        public const long CcMandel = 12_380_541;
-        public const long CcFmandel = 33_070_723;
-        public const long CcSnake = 37_770_994;
+        public const long AsmSieveC = 5_188_206;
+        public const long AsmSnakeC = 30_388_960;
+        public const long AsmFmandelC = 37_859_266;
+        public const long AsmSieveCImages = 5_308_847;
+        public const long AsmSnakeCImages = 23_206_677;
+        public const long AsmFmandelCImages = 28_686_638;
+        public const long CcHelloCompile = 3_302_495;
+        public const long CcSieve = 8_620_603;
+        public const long CcMandel = 12_513_913;
+        public const long CcFmandel = 33_254_348;
+        public const long CcSnake = 37_920_169;
     }
 }

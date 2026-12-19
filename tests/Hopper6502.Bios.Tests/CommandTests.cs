@@ -224,7 +224,7 @@ public class CommandTests
     /// <summary>
     /// join out in ...: the files one after the other as out; "-p prefix" stands for the current
     /// folder's files whose names start with prefix, in name order (16 pieces fit a line); an empty in adds nothing; a missing in, a folder or out among the ins stops join
-    /// before out is touched.
+    /// before out is touched. -d deletes the ins once out is saved.
     /// </summary>
     [Fact]
     public void JoinSavesFilesOneAfterTheOther()
@@ -252,7 +252,15 @@ public class CommandTests
         Assert.Equal("ab: is the output\n", Run(m, "join ab a ab"));
         Assert.Equal("p.bin: is the output\n", Run(m, "join p.bin -p p."));
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/x");
-        Assert.Equal("usage: join out in ...\n", Run(m, "join ab"));
+        Assert.Equal("usage: join [-d] out in ...\n", Run(m, "join ab"));
+        Assert.Equal("usage: join [-d] out in ...\n", Run(m, "join -d ab"));
+        // -d: the ins deleted once out is saved; a failure deletes nothing
+        Assert.Equal("nothing: file not found\n", Run(m, "join -d ab a nothing"));
+        Assert.Contains(m.Disk.AllFiles(), f => f.Path == "/a");
+        Assert.Equal("", Run(m, "join -d all.bin a b -p p.j"));
+        Assert.Equal(Piece(1, 300).Concat(Piece(2, 5000)).Concat(Piece(99, 256)).Concat(Enumerable.Range(0, 16).SelectMany(i => Piece(i, 4096))),
+                     m.Disk.Read("all.bin"));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/a" || f.Path == "/b" || f.Path.StartsWith("/p.j", StringComparison.Ordinal));
         m.Disk.Check();
     }
 

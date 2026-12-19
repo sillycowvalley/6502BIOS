@@ -15,6 +15,7 @@ from source files on the card:
 |---|---|
 | `asm source` | Assembles `source` (`.asm` may be left off) and writes the program beside it, named without `.asm` |
 | `asm source program` | Writes the program as `program` |
+| `asm -d source [program]` | Then deletes `source`, once the program is saved (cc2 and pas chain asm so: a build leaves no `.asm`, unless their `-k`). After an error the source stays |
 | `asm -r source [program]` | Then runs the program, if it assembled: asm chains its name as a quiet line, `@name` ([Shell.md](Shell.md#chained-commands)). After an error nothing runs, and the exit status says it failed ([Shell.md](Shell.md#exit-status)) |
 
 The program is exactly what the IDE's assembler makes with **the optimisations asm makes**
@@ -154,7 +155,7 @@ and data in the `.sym` (`Unit_Name`) and uses its address there instead of assem
 
 ## Memory
 
-asm's code is 17,322 bytes, from 0x0B00 to 0x4EAA (86 bytes short of the next page). Its arena (the source's tokens, names and
+asm's code is 17,380 bytes, from 0x0B00 to 0x4EE4 (28 bytes short of the next page). Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -293,9 +294,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,100,012 | 0.35 s | 5,211,399 | 0.35 s |
-| `snake.asm` (31.5 KB, from `snake.c`) | 30,203,501 | 2.05 s | 23,027,498 | 1.56 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,593,754 | 2.55 s | 28,479,350 | 1.93 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,188,206 | 0.35 s | 5,308,847 | 0.36 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 30,388,960 | 2.06 s | 23,206,677 | 1.57 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,859,266 | 2.57 s | 28,686,638 | 1.95 s |
 
 The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 

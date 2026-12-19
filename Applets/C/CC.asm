@@ -4,7 +4,8 @@ program CC
     // and builds its tree (Lexer, Parser, AST), saves the tree as sieve.ast (Tree) and chains to
     // "cc2 sieve.c", which writes sieve.asm (AsmGen, AsmOut) and chains to "asm sieve.asm"
     // (Docs/CC.md). Two programs, so that each has the memory the other's code would take.
-    // "cc -r sieve" passes -r on: cc2 then chains to "asm -r sieve.asm", which also runs it.
+    // "cc -r sieve" passes -r on: cc2 then chains to "asm -r -d sieve.asm" ("-rd"), which also runs it.
+    // cc2 chains asm with -d, so the .asm is deleted once the program is made; "cc -k" keeps it.
 
     #define CPU_65C02S
 
@@ -27,26 +28,46 @@ program CC
     uses "Signs"
 
     const string messageCompiling = "Compiling ";
-    const string chainPrefix      = "@cc2 -r ";   // '@': a quiet line (Docs/Shell.md)
+    const string chainPrefix      = "@cc2 ";      // '@': a quiet line (Docs/Shell.md)
 
-    // Asks the shell to run "cc2 <source>" ("cc2 -r <source>" with -r) when cc exits, quietly (in
-    // treeName, free once the tree is saved; the BIOS copies the line). Out: C set if chained.
+    // Asks the shell to run "cc2 <source>" ("cc2 -r <source>" with -r, "-k" with -k, "-rk" with
+    // both) when cc exits, quietly (in treeName, free once the tree is saved; the BIOS copies the
+    // line). Out: C set if chained.
     chainBackEnd()
     {
         LDX #0
         loop
         {
             LDA chainPrefix, X
+            if (Z) { break; }
             STA Tree.treeName, X
             INX
-            CPX #5
-            if (Z)
+        }
+        LDA Tree.run
+        if (NZ)                         // the options, as they were given
+        {
+            LDA #'-'
+            STA Tree.treeName, X
+            INX
+            LDA Tree.run
+            LSR A
+            if (C)
             {
-                LDA Tree.run
-                if (Z) { break; }       // without "-r "
+                LDA #'r'
+                STA Tree.treeName, X
+                INX
             }
-            CPX #8
-            if (Z) { break; }
+            LDA Tree.run
+            AND #2
+            if (NZ)
+            {
+                LDA #'k'
+                STA Tree.treeName, X
+                INX
+            }
+            LDA #' '
+            STA Tree.treeName, X
+            INX
         }
         LDY #0
         loop

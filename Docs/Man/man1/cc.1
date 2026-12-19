@@ -3,6 +3,7 @@
 cc \- C compiler
 .SH SYNOPSIS
 .B cc
+.RB [ \-k ]
 .RB [ \-r ]
 .I name
 .SH DESCRIPTION
@@ -16,6 +17,9 @@ may be left off) to Hopper Assembly, and
 makes the program
 .I name
 beside it, ready to run.
+The assembly is deleted once the program is made, unless
+.B \-k
+keeps it; after an assembly error it stays, so that the line asm names can be read.
 .PP
 .B cc
 is two programs, so that each has the memory the other's code would take.
@@ -30,12 +34,23 @@ then chains
 which writes
 .IR name .asm
 and chains
-.B asm
-.IR name .asm.
+.B "asm \-d"
+.IR name .asm,
+which deletes it once the program is made.
 The lines are quiet (see
 .BR sh (1)):
 the shell runs them without showing them, so one command makes the program;
 an error stops the chain where it happens and leaves a failed exit status.
+.TP
+.B \-k
+Keep
+.IR name .asm
+beside the source: passed on to
+.BR cc2 (1),
+which then chains
+.B asm
+without
+.BR \-d .
 .TP
 .B \-r
 Run the program too, if it compiled and assembled: the
@@ -44,6 +59,9 @@ is passed on to
 .BR cc2 (1)
 and
 .BR asm (1).
+.PP
+The options may be given together, as
+.BR \-rk .
 .PP
 The program stops on Ctrl+C or the NMI button, wherever it is, as if
 .B main
@@ -79,7 +97,10 @@ deleted by
 .B cc2
 .TP
 .IR name .asm
-the assembly
+the assembly; deleted by
+.B asm
+once the program is made, unless
+.B \-k
 .TP
 /usr/include/c
 the C runtime

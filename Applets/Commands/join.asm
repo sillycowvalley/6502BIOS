@@ -6,6 +6,7 @@ program Join
     // Every in is checked first: a missing one ("path: file not found"), a folder ("path: is a
     // directory") or out itself ("path: is the output") stops join before out is touched.
     // Each in passes through RAM (one file can be open at a time): up to about 50K each.
+    // "join -d out in ...": then deletes each in, once out is saved (pasm joins its pieces so).
 
     #define CPU_65C02
 
@@ -16,7 +17,7 @@ program Join
     uses "../System/Print"
     uses "../System/Report"
 
-    const string usageText = "usage: join out in ...";
+    const string usageText = "usage: join [-d] out in ...";
     const string isOutput = "is the output";
 
     const byte outL   = 0x60;           // out's path
@@ -42,14 +43,37 @@ program Join
     const byte stem   = 0x74;           // its length less the '*'
     const byte namesL = 0x75;           // 32 bytes: the last name a pattern gave, then the next
     const byte namesH = 0x76;
+    const byte first  = 0x77;           // out's argument: 1, or 2 after -d
 
     Hopper()
     {
+        LDA #1
+        STA first
+        Args.GetArg();                  // "-d" first?
+        if (C)
+        {
+            LDA [ZP.STR]
+            CMP #'-'
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.STR], Y
+                CMP #'d'
+                if (Z)
+                {
+                    INY
+                    LDA [ZP.STR], Y
+                    if (Z) { INC first }
+                }
+            }
+        }
         Args.Count();
         STA argc
-        CMP #3
+        SEC
+        SBC first
+        CMP #2
         if (NC) { usage(); return; }
-        LDA #1
+        LDA first
         Args.GetArg();
         LDA ZP.STRL
         STA outL
@@ -86,13 +110,21 @@ program Join
         if (NC) { return; }
         LDA # File.Flags.Data
         File.EndSave();
-        if (NC) { report(); }
+        if (NC) { report(); return; }
+        LDA first
+        CMP #2
+        if (Z)
+        {
+            INC mode
+            each();                     // -d: then each in deleted
+        }
     }
 
     // each in, by mode. C clear (reported) on a failure.
     each()
     {
-        LDA #2
+        LDA first
+        INC A
         STA index
         loop
         {
@@ -144,10 +176,21 @@ program Join
         SEC
     }
 
-    // the in at inL/H, by mode. C clear (reported) on a failure.
+    // the in at inL/H, by mode (0: checked, 1: saved onto out, 2: deleted). C clear (reported)
+    // on a failure.
     one()
     {
         LDA mode
+        CMP #2
+        if (Z)
+        {
+            setIn();
+            File.Delete();
+            if (NC) { reportIn(); return; }
+            SEC
+            return;
+        }
+        CMP #0
         if (Z)
         {
             LDA outL                    // not out

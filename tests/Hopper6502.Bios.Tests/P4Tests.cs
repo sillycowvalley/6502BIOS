@@ -38,20 +38,19 @@ public class P4Tests
             Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/" + program), built);
             log.WriteLine($"pas {program} and asm: {m.Cycles - start:N0} cycles, {m.Disk.Read("usr/src/pas/" + program).Length:N0} bytes\n{built}");
         }
-        // pasm makes a code file's pieces on the board, and join the code file: as P4Code makes them
+        // pasm makes a code file's pieces on the board and chains "join -d", which joins them into
+        // the code file and deletes them: the code file as P4Code makes it, and no piece left
         foreach (var n in samples.Append("pcom"))
         {
             long start = m.Cycles;
-            string said = m.Command("pasm " + n, 20_000_000_000).Replace("\r", "");
-            log.WriteLine($"pasm {n}: {m.Cycles - start:N0} cycles: {said.Trim()}");
+            string said = (m.Command("pasm " + n, 20_000_000_000) + m.FollowChain()).Replace("\r", "");
+            log.WriteLine($"pasm {n} (and join -d): {m.LastMatchCycle - start:N0} cycles: {said.Trim()}");   // (to the last prompt)
+            Assert.Equal(0, m.Sbc.PeekRam(0x0642));         // the exit status: success
             var pieces = P4Code.Assemble(n, PCode(n), P4Code.PrunStore);
-            foreach (var (name, bytes) in pieces)
-                Assert.True(bytes.SequenceEqual(m.Disk.Read("usr/src/pas/" + name)), name + " differs");
-            start = m.Cycles;
-            Assert.Equal("", m.Command("join " + n + ".bin -p " + n + ".j", 2_000_000_000).Replace("\r", ""));
-            log.WriteLine($"join {n}: {m.Cycles - start:N0} cycles");
             Assert.True(P4Code.Joined(pieces).SequenceEqual(m.Disk.Read("usr/src/pas/" + n + ".bin")), n + ".bin differs");
+            Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/usr/src/pas/" + n + ".j", StringComparison.Ordinal));
         }
+        m.Disk.Check();
         foreach (var n in samples)
         {
             string expected = File.ReadAllText(TestPaths.TestData("P4/" + n + ".out")).Replace("\r", "");

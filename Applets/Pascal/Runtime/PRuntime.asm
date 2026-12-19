@@ -879,6 +879,38 @@ unit PRuntime
     }
 
     // the BIOS call X
+    // Chain(s): the line (A, Y; X = 0: a C string, 1: a string, its length first), 63 characters
+    // at most, for the shell to run when the program returns (the BIOS's Chain, 0x84: '@' first
+    // makes it quiet; the BIOS copies the line). A string gets a 0 after its last character while
+    // the BIOS reads it. A longer line, or one that does not fit the shell's queue, is refused
+    // with FilenameTooLong, and the program then ends failed.
+    Chain()
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+        CPX #0
+        if (NZ)
+        {
+            LDA [ZP.STRL]                   // the length
+            INC ZP.STRL
+            if (Z) { INC ZP.STRH }
+            TAY                             // the byte after the last character
+            LDA [ZP.STRL], Y
+            PHA
+            PHY
+            LDA #0
+            STA [ZP.STRL], Y
+            LDX #0x84
+            bios();
+            PLY
+            PLA
+            STA [ZP.STRL], Y                // put back (C kept)
+            return;
+        }
+        LDX #0x84
+        bios();
+    }
+
     bios()
     {
         JMP [ZP.BIOSDISPATCH]

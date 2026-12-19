@@ -15,9 +15,11 @@ real 0.78
 ```
 
 `pas sieve` reads `sieve.pas` (`.pas` is added to a name without an extension), writes
-`sieve.asm` beside it and asks the BIOS to run `@asm sieve.asm` when it is done (the `Chain` call,
-a quiet line: [Shell.md](../../../Docs/Shell.md#chained-commands)), so one command makes the program.
-`pas -r sieve` chains `@asm -r sieve.asm`, which also runs it. An error stops the chain: pas says
+`sieve.asm` beside it and asks the BIOS to run `@asm -d sieve.asm` when it is done (the `Chain` call,
+a quiet line: [Shell.md](../../../Docs/Shell.md#chained-commands)), so one command makes the program,
+and asm deletes `sieve.asm` once `sieve` is saved (after an assembly error it stays, so the line
+asm names can be read). `pas -k sieve` keeps it (`@asm sieve.asm`).
+`pas -r sieve` chains `@asm -rd sieve.asm`, which also runs it. An error stops the chain: pas says
 where and what (`line 4: unknown name: FOO`), deletes the `.asm`, runs nothing and leaves the exit
 status `Failed`. While `/.turbo.err` is there (`turbo` makes it before a compile) the error line
 is also written to it, and turbo opens `edit` on that line (`man turbo`).
@@ -116,6 +118,11 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   variable `v` (any variable or element: the bytes go from its address on) and is the bytes read:
   fewer at the file's end, 0 past it or with no such file (the BIOS's `FileReadAt`; the file is
   not loaded whole, so it may be bigger than memory).
+  `Chain(s)` (a Hopper extension: Turbo Pascal 3's `Chain` runs a program file) asks the shell to
+  run the line `s` when the program returns, as if typed (the BIOS's `Chain`; a line that starts
+  with `@` is quiet: [Shell.md](../../../Docs/Shell.md#chained-commands)). A line over 63
+  characters, or one that does not fit the shell's queue, is refused, and the program then ends
+  failed (`filename too long`). pasm chains `@join -d name.bin -p name.j` so ([P4.md](P4.md)).
   `IsBreak` is true once for each Ctrl+C (or NMI) since it was last asked, for a program that
   sets `Mem[$0644] := 0` (no break handler: [API.md](../../../Docs/API.md#break-handler)) to
   keep running.
@@ -343,8 +350,8 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 |---|---|---:|
 | `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,566 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,846 |
-| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,210 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,770 |
+| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,271 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
 loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.003` (`Begin`), then
