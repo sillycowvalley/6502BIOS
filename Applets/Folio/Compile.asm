@@ -26,28 +26,7 @@ unit Compile
     // C set when it is to be compiled again (a task moved)
     once()
     {
-        LDA SrcBufL
-        STA PosL
-        LDA SrcBufH
-        STA PosH
-        STZ TokType
-        LDA #1
-        STA LineNo
-        STZ LCount
-        STZ CodeLenL
-        STZ CodeLenH
-        STZ StrLenL
-        STZ StrLenH
-        STZ FixCount
-        STZ NextLocal
-        STZ EndedRet
-        STZ RetCount
-        STZ LoopDepth
-        STZ BreakCount
-        STZ HaveName
-        STZ StepLen
-        STZ StoreOn
-        STZ Push2On
+        begin();
         Lexer.Next();                 // def, task or declare
         STZ IsTask
         STZ declaring
@@ -294,6 +273,67 @@ unit Compile
             if (MI) { break; }
         }
         INC Restore
+    }
+
+    // The source in SrcBuf from its start; nothing compiled yet
+    begin()
+    {
+        LDA SrcBufL
+        STA PosL
+        LDA SrcBufH
+        STA PosH
+        STZ TokType
+        LDA #1
+        STA LineNo
+        STZ LCount
+        STZ CodeLenL
+        STZ CodeLenH
+        STZ StrLenL
+        STZ StrLenH
+        STZ FixCount
+        STZ NextLocal
+        STZ EndedRet
+        STZ RetCount
+        STZ LoopDepth
+        STZ BreakCount
+        STZ HaveName
+        STZ StepLen
+        STZ StoreOn
+        STZ Push2On
+    }
+
+    // A function with no name, no arguments and no type, for the record of a statement
+    const byte[] hiddenRec = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    // Statements typed at the prompt (in SrcBuf, then "end"): the body of a hidden function, its
+    // code in CodeBuf (CodeLenL bytes), as a def's would be. Errors as a def's, with no name;
+    // A = the first line's number (0 for one line: errors then say no line).
+    Statement()
+    {
+        PHA
+        begin();
+        PLA
+        STA LineNo
+        STZ IsTask
+        STZ declaring
+        LDA #(hiddenRec % 256)
+        STA FRecL
+        LDA #(hiddenRec / 256)
+        STA FRecH
+        LDA # OpCode.ENTER            // its locals: the size is filled in at the end
+        LDX #0
+        Emit2();
+        Block();
+        CMP # Kw.End
+        if (NZ) { ErrorSyntax(); }
+        LDA #0
+        SEC
+        SBC NextLocal
+        LDY #1
+        STA [CodeBuf], Y
+        epilogue();
+        finish();
     }
 
     // The globals page: spans the byte after the last in use, without the function being

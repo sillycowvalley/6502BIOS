@@ -126,6 +126,31 @@ runs (else the first function).
 .TP
 .B quit
 Leaves.
+.TP
+Any other line
+A statement, run at once:
+.BR "print square(7)" ,
+a call, an assignment.
+A line that opens a block
+.RB ( if ,
+.BR for ,
+.BR while ,
+.BR repeat ,
+.BR forever )
+reads its lines with the
+.B .
+prompt to its
+.BR end .
+It is compiled as a hidden function, saved in the image after the others, run by
+.B vm
+.I name
+.B \-f
+.IR N ,
+and then
+.B folio
+.I name
+comes back.
+Each runs on its own: the globals start at 0.
 .PP
 In a function:
 .BI "var " "a, b" " : " type
