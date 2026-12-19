@@ -283,7 +283,7 @@ public class AsmTests
     /// <summary>
     /// A program bigger than the arena whose every method is reached: one pass and two run out of
     /// memory, so asm keeps no method's body and reads each back from its file when it assembles
-    /// it (big mode, AZ.fMode 3), and makes the program in temporary pieces (/.asm0 ...) that it
+    /// it (big mode, AZ.fMode 3), and makes the program in temporary pieces (/.asma ...) that it
     /// then joins. The program is the IDE's, byte for byte, and the pieces are gone.
     /// </summary>
     [Fact]
@@ -417,12 +417,13 @@ public class AsmTests
     /// <summary>
     /// A program may be larger than 32 KB (the BIOS loads a file of any size that fits below the
     /// top of RAM): here about 40 KB of strings past 0x8000, and methods using them, assembled in
-    /// one pass (it goes big itself) and in big mode, each the IDE's program byte for byte. One
-    /// that would reach 0xE000 is "the program is too big".
+    /// one pass (it goes big itself) and in big mode, and 50 KB (13 pieces in big mode), each the
+    /// IDE's program byte for byte. One that would reach 0xE000 is "the program is too big".
     /// </summary>
     [Theory]
     [InlineData(40, false)]
     [InlineData(40, true)]
+    [InlineData(50, true)]
     [InlineData(56, false)]
     public void ProgramsPast32K(int strings, bool startBig)
     {

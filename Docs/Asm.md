@@ -207,7 +207,7 @@ reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). B
    are given back with it when the method is written (`Opt.Done`). The method's room is taken
    back by the next.
 3. The program cannot be written while files are read (one file open at a time), so it goes
-   into 4 KB pieces, each written whole as a temporary file (`/.asm0`, `/.asm1` ...); at the end
+   into 4 KB pieces, each written whole as a temporary file (`/.asma`, `/.asmb` ...; at most 26); at the end
    asm opens the program and copies each piece in with `FileLoad` (which BIOS 1.10 allows while a
    file is being written), then deletes the pieces.
 

@@ -388,14 +388,14 @@ unit Driver
     }
 
 #ifndef MKU
-    // Big: the program is made in pieces of 4 KB, each a whole temporary file (/.asm0 ...), so
+    // Big: the program is made in pieces of 4 KB, each a whole temporary file (/.asma ...), so
     // that the method bodies can be read back between them (no file may be read while one is
     // being written); CloseOutput then writes the program from them (FileLoad may be used while
     // a file is being written).
     const uint bgFill  = 0xDFD0;              // bytes in the piece (2)
     const uint bgOut   = 0xDFD2;              // pieces written
     const uint bgPiece = Source.bigBelow;     // the piece (4 KB, below readBuf)
-    const string bgName = "/.asm0";
+    const string bgName = "/.asma";
 
     // The flush of outBuf (A = 1: 256 bytes, else AZ.outLen) into the piece; a full piece written.
     bigFlush()
@@ -454,12 +454,12 @@ unit Driver
         STZ bgFill+1
     }
 
-    // STR = /.asmN, N = X (0-9)
+    // STR = /.asmN, N = 'a' + X (26 pieces: 104 KB)
     bigName()
     {
         TXA
         CLC
-        ADC #'0'
+        ADC #'a'
         STA bgName+5
         LDA #(bgName % 256)
         STA ZP.STRL
