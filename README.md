@@ -106,6 +106,6 @@ MIT. See [LICENSE](LICENSE), with these exceptions, which keep their authors' li
 
 | Files | Author | Licence |
 |---|---|---|
-| `Applets/GIBL/` (every build: `gibl.asm`, `giblc.c`, `giblp*`, `giblv.vma`, its samples, examples and manual) and `Applets/Hopper/Samples/GIBL/` (`gibl.hs`) | Gordon Henderson | GIBL's "Source Available" licence, [Applets/GIBL/LICENSE](Applets/GIBL/LICENSE): use, copy and modify for your own use; do not sell systems that contain it without a resell licence from him. It is not open source, and not MIT |
+| `Applets/GIBL/` (every build: `gibl.asm`, `giblc.c`, `giblp*`, `giblv.vma`, its samples, examples and manual) and `Applets/Hopper/Samples/GIBL/` (`gibl.hs`) | Gordon Henderson | GIBL's "Source Available" licence, [Applets/GIBL/LICENSE](Applets/GIBL/LICENSE): use, copy and modify for your own use; do not sell systems that contain it without a resell licence from him. It is not open source, and not MIT. Gordon has said he is happy for GIBL to be used in this project |
 | `Applets/Pascal/P4/` | Pascal-P4's authors | Public domain, [Applets/Pascal/P4/LICENSE](Applets/Pascal/P4/LICENSE) |
 | The fonts in `src/Hopper6502.Browser/Assets/Fonts/` and `src/Hopper6502.Ui/Fonts/` | Their authors | SIL Open Font License 1.1, beside each font |
