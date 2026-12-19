@@ -702,5 +702,6 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 - In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
   All My Files (zip) is the backup.
 - The Reggie terminal's BREAK on a real board (the COM port's and Web Serial's) is not yet tried on
-  hardware, nor are Send File, XMODEM and logging over the Real Board Console. The board page has
+  hardware, nor are Send File, XMODEM and logging over the Real Board Console (Send File and logging are in
+  the bench script, [HopperSBCv2_Board_Proof.md](../Boards/HopperSBCv2/HopperSBCv2_Board_Proof.md)). The board page has
   the BREAK but not the menu's line tools.
