@@ -2,7 +2,7 @@ namespace Hopper6502.Bios.Tests;
 
 /// <summary>
 /// Pascal-P4 on the board (Applets/Pascal/Docs/P4.md): pas builds its interpreter pint, which
-/// runs P4's sample programs as P-code (tests/TestData/P4, made by P4's pcom) and gives the
+/// runs P4's sample programs as P-code (tests/TestData/P4, made by Applets/Pascal/P4/pcom.pas) and gives the
 /// output P4's own pint gives.
 /// </summary>
 public class P4Tests

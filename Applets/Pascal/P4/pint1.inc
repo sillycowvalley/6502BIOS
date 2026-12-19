@@ -1,16 +1,48 @@
+(* the store: an integer, a real or a set at a byte address *)
+function geti(a: integer): integer;
+begin iv.c[0] := store[a]; iv.c[1] := store[a+1]; geti := iv.i
+end;
+
+procedure puti(a, v: integer);
+begin iv.i := v; store[a] := iv.c[0]; store[a+1] := iv.c[1]
+end;
+
+function getr(a: integer): real;
+begin rv.c[0] := store[a]; rv.c[1] := store[a+1];
+      rv.c[2] := store[a+2]; rv.c[3] := store[a+3]; getr := rv.r
+end;
+
+procedure putr(a: integer; v: real);
+begin rv.r := v; store[a] := rv.c[0]; store[a+1] := rv.c[1];
+      store[a+2] := rv.c[2]; store[a+3] := rv.c[3]
+end;
+
+procedure getset(a: integer);
+var k: integer;
+begin for k := 0 to 5 do sv.c[k] := store[a+k]
+end;
+
+procedure putset(a: integer);
+var k: integer;
+begin for k := 0 to 5 do store[a+k] := sv.c[k]
+end;
+
+procedure putb(a: integer; v: boolean);
+begin if v then store[a] := chr(1) else store[a] := chr(0)
+end;
+
 procedure load;
    const maxlabel = 400;
    type  labelst  = (entered,defined); (*label situation*)
          labelrg  = 0..maxlabel;       (*label range*)
          labelrec = record
-                          val: address;
+                          val: integer;
                            st: labelst
                     end;
-   (* unused variables removed [sam] *)
-   var  icp,rcp,scp,bcp,mcp  : address;  (*pointers to next free position*)
-        word : array[1..10] of char; (*i  : integer;*) ch  : char;
+   var  word : array[1..10] of char; ch  : char;
         labeltab: array[labelrg] of labelrec;
-        labelvalue: address;
+        labelvalue: integer;
+        setat: array[1..maxsets] of integer; nsets: integer;
 
    procedure init;
       var i: integer;
@@ -65,59 +97,11 @@ procedure load;
          cop[57] := 100;
 
          pc  := begincode;
-         icp := maxstk + 1;
-         rcp := overi + 1;
-         scp := overr + 1;
-         bcp := overs + 2;
-         mcp := overb + 1;
+         kbase := storemax + 1 - ksize; kp := kbase; nsets := 0;
+         nilval := storemax + 1;
          for i:= 1 to 10 do word[i]:= ' ';
          for i:= 0 to maxlabel do
              with labeltab[i] do begin val:=-1; st:= entered end;
          assign(prd, 'prd'); (* the board: the P-code in the file prd *)
          reset(prd);
    end;(*init*)
-
-   procedure errorl(msg: beta); (*error in loading*)
-   begin writeln;
-      write(msg);
-      goto 1 {halt}
-   end; (*errorl*)
-
-   procedure update(x: labelrg); (*when a label definition lx is found*)
-      var curr,succ: -1..pcmax;  (*resp. current element and successor element
-                                   of a list of future references*)
-          endlist: boolean;
-   begin
-      if labeltab[x].st=defined then errorl(' duplicated label        ')
-      else begin
-             if labeltab[x].val<>-1 then (*forward reference(s)*)
-             begin curr:= labeltab[x].val; endlist:= false;
-                while not endlist do
-                      with code[curr div 2] do
-                      begin
-                         if odd(curr) then begin succ:= q2;
-                                                 q2:= labelvalue
-                                           end
-                                      else begin succ:= q1;
-                                                 q1:= labelvalue
-                                           end;
-                         if succ=-1 then endlist:= true
-                                    else curr:= succ
-                      end;
-              end;
-              labeltab[x].st := defined;
-              labeltab[x].val:= labelvalue;
-           end
-   end;(*update*)
-
-   procedure assemble; forward;
-
-   procedure generate;(*generate segment of code*)
-      var x: integer; (* label number *)
-          again: boolean;
-   begin
-      again := true;
-      while again do
-            begin read(prd,ch);(* first character of line*)
-                  case ch of
-                       'i': readln(prd);
