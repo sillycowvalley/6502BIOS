@@ -341,7 +341,7 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,557 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,566 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
 | `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,846 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,210 |

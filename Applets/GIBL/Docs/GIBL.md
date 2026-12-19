@@ -12,7 +12,7 @@ and modify for your own use; do not sell it).
 | `giblv.vma` | GIBL in VM assembly: his IL and routines for `vm` ([below](#giblv-gibl-in-vm-assembly)) |
 | `giblc.c` | GIBL in C: his IL and routines for `cc` ([below](#giblc-gibl-in-c)) |
 | `giblp.pas`, `giblp1.inc` ... `giblp8.inc` | GIBL in Pascal: his IL and routines for `pas` ([below](#giblp-gibl-in-pascal)): Install /usr puts them in `/usr/src/gibl` |
-| `MANUAL.TXT`, `LICENSE` | His, unchanged |
+| `MANUAL.TXT`, `LICENSE` | His, unchanged: Install /usr puts them in `/usr/src/gibl` too (`manual.txt`, `license`), beside his code |
 | `examples/*.tb` | His examples, unchanged |
 | `Samples/*.bas` | The benchmark programs (from the Hopper repository): Install /usr puts them in `/usr/src/gibl` |
 
@@ -164,7 +164,8 @@ The program is 31.5K, near the most a BIOS file holds (32K): the routines that r
 files, `DIR`, the line editor, `LIST`) are small code (`{$S+}`), and no method may be over about
 600 lines of pas's output, which asm's big mode reads back whole (`ml`, the dispatch, is in four).
 Install /usr puts the nine files (42,769 bytes, 44,544 of the card) in `/usr/src/gibl`, beside
-the samples. From a card filled by Install /bin and Install /usr:
+the samples, his `license` and his `manual.txt`. Nothing here is sold, so his licence's terms
+(use, copy and modify for your own use; no reselling) are kept. From a card filled by Install /bin and Install /usr:
 
 ```
 cd /usr/src/gibl

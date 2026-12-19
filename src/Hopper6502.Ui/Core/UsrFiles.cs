@@ -13,10 +13,10 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
 /// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, the Pascal benchmarks
 /// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, the GIBL programs
-/// (<c>Applets/GIBL/Samples/*.bas</c>) and GIBL in Pascal (<c>Applets/GIBL/giblp.pas</c> and its
-/// <c>.inc</c> files) in <c>/usr/src/gibl</c>, Pascal-P4 in <c>/usr/src/p4</c> (pint, prun and pasm's
+/// (<c>Applets/GIBL/Samples/*.bas</c>), GIBL in Pascal (<c>Applets/GIBL/giblp.pas</c> and its
+/// <c>.inc</c> files), GIBL's licence and manual in <c>/usr/src/gibl</c>, Pascal-P4 in <c>/usr/src/p4</c> (pint, prun and pasm's
 /// sources in <c>Applets/Pascal/P4</c>, the samples and their P-code in
-/// <c>Applets/Pascal/P4/Samples</c>, and pcom's code file in the pieces join takes, made from
+/// <c>Applets/Pascal/P4/Samples</c>, P4's licence, and pcom's code file in the pieces join takes, made from
 /// <c>Applets/Pascal/P4/pcom.p4</c> by <see cref="P4Code"/>: pcom.pas and pcom.p4 are too big to
 /// send), the Folio programs
 /// (<c>Applets/Folio/Samples/*.fol</c>) in <c>/usr/src/folio</c>, and the units asm's programs use:
@@ -69,6 +69,14 @@ public static class UsrFiles
         ("Applets/Pascal/P4/Samples", ".p4", P4Folder),
         ("Applets/Folio/Samples", ".fol", "/usr/src/folio"),
         ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
+    };
+
+    // single files, beside the files they cover: each licence goes with its program's sources
+    private static readonly (string From, string To)[] Singles =
+    {
+        ("Applets/GIBL/LICENSE", "/usr/src/gibl"),
+        ("Applets/GIBL/MANUAL.TXT", "/usr/src/gibl"),
+        ("Applets/Pascal/P4/LICENSE", "/usr/src/p4"),
     };
 
     /// <summary>Where Pascal-P4 goes (Applets/Pascal/Docs/P4.md).</summary>
@@ -138,6 +146,14 @@ public static class UsrFiles
                 files.Add(new UsrFile(to + "/" + name, data));
                 if (to.StartsWith("/usr/include/", StringComparison.Ordinal)) units.Add((files[^1], path));
             }
+        }
+        foreach (var (from, to) in Singles)
+        {
+            string path = Path.Combine(root, from.Replace('/', Path.DirectorySeparatorChar));
+            if (!store.FileExists(path)) continue;
+            byte[] data = WithoutCarriageReturns(store.ReadBytes(path));
+            if (data.Length > MaxFileSize) { leftOut?.Add($"{from} ({data.Length:N0} bytes)"); continue; }
+            files.Add(new UsrFile(to + "/" + BoardName(Path.GetFileName(path)), data));
         }
         // pcom's code file in the pieces join takes (pcom.j-, pcom.j0 ... pcom.jF), beside P4's
         // sources, named as pasm names them (names are case-sensitive on the card)
