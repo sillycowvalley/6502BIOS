@@ -754,6 +754,44 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>pin P in an expression is the pin's level, 0 or 1: inputs the test drives, an output read back, pin (i + 1).</summary>
+    [Fact]
+    public void PinIsAValue()
+    {
+        var m = Board();
+        Start(m, "pins");
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m,
+            "def main",
+            "  var i : byte",
+            "  pin 0 in",
+            "  pin 1 in",
+            "  pin 3 in",
+            "  print pin 0, pin 1, \" \"",
+            "  pin 2 out",
+            "  pin 2 := 1",
+            "  print pin 2",
+            "  pin 2 := 0",
+            "  print pin (1 + 1), \" \"",
+            "  if pin 0 = 1 then",
+            "    print \"h\"",
+            "  end",
+            "  if not pin 1",
+            "    print \"l\"",
+            "  end",
+            "  for i in 0 .. 2",
+            "    print pin (i + 1)",
+            "  end",
+            "  print \"\\n\"",
+            "end"));
+        m.Sbc.Via.A.ExternalLow = 0x02;                 // pin 1 held low, pins 0 and 3 high
+        Assert.Equal("10 10 hl001\nfolio: pins, 1 function\n", Line(m, "run", "> ", 2_000_000_000));
+        m.Sbc.Via.A.ExternalLow = 0x01;                 // pin 0 held low, pins 1 and 3 high
+        Assert.Equal("01 10 101\nfolio: pins, 1 function\n", Line(m, "run", "> ", 2_000_000_000));
+        m.Sbc.Via.A.ExternalLow = 0;
+        Quit(m);
+        m.Disk.Check();
+    }
+
     /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
     private static readonly string[][] OddEven =
     {
