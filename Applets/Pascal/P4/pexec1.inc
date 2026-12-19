@@ -1,27 +1,3 @@
-
-(*------------------------------------------------------------------------*)
-
-procedure pmd;
-begin
-   write(' pc =',pc-1:5,' op =',op:3,'  sp =',sp:5,'  mp =',mp:5,
-        '  np =',np:5);
-   writeln
-end; (*pmd*)
-
-procedure errori(msg: beta);
-begin writeln; writeln(msg);
-      pmd; goto 1
-end;(*errori*)
-
-function base(ld :integer): integer;
-   var ad :integer;
-begin  ad := mp;
-   while ld>0 do
-   begin  ad := geti(ad+6);  ld := ld-1
-   end;
-   base := ad
-end; (*base*)
-
 procedure callsp;
    var line: boolean; f: integer;
 
@@ -73,7 +49,7 @@ begin (*callsp*)
       f := geti(sp-2); (* the file's address, on top *)
       case q of
            0 (*get*): case f of
-                           inputadr: getfile(input);
+                           inputadr: if usefile then getfile(fin) else getfile(input);
                            outputadr: errori(' get on output file      ');
                            prdadr: getfile(prd);
                            prradr: errori(' get on prr file         ')
@@ -89,8 +65,10 @@ begin (*callsp*)
                         np := f; sp := sp-2
                       end;
            3 (*rln*): begin case f of
-                                 inputadr: begin readln(input);
-                                      store[inputadr] := input^
+                                 inputadr: if usefile then
+                                    begin readln(fin); store[inputadr] := fin^
+                                    end else
+                                    begin readln(input); store[inputadr] := input^
                                     end;
                                  outputadr: errori(' readln on output file   ');
                                  prdadr: begin readln(prd);
@@ -122,7 +100,7 @@ begin (*callsp*)
                            prradr: writestr(prr)
                       end;
            7 (*eln*): begin case f of
-                                 inputadr: line:= eoln(input);
+                                 inputadr: if usefile then line := eoln(fin) else line:= eoln(input);
                                  outputadr: errori(' eoln output file        ');
                                  prdadr: line:=eoln(prd);
                                  prradr: errori(' eoln on prr file        ')

@@ -1,17 +1,17 @@
            11(*rdi*): case f of
-                           inputadr: readi(input);
+                           inputadr: if usefile then readi(fin) else readi(input);
                            outputadr: errori(' read on output file     ');
                            prdadr: readi(prd);
                            prradr: errori(' read on prr file        ')
                       end;
            12(*rdr*): case f of
-                           inputadr: readr(input);
+                           inputadr: if usefile then readr(fin) else readr(input);
                            outputadr: errori(' read on output file     ');
                            prdadr: readr(prd);
                            prradr: errori(' read on prr file        ')
                       end;
            13(*rdc*): case f of
-                           inputadr: readc(input);
+                           inputadr: if usefile then readc(fin) else readc(input);
                            outputadr: errori(' read on output file     ');
                            prdadr: readc(prd);
                            prradr: errori(' read on prr file        ')

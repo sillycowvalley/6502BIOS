@@ -1,6 +1,7 @@
 {$S+}
 (* Pascal-P4 interpreter, public domain (see LICENSE), from github.com/samiam95124/Pascal-P4;
-   adapted for pas and the board: Applets/Pascal/Docs/P4.md. The store is bytes: an integer
+   adapted for pas and the board: Applets/Pascal/Docs/P4.md. pint loads the P-code in the
+   file prd and runs it. The store is bytes: an integer
    or an address 2, a real 4, a set 6, a char or a boolean 1, on the stack too; the mark
    stack 14 (the result 0, sl 6, dl 8, ep 10, ra 12) *)
 (*Assembler and interpreter of Pascal code*)
@@ -45,6 +46,8 @@ var   code        : array[0..pcmax] of   (* the program *)
 
       interpreting: boolean;
       prd,prr     : text;(*prd for read only, prr for write only *)
+      fin         : text;     (* the program's input when a file is named *)
+      usefile     : boolean;  (* false: pint's programs read the console *)
 
       instr       : array[0..127] of alfa; (* mnemonic instruction codes *)
       cop         : array[0..127] of integer;
@@ -59,10 +62,35 @@ var   code        : array[0..pcmax] of   (* the program *)
 
 (*--------------------------------------------------------------------*)
 
-{$I pint1.inc}
-{$I pint2.inc}
-{$I pint3.inc}
-{$I pint4.inc}
-{$I pint5.inc}
-{$I pint6.inc}
-{$I pint7.inc}
+{$I pstore.inc}
+{$I pload1.inc}
+{$I pload2.inc}
+{$I pload3.inc}
+{$I pexec1.inc}
+{$I pexec2.inc}
+
+begin (* main *)
+  assign(prd, 'prd'); (* the board: the P-code in the file prd, output to prr *)
+  usefile := false;
+  assign(prr, 'prr');
+  rewrite(prr);
+  load; (* assembles and stores code *)
+  writeln(output); (* for testing *)
+  pc := 0; sp := 0; mp := 0; np := kbase; ep := 14;
+  if usefile then store[inputadr] := fin^
+  else store[inputadr] := ' '; (* the board: input^ would wait for a line typed *)
+  store[prdadr] := ' ';
+  interpreting := true;
+
+  while interpreting do
+  begin
+    (*fetch*)
+    op := ord(code[pc].op); p := ord(code[pc].p); q := code[pc].q;
+    pc := pc+1;
+
+{$I pexec3.inc}
+{$I pexec4.inc}
+  end; (*while interpreting*)
+
+1 : close(prr)
+end.

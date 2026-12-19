@@ -13,7 +13,8 @@
                       end;
 
           27 (*eof*): begin sp := sp-2;
-                       if geti(sp) = inputadr then putb(sp, eof(input))
+                       if geti(sp) = inputadr then
+                       begin if usefile then putb(sp, eof(fin)) else putb(sp, eof(input)) end
                        else errori(' code in error           ');
                        sp := sp+1
                       end;
@@ -102,7 +103,3 @@
 
           61 (*ujc*): errori(' case - error            ');
     end
-  end; (*while interpreting*)
-
-1 :
-end.
