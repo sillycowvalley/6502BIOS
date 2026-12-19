@@ -1,0 +1,398 @@
+<!doctype html>
+<!--
+  Source of Pascal_P4_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Pascal_P4_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pascal-P4 — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  .crt u { color: #fde68a; text-decoration: none; }
+  td.r, th.r { text-align: right; padding-right: 10px; }
+  svg text { font-family: "Liberation Sans", Arial, sans-serif; }
+  svg .mt { font-family: "DejaVu Sans Mono", Consolas, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Pascal-P4 <span>· quick reference</span></h1>
+    <div class="sub">ETH Zurich's portable Pascal compiler (1976), on the board: <b>pcom</b> compiles Pascal to P-code; <b>pint</b>, <b>pasm</b> and <b>prun</b> run it</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>prun pcom</b> hello.pas hello.pc</div>
+    <div class="chip"><b>pasm</b> hello · <b>prun</b> hello</div>
+    <div class="chip">in <b>/usr/src/p4</b></div>
+    <div class="chip">public domain</div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>The programs <small>each built on the board by <code>pas</code></small></h2>
+        <table class="tight">
+          <tr><th>Program</th><th>Does</th><th>Reads</th><th>Writes</th></tr>
+          <tr><td class="k"><code>pcom</code></td><td>Pascal-P4's compiler, run by <code>prun</code></td><td><code>name.pas</code></td><td>P-code text</td></tr>
+          <tr><td class="k"><code>pint</code></td><td>interprets P-code text</td><td><code>prd</code></td><td><code>prr</code></td></tr>
+          <tr><td class="k"><code>pasm</code></td><td>P-code text → code file</td><td><code>name.p4</code></td><td><code>name.bin</code></td></tr>
+          <tr><td class="k"><code>prun</code></td><td>runs a code file</td><td><code>name.bin</code></td><td>its <code>prr</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">P-code: P4's stack machine code, as text (<code>.p4</code>, <code>.pc</code>) or as a code file (<code>.bin</code>).</div>
+      </section>
+
+      <section class="panel">
+        <h2>The chain</h2>
+        <svg width="590" height="318" viewBox="0 0 590 318">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+            </marker>
+          </defs>
+          <style>
+            .fb { fill: #f1f4f8; stroke: #94a3b8; stroke-width: 1.5; }
+            .pb { fill: #0f1b2d; stroke: #0f1b2d; }
+            .ft { font-size: 14px; fill: #0f1b2d; text-anchor: middle; }
+            .pt { font-size: 15px; font-weight: bold; fill: #fde68a; text-anchor: middle; }
+            .cap { font-size: 12.5px; fill: #5b6577; }
+            .w { stroke: #334155; stroke-width: 2; fill: none; }
+            .ok { font-size: 14px; fill: #15803d; font-weight: bold; }
+          </style>
+          <!-- row 1: pasm -->
+          <text x="4" y="14" class="cap">1 · a code file: <tspan class="mt">pasm hello</tspan></text>
+          <rect x="4" y="22" width="120" height="36" rx="6" class="fb"/><text x="64" y="45" class="ft mt">name.p4</text>
+          <rect x="158" y="22" width="110" height="36" rx="6" class="pb"/><text x="213" y="45" class="pt">pasm</text>
+          <rect x="302" y="22" width="120" height="36" rx="6" class="fb"/><text x="362" y="45" class="ft mt">name.bin</text>
+          <line x1="124" y1="40" x2="156" y2="40" class="w" marker-end="url(#ar)"/>
+          <line x1="268" y1="40" x2="300" y2="40" class="w" marker-end="url(#ar)"/>
+          <text x="213" y="72" class="cap" text-anchor="middle">chains <tspan class="mt">join -d</tspan></text>
+          <!-- row 2: join -->
+          <text x="4" y="94" class="cap">2 · pcom's, once: <tspan class="mt">join pcom.bin -p pcom.j</tspan></text>
+          <rect x="4" y="102" width="120" height="36" rx="6" class="fb"/><text x="64" y="125" class="ft mt">pcom.j-…jF</text>
+          <rect x="158" y="102" width="110" height="36" rx="6" class="pb"/><text x="213" y="125" class="pt">join</text>
+          <rect x="302" y="102" width="120" height="36" rx="6" class="fb"/><text x="362" y="125" class="ft mt">pcom.bin</text>
+          <line x1="124" y1="120" x2="156" y2="120" class="w" marker-end="url(#ar)"/>
+          <line x1="268" y1="120" x2="300" y2="120" class="w" marker-end="url(#ar)"/>
+          <!-- prun -->
+          <rect x="460" y="22" width="122" height="116" rx="6" class="pb"/><text x="521" y="78" class="pt">prun</text>
+          <text x="521" y="98" class="ft" style="fill:#b9c6dc;font-size:12.5px">runs a code file</text>
+          <line x1="422" y1="40" x2="458" y2="40" class="w" marker-end="url(#ar)"/>
+          <line x1="422" y1="120" x2="458" y2="120" class="w" marker-end="url(#ar)"/>
+          <!-- row 3: compile -->
+          <text x="4" y="174" class="cap">3 · compile: <tspan class="mt">prun pcom hello.pas hello.pc</tspan></text>
+          <rect x="4" y="182" width="120" height="36" rx="6" class="fb"/><text x="64" y="205" class="ft mt">hello.pas</text>
+          <rect x="158" y="182" width="110" height="36" rx="6" class="pb"/><text x="213" y="205" class="pt">prun pcom</text>
+          <rect x="302" y="182" width="120" height="36" rx="6" class="fb"/><text x="362" y="205" class="ft mt">hello.pc</text>
+          <line x1="124" y1="200" x2="156" y2="200" class="w" marker-end="url(#ar)"/>
+          <line x1="268" y1="200" x2="300" y2="200" class="w" marker-end="url(#ar)"/>
+          <text x="432" y="198" class="cap">P-code text: the</text>
+          <text x="432" y="213" class="cap">same bytes as <tspan class="mt">hello.p4</tspan></text>
+          <!-- row 4: pint -->
+          <text x="4" y="254" class="cap">beside: <tspan class="mt">pint</tspan> runs P-code text</text>
+          <rect x="4" y="262" width="120" height="36" rx="6" class="fb"/><text x="64" y="285" class="ft mt">name.p4</text>
+          <rect x="158" y="262" width="110" height="36" rx="6" class="fb"/><text x="213" y="285" class="ft mt">prd</text>
+          <rect x="302" y="262" width="120" height="36" rx="6" class="pb"/><text x="362" y="285" class="pt">pint</text>
+          <line x1="124" y1="280" x2="156" y2="280" class="w" marker-end="url(#ar)"/>
+          <line x1="268" y1="280" x2="300" y2="280" class="w" marker-end="url(#ar)"/>
+          <line x1="422" y1="280" x2="456" y2="280" class="w" marker-end="url(#ar)"/>
+          <text x="140" y="300" class="cap mt" text-anchor="middle">cp</text>
+          <text x="462" y="285" class="ok">Hello, world</text>
+        </svg>
+      </section>
+
+      <section class="panel">
+        <h2>In /usr/src/p4 <small>Tools → Install /usr</small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>pint.pas</code> <code>prun.pas</code> <code>pasm.pas</code></td><td>the programs' source, and their 10 <code>.inc</code> files</td></tr>
+          <tr><td class="k"><code>hello</code> <code>qsort</code> <code>roman</code></td><td>P4's samples: <code>.pas</code> and their P-code <code>.p4</code></td></tr>
+          <tr><td class="k"><code>pcom.j-</code> … <code>pcom.jF</code></td><td>pcom's code file in 17 pieces (64,660 bytes)</td></tr>
+          <tr><td class="k"><code>license</code></td><td>Pascal-P4's public domain notice</td></tr>
+          <tr><td class="k">in all</td><td>37 files, 122,553 bytes</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>Not sent: <code>pcom.pas</code>, <code>pcom.p4</code> (167 and 164 KB): a file holds 32 KB.</li>
+          <li><code>pcom.bin</code> (64 KB) is over that too: <code>join</code> makes it on the board.</li>
+        </ul>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Not as the original <small>to fit the board</small></h2>
+        <table class="tight">
+          <tr><th>Original</th><th>Here</th></tr>
+          <tr><td class="k">a store of cells</td><td>bytes: pcom's data is about 9 KB</td></tr>
+          <tr><td class="k">P-code in columns</td><td>one space between fields: half the bytes</td></tr>
+          <tr><td class="k"><code>set of 0..255</code></td><td><code>set of 0..47</code></td></tr>
+          <tr><td class="k"><code>maxint</code> 2,147,483,647</td><td>32,767</td></tr>
+          <tr><td class="k"><code>strglgth</code> 200</td><td>64</td></tr>
+          <tr><td class="k"><code>reset(prd)</code> · <code>rewrite(prr)</code></td><td><code>assign</code> first (prun: the names typed)</td></tr>
+          <tr><td class="k"><code>pack</code></td><td>an assignment: pas has no <code>pack</code></td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Hello, on the board <small>a card filled by Install /bin and /usr</small></h2>
+<pre class="crt"><i>/ $</i> <b>cd /usr/src/p4</b>
+<i>/usr/src/p4 $</i> <b>pas prun</b>              <u>// once: about 61 s</u>
+prun: 28885 bytes
+<i>/usr/src/p4 $</i> <b>join pcom.bin -p pcom.j</b>   <u>// once: 1.7 s</u>
+<i>/usr/src/p4 $</i> <b>prun pcom hello.pas hello.pc</b>
+                                  <u>// its listing on the console</u>
+<i>/usr/src/p4 $</i> <b>cmp hello.pc hello.p4</b>
+                                  <u>// prints nothing: the same</u></pre>
+        <div class="sub2">A sample as a code file</div>
+<pre class="crt"><i>/usr/src/p4 $</i> <b>pas pasm</b>              <u>// once: about 26 s</u>
+<i>/usr/src/p4 $</i> <b>pasm hello</b>            <u>// joins hello.bin itself</u>
+<i>/usr/src/p4 $</i> <b>prun hello</b></pre>
+        <div class="sub2">P-code as text</div>
+<pre class="crt"><i>/usr/src/p4 $</i> <b>pas pint</b>              <u>// once: about 75 s</u>
+<i>/usr/src/p4 $</i> <b>cp hello.p4 prd</b>
+<i>/usr/src/p4 $</i> <b>pint</b>
+<span class="ok">Hello, world</span></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Typing them</h2>
+        <table class="tight">
+          <tr><td class="k"><code>prun name</code></td><td>runs <code>name.bin</code>: <code>input</code> is the console, <code>prr</code> is <code>prr</code></td></tr>
+          <tr><td class="k"><code>prun name in out</code></td><td><code>input</code> is the file <code>in</code>, <code>prr</code> is <code>out</code></td></tr>
+          <tr><td class="k"><code>pasm name</code></td><td><code>name.p4</code> → pieces <code>name.j-</code>, <code>name.j0</code> … → chains <code>@join -d name.bin -p name.j</code></td></tr>
+          <tr><td class="k"><code>pint</code></td><td>runs the P-code in <code>prd</code>, writes <code>prr</code></td></tr>
+          <tr><td class="k"><code>pas -k prun</code></td><td>keeps <code>prun.asm</code> (<code>pas</code> deletes it)</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li><code>pasm</code> leaves only the code file · a <code>pasm</code> that fails chains nothing: its pieces stay.</li>
+          <li>pcom's pieces: <code>join</code> without <code>-d</code>, so they stay.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>The code file <small><code>name.bin</code>: the pieces, in name order</small></h2>
+        <table class="tight">
+          <tr><th>Piece</th><th>Holds</th></tr>
+          <tr><td class="k"><code>name.j-</code></td><td>256-byte header (<code>P4</code>, sizes: 6 words), then the constants (sets, bounds, strings)</td></tr>
+          <tr><td class="k"><code>name.j0</code> … <code>name.jF</code></td><td>the instructions, 1,024 a piece</td></tr>
+          <tr><td class="k">an instruction</td><td>4 bytes: <code>op</code>, <code>p</code>, <code>q</code> (a word)</td></tr>
+          <tr><td class="k">made for</td><td>one store size: prun's is 10,240 bytes</td></tr>
+        </table>
+        <div class="sub2">Sizes</div>
+        <table class="tight">
+          <tr><td class="k"><code>pint</code></td><td class="r">36,792 bytes</td><td>+ 7,446 bytes of tables</td></tr>
+          <tr><td class="k"><code>prun</code></td><td class="r">28,885 bytes</td><td>+ 17,720 bytes of tables (store and pages)</td></tr>
+          <tr><td class="k"><code>pasm</code></td><td class="r">10,718 bytes</td><td></td></tr>
+          <tr><td class="k"><code>pcom.bin</code></td><td class="r">15,589</td><td>instructions (62,356 bytes)</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Running the samples <small>cycles · <code>P4Tests</code> · BIOS 1.11</small></h2>
+        <table>
+          <tr><th></th><th class="r">pint</th><th class="r">prun</th></tr>
+          <tr><td class="k"><code>pas</code> and asm</td><td class="r">759,283,938</td><td class="r">624,872,404</td></tr>
+          <tr><td class="k"><code>hello</code></td><td class="r">1,600,170</td><td class="r">1,140,120</td></tr>
+          <tr><td class="k"><code>roman</code></td><td class="r">4,380,365</td><td class="r">3,180,263</td></tr>
+          <tr><td class="k"><code>qsort</code></td><td class="r">16,181,173</td><td class="r">15,421,148</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>How prun runs pcom <small>64 KB of code, paged from the card</small></h2>
+        <svg width="590" height="196" viewBox="0 0 590 196">
+          <defs>
+            <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+            </marker>
+          </defs>
+          <style>
+            .card { fill: #f1f4f8; stroke: #94a3b8; stroke-width: 1.5; }
+            .pg { fill: #dbeafe; stroke: #0369a1; stroke-width: 1.2; }
+            .old { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+            .st { fill: #dcfce7; stroke: #15803d; stroke-width: 1.5; }
+            .lb { font-size: 13px; fill: #0f1b2d; }
+            .sm { font-size: 12px; fill: #5b6577; }
+            .w2 { stroke: #334155; stroke-width: 2; fill: none; }
+          </style>
+          <!-- card -->
+          <rect x="4" y="8" width="150" height="128" rx="6" class="card"/>
+          <text x="79" y="30" class="lb" text-anchor="middle" font-weight="bold">the card</text>
+          <text x="79" y="52" class="lb mt" text-anchor="middle">pcom.bin</text>
+          <text x="79" y="72" class="sm" text-anchor="middle">64 KB</text>
+          <text x="79" y="90" class="sm" text-anchor="middle">15,589 instructions</text>
+          <text x="79" y="108" class="sm" text-anchor="middle">512-byte sectors</text>
+          <!-- arrow -->
+          <line x1="156" y1="70" x2="222" y2="70" class="w2" marker-end="url(#ar2)"/>
+          <text x="189" y="60" class="sm" text-anchor="middle">a miss:</text>
+          <text x="189" y="88" class="sm mt" text-anchor="middle">ReadAt</text>
+          <text x="189" y="104" class="sm" text-anchor="middle">1 sector</text>
+          <!-- pages: 14 in 2 rows of 7 -->
+          <text x="226" y="20" class="lb" font-weight="bold">code pages kept: 14 × 128 instructions = 7 KB</text>
+          <rect x="226" y="30" width="44" height="38" rx="4" class="old"/>
+          <rect x="276" y="30" width="44" height="38" rx="4" class="pg"/>
+          <rect x="326" y="30" width="44" height="38" rx="4" class="pg"/>
+          <rect x="376" y="30" width="44" height="38" rx="4" class="pg"/>
+          <rect x="426" y="30" width="44" height="38" rx="4" class="pg"/>
+          <rect x="476" y="30" width="44" height="38" rx="4" class="pg"/>
+          <rect x="526" y="30" width="44" height="38" rx="4" class="pg"/>
+          <rect x="226" y="74" width="44" height="38" rx="4" class="pg"/>
+          <rect x="276" y="74" width="44" height="38" rx="4" class="pg"/>
+          <rect x="326" y="74" width="44" height="38" rx="4" class="pg"/>
+          <rect x="376" y="74" width="44" height="38" rx="4" class="pg"/>
+          <rect x="426" y="74" width="44" height="38" rx="4" class="pg"/>
+          <rect x="476" y="74" width="44" height="38" rx="4" class="pg"/>
+          <rect x="526" y="74" width="44" height="38" rx="4" class="pg"/>
+          <text x="248" y="54" class="sm" text-anchor="middle" style="fill:#b91c1c;font-weight:bold">LRU</text>
+          <text x="226" y="130" class="sm">a page: 512 bytes · a miss replaces the page used longest ago</text>
+          <!-- store -->
+          <rect x="4" y="148" width="566" height="40" rx="6" class="st"/>
+          <text x="16" y="166" class="lb" font-weight="bold">prun's store: 10,240 bytes</text>
+          <text x="16" y="182" class="sm">pcom's data (about 9 KB; qsort 8.7 KB) fits: not paged</text>
+          <text x="560" y="174" class="sm" text-anchor="end">stack ↑ · heap ↓ · constants at the top</text>
+        </svg>
+        <table class="tight" style="margin-top:4px">
+          <tr><td class="k">a miss</td><td>a jump, or the next instruction, leaves the pages kept</td></tr>
+          <tr><td class="k">a page read</td><td>about 110,000 cycles when the BIOS has to find the file</td></tr>
+          <tr><td class="k"></td><td>about 95,000 less when it is the file read last (BIOS 1.11 remembers it): every read but the first</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>pcom compiling <small>on the board · BIOS 1.11 · 14.7456 MHz</small></h2>
+        <table>
+          <tr><th>Compiles</th><th class="r">Page reads</th><th class="r">Cycles</th><th class="r">Seconds</th></tr>
+          <tr><td class="k"><code>hello</code></td><td class="r">89</td><td class="r">45,963,408</td><td class="r">3.1</td></tr>
+          <tr><td class="k"><code>roman</code></td><td class="r">1,268</td><td class="r">224,818,544</td><td class="r">15.2</td></tr>
+          <tr><td class="k"><code>qsort</code></td><td class="r">1,633</td><td class="r">279,263,022</td><td class="r">18.9</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">Page reads: from pcom's own traces, 7 KB of 512-byte pages. Cycles: <code>P4Tests</code>.</div>
+        <div class="sub2">Making pcom's code file</div>
+        <table class="tight">
+          <tr><td class="k"><code>pasm pcom</code> + its <code>join -d</code></td><td class="r">284,847,383 cycles</td><td class="r">19.3 s</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>The store <small>bytes, not P4's cells</small></h2>
+        <table class="tight">
+          <tr><td class="k">integer · enumeration · address</td><td class="r">2</td><td class="k">real</td><td class="r">4</td></tr>
+          <tr><td class="k">set (<code>set of 0..47</code>)</td><td class="r">6</td><td class="k">char · boolean</td><td class="r">1</td></tr>
+          <tr><td class="k">mark stack (a call's)</td><td class="r">14</td><td class="k">instruction</td><td class="r">4</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Pages kept and reads <small>pcom's own traces, least recently used</small></h2>
+        <table class="tight">
+          <tr><th>Kept</th><th class="r">hello</th><th class="r">roman</th><th class="r">qsort</th></tr>
+          <tr><td class="k"><b>7 KB of 512-byte pages: prun</b></td><td class="r">89</td><td class="r">1,268</td><td class="r">1,633</td></tr>
+          <tr><td class="k">7 KB of 256-byte pages</td><td class="r">137</td><td class="r">1,479</td><td class="r">1,730</td></tr>
+          <tr><td class="k">12 KB of 256-byte pages</td><td class="r">124</td><td class="r">841</td><td class="r">696</td></tr>
+          <tr><td class="k">16 KB of 256-byte pages</td><td class="r">113</td><td class="r">497</td><td class="r">289</td></tr>
+          <tr><td class="k">all</td><td class="r">112</td><td class="r">156</td><td class="r">186</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Limits</h2>
+        <table class="tight">
+          <tr><td class="k"><b>integer</b></td><td>16 bits: <code>maxint</code> 32,767</td></tr>
+          <tr><td class="k"><b>strings</b></td><td>a literal 64 characters at most</td></tr>
+          <tr><td class="k"><b>reals</b></td><td>no <code>sin</code> <code>cos</code> <code>exp</code> <code>ln</code> <code>sqrt</code> <code>arctan</code> · no real written to a file</td></tr>
+          <tr><td class="k"><b>prun</b></td><td>output to <code>prr</code> over about 2 KB: out of memory</td></tr>
+          <tr><td class="k"><b>pint</b></td><td>400 instructions · a store of 4,096 bytes</td></tr>
+          <tr><td class="k"><b>pcom</b></td><td>cannot compile <code>pcom.pas</code> on the board: its data passes 29 KB</td></tr>
+          <tr><td class="k"><b>speed</b></td><td>reading pcom's code is still about a third of a compile</td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Applets/Pascal/Docs/P4.md</span> · origin: <span class="mono">github.com/samiam95124/Pascal-P4</span> (Scott A. Moore's ISO 7185 edition)</span>
+  <span>The code: <span class="mono">Applets/Pascal/P4</span> (pint, prun, pasm, pcom), <span class="mono">src/Hopper6502.Asm/P4Code.cs</span></span>
+</footer>
+</body>
+</html>
