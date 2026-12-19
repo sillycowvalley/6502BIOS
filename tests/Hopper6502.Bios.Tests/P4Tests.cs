@@ -22,7 +22,11 @@ public class P4Tests
             files.Add(("usr/src/pas/" + n + ".p4", File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", "")));
         foreach (var n in samples)
             files.Add(("usr/src/pas/" + n + ".pas", File.ReadAllText(TestPaths.TestData("P4/" + n + ".pas")).Replace("\r", "")));
-        var m = PasTests.Board(d => d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true), files.ToArray());
+        var m = PasTests.Board(d =>
+        {
+            d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true);
+            d.Write("bin/join", Builds.Applet("Commands/join.asm").Image, true);
+        }, files.ToArray());
         m.Command("cd /usr/src/pas");
         foreach (var program in new[] { "pint", "prun", "pasm" })
         {
@@ -32,14 +36,19 @@ public class P4Tests
             Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/" + program), built);
             log.WriteLine($"pas {program} and asm: {m.Cycles - start:N0} cycles, {m.Disk.Read("usr/src/pas/" + program).Length:N0} bytes\n{built}");
         }
-        // pasm makes the code files on the board: as P4Code makes them
+        // pasm makes a code file's pieces on the board, and join the code file: as P4Code makes them
         foreach (var n in samples.Append("pcom"))
         {
             long start = m.Cycles;
             string said = m.Command("pasm " + n, 20_000_000_000).Replace("\r", "");
             log.WriteLine($"pasm {n}: {m.Cycles - start:N0} cycles: {said.Trim()}");
-            foreach (var (name, bytes) in P4Code.Assemble(n, File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore))
+            var pieces = P4Code.Assemble(n, File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore);
+            foreach (var (name, bytes) in pieces)
                 Assert.True(bytes.SequenceEqual(m.Disk.Read("usr/src/pas/" + name)), name + " differs");
+            start = m.Cycles;
+            Assert.Equal("", m.Command("join " + n + ".bin -p " + n + ".j", 2_000_000_000).Replace("\r", ""));
+            log.WriteLine($"join {n}: {m.Cycles - start:N0} cycles");
+            Assert.True(P4Code.Joined(pieces).SequenceEqual(m.Disk.Read("usr/src/pas/" + n + ".bin")), n + ".bin differs");
         }
         foreach (var n in samples)
         {

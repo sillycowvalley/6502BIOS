@@ -122,7 +122,7 @@ td.k code { font-weight: bold; }
         <h2>Folders <small>list, make, remove</small></h2>
         <div class="cmd">
           <div class="syn"><b>ls</b> [<b>-l</b>] [<i>path</i>]</div>
-          <div class="what">list a folder (the current one without <i>path</i>), sorted by name: capitals first; a folder ends in <b>/</b>; names in columns, 79 wide</div>
+          <div class="what">list a folder (no <i>path</i>: this one), sorted, capitals first; folders end in <b>/</b>; columns 79 wide</div>
           <div class="opt"><code>-l</code> one a line: length in bytes, <b>x</b> a program, <b>v</b> a VM program · no dates (no clock)</div>
           <div class="pair" style="grid-template-columns: 384px 1fr">
 <pre class="crt"><span class="in">/ $ ls</span>
@@ -174,6 +174,11 @@ vmprog           3 v</pre>
           <div class="err"><code>d: is a directory</code> · <code>a: not a directory</code> (several, last not a folder) · <code>out of memory</code></div>
         </div>
         <div class="cmd">
+          <div class="syn"><b>join</b> <i>out in ...</i><span class="or">or</span><b>join</b> <i>out</i> <b>-p</b> <i>prefix</i></div>
+          <div class="what">the files one after the other as <i>out</i>; <code>-p</code>: those that start with <i>prefix</i>, in name order</div>
+          <div class="err"><code>x: file not found</code> · <code>ab: is the output</code> (checked before <i>out</i> is touched)</div>
+        </div>
+        <div class="cmd">
           <div class="syn"><b>mv</b> <i>from to</i><span class="or">or</span><b>mv</b> <i>from ... folder</i></div>
           <div class="what">rename a file, or move files into a folder; no data moves; folders are not moved</div>
           <div class="err"><code>d/e.txt: file exists</code> · <code>d: is a directory</code> · <code>not a directory</code></div>
@@ -191,12 +196,8 @@ vmprog           3 v</pre>
         </div>
         <div class="cmd">
           <div class="sub2" style="margin-top:0">One fails, the rest go on</div>
-<pre class="crt"><span class="in">/ $ mkdir -p a/b/c</span>
-<span class="in">/ $ mkdir a f z</span>
-<span class="er">a: file exists</span>
-<span class="er">f: file exists</span>
-<span class="in">/ $ cp b c a</span>
-<span class="er">a: not a directory</span></pre>
+<pre class="crt"><span class="in">/ $ mkdir a z</span>
+<span class="er">a: file exists</span></pre>
         </div>
       </section>
     </div>

@@ -66,6 +66,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `rm [-r] path...` | Remove each file, or empty folder. `-r`: empty a folder first (all in it, folders too), then remove it; the root, the current folder and a folder it is in are refused (`cannot remove`) |
 | `mv from to`, `mv from... folder` | Rename a file, or move files into a folder. Folders are not moved. With several files the last must be a folder (`not a directory`) |
 | `cp from to`, `cp from... folder` | Copy a file (up to about 50K), or files into a folder. A copy keeps its flags. With several files the last must be a folder |
+| `join out in...`, `join out -p prefix` | Save the files one after the other as `out` (a data file; each up to about 50K). `-p prefix`: the current folder's files whose names start with `prefix`, in name order. Every `in` is checked first: a missing one, a folder or `out` itself (`is the output`) stops it before `out` is touched |
 | `echo [word...]` | Print the words, one space between them, then a line end |
 | `touch path...` | Make each file that is not there, empty. A file that is there is left as it is (there are no times to set); a folder is refused (`is a directory`) |
 | `cat path...` | Print each file |

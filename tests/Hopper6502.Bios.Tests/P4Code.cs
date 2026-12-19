@@ -4,11 +4,12 @@ using System.Text;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The code files pasm makes on the board (Applets/Pascal/Docs/P4.md) from P4's P-code, made
-/// here to check pasm's: the instructions as pint's loader makes them, 4 bytes each (op, p, q),
-/// 1,024 to a file (name.b0, name.b1 ...), and name.bin: a 256-byte header ("P4", the
-/// instruction count, the constants' first address, their bytes and the store's size), then the
-/// constants, placed down from the top of a store of <c>storeTop</c> bytes as they come.
+/// The pieces of a code file pasm makes on the board (Applets/Pascal/Docs/P4.md) from P4's
+/// P-code, made here to check pasm's: name.j-, a 256-byte header ("P4", the instruction count,
+/// the constants' first address, their bytes, the store's size and the code's first block), then
+/// the constants, placed down from the top of a store of <c>storeTop</c> bytes as they come, to a
+/// block's end; then the instructions as pint's loader makes them, 4 bytes each (op, p, q),
+/// 1,024 to a piece (name.j0, name.j1 ...). join name.bin -p name.j makes the code file.
 /// </summary>
 public static class P4Code
 {
@@ -157,8 +158,9 @@ public static class P4Code
         var header = new byte[256];
         header[0] = (byte)'P'; header[1] = (byte)'4';
         void Word(int at, int v) { header[at] = (byte)v; header[at + 1] = (byte)(v >> 8); }
-        Word(2, count); Word(4, kp); Word(6, storeTop - kp); Word(8, storeTop);
-        files[name + ".bin"] = header.Concat(konst[kp..]).ToArray();
+        int kbytes = storeTop - kp;
+        Word(2, count); Word(4, kp); Word(6, kbytes); Word(8, storeTop); Word(10, (kbytes + 255) / 256 + 1);
+        files[name + ".j-"] = header.Concat(konst[kp..]).Concat(new byte[(256 - kbytes % 256) % 256]).ToArray();
         for (int c = 0; c * 1024 < count; c++)
         {
             var piece = new List<byte>();
@@ -167,8 +169,12 @@ public static class P4Code
                 var ins = code.TryGetValue(i, out var x) ? x : new Ins();
                 piece.Add((byte)ins.Op); piece.Add((byte)ins.P); piece.Add((byte)ins.Q); piece.Add((byte)(ins.Q >> 8));
             }
-            files[name + ".b" + "0123456789ABCDEF"[c]] = piece.ToArray();
+            files[name + ".j" + "0123456789ABCDEF"[c]] = piece.ToArray();
         }
         return files;
     }
+
+    /// <summary>The code file join makes of the pieces (name.j-, then name.j0 ... in name order).</summary>
+    public static byte[] Joined(Dictionary<string, byte[]> pieces) =>
+        pieces.OrderBy(p => p.Key, StringComparer.Ordinal).SelectMany(p => p.Value).ToArray();
 }

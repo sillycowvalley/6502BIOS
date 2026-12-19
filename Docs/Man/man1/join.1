@@ -1,0 +1,59 @@
+.TH JOIN 1
+.SH NAME
+join \- save files one after the other as one file
+.SH SYNOPSIS
+.B join
+.I out in ...
+.br
+.B join
+.I out
+.B -p
+.I prefix
+.SH DESCRIPTION
+.B join
+saves the files
+.I in
+one after the other as the file
+.I out
+(a data file), replacing a file of that name.
+.B -p
+.I prefix
+stands for every file of the current folder whose name starts with
+.IR prefix ,
+in name order (byte by byte), so that many pieces fit on a command line:
+.B "join pcom.bin -p pcom.j"
+joins the pieces pasm writes for Pascal-P4's prun.
+It may be given among other
+.IR in s.
+An empty file adds nothing.
+.SH "SEE ALSO"
+.BR cp (1),
+.BR cat (1)
+.SH DIAGNOSTICS
+Every
+.I in
+is checked before
+.I out
+is touched, and
+.B join
+stops at the first that fails:
+.IB path ": file not found"
+for an
+.I in
+that is not there (or a
+.I prefix
+that no file starts with),
+.IB path ": is a directory"
+for a folder, and
+.IB path ": is the output"
+for
+.I out
+among the
+.IR in s.
+Each
+.I in
+passes through RAM: one larger than about 50K is
+.BR "out of memory" .
+Without an
+.I in
+it prints its usage.

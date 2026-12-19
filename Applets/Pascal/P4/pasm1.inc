@@ -13,11 +13,11 @@ begin
   goto 1
 end;
 
-(* instructions c * 1024 on (n bytes: buf0 for the first 1,024, else bufc) to the file name.bC *)
+(* instructions c * 1024 on (n bytes: buf0 for the first 1,024, else bufc) to the file name.jC *)
 procedure write4(c, n: integer);
 var a: integer;
 begin
-  fname := oname + '.b';
+  fname := oname + '.j';
   if c < 10 then fname := fname + chr(48 + c) else fname := fname + chr(55 + c);
   assign(f, fname); rewrite(f);
   if c = 0 then for a := 0 to n - 1 do write(f, buf0[a])
