@@ -24,7 +24,7 @@ begin (* main *)
   load; (* assembles and stores code *)
   writeln(output); (* for testing *)
   pc := 0; sp := -1; mp := 0; np := maxstk+1; ep := 5;
-  store[inputadr].vc := input^;
+  store[inputadr].vc := ' '; (* the board: input^ would wait for a line typed *)
   store[prdadr].vc := prd^;
   interpreting := true;
 

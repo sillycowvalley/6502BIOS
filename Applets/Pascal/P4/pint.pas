@@ -60,15 +60,15 @@ And they mention several changes made from the book form.
 **********************************************************************)
 
 label 1;
-const codemax     =  300; (* the board: 600 instructions, 54.5 KB of RAM for pint and its tables *)
-      pcmax       =  600;
-      maxstk      =   500; (* size of variable store *)
-      overi       =   505; (* size of integer constant table = 5 *)
-      overr       =   510; (* size of real constant table = 5 *)
-      overs       =   580; (* size of set constant table = 70 *)
-      overb       =   670;
-      overm       = 1000;
-      maxstr      = 1001;
+const codemax     =  200; (* the board: 400 instructions, 54.5 KB of RAM for pint and its tables *)
+      pcmax       =  400;
+      maxstk      =   300; (* size of variable store *)
+      overi       =   305; (* size of integer constant table = 5 *)
+      overr       =   310; (* size of real constant table = 5 *)
+      overs       =   380; (* size of set constant table = 70 *)
+      overb       =   470;
+      overm       = 700;
+      maxstr      = 701;
       largeint    = 26144;
       begincode   = 3;
       inputadr    = 5;
