@@ -253,6 +253,16 @@ public class HopperGiblTests
             ">", text);
     }
 
+    /// <summary>The port's line editor: lower case folded, Backspace and Delete, escape sequences left out (GiblSessions.CaseSteps).</summary>
+    [Fact]
+    public void LowerCaseAndKeysAreTaken()
+    {
+        var m = Machine();
+        string text = Session(m, GiblSessions.CaseSteps("hvm gibl"));
+        Assert.Equal(GiblSessions.CaseText("hvm gibl"), text);
+        Assert.StartsWith("10 A=TOP : $A=\"Hopper\"\n", Encoding.ASCII.GetString(m.Disk.Read("Case.bas")));
+    }
+
     /// <summary>
     /// The same lines on the native port and here give the same output (but for TOP and PAGE): the
     /// arithmetic and its overflow, the compares, NOT, hex, RND's sequence, the print width @.

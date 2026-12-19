@@ -191,6 +191,59 @@ program GIBL
         return false;
     }
 
+    // port: after ESC, the rest of an escape sequence: ESC [ ... final or ESC O final (the
+    // final character 0x40 or above), as int leaves it out
+    skipEscape()
+    {
+        byte c = getChar();
+        if ((c != byte('[')) && (c != byte('O'))) { return; }
+        loop
+        {
+            c = getChar();
+            if (c >= 0x40) { break; }
+        }
+    }
+
+    // port: the line at lineInput in upper case, as int takes it, but for text in quotes and
+    // the file name after LD, SV or CH (names keep their case). mode: 0 folding, 1 in quotes,
+    // 2 in a file name (to a colon)
+    foldLine()
+    {
+        byte mode = 0;
+        uint y = lineInput;
+        loop
+        {
+            byte c = mem[y];
+            if (c == CR) { break; }
+            if (mode == 1)
+            {
+                if (c == byte('"')) { mode = 0; }
+            }
+            else if (mode == 2)
+            {
+                if (c == byte(':')) { mode = 0; }
+            }
+            else if (c == byte('"'))
+            {
+                mode = 1;
+            }
+            else if ((c >= byte('a')) && (c <= byte('z')))
+            {
+                mem[y] = byte(c - 32);
+            }
+            else if ((c == 32) && (y >= lineInput + 2))
+            {
+                byte before = (y == lineInput + 2) ? 0 : mem[y - 3];
+                if ((before < byte('A')) || (before > byte('Z')))
+                {
+                    uint w = (uint(mem[y - 2]) << 8) | mem[y - 1];
+                    if ((w == 0x4C44) || (w == 0x5356) || (w == 0x4348)) { mode = 2; }
+                }
+            }
+            y++;
+        }
+    }
+
     //********************************************************************************
     //* getLine: a line into lineInput, CR terminated, after the prompt; simple editing
     //********************************************************************************
@@ -226,6 +279,11 @@ program GIBL
                     quit = true;
                     mem[lineInput] = CR;
                     return;
+                }
+                if (c == 27)                // port: an escape sequence (an arrow key, Delete) is left out
+                {
+                    skipEscape();
+                    continue;
                 }
                 if ((c == 8) || (c == 127)) // backspace or DEL
                 {
@@ -1234,6 +1292,7 @@ program GIBL
     doGetLine()
     {
         getLine((runMod != 0) ? byte('?') : byte('>'));
+        if (runMod == 0) { foldLine(); }
         cursor = lineInput;
     }
 

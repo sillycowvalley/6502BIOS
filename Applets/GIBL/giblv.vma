@@ -1533,6 +1533,27 @@ flEnd:
 .FUNC editKey
     PUSHB0
     POPGB G.OK
+    PUSHGB G.C          ; port: ESC: an escape sequence (an arrow key, Delete) is left out,
+    PUSHB 27            ; ESC [ ... final or ESC O final (the final character 64 or above)
+    EQB
+    BZF ekNotEsc
+    CALL getChar
+    PUSHGB G.C
+    PUSHB '['
+    EQB
+    PUSHGB G.C
+    PUSHB 'O'
+    EQB
+    ORB
+    BZF ekDone
+ekEsc:
+    CALL getChar
+    PUSHGB G.C
+    PUSHB 64
+    LTB
+    BNZR ekEsc
+    RET
+ekNotEsc:
     PUSHGB G.C
     PUSHB 4
     EQB
@@ -1925,6 +1946,133 @@ interactive:
     CALL getLine
     PUSHGW G.LINEIN
     POPGW G.CUR
+    PUSHGB G.RUNMOD     ; port: a line typed at the prompt (or by LD) in upper case, but for
+    BNZF dglDone        ; text in quotes and the file name after LD, SV or CH. G.T1 walks
+    PUSHGW G.LINEIN     ; the line; G.B1: 0 folding, 1 in quotes, 2 in a name (to a colon)
+    POPGW G.T1
+    PUSHB0
+    POPGB G.B1
+dglNext:
+    PUSHGW G.T1
+    READB
+    POPGB G.B2
+    PUSHGB G.B2
+    PUSHB 13
+    EQB
+    BNZF dglDone
+    PUSHGB G.B1
+    BZF dglFold
+    PUSHB '"'
+    PUSHGB G.B1
+    PUSHB1
+    EQB
+    BNZF dglEnd
+    DROPB
+    PUSHB ':'
+dglEnd:
+    PUSHGB G.B2
+    EQB
+    BZF dglStep
+    PUSHB0
+    POPGB G.B1
+    BRAF dglStep
+dglFold:
+    PUSHGB G.B2
+    PUSHB '"'
+    EQB
+    BZF dglLetter
+    PUSHB1
+    POPGB G.B1
+    BRAF dglStep
+dglLetter:
+    PUSHGB G.B2
+    PUSHB 'a'
+    LTB
+    BNZF dglSpace
+    PUSHGB G.B2
+    PUSHB 123
+    LTB
+    BZF dglSpace
+    PUSHGW G.T1
+    PUSHGB G.B2
+    PUSHB 32
+    SUBB
+    WRITEB
+    BRAF dglStep
+dglSpace:
+    PUSHGB G.B2
+    PUSHB 32
+    EQB
+    BZF dglStep
+    PUSHGW G.T1
+    PUSHGW G.LINEIN
+    SUBW
+    POPGW G.T2
+    PUSHGW G.T2
+    PUSHW 2
+    LTW
+    BNZF dglStep
+    PUSHGW G.T2
+    PUSHW 2
+    EQW
+    BNZF dglWord
+    PUSHGW G.T1
+    PUSHW 3
+    SUBW
+    READB
+    POPGB G.B3
+    PUSHGB G.B3
+    PUSHB 'A'
+    LTB
+    BNZF dglWord
+    PUSHGB G.B3
+    PUSHB 91
+    LTB
+    BNZF dglStep
+dglWord:
+    PUSHGW G.T1
+    PUSHW 2
+    SUBW
+    READB
+    POPGB G.B3
+    PUSHGW G.T1
+    PUSHW1
+    SUBW
+    READB
+    POPGB G.B4
+    PUSHGB G.B3
+    PUSHB 'L'
+    EQB
+    PUSHGB G.B4
+    PUSHB 'D'
+    EQB
+    ANDB
+    PUSHGB G.B3
+    PUSHB 'S'
+    EQB
+    PUSHGB G.B4
+    PUSHB 'V'
+    EQB
+    ANDB
+    ORB
+    PUSHGB G.B3
+    PUSHB 'C'
+    EQB
+    PUSHGB G.B4
+    PUSHB 'H'
+    EQB
+    ANDB
+    ORB
+    BZF dglStep
+    PUSHB 2
+    POPGB G.B1
+dglStep:
+    PUSHGW G.T1
+    PUSHW1
+    ADDW
+    POPGW G.T1
+    BRAR dglNext
+dglDone:
     RET
 
 .FUNC testNum

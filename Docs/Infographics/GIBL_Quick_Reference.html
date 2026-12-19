@@ -131,12 +131,12 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>10 PRINT 1</code></td><td>a number first: stored as line 10 (same number: replaced)</td></tr>
           <tr><td class="k"><code>10</code></td><td>the number alone: deletes line 10</td></tr>
           <tr><td class="k"><code>PRINT 1</code></td><td>no number: runs at once</td></tr>
-          <tr><td class="k"><span class="kbd">Backspace</span> <span class="kbd">Del</span></td><td>takes back a character</td></tr>
+          <tr><td class="k"><span class="kbd">Backspace</span> <span class="kbd">Del</span></td><td>takes back a character · arrow keys are ignored</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+C</span> typing</td><td>abandons the line (prints <code>\</code>)</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+C</span> running</td><td>stops: <code>BRK AT 20</code> (checked at GOTO, GOSUB, NEXT, UNTIL)</td></tr>
         </table>
         <ul class="rules" style="margin-top:5px">
-          <li>Keywords in <b>upper case</b> only. Lines up to 120 characters.</li>
+          <li>A line is taken in <b>upper case</b> (<code>ld mandelbrot</code>), but for text in quotes and the name after <code>LD</code> <code>SV</code> <code>CH</code>. Up to 120 characters.</li>
           <li>Join statements with <code>:</code>. At the prompt a colon <b>ends</b> the line: <code>PRINT 7:PRINT 8</code> prints 7 only.</li>
           <li><code>FOR</code> <code>NEXT</code> <code>DO</code> <code>UNTIL</code> <code>INPUT</code> work only in a program.</li>
         </ul>
