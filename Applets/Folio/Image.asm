@@ -18,6 +18,10 @@ unit Image
     // 1 while a change is not in the file yet (run saves only then)
     const byte[] Unsaved = { 0 };
 
+    // A statement typed at the prompt: its code block and size (0: none), saved after the
+    // functions as one more (ID FCount), which vm runs (-f); Load leaves it out
+    const byte[] Hidden = { 0, 0, 0 };
+
     Save()
     {
         LDA #1
@@ -99,8 +103,10 @@ unit Image
         LDA #'B'
         STA [CodeBuf], Y
         INY
+        LDA Hidden + 2                // the start, the functions, a statement's
+        CMP #1
         LDA FCount
-        INC A
+        ADC #1
         STA [CodeBuf], Y
         INY
         LDA #0
@@ -133,6 +139,15 @@ unit Image
             INY
             INC Tmp2
         }
+        LDA Hidden + 2
+        if (NZ)
+        {
+            STA [CodeBuf], Y
+            INY
+            LDA #0
+            STA [CodeBuf], Y
+            INY
+        }
         TYA
         LDX # CodeBuf
         putBytes();
@@ -159,6 +174,17 @@ unit Image
             STZ File.TransferLengthH
             put();
             INC Tmp2
+        }
+        LDA Hidden + 2
+        if (NZ)
+        {
+            STA File.TransferLengthL
+            STZ File.TransferLengthH
+            LDA Hidden
+            STA File.SectorSourceL
+            LDA Hidden + 1
+            STA File.SectorSourceH
+            put();
         }
         // Folio's part
         LDY #0
@@ -440,8 +466,25 @@ unit Image
         STA GCount
         readByte();
         STA GUsed
-        LDA FCount
-        expect();
+        readByte();                   // the functions: one fewer when a statement's was saved
+        CMP FCount
+        if (NZ)
+        {
+            INC A
+            CMP FCount
+            if (NZ) { notImage(); }
+            DEC FCount
+            LDA FCount                // its code goes
+            LDX # FTab
+            Names.Point();
+            LDY # Field.Code
+            LDA [Rec], Y
+            STA ZP.IDXL
+            INY
+            LDA [Rec], Y
+            STA ZP.IDXH
+            Memory.Free();
+        }
         STZ CntH                      // the globals' records
         LDA GCount
         ASL A ROL CntH

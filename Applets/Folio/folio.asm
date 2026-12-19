@@ -379,6 +379,16 @@ program Folio
     {
         TSX
         STX SavedSP
+        LDA Image.Hidden + 2          // a statement's code not run (its save failed) goes
+        if (NZ)
+        {
+            LDA Image.Hidden
+            STA ZP.IDXL
+            LDA Image.Hidden + 1
+            STA ZP.IDXH
+            Memory.Free();
+            STZ Image.Hidden + 2
+        }
         LDA #(msgPrompt % 256)
         LDY #(msgPrompt / 256)
         text();
@@ -420,7 +430,16 @@ program Folio
         CMP # Token.EOF
         if (Z) { CLC return; }
         CMP # Token.Name
-        if (NZ) { ErrorSyntax(); }
+        if (NZ)
+        {
+            LDX FeedOn
+            if (Z)
+            {
+                CMP #'['              // [p] := e at the prompt
+                if (Z) { statement(); return; }
+            }
+            ErrorSyntax();
+        }
         LDA TokKw
         LDX FeedOn
         if (NZ)
@@ -483,14 +502,16 @@ program Folio
             }
             default:
             {
-                ErrorSyntax();
+                statement();  // any other line: a statement, run at once
+                return;
             }
         }
         CLC
     }
 
-    // "def ...": the body read up to its "end" with the ". " prompt, then compiled.
-    define()
+    // A def's body (or a block statement's) read up to its "end" with the ". " prompt. C clear
+    // on Ctrl+C: dropped.
+    collect()
     {
         LDA #1
         STA Depth
@@ -519,7 +540,7 @@ program Folio
             if (NC)                      // Ctrl+C: the function is dropped
             {
                 LDA FeedOn
-                if (Z) { return; }
+                if (Z) { CLC return; }
                 LDA #(MsgNoEnd % 256)    // the end of the file came first
                 LDY #(MsgNoEnd / 256)
                 Error();
@@ -544,6 +565,14 @@ program Folio
                 }
             }
         }
+        SEC
+    }
+
+    // "def ...", "task ...": read, then compiled
+    define()
+    {
+        collect();
+        if (NC) { return; }
         Compile.Function();
     }
 
@@ -713,6 +742,80 @@ program Folio
     }
 
     // Chains the string at A (low), Y (high) followed by the image's name (built in SrcBuf).
+    const string endLine = "end\n";
+    const string runFlag = " -f ";
+    const byte[] runAt = { 0 };       // chainWith: " -f N" after the image's name (then 0)
+
+    // A statement typed at the prompt (with the lines of a block it opens, to its end): the body
+    // of a hidden function, saved in the image after the others (ID FCount, so the next def
+    // takes it; Image.Load leaves it out). vm runs it alone (-f), then folio comes back.
+    statement()
+    {
+        LDA FCount
+        CMP # MaxFunctions
+        if (C)
+        {
+            LDA #(MsgTooMany % 256)
+            LDY #(MsgTooMany / 256)
+            Error();
+        }
+        STZ Tmp3                      // one line: no line numbers
+        LDA TokKw
+        CMP # Kw.If
+        if (C)                        // if, for, while, repeat, forever: to its end
+        {
+            collect();
+            if (NC) { return; }       // Ctrl+C
+            INC Tmp3
+        }
+        LDY #0
+        loop
+        {
+            LDA endLine, Y
+            STA [Ptr], Y
+            if (Z) { break; }
+            INY
+        }
+        LDA Tmp3
+        Compile.Statement();
+        LDA CodeLenL                  // its code, kept for the save
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Memory.Allocate();
+        if (NC)
+        {
+            LDA #(MsgMemory % 256)
+            LDY #(MsgMemory / 256)
+            Error();
+        }
+        LDA ZP.IDXL
+        STA Image.Hidden
+        LDA ZP.IDXH
+        STA Image.Hidden + 1
+        LDY #0
+        loop
+        {
+            LDA [CodeBuf], Y
+            STA [ZP.IDX], Y
+            INY
+            CPY CodeLenL
+            if (Z) { break; }
+        }
+        LDA CodeLenL
+        STA Image.Hidden + 2
+        Image.Save();
+        LDA FCount
+        INC A
+        STA runAt
+        LDA #(chainVm % 256)
+        LDY #(chainVm / 256)
+        chainWith();
+        LDA #(chainFolio % 256)
+        LDY #(chainFolio / 256)
+        chainWith();
+        SEC
+    }
+
     chainWith()
     {
         STA ZP.STRL
@@ -733,6 +836,54 @@ program Folio
             if (Z) { break; }
             INY
             INX
+        }
+        LDA runAt
+        if (NZ)                       // " -f N", N in three digits
+        {
+            LDX #0
+            loop
+            {
+                LDA runFlag, X
+                if (Z) { break; }
+                STA [SrcBuf], Y
+                INY
+                INX
+            }
+            LDA runAt
+            LDX #('0' - 1)
+            SEC
+            loop
+            {
+                INX
+                SBC #100
+                if (NC) { break; }
+            }
+            ADC #100
+            PHA
+            TXA
+            STA [SrcBuf], Y
+            INY
+            PLA
+            LDX #('0' - 1)
+            SEC
+            loop
+            {
+                INX
+                SBC #10
+                if (NC) { break; }
+            }
+            ADC #10
+            PHA
+            TXA
+            STA [SrcBuf], Y
+            INY
+            PLA
+            ORA #'0'
+            STA [SrcBuf], Y
+            INY
+            LDA #0
+            STA [SrcBuf], Y
+            STZ runAt
         }
         LDA SrcBufL
         STA ZP.STRL

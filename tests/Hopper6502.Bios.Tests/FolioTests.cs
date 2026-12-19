@@ -191,7 +191,7 @@ public class FolioTests
         Assert.Equal("bad, line 2: wrong number of arguments for two\n", Define(m, "def bad", "  x := two(1)", "end"));
         Assert.Equal("main, line 2: gives no value: main\n", Define(m, "def main", "  x := main()", "end"));
         Assert.Equal("no such name: bad\n", Line(m, "list bad"));
-        Assert.Equal("did not expect frobnicate\n", Line(m, "frobnicate"));
+        Assert.Equal("no such name: frobnicate\n", Line(m, "frobnicate"));   // a statement
         m.Mark();                                               // Ctrl+C drops a function being typed
         m.Type("def gone\r");
         m.WaitFor(". ");
@@ -949,6 +949,59 @@ public class FolioTests
         foreach (string bad in new[] { "-f 4", "-f 200", "-f x", "-f 1x", "-f", "-f -1" })
             Assert.Equal("Bad function\n", m.Command("vm funs " + bad).Replace("\r", ""));
         Assert.Equal("a\n", m.Command("vmd funs -f 1").Replace("\r", ""));
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// A statement typed at the prompt runs at once: compiled as a hidden function saved after
+    /// the others, which vm runs alone (-f); then folio comes back. A block statement reads its
+    /// lines to its end. The hidden function is never listed or counted, and a load leaves it out.
+    /// </summary>
+    [Fact]
+    public void AStatementAtThePromptRunsAtOnce()
+    {
+        var m = Board();
+        Start(m, "now");
+        Assert.Equal("", Line(m, "var total : word"));
+        Assert.Equal("", Line(m, "var i : byte"));
+        Assert.Matches(@"^square: \d+ bytes\n$", Define(m, "def square(n : word) : word", "  return n * n", "end"));
+        Assert.Matches(@"^hello: \d+ bytes\n$", Define(m, "def hello", "  print \"hi\\n\"", "end"));
+        const string back = "folio: now, 2 functions\n";
+        Assert.Equal("49\n" + back, Line(m, "print square(7), \"\\n\"", "> ", 2_000_000_000));
+        m.Mark();                                         // the cycles: to the output, and back
+        m.Type("print square(7), \"\\n\"\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        m.WaitFor("49\n", 400_000_000);
+        long output = m.LastMatchCycle - start;
+        m.WaitFor("> ", 800_000_000);
+        long prompt = m.LastMatchCycle - start;
+        log.WriteLine($"a statement: {output:N0} cycles to its output, {prompt:N0} back to the prompt");
+        Assert.True(output <= 295_086 * 11 / 10, $"{output} cycles to the output");
+        Assert.True(prompt <= 744_402 * 11 / 10, $"{prompt} cycles back to the prompt");
+        Assert.Equal("hi\n" + back, Line(m, "hello", "> ", 2_000_000_000));
+        Assert.Equal("", Line(m, "if 1", ". "));
+        Assert.Equal("", Line(m, "  total := square(3) + 1", ". "));
+        Assert.Equal("10 " + back, Line(m, "  print total, \" \"", ". ") + Line(m, "end", "> ", 2_000_000_000));
+        Assert.Equal("0\n" + back, Line(m, "print total, \"\\n\"", "> ", 2_000_000_000));   // a run of its own: the globals start at 0
+        Assert.Equal("", Line(m, "for i in 1 .. 3", ". "));
+        Assert.Equal("", Line(m, "  var k : word", ". "));
+        Assert.Equal("", Line(m, "  k := i * 10", ". "));
+        Assert.Equal("", Line(m, "  print k, \" \"", ". "));
+        Assert.Equal("10 20 30 " + back, Line(m, "end", "> ", 2_000_000_000));
+        Assert.Equal("no such name: nosuch\n", Line(m, "print nosuch"));
+        Assert.Equal("", Line(m, "for i in 1 .. 2", ". "));
+        Assert.Equal("", Line(m, "  print zz", ". "));
+        Assert.Equal("line 2: no such name: zz\n", Line(m, "end"));
+        Assert.Equal("wrong number of arguments for square\n", Line(m, "square"));
+        // never a function of its own
+        Assert.Equal("var total : word\nvar i : byte\ndef square(n : word) : word\ndef hello\n", Line(m, "list"));
+        Assert.Equal(4, m.Disk.Read("now")[3]);           // the start, square, hello and the last statement
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  hello", "end"));
+        Assert.Equal(4, m.Disk.Read("now")[3]);           // main took its place
+        Assert.Equal("hi\nfolio: now, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        Assert.Equal("hi\n", m.Command("now").Replace("\r", ""));
         m.Disk.Check();
     }
 
