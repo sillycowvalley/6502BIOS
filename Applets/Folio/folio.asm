@@ -257,9 +257,19 @@ program Folio
         open();
         if (C)
         {
-            Args.Count();
-            CMP #3
-            if (C) { Files.TakeBack(); }   // "folio name -e": back from EDIT
+            LDA #2
+            Args.GetArg();
+            if (NC)
+            {
+                ZeroGlobals();            // "folio name": a fresh start, the globals from 0
+            }
+            else
+            {
+                LDY #1
+                LDA [ZP.STR], Y
+                CMP #'e'
+                if (Z) { Files.TakeBack(); }   // "folio name -e f": back from EDIT
+            }                                  // ("folio name -k": back from vm, kept)
             loop
             {
                 command();
@@ -267,6 +277,20 @@ program Folio
             }
         }
         STZ ZP.LastError
+    }
+
+    // Folio's globals page (Address.FolioGlobals), which vm -k keeps from one run to the next:
+    // 0 on a fresh start, on load and before run
+    ZeroGlobals()
+    {
+        LDA #0
+        TAX
+        loop
+        {
+            STA Address.FolioGlobals, X
+            INX
+            if (Z) { break; }
+        }
     }
 
     // The heap blocks: SrcBuf ... LTab (cleared). C clear if there is not the room.
@@ -694,6 +718,7 @@ program Folio
         if (C) { CLC return; }
         LDA Image.Unsaved
         if (NZ) { Image.Save(); }
+        ZeroGlobals();                // run starts from 0; what it leaves is kept
         LDA #(chainVm % 256)
         LDY #(chainVm / 256)
         chainWith();
@@ -744,6 +769,7 @@ program Folio
     // Chains the string at A (low), Y (high) followed by the image's name (built in SrcBuf).
     const string endLine = "end\n";
     const string runFlag = " -f ";
+    const string keepFlag = " -k";
     const byte[] runAt = { 0 };       // chainWith: " -f N" after the image's name (then 0)
 
     // A statement typed at the prompt (with the lines of a block it opens, to its end): the body
@@ -881,9 +907,16 @@ program Folio
             ORA #'0'
             STA [SrcBuf], Y
             INY
-            LDA #0
-            STA [SrcBuf], Y
             STZ runAt
+        }
+        LDX #0                        // " -k": vm keeps the globals in Folio's page; folio, back,
+        loop                          // leaves the page as it is
+        {
+            LDA keepFlag, X
+            STA [SrcBuf], Y
+            if (Z) { break; }
+            INY
+            INX
         }
         LDA SrcBufL
         STA ZP.STRL

@@ -4,6 +4,7 @@ unit Address // MemoryMap.asm
     const uint StackPage1           = 0x0200;
     const uint StackPage2           = 0x0300;
     const uint StackPage3           = 0x0400;
+    const uint FolioGlobals         = 0x0400;  // v2: Folio's globals, kept from one run to the next (vm -k); GIBL's stacks too
     
     const uint SerialInBuffer       = 0x0500;  // 256-byte buffer 0x0500-0x05FF
     

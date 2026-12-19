@@ -242,6 +242,14 @@ unit Names
                 INC Op
             }
         }
+        LDX GUsed                     // the new ones' bytes start at 0 (vm -k keeps the page)
+        loop
+        {
+            CPX Tmp2
+            if (Z) { break; }
+            STZ Address.FolioGlobals, X
+            INX
+        }
         LDA Tmp2
         STA GUsed
         LDA NewCount

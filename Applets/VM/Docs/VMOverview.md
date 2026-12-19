@@ -529,6 +529,11 @@ first and pinned, so a return from N comes back to them. Without `-f`, or with `
 changes; an N that is not a number under 127 or not one of the program's functions is refused:
 `Bad function`.
 
+`vm name -k` (and `vmd`, in either order with `-f N`) keeps the globals in RAM page `0x0400`
+(`Address.FolioGlobals`, Folio's globals page): the globals page is copied from it after step 3
+in place of the zeros, and back to it when the program ends (after HALT, the last task's STOP, or
+any end of the run). Folio runs statements and `run` this way.
+
 ### Programs too big for memory: vmd
 
 When the whole program does not fit (`vm` cannot allocate its block), `vm` hands it to `vmd` (as it
