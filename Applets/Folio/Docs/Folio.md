@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (12,102 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (12,344 bytes).
 
 | File | What it is |
 |---|---|
@@ -100,9 +100,9 @@ Only the words of the code count as a call: a name in a string, a character or a
 | Locals | `var p, k : ptr` anywhere in a function; they last to its end |
 | Assignment | `x := e`, `x += e`, `x -= e` |
 | Memory | `[p]` is the byte at `p`; `[p] := e` writes it. `alloc n` is a new block of n bytes (0 if there is no room); `free p` gives it back |
-| Choices | `if c then` ... `else` ... `end` (`then` and `else` may be left out) |
+| Choices | `if c then` ... `else if c then` ... `else` ... `end` (`then`, `else if` and `else` may be left out; one `end` for the whole chain) |
 | Loops | `while c` ... `end`; `repeat n` ... `end`; `forever` ... `end`; `for v in a .. b` ... `end` (a to b inclusive, none when a > b), `for v in a .. b by s`; `break` leaves the loop it is in |
-| Conditions | `= <> < <= > >=`, `and`, `or`, `not`; an expression alone is true when it is not 0 |
+| Conditions | `= <> < <= > >=`, `and`, `or`, `not`, brackets: `not (a < b or c = 0)`; an expression alone is true when it is not 0. `x := a < b` gives 0 or 1 |
 | Output | `print "text", n, char c`: strings, numbers in decimal (signed for `int` and `char`), characters |
 | Calls | `f(a, b)` as a statement, or in an expression when `f` has a type; `f` alone with no arguments |
 | Tasks | `start name` starts a task; in a task, `wait 500 ms`, `wait key`, `wait pin 3 = 1` and `yield` let the others run |
@@ -117,7 +117,7 @@ Only the words of the code count as a call: a name in a string, a character or a
 | Rule | Why |
 |---|---|
 | `/`, `%`, `<` and the others are signed when either side is `int` or `char`, else unsigned | `int` and `char` are the signed types |
-| `and` binds before `or`; `not` takes the comparison after it (`not i >= 0`). Conditions have no brackets | The condition compiler stays small |
+| `and` binds before `or`; `not` takes the comparison or the bracket after it (`not i >= 0`, `not (a or b)`). A bracket that holds a comparison, `and`, `or` or `not` is a condition; any other starts an expression: `(a + b) * 2 > c` | |
 | A byte is read as a word from 0 to 255, a `char` from -128 to 127 (`CHARW`); into a byte goes the low byte | |
 | A sum or difference going into a byte is a byte sum (`ADDB`) | The low byte is the same |
 | `for` counts up: its step is positive. A loop that steps past 255 (a byte) or 65535 never ends | The test is `v <= b` after the step |
@@ -305,7 +305,6 @@ A function that does not compile is not kept.
 
 | Issue | Now |
 |---|---|
-| Brackets around conditions, `else if` | Not yet: nest an `if` in the `else` |
 | Words through a pointer | Only bytes: `[p]` |
 | Redefining a task when other bytes of the globals page were taken after its own | It takes new bytes; the old ones stay in use |
 | Reading a pin | Not yet: `wait pin` waits for a level |
