@@ -208,6 +208,7 @@ program GIBL
     const byte KEY_BS     = 8;              // Ctrl-H
     const byte KEY_SPACE  = 32;
     const byte KEY_DEL    = 127;
+    const byte KEY_ESC    = 27;               // port: an escape sequence (an arrow key, Delete)
     const byte LF         = 10;
     const byte CR         = 13;
 
@@ -340,7 +341,7 @@ program GIBL
     const string noRoom        = "No room\n";
     const string fileFailed    = "FILE ERROR\n";
     const string ctrlCLine     = "\\\n";
-    const string backSpace     = "\b \b";
+    const string backSpace     = "\x08 \x08";
     const string errorText     = " ERROR";
     const string atText        = " AT ";
     const string thisFolder    = "";
@@ -614,6 +615,11 @@ program GIBL
         // Other control character?
 
     notCtrlD:
+        CMP #KEY_ESC                // port: an escape sequence is left out, as int does
+        BNE notEsc
+        skipEscape();
+        JMP getLineLoop
+    notEsc:
         CMP #KEY_BS                 // Backspace?
         BNE notBackSp
 
@@ -672,6 +678,106 @@ program GIBL
         putChar();
         INC iLen
         JMP getLineLoop
+    }
+
+    //********************************************************************************
+    //* skipEscape (port): after ESC, the rest of an escape sequence: ESC [ ... final
+    //*	or ESC O final (the final character is 0x40 or above)
+    //********************************************************************************
+
+    skipEscape()
+    {
+        getChar();
+        CMP #'['
+        BEQ escLoop
+        CMP #'O'
+        BNE escDone
+    escLoop:
+        getChar();
+        CMP #0x40
+        BCC escLoop
+    escDone:
+    }
+
+    //********************************************************************************
+    //* foldLine (port): the line at lineInput in upper case, as int takes it, but for
+    //*	text in quotes and the file name after LD, SV or CH (names keep their case).
+    //*	X: 0 folding, 1 in quotes, 2 in a file name (to a colon)
+    //********************************************************************************
+
+    foldLine()
+    {
+        PHX
+        LDX #0
+        LDY #0
+    foldLoop:
+        LDA lineInput, Y
+        CMP #CR
+        BEQ foldDone
+        CPX #1
+        BEQ foldQuote
+        CPX #2
+        BEQ foldName
+        CMP #'"'
+        BNE foldLetter
+        LDX #1
+        BRA foldNext
+    foldLetter:
+        CMP #'a'
+        BCC foldSpace
+        CMP #('z'+1)
+        BCS foldSpace
+        AND #0xDF
+        STA lineInput, Y
+        BRA foldNext
+    foldSpace:
+        CMP #' '
+        BNE foldNext
+        CPY #2                      // a space after LD, SV or CH, not the end of a longer word
+        BCC foldNext
+        CPY #2
+        BEQ foldWord
+        LDA lineInput-3, Y
+        CMP #'A'
+        BCC foldWord
+        CMP #('Z'+1)
+        BCC foldNext
+    foldWord:
+        LDA lineInput-2, Y
+        CMP #'L'
+        BEQ foldL
+        CMP #'S'
+        BEQ foldS
+        CMP #'C'
+        BNE foldNext
+        LDA lineInput-1, Y
+        CMP #'H'
+        BRA foldIsName
+    foldL:
+        LDA lineInput-1, Y
+        CMP #'D'
+        BRA foldIsName
+    foldS:
+        LDA lineInput-1, Y
+        CMP #'V'
+    foldIsName:
+        BNE foldNext
+        LDX #2
+        BRA foldNext
+    foldQuote:
+        CMP #'"'
+        BNE foldNext
+        LDX #0
+        BRA foldNext
+    foldName:
+        CMP #':'
+        BNE foldNext
+        LDX #0
+    foldNext:
+        INY
+        BRA foldLoop
+    foldDone:
+        PLX
     }
 
     //********************************************************************************
@@ -4792,6 +4898,10 @@ program GIBL
         LDA #'>' // Interactive prompt
     anon1:
         getLine(); // Call system getLine with prompt
+        LDA runMod                  // port: a line typed at the prompt (or LD) in upper case
+        BNE noFold
+        foldLine();
+    noFold:
 
         LDA #(lineInput % 256) // Set cursor to start of input buffer
         STA cursorL

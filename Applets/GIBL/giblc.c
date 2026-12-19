@@ -829,6 +829,52 @@ int feedLine() {
 
 // cheapGetLine: a line with simple editing (Backspace, Delete, Ctrl-C), at lineInput, CR
 // terminated. Ctrl-D on an empty line leaves.
+// port: after ESC, the rest of an escape sequence (an arrow key, Delete): ESC [ ... final
+// or ESC O final, the final character 0x40 or above. Left out, as int does.
+void skipEscape() {
+    int c;
+    c = getChar();
+    if (c != '[' && c != 'O') {
+        return;
+    }
+    while (getChar() < 0x40) {
+    }
+}
+
+// port: the line at lineInput in upper case, as int takes it, but for text in quotes and
+// the file name after LD, SV or CH (names keep their case). mode: 0 folding, 1 in quotes,
+// 2 in a file name (to a colon).
+void foldLine() {
+    int y;
+    int c;
+    int mode;
+    int w;
+    mode = 0;
+    for (y = 0; lineInput[y] != 13; y++) {
+        c = lineInput[y];
+        if (mode == 1) {
+            if (c == '"') {
+                mode = 0;
+            }
+        } else if (mode == 2) {
+            if (c == ':') {
+                mode = 0;
+            }
+        } else if (c == '"') {
+            mode = 1;
+        } else if (c >= 'a' && c <= 'z') {
+            lineInput[y] = c - 32;
+        } else if (c == ' ' && y >= 2) {
+            if (y == 2 || lineInput[y - 3] < 'A' || lineInput[y - 3] > 'Z') {
+                w = (lineInput[y - 2] << 8) | lineInput[y - 1];
+                if (w == 0x4C44 || w == 0x5356 || w == 0x4348) {
+                    mode = 2;
+                }
+            }
+        }
+    }
+}
+
 void getLine(int prompt) {
     int iLen;
     int c;
@@ -854,6 +900,8 @@ void getLine(int prompt) {
                 quit = 1;
                 return;
             }
+        } else if (c == 27) {
+            skipEscape();
         } else if (c == 8 || c == 127) {
             if (iLen != 0) {
                 putChar(8);
@@ -1767,6 +1815,7 @@ void doGetLine() {
         getLine('?');
     } else {
         getLine('>');
+        foldLine();
     }
     cursor = lineInput;
 }

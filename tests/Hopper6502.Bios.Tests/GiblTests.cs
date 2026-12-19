@@ -264,6 +264,66 @@ public abstract class GiblSessions
     }
 
     [Fact]
+    public void LowerCaseAndKeysAreTaken()
+    {
+        var m = NewMachine();
+        string text = Session(m, CaseSteps(Command));
+        Assert.Equal(CaseText(Command), text);
+        Assert.StartsWith("10 A=TOP : $A=\"Hopper\"\n", Encoding.ASCII.GetString(m.Disk.Read("Case.bas")));
+    }
+
+    /// <summary>
+    /// The port's line editor, the same in every GIBL: a line typed at the prompt (or typed in by LD)
+    /// is taken in upper case, but for text in quotes and the file name after LD, SV or CH, which keep
+    /// their case; Backspace and Delete take back a character; an escape sequence (an arrow key, the
+    /// Delete key) is left out.
+    /// </summary>
+    internal static (string Send, string Until)[] CaseSteps(string command) => new[]
+    {
+        (command + "\r", "\n>"),
+        ("10 a=top : $a=\"Hopper\"\r", ">"),
+        ("20 print $a, \" \", a-top, \" \", \"mixed Case\"\r", ">"),
+        ("run\r", "\n>"),
+        ("sv Case\r", "\n>"),
+        ("new\r", "\n>"),
+        ("ld Case\r", "\n>"),
+        ("list\r", "\n>"),
+        ("print 1+2\b3\r", "\n>"),
+        ("print 1+2\u007F4\r", "\n>"),
+        ("print\u001B[D\u001B[3~\u001BOA 6\r", "\n>"),
+    };
+
+    internal static string CaseText(string command) =>
+        command + "\n" +
+        "GIBL: [v04]\n" +
+        "\n" +
+        ">10 a=top : $a=\"Hopper\"\n" +
+        ">20 print $a, \" \", a-top, \" \", \"mixed Case\"\n" +
+        ">run\n" +
+        "Hopper 0 mixed Case\n" +
+        "\n" +
+        ">sv Case\n" +
+        "\n" +
+        ">new\n" +
+        "\n" +
+        ">ld Case\n" +
+        "\n" +
+        ">list\n" +
+        "   10  A=TOP : $A=\"Hopper\"\n" +
+        "   20  PRINT $A, \" \", A-TOP, \" \", \"mixed Case\"\n" +
+        "\n" +
+        ">print 1+2\b \b3\n" +
+        "    4\n" +
+        "\n" +
+        ">print 1+2\b \b4\n" +
+        "    5\n" +
+        "\n" +
+        ">print 6\n" +
+        "    6\n" +
+        "\n" +
+        ">";
+
+    [Fact]
     public void TheTimerCountsHundredths()
     {
         // !160 = 0 starts it; !160 reads the BIOS's milliseconds / 10 since then
@@ -543,7 +603,7 @@ public static class GiblMandelbrot
 /// <summary>Mandelbrot.bas on gibl (gibl.asm): the reference row.</summary>
 public class GiblMandelbrotTests
 {
-    public const long Recorded = 1_275_732_287;
+    public const long Recorded = 1_275_753_636;
     private readonly ITestOutputHelper log;
 
     public GiblMandelbrotTests(ITestOutputHelper log) { this.log = log; }

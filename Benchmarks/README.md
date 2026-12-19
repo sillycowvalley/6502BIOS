@@ -148,11 +148,11 @@ Gordon's `Mandelbrot.bas` on his own interpreter is the reference row for the ot
 
 | Program | What it does | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| `Mandelbrot.bas` | The integer Mandelbrot, the same picture as `Mandelbrot.asm` | 1,275,732,287 | 86.52 | 30 x |
+| `Mandelbrot.bas` | The integer Mandelbrot, the same picture as `Mandelbrot.asm` | 1,275,753,636 | 86.52 | 30 x |
 | `byte.bas` | The BYTE sieve: 8191 flags, 10 iterations, `1899 Primes` | 6,104,452,509 | 413.99 | 576 x |
-| `sieve.bas` | Gordon's screen sieve: the primes to 2261 as dots and stars | 148,762,538 | 10.09 | |
-| `nrl.bas` | Ten passes of 1000 additions, prints 10000 | 65,591,413 | 4.45 | |
-| `prime.bas` | The primes to 100 (typed at its INPUT), five columns each | 13,299,460 | 0.90 | |
+| `sieve.bas` | Gordon's screen sieve: the primes to 2261 as dots and stars | 148,835,429 | 10.09 | |
+| `nrl.bas` | Ten passes of 1000 additions, prints 10000 | 65,608,052 | 4.45 | |
+| `prime.bas` | The primes to 100 (typed at its INPUT), five columns each | 13,341,430 | 0.90 | |
 
 `byte.bas` here reads `?(F+I)` where the Hopper repository's copy has Tigger BASIC's `@(F,I)`,
 which GIBL does not have. GIBL is the slowest BASIC here: it reads the program text as it runs,
@@ -163,7 +163,7 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 
 | GIBL | Cycles | Seconds at 14.7456 MHz | Against the native port |
 |---|---:|---:|---:|
-| Native (`gibl`, his 6502 code) | 1,275,732,287 | 86.52 | 1 x |
+| Native (`gibl`, his 6502 code) | 1,275,753,636 | 86.52 | 1 x |
 | GIBL in C (`giblc`) | 6,685,849,139 | 453.41 | 5.2 x |
 | GIBL in Pascal (`giblp`) | 9,943,543,912 | 674.34 | 7.8 x |
 | GIBL in VM assembly (`giblv`) | 17,261,309,817 | 1,170.60 | 13.5 x |

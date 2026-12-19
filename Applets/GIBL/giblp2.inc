@@ -154,6 +154,7 @@ procedure moveString; forward;
 procedure iString; forward;
 procedure doGetChar; forward;
 procedure doGetLine; forward;
+procedure foldLine; forward;
 procedure oHex4(v : integer); forward;
 procedure pHex; forward;
 procedure pStringV; forward;
@@ -166,68 +167,6 @@ procedure deleteLine; forward;
 procedure doLd; forward;
 procedure doCh; forward;
 
-{$S+}
-procedure getLine;
-var iLen : integer; c : integer;
-begin
-    if (feeding <> 0) then
-    begin
-      if (feedLine <> 0) then
-        Exit;
-    end
-    else if ((feedExit = 2) and (runMod = 0)) then
-    begin
-      quit := 1;
-      Exit;
-    end;
-    putChar(prompt);
-    iLen := 0;
-    while true do
-    begin
-      c := getChar;
-      if (c = 3) then
-      begin
-        putChar(92);
-        newLine;
-        putChar(prompt);
-        iLen := 0;
-      end
-      else if (c = 4) then
-      begin
-        if (iLen = 0) then
-        begin
-          quit := 1;
-          Exit;
-        end;
-      end
-      else if ((c = 8) or (c = 127)) then
-      begin
-        if (iLen <> 0) then
-        begin
-          putChar(8);
-          putChar(32);
-          putChar(8);
-          iLen := iLen - 1;
-        end;
-      end
-      else if ((c = 13) or (c = 10)) then
-      begin
-        ram[lineInput + iLen] := Chr(13);
-        newLine;
-        Exit;
-      end
-      else if ((c >= 32) and (c < 127)) then
-      begin
-        if (iLen <> (maxLen - 1)) then
-        begin
-          ram[lineInput + iLen] := Chr(c);
-          putChar(c);
-          iLen := iLen + 1;
-        end;
-      end;
-    end
-end;
-{$S-}
 
 procedure push;
 begin

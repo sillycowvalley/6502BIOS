@@ -94,7 +94,10 @@ begin
     if (runMod <> 0) then
       getLine(63)
     else
-      getLine(62);
+      begin
+        getLine(62);
+        foldLine
+      end;
     cursor := lineInput
 end;
 {$S-}

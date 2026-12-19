@@ -29,6 +29,7 @@ At the `>` prompt:
 |---|---|
 | A line starting with a number | Stores it; the number alone deletes that line |
 | Backspace or Delete | Takes back a character |
+| Arrow keys, the Delete key | Ignored: their escape sequences are left out |
 | Ctrl+C | Abandons the line (prints `\`); stops a running program (`BRK AT line`) |
 | Ctrl+D on an empty line | Back to the shell |
 | `SV name` | Saves the program as text: each line its number, then the line as stored |
@@ -36,7 +37,10 @@ At the `>` prompt:
 | `CH name` | `LD name`, then `RUN` |
 | `DIR` | Lists the current folder, one name a line (folders end in `/`) |
 
-The language is his manual's. Keywords are upper case. A file name runs to a space, a colon or
+The language is his manual's. A line typed at the prompt, or typed in by `LD`, is taken in
+upper case (`ld mandelbrot`, `print a`), but for text in quotes and the file name after `LD`,
+`SV` or `CH`, which keep their case: `SV Squares` writes `Squares.bas`. INPUT's reply is kept
+as typed. A file name runs to a space, a colon or
 the end of the line; `.bas` is added to a name with no dot, here and in `gibl name`. A path may
 be given (`gibl /usr/src/gibl/mandelbrot`).
 
@@ -53,6 +57,7 @@ Everything else is his code, instruction for instruction.
 | `!160`: Ruby OS's centisecond counter | Writing `!160` starts a count; reading it gives the BIOS's milliseconds / 10 since then, in 16 bits: it wraps at 655.36 s, so a longer run reads its time modulo 655.36 s | The BIOS keeps milliseconds in `TICK` |
 | Error 14 | `FILE ERROR`: LD, SV or CH could not | New |
 | Ctrl+D | Leaves on an empty line | There is a shell to go back to |
+| Keywords and variables in upper case only | A line at the prompt in upper case, but for quotes and file names; escape sequences left out | As `int`; lower-case names on the card |
 | Macros (`incCursor`, `skipSpaces`, ...) | Inline methods | Hopper Assembly has no macros |
 | The IL table, built with macros | One byte array with labels: each IL word as two bytes, his line above it | Hopper Assembly has no macros |
 | A `.proc` that falls into the next | A jump, or a copy of the few instructions | Methods do not fall through |

@@ -21,8 +21,9 @@ is added to a name with no dot.
 .PP
 At the prompt a line that starts with a number is stored as a program line, and the
 number alone deletes that line; any other line runs at once.
-Keywords are in upper case.
-Backspace takes back a character, Ctrl-C abandons the line, and Ctrl-D on an empty line
+A line typed at the prompt is taken in upper case, but for text in quotes and the file
+name after LD, SV or CH, which keep their case.
+Backspace or Delete takes back a character, arrow keys are ignored, Ctrl-C abandons the line, and Ctrl-D on an empty line
 leaves.
 Ctrl-C stops a running program.
 .PP
