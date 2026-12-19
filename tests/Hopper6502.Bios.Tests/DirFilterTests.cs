@@ -121,7 +121,16 @@ public class DirFilterTests
         Report("FileExists /usr/src/c/sieve.c (there)", Exists(m, "/usr/src/c/sieve.c", out found), Recorded.ExistsFound);
         Assert.True(found);
         Report("ls -l /bin (full card)", Measure(m, "ls -l /bin"), Recorded.LsFull);
-        Report("nosuch (not a program: three failed lookups)", Measure(m, "nosuch"), Recorded.NoSuch);
+        // a name the filter turns away in / and in /bin: which names pass it by chance (about 2%)
+        // moves with every entry added before /usr's folders (their numbers move), so this says so
+        const string missing = "nothere";
+        int bin = m.Disk.AllEntries().First(e => e.Folder && e.Name == "bin").Entry + 1;
+        foreach (int folder in new[] { 0, bin })
+        {
+            var (first, second) = Bits(missing, folder);
+            Assert.False(IsSet(m, first) && IsSet(m, second), $"{missing} passes the filter in folder {folder} by chance: pick another name");
+        }
+        Report($"{missing} (not a program: three failed lookups)", Measure(m, missing), Recorded.NoSuch);
         m.Command("cd /usr/src/c");
         Report("pwd in /usr/src/c (a program from /bin)", Measure(m, "pwd"), Recorded.PwdElsewhere);
     }

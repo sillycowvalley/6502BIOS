@@ -19,8 +19,10 @@ work starts; it is described below under [v3](#v3).
 **Version.** The v2 BIOS is version **1.11**, shown at boot as `system ready 1.11`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
-Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.8`), to compare with the board's banner. The v3 BIOS has no version.
+There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
+(0xE000-0xFFFF) and prints what follows it (`BIOS 1.11`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.11`), and before Install /bin or Install
+/usr it runs `ver` on the board and stops if the board's BIOS is older. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in

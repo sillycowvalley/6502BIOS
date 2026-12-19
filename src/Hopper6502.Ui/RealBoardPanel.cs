@@ -40,6 +40,8 @@ public sealed class RealBoardPanel : UserControl
     private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
     private string? repositoryBios;         // the repository's v2 BIOS version ("" when not found)
+    private BiosCheck? biosCheck;           // v2, before Install /bin and /usr: the board's BIOS version
+    private Action? afterCheck;             //   and what starts once it is new enough
     private ReceiveInstall? hopperInstall;  // a Hopper program from the IDE (F5, Ctrl+F5): its VM and itself
     private string? hopperCommand;          // then typed: hvm name, hvmd name
     private HopperRemote? ending;           // a program told to end (q): its frames are still taken out until its end
@@ -206,6 +208,9 @@ public sealed class RealBoardPanel : UserControl
 
     private TopLevel Top => TopLevel.GetTopLevel(this)!;
 
+    /// <summary>Install /usr, as its button (tests).</summary>
+    internal void InstallUsrForTest() => InstallUsr();
+
     /// <summary>The status line, for tests.</summary>
     internal string Status => status.Text ?? "";
 
@@ -261,6 +266,8 @@ public sealed class RealBoardPanel : UserControl
         upload = null;
         install = null;
         usrInstall = null;
+        biosCheck = null;
+        afterCheck = null;
         hopperInstall = null;
         hopperCommand = null;
         Remote = null;
@@ -276,7 +283,7 @@ public sealed class RealBoardPanel : UserControl
     private void UpdateButtons()
     {
         bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running)
-            && (usrInstall == null || !usrInstall.Running) && upload == null && hopperInstall == null;
+            && (usrInstall == null || !usrInstall.Running) && upload == null && hopperInstall == null && biosCheck == null;
         foreach (var b in transferButtons) b.IsEnabled = idle;
         // the v2 board's BIOS is in an EEPROM (burnt off the board): it gets /usr instead
         if (installUsr != null) installUsr.IsVisible = !V3;
@@ -340,6 +347,21 @@ public sealed class RealBoardPanel : UserControl
                 continue;
             }
             tools.Received(new[] { b });
+            if (biosCheck != null)
+            {
+                Write(biosCheck.OnReceived(b));
+                if (!biosCheck.Running)
+                {
+                    var check = biosCheck;
+                    var then = afterCheck;
+                    biosCheck = null;
+                    afterCheck = null;
+                    UpdateButtons();
+                    if (check.Passed) then?.Invoke();
+                    else status.Text = check.Problem;
+                }
+                continue;
+            }
             if (upload != null && !upload.Finished)
             {
                 string? reply = upload.OnOutput(((char)b).ToString());
@@ -560,6 +582,13 @@ public sealed class RealBoardPanel : UserControl
             status.Text = "No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).";
             return;
         }
+        string? ver = RomImage.FindApplet(Path.Combine("Commands", "ver.asm"));
+        var built = ver == null ? null : BuildService.Build(ver, HostFiles.TryReadText);
+        CheckBiosThen(built is { Success: true } ? built.ToIntelHex() : null, () => StartUsrInstall(files));
+    }
+
+    private void StartUsrInstall(List<UsrFile> files)
+    {
         usrInstall = ReceiveInstall.Usr(files);
         usrInstallIsBin = false;
         Write(usrInstall.Start());
@@ -600,16 +629,42 @@ public sealed class RealBoardPanel : UserControl
         else
         {
             // receive with hex, then every other program packed through it
-            usrInstall = ReceiveInstall.Bin(programs);
-            if (usrInstall == null)
+            var bin = ReceiveInstall.Bin(programs);
+            if (bin == null)
             {
                 status.Text = "Install /bin needs receive (Applets/Tools/receive.asm), which did not build." + notBuilt;
                 return;
             }
-            usrInstallIsBin = true;
-            Write(usrInstall.Start());
-            status.Text = usrInstall.Progress + "…" + notBuilt;
+            CheckBiosThen(programs.FirstOrDefault(p => p.Name == "ver")?.Result.ToIntelHex(), () =>
+            {
+                usrInstall = bin;
+                usrInstallIsBin = true;
+                Write(usrInstall.Start());
+                status.Text = usrInstall.Progress + "…" + notBuilt;
+                UpdateButtons();
+            });
         }
+        UpdateButtons();
+        terminal.Focus();
+    }
+
+    /// <summary>
+    /// v2: installs and runs ver to learn the board's BIOS version, then starts the install only if
+    /// it is as new as the repository's; an older one stops it with what to burn. Without ver or
+    /// the repository's version there is nothing to compare: the install starts at once.
+    /// </summary>
+    private void CheckBiosThen(string? verHex, Action then)
+    {
+        repositoryBios ??= BiosVersion.OfRepository() ?? "";
+        if (verHex == null || repositoryBios.Length == 0)
+        {
+            then();
+            return;
+        }
+        biosCheck = new BiosCheck(verHex, repositoryBios);
+        afterCheck = then;
+        status.Text = "Checking the board's BIOS version (installing /bin/ver)…";
+        Write(biosCheck.Start());
         UpdateButtons();
         terminal.Focus();
     }

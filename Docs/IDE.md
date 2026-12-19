@@ -272,7 +272,7 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
   Messages says when all are in. It takes about 11 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
-  (format a new card first with `format`).
+  (format a new card first with `format`), once the board's BIOS has passed [the BIOS check](#the-real-board-com-port).
 
 ### /usr
 
@@ -405,8 +405,8 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.8`):
-   compare it with the board's `system ready` line to see whether its EEPROM is up to date.
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.11`):
+   compare it with the board's `system ready` line, or what `ver` prints, to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
    - **Send File to SBC…** picks a file on this PC and a name for the board. On v2 it sends the
@@ -420,6 +420,12 @@ and the port closes and the emulator's console comes back.
      on v2: `receive` with `hex`, then the rest packed through it ([/bin](#bin)); on v3 each with
      `hex`. The status line counts them.
    - **Install /usr** (v2) puts the C, VM assembly, asm and Integer BASIC sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
+   - **The BIOS check** (v2): before Install /bin and Install /usr start, the console installs
+     `/bin/ver` with `hex`, runs it and reads the board's BIOS version. The programs are built for
+     the repository's BIOS, and an older one can run them wrongly with no message, so an older
+     board stops the install there: the status line says, for example, *The board has BIOS 1.7;
+     these programs need 1.11. Burn hopper-bios-14mhz.bin (board page) first.* The emulator's
+     installs are not checked (it runs the repository's BIOS).
    - **Flash SBC BIOS…** (v3) picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it;
      press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
      an EEPROM, burnt off the board.

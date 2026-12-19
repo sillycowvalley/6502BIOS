@@ -139,6 +139,28 @@ public class CommandTests
         Assert.Equal("/a/b\n", Run(m, "pwd"));
     }
 
+    /// <summary>
+    /// ver prints the version the BIOS's banner shows (BIOS/Messages.asm); with no banner text in
+    /// the BIOS's copy at 0xE000, it says so.
+    /// </summary>
+    [Fact]
+    public void VerPrintsTheBiosVersion()
+    {
+        string messages = File.ReadAllText(TestPaths.Repo("BIOS/Messages.asm"));
+        string version = System.Text.RegularExpressions.Regex.Match(messages, "\"system ready ([0-9.]+)\\\\n\"").Groups[1].Value;
+        Assert.NotEqual("", version);
+        var m = Machine(d => d.Write("bin/ver", Builds.Applet("Commands/ver.asm").Image, true));
+        Assert.Equal($"BIOS {version}\n", Run(m, "ver"));
+
+        byte[] copy = m.Board.PeekMemory(0xE000, 0x2000);
+        string bios = Encoding.ASCII.GetString(copy);
+        Assert.Contains("system ready ", bios);
+        for (int at = bios.IndexOf("system ready ", StringComparison.Ordinal); at >= 0; at = bios.IndexOf("system ready ", at + 1, StringComparison.Ordinal))
+            copy[at] = (byte)'S';
+        m.Sbc.LoadRam(copy, 0xE000);                                     // the banner text gone from the BIOS's copy in RAM
+        Assert.Equal("ver: no BIOS version found\n", Run(m, "ver"));
+    }
+
     [Fact]
     public void MkdirAndRmdir()
     {
