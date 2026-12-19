@@ -341,10 +341,10 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,557 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,566 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,837 |
-| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,199 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,846 |
+| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,210 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
 loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.003` (`Begin`), then
@@ -389,8 +389,8 @@ started in: declarations, routines or statements. pas holds one file at a time:
 | At `{$I name}` | The include is loaded over the source (FileLoad, during the `.asm` save: BIOS 1.10). |
 | At its end | The source is loaded again, and pas goes on after the `{$I name}`. |
 
-So a big program fits when each file does: giblp (40 KB) is a 6.8 KB source and five includes of
-5-8 KB. An error in an include is `name line N: message` (turbo shows it, but cannot open the
+So a big program fits when each file does: giblp (42 KB) is a 4.7 KB source and eight includes of
+2-6 KB. An error in an include is `name line N: message` (turbo shows it, but cannot open the
 editor there). An include in an include is `not taken yet`. A statement may run on from one include into the
 next: where pas looks ahead and comes back over an include's end, it loads the include again
 (its `{$I name}` read again from the source, `Scanner.Back`). Without an include, pas writes the same
@@ -426,16 +426,16 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 |---|---:|---:|---:|
 | BYTE sieve | 0.77 s | 0.72 s | 0.67 s |
 | Fibo | 0.05 s | 0.01 s | |
-| Mandelbrot | 3.46 s | 2.93 s | 3.33 s |
+| Mandelbrot | 2.52 s | 2.93 s | 2.45 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 2.56 s | 1.90 s | 2.53 s |
+| Interface Age | 1.85 s | 1.90 s | 1.74 s |
 
 Compiling (pas alone, asm not counted; 14.7456 MHz):
 
 | Source | Cycles | Time | Where the time goes |
 |---|---:|---:|---|
 | The 13 programs in `tests/TestData/Pascal` | 96.1M | 6.5 s | Loading the overlays 23%, the BIOS (files) 22%, AsmOut 20% |
-| giblp (40 KB, 200 routines, 6 files) | 135.1M | 9.2 s | Loading the overlays 28%, finding names 14% |
+| giblp (42 KB, 200 routines, 9 files) | 135.1M | 9.2 s | Loading the overlays 28%, finding names 14% |
 
 A keyword is looked up among those with its first letter (`kwStart`, `kwToken`), a name from
 the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop; a template's
@@ -461,7 +461,7 @@ need: P4 is the planned overlay showcase.
 | 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
 | 17 | The console: `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K: programs over about 20K do not assemble on the board) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles: giblp, 31.5K, does) | high | large | yes |
 | 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 

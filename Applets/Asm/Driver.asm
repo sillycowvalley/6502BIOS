@@ -34,6 +34,17 @@ unit Driver
         Build();
     }
 
+#ifndef MKU
+    // Out of memory in big mode with pre-built units (an image is loaded whole: Docs/AsmUnits.md):
+    // starts again, big, reading every unit's source, so that their bodies are read back too.
+    BigNoImages()
+    {
+        LDA #1
+        STA AZ.noImg
+        BigRetry();
+    }
+#endif
+
     // After pass 1: pass 2 keeps what pass 1 kept and the rest of the reached methods' bodies,
     // about 4 bytes a line more (Decls.reachedLines). If that is more than the arena holds,
     // pass 2 would run out of memory too: big at once (Docs/Asm.md, "Memory").

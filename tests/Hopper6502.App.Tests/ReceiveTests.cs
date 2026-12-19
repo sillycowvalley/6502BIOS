@@ -290,6 +290,7 @@ public class ReceiveTests
         Assert.All(programs.SelectMany(p => p.Files()), f => Assert.Equal(f.Data, card.Read(f.Path[1..])));
         Assert.All(programs, p => Assert.True(card.Files.Single(f => f.Name == "bin/" + p.Name).IsExecutable, p.Name));
 
+        long freeBefore = card.FreeBytes;
         var leftOut = new List<string>();
         var files = UsrFiles.Find(null, leftOut);
         Assert.Empty(leftOut);
@@ -303,9 +304,10 @@ public class ReceiveTests
 
         double Seconds(long cycles) => cycles / (double)HopperSbcV2.FastClockHz;
         output.WriteLine($"Install /bin: {programs.Count} programs, {programs.Sum(p => p.Result.Image.Length):N0} bytes, {binSent:N0} bytes sent, {binCycles:N0} cycles ({Seconds(binCycles):F2} s at 14 MHz)");
-        output.WriteLine($"Install /usr: {files.Count} files, {files.Sum(f => f.Data.Length):N0} bytes, {usrSent:N0} bytes sent, {usrCycles:N0} cycles ({Seconds(usrCycles):F2} s at 14 MHz)");
-        // about 20.5 s (41 programs, hd among them) and 26.0 s (hex took 13.9 s and 58.8 s, with fewer files)
+        output.WriteLine($"Install /usr: {files.Count} files, {files.Sum(f => f.Data.Length):N0} bytes, {usrSent:N0} bytes sent, {usrCycles:N0} cycles ({Seconds(usrCycles):F2} s at 14 MHz), {freeBefore - card.FreeBytes:N0} bytes of the card ({card.FreeBytes:N0} free)");
+        // about 17.8 s (39 programs) and 34.6 s (207 files, GIBL in Pascal and Pascal-P4 among them;
+        // hex took 13.9 s and 58.8 s, with fewer files)
         Assert.True(Seconds(binCycles) < 22, $"Install /bin took {Seconds(binCycles):F2} s");
-        Assert.True(Seconds(usrCycles) < 28, $"Install /usr took {Seconds(usrCycles):F2} s");
+        Assert.True(Seconds(usrCycles) < 36, $"Install /usr took {Seconds(usrCycles):F2} s");
     }
 }

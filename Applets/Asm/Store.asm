@@ -115,6 +115,8 @@ unit Store
 #ifndef MKU
         CMP #3
         if (NZ) { Driver.BigRetry(); }           // two did not: big (Big)
+        LDA AZ.noImg
+        if (Z) { Driver.BigNoImages(); }         // big did not, with pre-built units: big from their sources
 #endif
         LDA #(msgNoRoom % 256)
         LDY #(msgNoRoom / 256)

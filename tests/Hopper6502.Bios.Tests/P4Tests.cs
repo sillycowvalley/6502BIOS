@@ -1,9 +1,11 @@
+using Hopper6502.Asm;
+
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
 /// Pascal-P4 on the board (Applets/Pascal/Docs/P4.md): pas builds its interpreter pint, which
-/// runs P4's sample programs as P-code (tests/TestData/P4, made by Applets/Pascal/P4/pcom.pas) and gives the
-/// output P4's own pint gives; prun runs them as binary code files (P4Code) and gives the same.
+/// runs P4's sample programs as P-code (Applets/Pascal/P4/Samples, made by Applets/Pascal/P4/pcom.pas) and gives the
+/// output P4's own pint gives (tests/TestData/P4/name.out); prun runs them as binary code files (P4Code) and gives the same.
 /// </summary>
 public class P4Tests
 {
@@ -15,13 +17,13 @@ public class P4Tests
     public void PintRunsTheSamples()
     {
         var files = Directory.GetFiles(TestPaths.Repo("Applets/Pascal/P4"))
-            .Where(f => Path.GetFileName(f) is var n && n.StartsWith('p') && n != "pcom.pas")
+            .Where(f => Path.GetFileName(f) is var n && (n.EndsWith(".pas") || n.EndsWith(".inc")) && n != "pcom.pas")
             .Select(f => ("usr/src/pas/" + Path.GetFileName(f), File.ReadAllText(f).Replace("\r", ""))).ToList();
         string[] samples = { "hello", "qsort", "roman" };
         foreach (var n in samples.Append("pcom"))
-            files.Add(("usr/src/pas/" + n + ".p4", File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", "")));
+            files.Add(("usr/src/pas/" + n + ".p4", PCode(n)));
         foreach (var n in samples)
-            files.Add(("usr/src/pas/" + n + ".pas", File.ReadAllText(TestPaths.TestData("P4/" + n + ".pas")).Replace("\r", "")));
+            files.Add(("usr/src/pas/" + n + ".pas", File.ReadAllText(Sample(n + ".pas")).Replace("\r", "")));
         var m = PasTests.Board(d =>
         {
             d.Write("bin/cp", Builds.Applet("Commands/cp.asm").Image, true);
@@ -42,7 +44,7 @@ public class P4Tests
             long start = m.Cycles;
             string said = m.Command("pasm " + n, 20_000_000_000).Replace("\r", "");
             log.WriteLine($"pasm {n}: {m.Cycles - start:N0} cycles: {said.Trim()}");
-            var pieces = P4Code.Assemble(n, File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")), PrunStore);
+            var pieces = P4Code.Assemble(n, PCode(n), P4Code.PrunStore);
             foreach (var (name, bytes) in pieces)
                 Assert.True(bytes.SequenceEqual(m.Disk.Read("usr/src/pas/" + name)), name + " differs");
             start = m.Cycles;
@@ -68,13 +70,17 @@ public class P4Tests
             long start = m.Cycles;
             string listing = m.Command("prun pcom " + n + ".pas " + n + ".pc", 20_000_000_000).Replace("\r", "");
             log.WriteLine($"pcom {n}: {m.Cycles - start:N0} cycles\n{listing}");
-            Assert.Equal(File.ReadAllText(TestPaths.TestData("P4/" + n + ".p4")).Replace("\r", ""),
+            Assert.Equal(PCode(n),
                 System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/" + n + ".pc")));
             m.Command("cp " + n + ".pc prd");
             Assert.Equal(File.ReadAllText(TestPaths.TestData("P4/" + n + ".out")).Replace("\r", ""), m.Command("pint", 20_000_000_000).Replace("\r", ""));
         }
     }
 
-    /// <summary>The store prun is built for (its storemax + 1, pasm's storetop).</summary>
-    private const int PrunStore = 10240;
+    /// <summary>A file of P4's samples (Applets/Pascal/P4/Samples).</summary>
+    internal static string Sample(string name) => TestPaths.Repo("Applets/Pascal/P4/Samples/" + name);
+
+    /// <summary>A program's P-code, LF line ends: a sample's, or pcom's (Applets/Pascal/P4/pcom.p4).</summary>
+    internal static string PCode(string n) =>
+        File.ReadAllText(n == "pcom" ? TestPaths.Repo("Applets/Pascal/P4/pcom.p4") : Sample(n + ".p4")).Replace("\r", "");
 }

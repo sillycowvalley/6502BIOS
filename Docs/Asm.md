@@ -185,7 +185,10 @@ If the two passes do not fit either, asm starts a third time ("big", `AZ.fMode` 
 no method's body (but an inline method's). It does not try what cannot work: when one pass ran
 out and the program file (as it was opened, with or without the `.asm` its name was given) is
 over 64 KB or twice the arena, it goes from one pass straight to big (`Driver.bigBySize`); after pass 1, if what pass 1 kept and 4 bytes for each line of the
-reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). Big mode:
+reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). A pre-built unit
+is loaded whole, even in big mode, so if big mode with pre-built units runs out too, asm starts
+once more, big, reading every unit's source (`Driver.BigNoImages`): on a card from Install /usr,
+pas's giblp (32 KB) and P4's prun build so. Big mode:
 
 1. It reads every file once; after each body's `{` a `Body` token (4 bytes) says where the line
    with the `{` starts in the method's file (`Source.inject`). A `const string`'s value is not

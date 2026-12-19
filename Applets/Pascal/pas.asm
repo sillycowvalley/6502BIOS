@@ -35,6 +35,14 @@ program Pas exports
 
     Hopper()
     {
+        LDX #0x59                           // an applet's zero page (0x59-0xDE) cleared: the last
+        loop                                // program's bytes stay there (ls left Expr.StopAndOr set)
+        {
+            STZ 0x00, X
+            INX
+            CPX #0xDF
+            if (Z) { break; }
+        }
         LDA #3                              // pas.001, pas.002 and pas.003
         Overlay.Start();
         if (NC) { Fail.failed(); return; }

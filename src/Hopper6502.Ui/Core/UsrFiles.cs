@@ -13,7 +13,12 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
 /// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, the Pascal benchmarks
 /// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, the GIBL programs
-/// (<c>Applets/GIBL/Samples/*.bas</c>) in <c>/usr/src/gibl</c>, the Folio programs
+/// (<c>Applets/GIBL/Samples/*.bas</c>), GIBL in Pascal (<c>Applets/GIBL/giblp.pas</c> and its
+/// <c>.inc</c> files), GIBL's licence and manual in <c>/usr/src/gibl</c>, Pascal-P4 in <c>/usr/src/p4</c> (pint, prun and pasm's
+/// sources in <c>Applets/Pascal/P4</c>, the samples and their P-code in
+/// <c>Applets/Pascal/P4/Samples</c>, P4's licence, and pcom's code file in the pieces join takes, made from
+/// <c>Applets/Pascal/P4/pcom.p4</c> by <see cref="P4Code"/>: pcom.pas and pcom.p4 are too big to
+/// send), the Folio programs
 /// (<c>Applets/Folio/Samples/*.fol</c>) in <c>/usr/src/folio</c>, and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
@@ -22,7 +27,7 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// image (<see cref="UnitImage"/>, Docs/AsmUnits.md) of each unit that can have one in the same
 /// folder of <c>/usr/lib</c> (<c>/usr/lib/system/float.u</c>) and their list (<c>/usr/lib/images</c>), and the
 /// manual's pages (<c>Docs/Man/man1/*.1</c>) in <c>/usr/man/man1</c>, for <c>man</c>. Names are
-/// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
+/// in lower case (but pcom's pieces, named as pasm names them) and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
 /// </summary>
 public static class UsrFiles
@@ -35,7 +40,7 @@ public static class UsrFiles
     {
         "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",
         "/usr/lib", "/usr/lib/system", "/usr/lib/interface", "/usr/lib/c", "/usr/lib/pas",
-        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas", "/usr/src/gibl", "/usr/src/folio",
+        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas", "/usr/src/gibl", "/usr/src/p4", "/usr/src/folio",
         "/usr/man", "/usr/man/man1",
     };
 
@@ -56,9 +61,35 @@ public static class UsrFiles
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
         ("Applets/Pascal/Samples", ".pas", "/usr/src/pas"),
         ("Applets/GIBL/Samples", ".bas", "/usr/src/gibl"),
+        ("Applets/GIBL", ".pas", "/usr/src/gibl"),
+        ("Applets/GIBL", ".inc", "/usr/src/gibl"),
+        ("Applets/Pascal/P4", ".pas", P4Folder),
+        ("Applets/Pascal/P4", ".inc", P4Folder),
+        ("Applets/Pascal/P4/Samples", ".pas", P4Folder),
+        ("Applets/Pascal/P4/Samples", ".p4", P4Folder),
         ("Applets/Folio/Samples", ".fol", "/usr/src/folio"),
         ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
     };
+
+    // single files, beside the files they cover: each licence goes with its program's sources
+    private static readonly (string From, string To)[] Singles =
+    {
+        ("Applets/GIBL/LICENSE", "/usr/src/gibl"),
+        ("Applets/GIBL/MANUAL.TXT", "/usr/src/gibl"),
+        ("Applets/Pascal/P4/LICENSE", "/usr/src/p4"),
+    };
+
+    /// <summary>Where Pascal-P4 goes (Applets/Pascal/Docs/P4.md).</summary>
+    public const string P4Folder = "/usr/src/p4";
+
+    /// <summary>
+    /// Sources not sent (from the repository's root): pcom.pas (167 KB) is too big for a BIOS
+    /// file, and pcom runs on the board as its code file, sent in pieces.
+    /// </summary>
+    private static readonly string[] NotSent = { "Applets/Pascal/P4/pcom.pas" };
+
+    /// <summary>pcom's P-code (pcom.pas compiled by itself), which its code file's pieces are made of.</summary>
+    private const string PcomCode = "Applets/Pascal/P4/pcom.p4";
 
     /// <summary>Where the C runtime goes: every program cc makes uses it.</summary>
     public const string CRuntimeFolder = "/usr/include/c";
@@ -103,6 +134,7 @@ public static class UsrFiles
                 .Where(p => store.FileExists(p) && p.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => p, StringComparer.Ordinal))
             {
+                if (NotSent.Contains(from + "/" + Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)) continue;
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
                 byte[] data = WithoutCarriageReturns(store.ReadBytes(path));
@@ -114,6 +146,23 @@ public static class UsrFiles
                 files.Add(new UsrFile(to + "/" + name, data));
                 if (to.StartsWith("/usr/include/", StringComparison.Ordinal)) units.Add((files[^1], path));
             }
+        }
+        foreach (var (from, to) in Singles)
+        {
+            string path = Path.Combine(root, from.Replace('/', Path.DirectorySeparatorChar));
+            if (!store.FileExists(path)) continue;
+            byte[] data = WithoutCarriageReturns(store.ReadBytes(path));
+            if (data.Length > MaxFileSize) { leftOut?.Add($"{from} ({data.Length:N0} bytes)"); continue; }
+            files.Add(new UsrFile(to + "/" + BoardName(Path.GetFileName(path)), data));
+        }
+        // pcom's code file in the pieces join takes (pcom.j-, pcom.j0 ... pcom.jF), beside P4's
+        // sources, named as pasm names them (names are case-sensitive on the card)
+        string pcom = Path.Combine(root, PcomCode.Replace('/', Path.DirectorySeparatorChar));
+        if (store.FileExists(pcom))
+        {
+            string code = Encoding.ASCII.GetString(WithoutCarriageReturns(store.ReadBytes(pcom)));
+            foreach (var (piece, data) in P4Code.Assemble("pcom", code, P4Code.PrunStore).OrderBy(p => p.Key, StringComparer.Ordinal))
+                files.Add(new UsrFile(P4Folder + "/" + piece, data));
         }
         // each unit's pre-built image in /usr/lib (Docs/AsmUnits.md), for a unit that can have one
         string Text(string p) => Encoding.ASCII.GetString(WithoutCarriageReturns(store.ReadBytes(p)));

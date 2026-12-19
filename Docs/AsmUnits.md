@@ -210,12 +210,12 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 | asm `sieve.asm` | 5,100,012 (0.35 s) | 5,211,399 (0.35 s) |
 | asm `snake.asm` | 30,203,501 (2.05 s) | 23,027,498 (1.56 s) |
 | asm `fmandel.asm` | 37,593,754 (2.55 s) | 28,479,350 (1.93 s) |
-| Free after `hello.asm` | 31,086 bytes | 30,846 |
-| Free after `sieve.asm` | 28,569 | 28,329 |
-| Free after `snake.asm` | 8,075 | 11,370 |
-| Free after `fmandel.asm` | 2,227 | 6,756 |
+| Free after `hello.asm` | 29,550 bytes | 29,310 |
+| Free after `sieve.asm` | 27,033 | 26,793 |
+| Free after `snake.asm` | 6,496 | 9,791 |
+| Free after `fmandel.asm` | 648 | 5,177 |
 
-asm's code is 15,785 bytes and ends at 0x48A8, so its arena starts at 0x4900.
+asm's code ends at 0x4EB5 (`AsmTests.ArenaLeft`), and its arena follows it.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
@@ -233,4 +233,6 @@ reading).
 - The source, and each unit the image depends on, is read in full for its checksum whenever the
   image is used (a unit two images depend on is read for each).
 - An image is loaded whole, even when only part of the unit is used, so two passes keep all of a
-  pre-built unit.
+  pre-built unit, and so does big mode: a program that big mode cannot fit with images (pas's
+  giblp, P4's prun) is assembled again from the units' sources (`Driver.BigNoImages`), which
+  costs the try (about 12 s for giblp).

@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text;
 
-namespace Hopper6502.Bios.Tests;
+namespace Hopper6502.Asm;
 
 /// <summary>
 /// The pieces of a code file pasm makes on the board (Applets/Pascal/Docs/P4.md) from P4's
-/// P-code, made here to check pasm's: name.j-, a 256-byte header ("P4", the instruction count,
+/// P-code, made here for Install /usr (pcom's, in /usr/src/p4) and for the tests to check pasm's: name.j-, a 256-byte header ("P4", the instruction count,
 /// the constants' first address, their bytes, the store's size and the code's first block), then
 /// the constants, placed down from the top of a store of <c>storeTop</c> bytes as they come, to a
 /// block's end; then the instructions as pint's loader makes them, 4 bytes each (op, p, q),
@@ -28,6 +28,9 @@ public static class P4Code
     };
 
     private const int BeginCode = 3;
+
+    /// <summary>The store prun is built for (its storemax + 1, pasm's storetop).</summary>
+    public const int PrunStore = 10240;
 
     private sealed class Ins { public int Op, P, Q; }
 
