@@ -381,7 +381,8 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
 - One real board and card run the shell, Install /bin, edit, cc and the benchmarks. The
   emulated card accepts a transfer held open between system calls; the real one does not, so
   the BIOS never leaves one open. The 14.7456 MHz build and other CF cards (busy times, SET
-  FEATURES 0x01 support) still need testing.
+  FEATURES 0x01 support) still need testing: the bench script is
+  [HopperSBCv2_Board_Proof.md](../Boards/HopperSBCv2/HopperSBCv2_Board_Proof.md).
 - A program built before the system call IDs were doubled is not refused: its old IDs reach
   other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
