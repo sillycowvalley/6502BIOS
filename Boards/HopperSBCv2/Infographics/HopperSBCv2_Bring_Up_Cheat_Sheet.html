@@ -75,8 +75,8 @@
         <tr><td><span class="s" style="background:#8e44ad">4</span></td><td>8 MHz can, CPU, GALs U5 U6, VIA; <b>Blink</b>; no RAM</td><td>D2 blinks; faster with SW3</td><td>500 mA</td><td><b>150&ndash;350 mA</b></td><td>400 mA, hot chip</td></tr>
         <tr><td><span class="s" style="background:#0f8a6b">5</span></td><td>RAMs U2 U3; <b>BlinkStack</b></td><td>4 slow, pause, fast</td><td>750 mA</td><td><b>150&ndash;500 mA</b></td><td>550 mA</td></tr>
         <tr><td><span class="s" style="background:#b9770e">6</span></td><td>UART U8, FTDI cable; <b>Echo</b></td><td>banner, keys echoed</td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
-        <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>BIOS, 8 MHz build</td><td><code>SYSTEM READY</code>, <code>MEM</code></td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
-        <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>CF card on H6</td><td><code>FORMAT</code>, <code>DIR</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>BIOS, 8 MHz build</td><td><code>system ready 1.11</code>, <code>mem</code></td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>CF card on H6</td><td><code>format</code>, <code>mem</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#1f6fb2">9</span></td><td>BENCH on the card; OLED on H2</td><td><code>I2C: 3C</code>, <code>OLED: DONE</code>, text on the OLED; D2 follows SW3</td><td>750 mA</td><td>as 8</td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#8e44ad">10</span></td><td>14.7456 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 32 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#c0392b">11</span></td><td>bench off</td><td>J2 2-3 USB-B, then 1-2 FTDI</td><td>port</td><td>banner</td><td></td></tr>
@@ -143,13 +143,13 @@
       <ol>
         <li>IDE: open <code>Applets\Tools\bench.asm</code>, <b>F7</b> &rarr; <code>bench.hex</code>.</li>
         <li>OLED on H2: GND pin 1, VCC 2, SCL 3, SDA 4.</li>
-        <li>Console: <b>Send Program to SBC&hellip;</b> &rarr; bench.hex &rarr; dots, <code>&gt;</code></li>
-        <li><code>BENCH</code>:</li>
+        <li>Console: <b>Send Program to SBC&hellip;</b> &rarr; bench.hex &rarr; <code>send hex:</code>, dots, <code>/ $</code></li>
+        <li><code>bench</code>:</li>
       </ol>
       <div class="mono" style="padding-left:4mm">I2C: 3C<br>OLED: DONE<br>HOLD THE USER BUTTON: THE USER LED LIGHTS. ANY KEY ENDS.</div>
       <ol start="5">
         <li>OLED (128&times;64): <span class="mono">HOPPER SBC V2</span>, <span class="mono">OLED 128X64</span>, <span class="mono">6502 OK</span>.</li>
-        <li>Hold SW3: <b>D2 green lit</b>. Let go: dark. Any key: <code>&gt;</code>, D2 dark.</li>
+        <li>Hold SW3: <b>D2 green lit</b>. Let go: dark. Any key: <code>/ $</code>, D2 dark.</li>
       </ol>
       <div class="note">Nothing on H2: <span class="mono">I2C: NONE</span>. Some OLEDs answer 3D.</div>
     </div>
@@ -179,13 +179,13 @@
         <div class="mono">Hopper 6502 SBC v2: ECHO</div>
         <div>Type: each key once, D2 flips per key.</div>
         <b>7 BIOS 8 MHz</b>, SW1:
-        <div class="mono">SYSTEM READY<br>MEMORY 54526 BYTES FREE<br>DISK NOT FOUND<br>&gt;</div>
-        <div><code>MEM</code> repeats the last two lines.</div>
+        <div class="mono">system ready 1.11<br>memory 54526 bytes free<br>disk not found<br>&nbsp;$</div>
+        <div><code>mem</code> repeats the last two lines.</div>
       </div>
       <div>
-        <b>8 Card</b> on H6, SW1: <span class="mono">DISK NOT FORMATTED</span>, D3 flickers.
-        <div><code>FORMAT</code> &rarr; <span class="mono">FORMAT DISK (Y/N)?</span> <code>Y</code></div>
-        <div><code>DIR</code> &rarr; <span class="mono">33414144 BYTES FREE</span> (32 MB or more)</div>
+        <b>8 Card</b> on H6, SW1: <span class="mono">disk not formatted</span>, D3 flickers.
+        <div><code>format</code> &rarr; <span class="mono">format disk (y/n)?</span> <code>y</code></div>
+        <div><code>mem</code> &rarr; <span class="mono">disk 33389568 bytes free</span> (32 MB or more)</div>
         <div><b>Fill the card</b>: the board page (Chrome, Edge) &rarr; Your own board &rarr; <b>Connect</b>, <b>Install /bin</b>, <b>Install /usr</b>; SW1, <code>ls /bin</code>.</div>
         <b>10 14.7456 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build. PHI2 at H8-29: 14.731&ndash;14.760 MHz, widths <b>&ge; 32 ns</b> (33.9 at 50 %); then the same screens.
         <div><b>11</b> J2 2-3 + USB-B, then J2 1-2 + FTDI: the banner each time.</div>

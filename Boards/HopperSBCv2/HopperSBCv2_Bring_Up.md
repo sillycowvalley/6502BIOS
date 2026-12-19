@@ -18,8 +18,8 @@ one-page summary is `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`.
 | 4 | the 8 MHz can, the CPU, both GALs, the VIA; **Blink** ROM; no RAM | D2 blinks; faster with SW3 held | 500 mA |
 | 5 | both RAMs; **BlinkStack** ROM | 4 slow blinks, a pause, then fast blinking | 750 mA |
 | 6 | the UART, the FTDI cable; **Echo** ROM | the banner, and each key echoed | 750 mA |
-| 7 | the BIOS (8 MHz build) | `SYSTEM READY`, `MEM` | 750 mA |
-| 8 | a CompactFlash card | `FORMAT`, `DIR`; then [fill the card](#fill-the-card) | 750 mA |
+| 7 | the BIOS (8 MHz build) | `system ready 1.11`, `mem` | 750 mA |
+| 8 | a CompactFlash card | `format`, `mem`; then [fill the card](#fill-the-card) | 750 mA |
 | 9 | BENCH on the card | the user LED and button; the I2C header | 750 mA |
 | 10 | the 14.7456 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
 | 11 | the bench supply off | the board on USB-B, then on the FTDI cable | (the port) |
@@ -521,24 +521,25 @@ Paste back: the console's screen, and the current.
 4. Press SW1. The screen clears and shows:
 
    ```
-   SYSTEM READY
-   MEMORY 54526 BYTES FREE
-   DISK NOT FOUND
-   >
+   system ready 1.11
+   memory 54526 bytes free
+   disk not found
+    $
    ```
 
+   With no card the prompt is a bare ` $ `: there is no folder to show.
 5. Type (each key echoes):
 
    ```
-   MEM
+   mem
    ```
 
    and Enter. The screen shows:
 
    ```
-   MEMORY 54526 BYTES FREE
-   DISK NOT FOUND
-   >
+   memory 54526 bytes free
+   disk not found
+    $
    ```
 
 6. Read the ammeter.
@@ -560,47 +561,51 @@ CF-to-IDE-44 adapter.
 3. Press SW1. The screen shows:
 
    ```
-   SYSTEM READY
-   MEMORY 54526 BYTES FREE
-   DISK NOT FORMATTED
-   >
+   system ready 1.11
+   memory 54526 bytes free
+   disk not formatted
+    $
    ```
 
    D3 (yellow) flickers while the BIOS reads the card.
 4. Type:
 
    ```
-   FORMAT
+   format
    ```
 
    Enter. The screen asks:
 
    ```
-   FORMAT DISK (Y/N)?
+   format disk (y/n)?
    ```
 
-   Type `Y`. Under a second later: `>`.
+   Type `y`. Under a second later: `/ $`.
 5. Type:
 
    ```
-   DIR
+   mem
    ```
 
    Enter. A card of 32 MB or more shows:
 
    ```
-   33414144 BYTES FREE
-   >
+   memory 54526 bytes free
+   disk 33389568 bytes free
+   / $
    ```
 
-   (A smaller card shows less. The BIOS uses the first 32 MB of a bigger one.)
+   (A smaller card shows less. The BIOS uses the first 32 MB of a bigger one.) `/bin` is empty
+   until the card is filled, so `ls` and `df` answer `file not found` for now: they are programs
+   in `/bin`, `mem` is the shell's own.
 6. Press SW1. The banner now ends:
 
    ```
-   DISK 33414144 BYTES FREE
+   disk 33389568 bytes free
+   / $
    ```
 
-   in place of `DISK NOT FORMATTED`.
+   in place of `disk not formatted`.
 7. Read the ammeter.
 8. Unplug the cable's USB end. Supply off.
 
@@ -649,16 +654,16 @@ it on the emulated board.
    silk names them). The bench supply's leads share H2 pins 1 and 2: put the module's leads on
    the same pins, or power the board through H3 pins 1 (GND) and 10 (VCC) instead.
 2. Supply on (750 mA limit). Cable in, **Connect**. SW1: the banner.
-3. In the Real Board Console, **Send Program to SBC...**. Pick `bench.hex`. It types `HEX BENCH` and
+3. In the Real Board Console, **Send Program to SBC...**. Pick `bench.hex`. It types `hex bench` and
    sends the file.
-4. A row of dots, then `>`.
+4. `send hex:`, a row of dots, then `/ $`.
 
 **Run it:**
 
 1. Type:
 
    ```
-   BENCH
+   bench
    ```
 
    Enter. With the OLED on H2 the screen shows:
@@ -682,7 +687,7 @@ it on the emulated board.
 
 3. D2 (green) is dark.
 4. Hold SW3: D2 lights. Let go: D2 goes dark.
-5. Press any key: `>`, and D2 is dark.
+5. Press any key: `/ $`, and D2 is dark.
 
 | Read | Should |
 |---|---|
@@ -693,7 +698,7 @@ it on the emulated board.
 
 6. Unplug the cable's USB end. Supply off.
 
-Paste back: the screen from `BENCH` to `>`, what the OLED shows, and "D2 follows SW3", or what
+Paste back: the screen from `bench` to `/ $`, what the OLED shows, and "D2 follows SW3", or what
 it did.
 
 ## Stage 10: 14.7456 MHz
@@ -720,24 +725,36 @@ duty is too lopsided. Stop, and paste it.
 **10b. The BIOS at 14.7456 MHz.** Cable in, **Connect**, SW1:
 
 ```
-SYSTEM READY
-MEMORY 54526 BYTES FREE
-DISK 33414144 BYTES FREE
->
+system ready 1.11
+memory 54526 bytes free
+disk 32385024 bytes free
+/ $
+```
+
+(The disk figure is the card's free space: 32385024 straight after [Fill the card](#fill-the-card),
+a little less with stage 9's `bench` on it.) Then:
+
+```
+ls
+```
+
+```
+bench  bin/   usr/
+/ $
 ```
 
 Then:
 
 ```
-DIR
+ver
 ```
 
 ```
-33414144 BYTES FREE
->
+BIOS 1.11
+/ $
 ```
 
-Then type `MEM` and Enter: the two lines of the banner again. Every key echoes once.
+Then type `mem` and Enter: the two lines of the banner again. Every key echoes once.
 
 10c. Read the ammeter.
 
@@ -883,9 +900,9 @@ Paste back: the first check that failed, and its reading.
 | 6 | garbled | the terminal not at 115,200; Y1 not 1.8432 MHz |
 | 6 | banner, no echo | the cable's TXD (H1 pin 4, SIN); SIN should idle at 5 V |
 | 7 | Echo works, the BIOS shows nothing | the BIOS built for v1 (**Debug** -> **Board** must be v2); the wrong chip in the ZIF |
-| 8 | `DISK NOT FOUND` with the card on | the adapter turned round on H6; the card not pushed home |
-| 8 | `DISK ERROR` | a card that does not do 8-bit True IDE; try another card |
-| 9 | `HEX BENCH` ends in `BAD HEX` | the cable or its RTS/CTS wires; **Send Program to SBC...** again |
+| 8 | `disk not found` with the card on | the adapter turned round on H6; the card not pushed home |
+| 8 | `disk error` | a card that does not do 8-bit True IDE; try another card |
+| 9 | `hex bench` ends in `bad hex` | the cable or its RTS/CTS wires; **Send Program to SBC...** again |
 | 9 | `I2C: NONE` with the module on | its SDA and SCL swapped; its VCC not on H2 pin 2; R3, R4 not soldered |
 | 9 | D2 never lights | D2 in backwards (long lead to the square pad); R7 |
 | 9 | D2 lit all the time | SW3 shorted; PA1 at H3 pin 3 should read 5 V with SW3 up |
