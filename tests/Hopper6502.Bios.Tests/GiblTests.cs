@@ -615,7 +615,7 @@ public class GiblMandelbrotTests
 /// <summary>Mandelbrot.bas on giblv (VM): 17.3 billion cycles (seven minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
 public class GiblVasmMandelbrotTests
 {
-    public const long Recorded = 17_261_309_817;
+    public const long Recorded = 17_253_039_958;
     private readonly ITestOutputHelper log;
 
     public GiblVasmMandelbrotTests(ITestOutputHelper log) { this.log = log; }
@@ -627,7 +627,7 @@ public class GiblVasmMandelbrotTests
 /// <summary>Mandelbrot.bas on giblc (C): 6.7 billion cycles (three minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
 public class GiblCMandelbrotTests
 {
-    public const long Recorded = 6_685_849_139;
+    public const long Recorded = 6_685_589_354;
     private readonly ITestOutputHelper log;
 
     public GiblCMandelbrotTests(ITestOutputHelper log) { this.log = log; }
@@ -639,7 +639,7 @@ public class GiblCMandelbrotTests
 /// <summary>Mandelbrot.bas on giblp (Pascal): 9.9 billion cycles (five minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
 public class GiblPascalMandelbrotTests
 {
-    public const long Recorded = 9_943_543_912;
+    public const long Recorded = 9_943_156_171;
     private readonly ITestOutputHelper log;
 
     public GiblPascalMandelbrotTests(ITestOutputHelper log) { this.log = log; }

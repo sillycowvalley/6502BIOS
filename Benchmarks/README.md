@@ -149,7 +149,7 @@ Gordon's `Mandelbrot.bas` on his own interpreter is the reference row for the ot
 | Program | What it does | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
 | `Mandelbrot.bas` | The integer Mandelbrot, the same picture as `Mandelbrot.asm` | 1,275,753,636 | 86.52 | 30 x |
-| `byte.bas` | The BYTE sieve: 8191 flags, 10 iterations, `1899 Primes` | 6,104,452,509 | 413.99 | 576 x |
+| `byte.bas` | The BYTE sieve: 8191 flags, 10 iterations, `1899 Primes` | 6,105,484,347 | 414.06 | 576 x |
 | `sieve.bas` | Gordon's screen sieve: the primes to 2261 as dots and stars | 148,835,429 | 10.09 | |
 | `nrl.bas` | Ten passes of 1000 additions, prints 10000 | 65,608,052 | 4.45 | |
 | `prime.bas` | The primes to 100 (typed at its INPUT), five columns each | 13,341,430 | 0.90 | |
@@ -164,35 +164,35 @@ Gordon's `Mandelbrot.bas` on each GIBL, the native port the reference:
 | GIBL | Cycles | Seconds at 14.7456 MHz | Against the native port |
 |---|---:|---:|---:|
 | Native (`gibl`, his 6502 code) | 1,275,753,636 | 86.52 | 1 x |
-| GIBL in C (`giblc`) | 6,685,849,139 | 453.41 | 5.2 x |
-| GIBL in Pascal (`giblp`) | 9,943,543,912 | 674.34 | 7.8 x |
-| GIBL in VM assembly (`giblv`) | 17,261,309,817 | 1,170.60 | 13.5 x |
-| GIBL in Hopper (hvm) | 23,027,234,748 | 1,561.63 | 18.1 x |
+| GIBL in C (`giblc`) | 6,685,589,354 | 453.40 | 5.2 x |
+| GIBL in Pascal (`giblp`) | 9,943,156,171 | 674.31 | 7.8 x |
+| GIBL in VM assembly (`giblv`) | 17,253,039,958 | 1,170.05 | 13.5 x |
+| GIBL in Hopper (hvm) | 23,027,985,849 | 1,561.69 | 18.1 x |
 
 GIBL in Hopper ([its README](../Applets/Hopper/Samples/GIBL/README.md)) is his IL interpreter and
-routines in Hopper, run by `hvm gibl`; the other programs take it 2,807,946,850 (`sieve.bas`),
-1,279,508,952 (`nrl.bas`) and 275,508,498 cycles (`prime.bas`), 19 to 21 times the native port.
+routines in Hopper, run by `hvm gibl`; the other programs take it 2,809,182,145 (`sieve.bas`),
+1,279,841,619 (`nrl.bas`) and 276,978,900 cycles (`prime.bas`), 19 to 21 times the native port.
 Its tests are `tests/Hopper6502.Bios.Tests/HopperGiblTests.cs`; `Mandelbrot.bas` and `byte.bas` are
 opt-in there (`HOPPER6502_GIBL_LONG`), an hour of emulation.
 
 GIBL in VM assembly (`Applets/GIBL/giblv.vma`, [GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblv-gibl-in-vm-assembly))
 is his IL table run by an IL interpreter in VM assembly, his routines as VM functions, run by `vm`;
-the other programs take it 2,060,095,076 (`sieve.bas`), 927,057,119 (`nrl.bas`) and 179,829,727
+the other programs take it 2,060,357,315 (`sieve.bas`), 927,137,731 (`nrl.bas`) and 181,268,793
 cycles (`prime.bas`), 14 times the native port. Its tests are `GiblVasmTests` in `GiblTests.cs`;
 `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), seven minutes of emulation. Its run overruns
 the program's 16-bit timer, so the time it prints is wrong.
 
 GIBL in C (`Applets/GIBL/giblc.c`, [GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblc-gibl-in-c)) is his
 IL table run by an IL interpreter in C, his routines as C functions, built on the board by `cc`;
-the other programs take it 788,471,243 (`sieve.bas`), 355,518,340 (`nrl.bas`) and 65,164,886
+the other programs take it 788,645,134 (`sieve.bas`), 355,538,786 (`nrl.bas`) and 65,422,085
 cycles (`prime.bas`), about 5 times the native port. Its tests are `GiblCTests` in `GiblTests.cs`;
 `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), three minutes of emulation; its run overruns
 the program's 16-bit timer too.
 
 GIBL in Pascal (`Applets/GIBL/giblp.pas` and its include files, [GIBL.md](../Applets/GIBL/Docs/GIBL.md#giblp-gibl-in-pascal))
 is his IL table run by an IL interpreter in Pascal, his routines as procedures, built on the
-board by `pas`; the other programs take it 1,128,177,063 (`sieve.bas`), 523,888,792 (`nrl.bas`)
-and 96,600,910 cycles (`prime.bas`), 7 to 8 times the native port. Its tests are
+board by `pas`; the other programs take it 1,127,742,106 (`sieve.bas`), 523,442,034 (`nrl.bas`)
+and 97,246,668 cycles (`prime.bas`), 7 to 8 times the native port. Its tests are
 `GiblPascalTests` in `GiblTests.cs`; `Mandelbrot.bas` is opt-in (`HOPPER6502_GIBL_LONG`), five
 minutes of emulation; its run overruns the program's 16-bit timer too.
 
