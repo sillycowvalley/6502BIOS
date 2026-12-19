@@ -133,10 +133,7 @@ program BIOS
         STZ Buffers.ChainIns
         STZ Address.ExitStatus
         STZ Address.BreakVector+1       // no program, no break handler
-        LDA #0x80                       // PB7 high: the ROM stays off; I2C lines released
-        STA ZP.PORTB
-        STA ZP.DDRB
-        Serial.Initialize();
+        Serial.Initialize();            // (copyRom left PB7 high: the ROM off; I2C lines released)
         Time.Initialize();
         LDA #0xE0                       // the first page above RAM: the BIOS's copy is above it
         STA Slots.RamTop

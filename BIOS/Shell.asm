@@ -138,15 +138,8 @@ unit Shell
                     // escape sequence (arrow keys ...): ESC [ ... final, or ESC O final
                     nextChar();
                     CMP #'['
-                    if (Z)
-                    {
-                        skipToFinal();
-                    }
-                    else
-                    {
-                        CMP #'O'
-                        if (Z) { skipToFinal(); }
-                    }
+                    if (NZ) { CMP #'O' }
+                    if (Z) { skipToFinal(); }
                 }
                 default:
                 {
@@ -230,9 +223,8 @@ unit Shell
             }
             loop
             {
-                LDA commands, Y
                 INY
-                CMP #0
+                LDA commands - 1, Y
                 if (Z) { break; }
             }
             INC Slots.S0
@@ -448,10 +440,10 @@ unit Shell
         {
             LDA vmName, X
             STA Address.HexBuffer, X
-            INX
-            CMP #0
             if (Z) { break; }
+            INX
         }
+        INX
         LDY #0
         loop
         {
@@ -465,9 +457,8 @@ unit Shell
         LDY #0
         loop                            // past argument 0 in the line
         {
-            LDA Address.LineBuffer, Y
             INY
-            CMP #0
+            LDA Address.LineBuffer - 1, Y
             if (Z) { break; }
         }
         loop

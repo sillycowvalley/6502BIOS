@@ -306,6 +306,9 @@ unit File
     const uint tableL      = 0x0639;    // Load: the table sector whose half is in FileDataBuffer (0: none)
     const uint tableH      = 0x063A;
     const uint tableHalf   = 0x063B;    //   which half: 0 or 0x80
+    const uint atType      = 0x06F2;   // ReadAt's last file: its DirWalkAction (0xFF: none; walk sets it)
+    const uint atEntry     = 0x06F3;   //   its first sector and length (sectorL ... length2, 5 bytes)
+    const uint atPath      = 0x07F0;   //   its path as given (16 bytes, the 0 included; a longer one is not kept)
 
     const uint firstData   = 321;
     const uint dirSector   = 257;       // the first directory sector (0x0101)
@@ -329,6 +332,8 @@ unit File
     // At reset: finds the card and reads the header.
     Initialize()
     {
+        LDA #0xFF                       // ReadAt's last file: none
+        STA atType
         STZ mode
         STZ bufferState
         STZ cwdL
@@ -923,13 +928,17 @@ unit File
         SEC
     }
 
-    // STR = a path. Walks its folders from the root ("/...") or the current folder: folder is
+    // STR = a path. ready, then walks its folders from the root ("/...") or the current folder: folder is
     // the folder holding its last part, NameBuffer that part. With walkAll set the last part
     // is walked too (folder is the folder the path names; NameBuffer is not used).
     // Out: C set; else FilenameExpected (no last part), FileNotFound (a folder on the way is
     // missing), FilenameTooLong, IllegalFilename or EEPROMError.
     walk()
     {
+        LDA #0xFF                       // ReadAt's last file forgotten: every call that changes
+        STA atType                      // the directory or the current folder walks a path
+        ready();
+        if (NC) { return; }
         LDA cwdL
         STA folderL
         LDA cwdH
@@ -977,8 +986,6 @@ unit File
     // type = FindExecutable, FindVM or FindFolder. Out: C clear on error; else A = 1 / NZ if found, A = 0 / Z if not.
     lookUp()
     {
-        ready();
-        if (NC) { return; }
         STZ walkAll
         walk();
         if (NC) { return; }
@@ -1018,11 +1025,61 @@ unit File
         {
             LDA [ptr], Y
             STA sectorL, X              // sectorL, sectorH, length0, length1, length2
+            STA atEntry, X              //   (for ReadAt's openAt)
             INY
             INX
             CPX #5
             if (Z) { break; }
         }
+        SEC
+    }
+
+    // open for ReadAt: the last file it opened is kept (atPath, atType, atEntry), so the same
+    // path again is not looked up; walk drops it (any call that changes the directory or the
+    // current folder walks a path)
+    openAt()
+    {
+        LDA type
+        CMP atType
+        if (Z)
+        {
+            LDY #0
+            loop
+            {
+                LDA [ZP.STR], Y
+                CMP atPath, Y
+                if (NZ) { break; }
+                CMP #0
+                if (Z)                  // the same path
+                {
+                    LDX #4
+                    loop
+                    {
+                        LDA atEntry, X
+                        STA sectorL, X
+                        DEX
+                        if (MI) { break; }
+                    }
+                    SEC
+                    return;
+                }
+                INY
+            }
+        }
+        open();
+        if (NC) { return; }
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            STA atPath, Y
+            if (Z) { break; }
+            INY
+            CPY #16
+            if (Z) { SEC return; }      // too long to keep (atType is still none)
+        }
+        LDA type                        // (open put its entry in atEntry)
+        STA atType
         SEC
     }
 
@@ -1166,7 +1223,7 @@ unit File
     {
         STA type
         STZ mode
-        open();
+        openAt();
         if (NC) { return; }
         SEC                             // length = the bytes from TOP on (none past the end)
         LDA length0
@@ -1514,8 +1571,6 @@ unit File
     StartSave()
     {
         STZ mode
-        ready();
-        if (NC) { return; }
         STZ walkAll
         walk();
         if (NC) { return; }
@@ -2043,8 +2098,6 @@ unit File
     // STR = path of a folder. Makes it the current folder.
     DirChange()
     {
-        ready();
-        if (NC) { return; }
         LDA #1
         STA walkAll
         walk();
@@ -2228,8 +2281,6 @@ unit File
     // (LastError not set), or on an error.
     Entry()
     {
-        ready();
-        if (NC) { return; }
         LDA #1
         STA walkAll
         walk();
@@ -2422,10 +2473,13 @@ unit File
         STA hintL
         LDA #(firstData / 256)
         STA hintH
-        STZ pendingL
-        STZ pendingH
-        STZ dirEndL
-        STZ dirEndH
+        LDX #3                          // pendingL ... dirEndH (header bytes, in order)
+        loop
+        {
+            STZ pendingL, X
+            DEX
+            if (MI) { break; }
+        }
         writeHeader();
         if (NC) { return; }
         SMB3 ZP.FLAGS                   // Flag.Formatted

@@ -21,6 +21,8 @@ program SysTest
     // SYSTEST FILL name n: saves n pieces of 256 bytes (n = 0-255) as name with AppendStream
     // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
     // SYSTEST AT name    : FileReadAt at the offsets in atTests: prints "bytes sum" (hex) for each
+    // SYSTEST AC         : FileReadAt's kept file after a save, another save, a rename, a delete, a
+    //                      folder change and a format: prints the byte each read gives ('-': none)
     // SYSTEST FLOAT [F]  : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ ADDTO SUBTO MULTO (into TOP);
     //                      with F, the heap full first (Mul has no room for its tables)
@@ -1396,6 +1398,96 @@ program SysTest
         if (Z) { ok(); }
     }
 
+    // ---- AC (v2): FileReadAt keeps the last file it found ----
+    const string acOne   = "AC1";
+    const string acTwo   = "AC2";
+    const string acThree = "AC3";
+    const string acDir   = "ACD";
+    const string acUp    = "..";
+    const byte[] acByte  = { 0 };
+
+    // saves the file named at A/Y as the one byte X. Out: C as EndSave's
+    acSave()
+    {
+        setName();
+        STX acByte
+        File.StartSave();
+        if (NC) { return; }
+        LDA #(acByte % 256)
+        STA File.SectorSourceL
+        LDA #(acByte / 256)
+        STA File.SectorSourceH
+        LDA #1
+        STA File.TransferLengthL
+        STZ File.TransferLengthH
+        File.AppendStream();
+        if (NC) { return; }
+        LDA # File.Flags.Data
+        File.EndSave();
+    }
+
+    // FileReadAt of the file named at A/Y: prints its first byte, or '-' if it is not there
+    acRead()
+    {
+        setName();
+        STZ ZP.TOP0
+        STZ ZP.TOP1
+        STZ ZP.TOP2
+        LDA #(acByte % 256)
+        STA ZP.IDXL
+        LDA #(acByte / 256)
+        STA ZP.IDXH
+        LDA #1
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        LDA # FileType.Any
+        File.ReadAt();
+        STZ ZP.LastError
+        if (C)
+        {
+            LDA ZP.ACCL
+            if (NZ)
+            {
+                LDA acByte
+                Print.Char();
+                return;
+            }
+        }
+        LDA #'-'
+        Print.Char();
+    }
+
+    // SYSTEST AC: each read after a change gives the file as it is now
+    atCache()
+    {
+        LDA #(acOne % 256) LDY #(acOne / 256) LDX #'a' acSave();
+        LDA #(acOne % 256) LDY #(acOne / 256) acRead();            // a
+        LDA #(acOne % 256) LDY #(acOne / 256) acRead();            // a (kept)
+        LDA #(acOne % 256) LDY #(acOne / 256) LDX #'b' acSave();
+        LDA #(acOne % 256) LDY #(acOne / 256) acRead();            // b: saved again
+        LDA #(acTwo % 256) LDY #(acTwo / 256) LDX #'x' acSave();
+        LDA #(acOne % 256) LDY #(acOne / 256) acRead();            // b: after another file's save
+        LDA #(acOne % 256) STA ZP.STRL LDA #(acOne / 256) STA ZP.STRH
+        LDA #(acThree % 256) STA ZP.IDXL LDA #(acThree / 256) STA ZP.IDXH
+        File.Rename();
+        LDA #(acOne % 256) LDY #(acOne / 256) acRead();            // -: renamed
+        LDA #(acThree % 256) LDY #(acThree / 256) acRead();        // b
+        LDA #(acThree % 256) LDY #(acThree / 256) setName(); File.Delete();
+        LDA #(acThree % 256) LDY #(acThree / 256) acRead();        // -: deleted
+        LDA #(acDir % 256) LDY #(acDir / 256) setName(); File.StartSave();
+        LDA # File.Flags.Folder File.EndSave();
+        LDA #(acTwo % 256) LDY #(acTwo / 256) acRead();            // x
+        LDA #(acDir % 256) LDY #(acDir / 256) setName(); File.DirChange();
+        LDA #(acTwo % 256) LDY #(acTwo / 256) LDX #'y' acSave();
+        LDA #(acUp % 256) LDY #(acUp / 256) setName(); File.DirChange();
+        LDA #(acTwo % 256) LDY #(acTwo / 256) acRead();            // x: the root's
+        LDA #(acDir % 256) LDY #(acDir / 256) setName(); File.DirChange();
+        LDA #(acTwo % 256) LDY #(acTwo / 256) acRead();            // y: the folder's
+        File.Format();
+        LDA #(acTwo % 256) LDY #(acTwo / 256) acRead();            // -: formatted
+        Print.NewLine();
+    }
+
     // FileLoad of argument 2 to ptr, at most ACC bytes
     loadArg()
     {
@@ -1967,7 +2059,7 @@ program SysTest
             case 'K': { keys(); }
             case 'I': { invalid(); }
             case 'L': { loadTest(); }
-            case 'A': { atTest(); }
+            case 'A': { INY LDA [ZP.STR], Y CMP #'C' if (Z) { atCache(); } else { atTest(); } }
             case 'R': { regs(); }
             case 'F':
             {
