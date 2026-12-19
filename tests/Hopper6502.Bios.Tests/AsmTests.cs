@@ -385,6 +385,36 @@ public class AsmTests
     }
 
     /// <summary>
+    /// In big mode the used data are listed apart from the methods (after the token store), so a
+    /// program may use 255 methods and its data besides: here 200 methods and 120 strings, past
+    /// the 256 of one pass and two. The program is the IDE's, byte for byte.
+    /// </summary>
+    [Fact]
+    public void BigModeListsDataApart()
+    {
+        var unit = new StringBuilder("unit U\n{\n");
+        for (int i = 0; i < 200; i++)
+        {
+            unit.Append($"    const string s{i} = \"string {i}\";\n");
+            if (i < 120 && i % 2 == 0) unit.Append($"    const byte[] a{i} = {{ {i}, \"x\" }};\n");
+            unit.Append($"M{i}()\n{{\n");
+            for (int j = 0; j < 12; j++) unit.Append($"    LDA 0x1234 // a body long enough that the program is big {j}\n");
+            if (i < 120) unit.Append(i % 2 == 0 ? $"    LDA #(s{i} % 256) LDA a{i}\n" : $"    LDA #(s{i} / 256)\n");
+            unit.Append(i < 199 ? $"    M{i + 1}();\n}}\n" : "}\n");
+        }
+        unit.Append("}\n");
+        string program = Head + "uses \"u\"\nHopper()\n{\nU.M0();\n}\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(3, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: big
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit.ToString() };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+    }
+
+    /// <summary>
     /// In big mode a body read back must fit on its own: one that does not is "out of memory"
     /// (once: asm does not start again), and no piece is left.
     /// </summary>
