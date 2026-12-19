@@ -692,10 +692,12 @@ for each card.
 6. Type:
 
    ```
-   df
+   mem
    ```
 
-   Shows `33389568 bytes free` for a card of 32 MB or more; less for a smaller one.
+   Shows `memory 54526 bytes free` and `disk 33389568 bytes free` for a card of 32 MB or more;
+   less for a smaller one. (`df` would say `file not found`: it is in `/bin`, which is empty
+   until step 7.)
 
 7. In the Real Board Console, click **Install /bin**. Wait for the status line's `Installed`.
    About 15 seconds.
