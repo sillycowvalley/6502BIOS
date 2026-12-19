@@ -240,10 +240,10 @@ public class DirFilterTests
     /// <summary>The figures recorded in Docs/FileSystem.md.</summary>
     internal static class Recorded
     {
-        public const long ExistsMissing = 103_041;
-        public const long ExistsFound = 148_560;
-        public const long LsFull = 1_194_268;
-        public const long NoSuch = 42_257;
-        public const long PwdElsewhere = 67_308;
+        public const long ExistsMissing = 103_349;
+        public const long ExistsFound = 149_113;
+        public const long LsFull = 1_231_491;
+        public const long NoSuch = 42_527;
+        public const long PwdElsewhere = 77_132;
     }
 }
