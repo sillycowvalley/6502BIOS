@@ -44,63 +44,131 @@ unit Loader
     // N's value, if it has one), CALL N, HALT. startAt + 3: N's slot, (N + 1) x 2; 0 without -f.
     const byte[] startAt = { OpCode.ENTER, 2, OpCode.CALL, 0, OpCode.HALT };
 
-    // C clear if the arguments after the name are "-f" and not a number under 127 (said)
+    // "-k": the globals start as Folio's page (Address.FolioGlobals) holds them, and go back to
+    // it when the program ends (keep + 1: the program's block, its page)
+    const byte[] keep = { 0, 0 };
+
+    // The arguments after the name: "-k", "-f N", in any order, up to the first other one (the
+    // program's). C clear if N is not a number under 127 (said).
     options()
     {
         STZ startAt + 3
+        STZ keep
         LDA #2
-        Args.GetArg();
-        if (NC) { SEC return; }       // the name alone
-        LDY #0
-        LDA [ZP.STR], Y
-        CMP #'-'
-        if (NZ) { SEC return; }       // another argument: the program's
-        INY
-        LDA [ZP.STR], Y
-        CMP #'f'
-        if (NZ) { SEC return; }
-        INY
-        LDA [ZP.STR], Y
-        if (NZ) { SEC return; }
-        LDA #3
-        Args.GetArg();
-        if (NC) { badStart(); return; }
-        STZ ZP.ACCL                   // N
-        LDY #0
-        LDA [ZP.STR], Y
-        if (Z) { badStart(); return; }
+        STA countL
         loop
         {
+            LDA countL
+            Args.GetArg();
+            if (NC) { break; }
+            INC countL
+            LDY #0
             LDA [ZP.STR], Y
-            if (Z) { break; }
-            SEC
-            SBC #'0'
-            CMP #10
-            if (C) { badStart(); return; }
-            TAX
-            LDA ZP.ACCL
-            CMP #13
-            if (C) { badStart(); return; }
-            ASL A                     // N x 10 + the digit
-            ASL A
-            ADC ZP.ACCL
-            ASL A
-            STA ZP.ACCL
-            TXA
-            ADC ZP.ACCL
-            STA ZP.ACCL
-            CMP #127
-            if (C) { badStart(); return; }
+            CMP #'-'
+            if (NZ) { break; }        // another argument: the program's
             INY
-        }
-        LDA ZP.ACCL
-        if (NZ)                       // (-f 0: as without it)
-        {
-            INC A
-            ASL A
-            STA startAt + 3
+            LDA [ZP.STR], Y
+            TAX
+            INY
+            LDA [ZP.STR], Y
+            if (NZ) { break; }
+            CPX #'k'
+            if (Z)
+            {
+                INC keep
+                continue;
+            }
+            CPX #'f'
+            if (NZ) { break; }
+            LDA countL
+            Args.GetArg();
+            if (NC) { badStart(); return; }
+            INC countL
+            STZ ZP.ACCL               // N
+            LDY #0
+            LDA [ZP.STR], Y
+            if (Z) { badStart(); return; }
+            loop
+            {
+                LDA [ZP.STR], Y
+                if (Z) { break; }
+                SEC
+                SBC #'0'
+                CMP #10
+                if (C) { badStart(); return; }
+                TAX
+                LDA ZP.ACCL
+                CMP #13
+                if (C) { badStart(); return; }
+                ASL A                 // N x 10 + the digit
+                ASL A
+                ADC ZP.ACCL
+                ASL A
+                STA ZP.ACCL
+                TXA
+                ADC ZP.ACCL
+                STA ZP.ACCL
+                CMP #127
+                if (C) { badStart(); return; }
+                INY
+            }
+            LDA ZP.ACCL
+            if (NZ)                   // (-f 0: as without it)
+            {
+                INC A
+                ASL A
+                STA startAt + 3
+            }
         }
         SEC
+    }
+
+    // Runs the program, its block at page A (freed after). With -k its globals come from
+    // Folio's page and go back to it at the end.
+    execute()
+    {
+        STA keep + 1
+        Runtime.Initialize();
+        LDA keep
+        if (NZ)
+        {
+            globals();
+            loop
+            {
+                LDA Address.FolioGlobals, Y
+                STA [ZP.IDX], Y
+                INY
+                if (Z) { break; }     // Y 0 again: the PC
+            }
+        }
+        Runtime.Execute();
+        LDA keep
+        if (NZ)
+        {
+            globals();
+            loop
+            {
+                LDA [ZP.IDX], Y
+                STA Address.FolioGlobals, Y
+                INY
+                if (Z) { break; }
+            }
+        }
+        LDA #2
+        STA ZP.IDXL
+        LDA keep + 1
+        STA ZP.IDXH
+        Memory.Free();
+    }
+
+    // IDX: the program's globals page (its block's second), Y 0
+    globals()
+    {
+        STZ ZP.IDXL
+        LDA keep + 1
+        INC A
+        STA ZP.IDXH
+        LDY #0
     }
 
     badStart()
@@ -507,14 +575,7 @@ unit Loader
         if (NC) { return; }
         beginCached();
         LDA programMemoryH
-        PHA
-        Runtime.Initialize();
-        Runtime.Execute();
-        LDA #2
-        STA ZP.IDXL
-        PLA
-        STA ZP.IDXH
-        Memory.Free();
+        execute();
     }
 
     outOfMemory()
@@ -889,17 +950,6 @@ unit Loader
         
         begin();
         LDA programMemoryH // Runtime also uses zero page slots 0x60..0x6F
-        PHA
-        
-        Runtime.Initialize();
-        Runtime.Execute();
-        
-        
-        LDA #2
-        STA ZP.IDXL
-        PLA
-        STA ZP.IDXH
-        Memory.Free();
-        
+        execute();
     }
 }

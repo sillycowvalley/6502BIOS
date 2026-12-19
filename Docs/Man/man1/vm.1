@@ -9,6 +9,10 @@ vm \- run a VM program
 .I name
 .B \-f
 .I N
+.br
+.B vm
+.I name
+.B \-k
 .SH DESCRIPTION
 .B vm
 loads the VM program
@@ -28,6 +32,15 @@ its ID is
 + 1) x 2) in place of the first: a word for its value, a call, then the end.
 .BR folio (1)
 runs a statement typed at its prompt this way.
+With
+.BR \-k ,
+the program's globals start as RAM page 0x0400 (Folio's globals page) holds them, not at 0,
+and go back to it when the program ends.
+.B \-k
+and
+.B \-f
+.I N
+may come together, in either order.
 A program with the VM flag runs by its name alone: the shell makes the line
 .B vm
 .I name

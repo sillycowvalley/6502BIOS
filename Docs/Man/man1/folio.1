@@ -150,7 +150,20 @@ and then
 .B folio
 .I name
 comes back.
-Each runs on its own: the globals start at 0.
+The globals are kept from one statement to the next (in RAM page 0x0400, with
+.B vm
+.BR \-k ).
+.B folio
+.I name
+sets them to 0, and so do
+.BR load ,
+a new
+.BR var ,
+and
+.BR run ,
+before it runs;
+.B run
+leaves its values there.
 .PP
 In a function:
 .BI "var " "a, b" " : " type

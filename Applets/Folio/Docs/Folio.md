@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (13,502 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (13,556 bytes).
 
 | File | What it is |
 |---|---|
@@ -64,9 +64,9 @@ total 51!
 | `list` | Every global, and the first line of every function |
 | `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each: `name: N bytes` for a `def` or `task`, `name: var` for each global, or the error (a `var` line's names its first variable and line 1; an error does not stop the rest). The image is saved once, at the end |
 | `edit name` | The function's source in EDIT (a new name starts as `def name` and `end`); when EDIT ends, `folio` comes back and takes it in |
-| `run` | Saves, then the shell runs `vm name`, then `folio name` again (also after Ctrl+C) |
+| `run` | Saves, sets the globals to 0, then the shell runs `vm name -k` (the globals kept), then `folio name -k` again (also after Ctrl+C) |
 | `quit` | Back to the shell |
-| Any other line: a statement | Runs at once: `print square(7)`, `hello`, `[p] := 0`. A block (`if`, `for`, `while`, `repeat`, `forever`) reads its lines at `. ` to its `end`. The image is saved, then the shell runs `vm name -f N` and `folio name` again, as for `run`. An error says so (a block's with its line) and nothing runs |
+| Any other line: a statement | Runs at once: `print square(7)`, `hello`, `[p] := 0`. A block (`if`, `for`, `while`, `repeat`, `forever`) reads its lines at `. ` to its `end`. The image is saved, then the shell runs `vm name -f N -k` and `folio name -k` again, as for `run`; the globals are kept from one statement to the next. An error says so (a block's with its line) and nothing runs |
 | Backspace or Delete | Takes back a character |
 | Ctrl+C | Abandons the line, or the function being typed |
 
@@ -77,11 +77,17 @@ A statement at the prompt is compiled as the body of a hidden function: no name,
 type, its locals its own (`var` inside a block). It is saved in the image after the functions, as
 one more (ID: the number of functions), and `vm name -f N` runs it alone. It is never listed or
 counted, `forget` and the checks for callers never see it, and `folio` leaves it out when it reads
-the image, so the next new `def` takes its ID. `var` typed at the prompt is still a global. Each
-statement is a run of its own, so the globals start at 0 each time: `total := 5` then
-`print total` prints 0; put both in one block (`if 1` ... `end`). From the Enter to the output of
-`print square(7)` is 295,086 cycles, and back to the prompt 744,402
+the image, so the next new `def` takes its ID. `var` typed at the prompt is still a global. From
+the Enter to the output of `print square(7)` is 301,055 cycles, and back to the prompt 755,385
 (`FolioTests.AStatementAtThePromptRunsAtOnce`).
+
+The globals are kept from one statement to the next: `total := 5`, then `print total`, prints 5.
+They live in Folio's globals page, RAM `0x0400`-`0x04FF` (`Address.FolioGlobals`): statements and
+`run` run with `vm name -k`, which starts the program's globals as that page holds them and copies
+them back when it ends. Folio sets the page to 0 when it starts afresh (`folio name`, not when it
+comes back after a statement, `run` or `edit`: it is then `folio name -k`), on `load`, for a new
+`var`'s bytes, and before `run`, so `run` starts from 0 and what it leaves is kept. Another program
+may use the page in between (GIBL keeps its stacks there): start `folio` afresh then.
 
 ## Files: load and edit
 

@@ -977,13 +977,13 @@ public class FolioTests
         m.WaitFor("> ", 800_000_000);
         long prompt = m.LastMatchCycle - start;
         log.WriteLine($"a statement: {output:N0} cycles to its output, {prompt:N0} back to the prompt");
-        Assert.True(output <= 295_086 * 11 / 10, $"{output} cycles to the output");
-        Assert.True(prompt <= 744_402 * 11 / 10, $"{prompt} cycles back to the prompt");
+        Assert.True(output <= 301_055 * 11 / 10, $"{output} cycles to the output");
+        Assert.True(prompt <= 755_385 * 11 / 10, $"{prompt} cycles back to the prompt");
         Assert.Equal("hi\n" + back, Line(m, "hello", "> ", 2_000_000_000));
         Assert.Equal("", Line(m, "if 1", ". "));
         Assert.Equal("", Line(m, "  total := square(3) + 1", ". "));
         Assert.Equal("10 " + back, Line(m, "  print total, \" \"", ". ") + Line(m, "end", "> ", 2_000_000_000));
-        Assert.Equal("0\n" + back, Line(m, "print total, \"\\n\"", "> ", 2_000_000_000));   // a run of its own: the globals start at 0
+        Assert.Equal("10\n" + back, Line(m, "print total, \"\\n\"", "> ", 2_000_000_000));   // kept from the statement before
         Assert.Equal("", Line(m, "for i in 1 .. 3", ". "));
         Assert.Equal("", Line(m, "  var k : word", ". "));
         Assert.Equal("", Line(m, "  k := i * 10", ". "));
@@ -1002,6 +1002,45 @@ public class FolioTests
         Assert.Equal("hi\nfolio: now, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
         Quit(m);
         Assert.Equal("hi\n", m.Command("now").Replace("\r", ""));
+        m.Disk.Check();
+    }
+
+    /// <summary>
+    /// Folio's globals live in its page (0x0400), which vm -k keeps from one statement to the
+    /// next: 0 on a fresh start, on load, for a new var and before run; run's values are kept.
+    /// vm without -k still starts the globals at 0.
+    /// </summary>
+    [Fact]
+    public void GlobalsAreKeptFromOneStatementToTheNext()
+    {
+        var m = UsrBoard(("set.fol", "var h : word\n"));
+        Start(m, "keep");
+        Assert.Equal("", Line(m, "var total, g : word"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  print g, \"\\n\"", "  g := 77", "  total += 1", "end"));
+        const string back = "folio: keep, 1 function\n";
+        string Run(string line) => Line(m, line, "> ", 2_000_000_000);
+        Assert.Equal(back, Run("total := 5"));
+        Assert.Equal("5\n" + back, Run("print total, \"\\n\""));
+        Assert.Equal(back, Run("total += 2"));
+        Assert.Equal("7\n" + back, Run("print total, \"\\n\""));
+        Assert.Equal("", Line(m, "var n : word"));                  // a new var starts at 0
+        Assert.Equal("0 7\n" + back, Run("print n, \" \", total, \"\\n\""));
+        Assert.Equal("0\n" + back, Run("run"));                     // run starts from 0 ...
+        Assert.Equal("77 1\n" + back, Run("print g, \" \", total, \"\\n\""));   // ... and its values are kept
+        Assert.Equal("0\n" + back, Run("run"));                     // from 0 again
+        Assert.Equal(back, Run("g := 9"));
+        Assert.Equal("h: var\n", Line(m, "load set.fol"));          // load: from 0
+        Assert.Equal("0\nfolio: keep, 1 function\n", Run("print g, \"\\n\""));
+        Assert.Equal(back, Run("total := 5"));
+        Quit(m);
+        Start(m, "keep");                                           // a fresh start: from 0
+        Assert.Equal("0\n" + back, Run("print total, \"\\n\""));
+        Assert.Equal(back, Run("total := 5"));
+        Quit(m);
+        Assert.Equal("0\n", m.Command("keep").Replace("\r", ""));   // vm without -k: from 0
+        Assert.Equal("0\n", m.Command("vm keep -k").Replace("\r", ""));    // -k: g from the page (0), left at 77
+        Assert.Equal("77\n", m.Command("vm keep -k").Replace("\r", ""));
+        Assert.Equal("0\n", m.Command("vm keep").Replace("\r", ""));
         m.Disk.Check();
     }
 

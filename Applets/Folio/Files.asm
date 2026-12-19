@@ -35,6 +35,7 @@ unit Files
     // "load file"
     Load()
     {
+        ZeroGlobals();                // the globals from 0 again
         LDY #0                        // the file's name: the rest of the line, one word
         loop
         {
