@@ -1,120 +1,155 @@
-                else j:= k;
-         for i := 0 to j-1 do write(f,store[ad+i].vc);
+
+(*------------------------------------------------------------------------*)
+
+procedure pmd;
+begin
+   write(' pc =',pc-1:5,' op =',op:3,'  sp =',sp:5,'  mp =',mp:5,
+        '  np =',np:5);
+   writeln
+end; (*pmd*)
+
+procedure errori(msg: beta);
+begin writeln; writeln(msg);
+      pmd; goto 1
+end;(*errori*)
+
+function base(ld :integer): integer;
+   var ad :integer;
+begin  ad := mp;
+   while ld>0 do
+   begin  ad := geti(ad+6);  ld := ld-1
+   end;
+   base := ad
+end; (*base*)
+
+procedure callsp;
+   var line: boolean; f: integer;
+
+   procedure readi(var f:text);
+      var v: integer;
+   begin read(f,v); puti(geti(sp-4), v);
+         store[geti(sp-2)] := f^;
          sp:= sp-4
+   end;(*readi*)
+
+   procedure readr(var f: text);
+      var v: real;
+   begin read(f,v); putr(geti(sp-4), v);
+         store[geti(sp-2)] := f^;
+         sp:= sp-4
+   end;(*readr*)
+
+   procedure readc(var f: text);
+      var c: char;
+   begin read(f,c);
+         store[geti(sp-4)] := c;
+         store[geti(sp-2)] := f^;
+         sp:= sp-4
+   end;(*readc*)
+
+   procedure writestr(var f: text);
+      var i,j,k: integer;
+          ad: integer;
+   begin ad:= geti(sp-8);
+         k := geti(sp-6); j := geti(sp-4);
+         (* j and k are numbers of characters *)
+         if k>j then for i:=1 to k-j do write(f,' ')
+                else j:= k;
+         for i := 0 to j-1 do write(f,store[ad+i]);
+         sp:= sp-8
    end;(*writestr*)
 
    procedure getfile(var f: text);
-      var ad: address;
-   begin ad:=store[sp].va;
-         get(f); store[ad].vc := f^;
-         sp:=sp-1
+   begin get(f); store[geti(sp-2)] := f^;
+         sp:=sp-2
    end;(*getfile*)
 
    procedure putfile(var f: text);
-      var ad: address;
-   begin ad:= store[sp].va;
-         f^:= store[ad].vc; put(f);
-         sp:= sp-1;
+   begin f^:= store[geti(sp-2)]; put(f);
+         sp:= sp-2;
    end;(*putfile*)
 
 begin (*callsp*)
+      f := geti(sp-2); (* the file's address, on top *)
       case q of
-           0 (*get*): case store[sp].va of
-                           5: getfile(input);
-                           6: errori(' get on output file      ');
-                           7: getfile(prd);
-                           8: errori(' get on prr file         ')
+           0 (*get*): case f of
+                           inputadr: getfile(input);
+                           outputadr: errori(' get on output file      ');
+                           prdadr: getfile(prd);
+                           prradr: errori(' get on prr file         ')
                       end;
-           1 (*put*): case store[sp].va of
-                           5: errori(' put on read file        ');
-                           6: putfile(output);
-                           7: errori(' put on prd file         ');
-                           8: putfile(prr)
+           1 (*put*): case f of
+                           inputadr: errori(' put on read file        ');
+                           outputadr: putfile(output);
+                           prdadr: errori(' put on prd file         ');
+                           prradr: putfile(prr)
                       end;
            2 (*rst*): begin
                         (*for testphase*)
-                        np := store[sp].va; sp := sp-1
+                        np := f; sp := sp-2
                       end;
-           3 (*rln*): begin case store[sp].va of
-                                 5: begin readln(input);
-                                      store[inputadr].vc := input^
+           3 (*rln*): begin case f of
+                                 inputadr: begin readln(input);
+                                      store[inputadr] := input^
                                     end;
-                                 6: errori(' readln on output file   ');
-                                 7: begin readln(input);
-                                      store[inputadr].vc := input^
+                                 outputadr: errori(' readln on output file   ');
+                                 prdadr: begin readln(prd);
+                                      store[prdadr] := prd^
                                     end;
-                                 8: errori(' readln on prr file      ')
+                                 prradr: errori(' readln on prr file      ')
                             end;
-                            sp:= sp-1
+                            sp:= sp-2
                       end;
-           4 (*new*): begin ad:= np-store[sp].va;
-                      (*top of stack gives the length in units of storage *)
+           4 (*new*): begin ad:= np-f;
+                      (*top of stack gives the length in bytes *)
                             if ad <= ep then
                               errori(' store overflow          ');
-                            np:= ad; ad:= store[sp-1].va;
-                            store[ad].va := np;
-                            sp:=sp-2
+                            np:= ad; puti(geti(sp-4), np);
+                            sp:=sp-4
                       end;
-           5 (*wln*): begin case store[sp].va of
-                                 5: errori(' writeln on input file   ');
-                                 6: writeln(output);
-                                 7: errori(' writeln on prd file     ');
-                                 8: writeln(prr)
+           5 (*wln*): begin case f of
+                                 inputadr: errori(' writeln on input file   ');
+                                 outputadr: writeln(output);
+                                 prdadr: errori(' writeln on prd file     ');
+                                 prradr: writeln(prr)
                             end;
-                            sp:= sp-1
+                            sp:= sp-2
                       end;
-           6 (*wrs*): case store[sp].va of
-                           5: errori(' write on input file     ');
-                           6: writestr(output);
-                           7: errori(' write on prd file       ');
-                           8: writestr(prr)
+           6 (*wrs*): case f of
+                           inputadr: errori(' write on input file     ');
+                           outputadr: writestr(output);
+                           prdadr: errori(' write on prd file       ');
+                           prradr: writestr(prr)
                       end;
-           7 (*eln*): begin case store[sp].va of
-                                 5: line:= eoln(input);
-                                 6: errori(' eoln output file        ');
-                                 7: line:=eoln(prd);
-                                 8: errori(' eoln on prr file        ')
+           7 (*eln*): begin case f of
+                                 inputadr: line:= eoln(input);
+                                 outputadr: errori(' eoln output file        ');
+                                 prdadr: line:=eoln(prd);
+                                 prradr: errori(' eoln on prr file        ')
                             end;
-                            store[sp].vb := line
+                            sp := sp-2; putb(sp, line); sp := sp+1
                       end;
-           8 (*wri*): begin case store[sp].va of
-                                 5: errori(' write on input file     ');
-                                 6: write(output,
-                                      store[sp-2].vi: store[sp-1].vi);
-                                 7: errori(' write on prd file       ');
-                                 8: write(prr,
-                                      store[sp-2].vi: store[sp-1].vi)
+           8 (*wri*): begin case f of
+                                 inputadr: errori(' write on input file     ');
+                                 outputadr: write(output, geti(sp-6): geti(sp-4));
+                                 prdadr: errori(' write on prd file       ');
+                                 prradr: write(prr, geti(sp-6): geti(sp-4))
                             end;
-                            sp:=sp-3
+                            sp:=sp-6
                       end;
-           9 (*wrr*): begin case store[sp].va of
-                                 5: errori(' write on input file     ');
-                                 6: write(output,
-                                      store[sp-2].vr: store[sp-1].vi);
-                                 7: errori(' write on prd file       ');
-                                 8: errori(' write real on prr file  ') (*16-bit board: write(prr,
-                                      store[sp-2].vr: store[sp-1].vi)*)
+           9 (*wrr*): begin case f of
+                                 inputadr: errori(' write on input file     ');
+                                 outputadr: write(output, getr(sp-8): geti(sp-4));
+                                 prdadr: errori(' write on prd file       ');
+                                 prradr: errori(' write real on prr file  ')
                             end;
-                            sp:=sp-3
+                            sp:=sp-8
                       end;
-           10(*wrc*): begin case store[sp].va of
-                                 5: errori(' write on input file     ');
-                                 6: write(output,store[sp-2].vc:
-                                      store[sp-1].vi);
-                                 7: errori(' write on prd file       ');
-                                 8: write(prr,chr(store[sp-2].vi):
-                                      store[sp-1].vi);
+           10(*wrc*): begin case f of
+                                 inputadr: errori(' write on input file     ');
+                                 outputadr: write(output, store[sp-5]: geti(sp-4));
+                                 prdadr: errori(' write on prd file       ');
+                                 prradr: write(prr, store[sp-5]: geti(sp-4))
                             end;
-                            sp:=sp-3
+                            sp:=sp-5
                       end;
-           11(*rdi*): case store[sp].va of
-                           5: readi(input);
-                           6: errori(' read on output file     ');
-                           7: readi(prd);
-                           8: errori(' read on prr file        ')
-                      end;
-           12(*rdr*): case store[sp].va of
-                           5: readr(input);
-                           6: errori(' read on output file     ');
-                           7: readr(prd);
-                           8: errori(' read on prr file        ')

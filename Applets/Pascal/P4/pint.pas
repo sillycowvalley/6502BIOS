@@ -1,139 +1,61 @@
 {$S+}
 (* Pascal-P4 interpreter, public domain (see LICENSE), from github.com/samiam95124/Pascal-P4;
-   adapted for pas and the board: Applets/Pascal/Docs/P4.md *)
-(*$c+,t-,d-,l+*)
+   adapted for pas and the board: Applets/Pascal/Docs/P4.md. The store is bytes: an integer
+   or an address 2, a real 4, a set 6, a char or a boolean 1, on the stack too; the mark
+   stack 14 (the result 0, sl 6, dl 8, ep 10, ra 12) *)
 (*Assembler and interpreter of Pascal code*)
 (*K. Jensen, N. Wirth, Ch. Jacobi, ETH May 76*)
 
 program pcode(input,output,prd,prr);
 
-(* Note for the implementation.
-   ===========================
-This interpreter is written for the case where all the fundamental types
-take one storage unit.
-In an actual implementation, the handling of the sp pointer has to take
-into account the fact that the types may have lengths different from one:
-in push and pop operations the sp has to be increased and decreased not
-by 1, but by a number depending on the type concerned.
-However, where the number of units of storage has been computed by the
-compiler, the value must not be corrected, since the lengths of the types
-involved have already been taken into account.
-                                                                 *)
-
-(*********************************************************************
-
-Adaption comments
-
-Scott A. Moore samiam@moorecad.com
-
-The purpose of my changes is to upgrade the code to ISO 7185.
-Note that none of the changes are nonstandard, and in fact make the
-code more, not less, standard.
-
-- I detabbed it, at 8th tabs. Not everyone uses the same tab stops.
-Use spaces please.
-
-- In the "store" array, added "undef" case to record definition as
-required by the standard.
-
-- I removed unused variables in "assemble", "callsp", "load".
-
-- I restored the number of spaces in various error strings to 25,
-the length of beta. It looks like the program got tab expanded
-incorrectly.
-
-- Several opcodes that indicated different types were combined in the
-original code. They worked because many of the basic variable types
-were interchangable, such as integers and characters. This is not
-true on other machines, and these needed to be broken out according
-to type.
-
-- Per the last item, 'ord' and 'chr' are no longer no-ops, so they
-were added to both assemble and main (interpret).
-
-The program originally came from this site:
-
-http://www.cwi.nl/~steven/pascal.html
-
-And they mention several changes made from the book form.
-
-**********************************************************************)
-
 label 1;
-const codemax     =  200; (* the board: 400 instructions, 54.5 KB of RAM for pint and its tables *)
-      pcmax       =  400;
-      maxstk      =   300; (* size of variable store *)
-      overi       =   305; (* size of integer constant table = 5 *)
-      overr       =   310; (* size of real constant table = 5 *)
-      overs       =   380; (* size of set constant table = 70 *)
-      overb       =   470;
-      overm       = 700;
-      maxstr      = 701;
-      largeint    = 26144;
-      begincode   = 3;
-      inputadr    = 5;
-      outputadr   = 6;
-      prdadr      = 7;
-      prradr      = 8;
-      duminst     = 62;
-      (* Parameterized length of strings in intermediate. It was already a
-        comment, just changed to a real number. [sam] *)
-      stringlgth      = 64; (* the board: 64 (pcom's strglgth the same); was 200 (P4: 16) *)
+const pcmax       =  400;   (* the board: 400 instructions *)
+      storemax    = 4095;   (* the store: bytes 0..storemax *)
+      ksize       = 1024;   (* its last ksize bytes: the constants *)
+      maxsets     =   80;   (* distinct set constants *)
+      begincode   =    3;
+      inputadr    =   14;
+      outputadr   =   15;
+      prdadr      =   16;
+      prradr      =   17;
+      duminst     =   62;
 
-type  bit4        = 0..15;
-      bit6        = 0..127;
-      bit20       = -26143..26143; (* increased for testing [sam] *)
-      datatype    = (undef,int,reel,bool,sett,adr,mark,car);
-      address     = -1..maxstr;
-      beta        = packed array[1..25] of char; (*error message*)
-      (* these types were added for CDC types [sam] *)
-      settype     = set of 0..47; (* allow ascii [sam] *)
+type  beta        = packed array[1..25] of char; (*error message*)
+      settype     = set of 0..47;
       alfa        = packed array[1..10] of char;
+      int2        = integer;   (* 2 bytes *)
+      real4       = real;      (* 4 bytes *)
 
-var   code        : array[0..codemax] of   (* the program *)
-                      packed record  op1    :bit6;
-                                     p1     :bit4;
-                                     q1     :bit20;
-                                     op2    :bit6;
-                                     p2     :bit4;
-                                     q2     :bit20
-                             end;
-      pc           : 0..pcmax;   (*program address register*)
-      op : bit6; p : bit4; q : bit20;  (*instruction register*)
+var   code        : array[0..pcmax] of   (* the program *)
+                      record op, p: char; q: integer end;
+      pc          : integer;   (*program address register*)
+      op, p, q    : integer;   (*instruction register*)
 
-      store        : array [0..overm] of
-                       record case datatype of
-                                (* added null case [sam] *)
-                                undef:  ();
-                                int     :(vi :integer);
-                                reel    :(vr :real);
-                                bool    :(vb :boolean);
-                                (* changed settype to global type [sam] *)
-                                sett    :(vs :settype);
-                                car     :(vc :char);
-                                adr     :(va :address);
-                                          (*address in store*)
-                                mark    :(vm :integer)
-                        end;
-       mp,sp,np,ep : address;  (* address registers *)
-       (*mp  points to beginning of a data segment
-         sp  points to top of the stack
-         ep  points to the maximum extent of the stack
-         np  points to top of the dynamically allocated area*)
+      store       : array [0..storemax] of char;
+      iv          : record case integer of 0: (i: int2); 1: (c: array[0..1] of char) end;
+      rv          : record case integer of 0: (r: real4); 1: (c: array[0..3] of char) end;
+      sv          : record case integer of 0: (s: settype); 1: (c: array[0..5] of char) end;
+      mp,sp,np,ep : integer;  (* address registers *)
+      (*mp  points to beginning of a data segment
+        sp  points to the first free byte of the stack
+        ep  points to the maximum extent of the stack
+        np  points to top of the dynamically allocated area*)
+      kbase, kp   : integer;  (* the constants: from kbase, the next at kp *)
+      nilval      : integer;
 
-       interpreting: boolean;
-       prd,prr     : text;(*prd for read only, prr for write only *)
+      interpreting: boolean;
+      prd,prr     : text;(*prd for read only, prr for write only *)
 
-       instr       : array[bit6] of alfa; (* mnemonic instruction codes *)
-       cop         : array[bit6] of integer;
-       sptable     : array[0..20] of alfa; (*standard functions and procedures*)
+      instr       : array[0..127] of alfa; (* mnemonic instruction codes *)
+      cop         : array[0..127] of integer;
+      sptable     : array[0..20] of alfa; (*standard functions and procedures*)
 
       (*locally used for interpreting one instruction*)
-       ad,ad1      : address;
-       b           : boolean;
-       i,j,i1,i2   : integer;
-       c           : char;
-       i3          : integer; (* [sam] for needed its own index *)
+      ad,ad1      : integer;
+      b           : boolean;
+      i,j,n,i1,i2 : integer;
+      r1,r2       : real;
+      s1,s2       : settype;
 
 (*--------------------------------------------------------------------*)
 

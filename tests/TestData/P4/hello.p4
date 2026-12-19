@@ -1,17 +1,17 @@
 l   3
  ent   1   l   4
  ent   2   l   5
- lca'Hello, world                                                    '
+ lca'Hello, world'
  ldci          12
  ldci          12
- lda   0       6
+ lda   0      15
  csp         wrs
 i   10
- lda   0       6
+ lda   0      15
  csp         wln
  retp
-l   4=          9
-l   5=          9
+l   4=         18
+l   5=         38
 q
 i    0
  mst           0
