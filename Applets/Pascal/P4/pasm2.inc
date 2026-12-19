@@ -115,20 +115,22 @@ begin
   if count > 16384 then fail(8)
 end;
 
-(* the last instructions, then name.bin: the header and the constants *)
+(* the last instructions, then name.j-: the header and the constants, to a block's end *)
 procedure finish;
 var a: integer;
 begin
   if chunk > 0 then write4(chunk, (count - chunk * 1024) * 4);
   if count > 1024 then write4(0, 4096) else write4(0, count * 4);
-  fname := oname + '.bin';
+  fname := oname + '.j-';
   assign(f, fname); rewrite(f);
   write(f, 'P4');
   iv.i := count; write(f, iv.c[0], iv.c[1]);
   iv.i := kp; write(f, iv.c[0], iv.c[1]);
   iv.i := storetop - kp; write(f, iv.c[0], iv.c[1]);
   iv.i := storetop; write(f, iv.c[0], iv.c[1]);
-  for a := 10 to 255 do write(f, chr(0));
+  iv.i := (storetop - kp + 255) div 256 + 1; write(f, iv.c[0], iv.c[1]);  (* the code's first block *)
+  for a := 12 to 255 do write(f, chr(0));
   for a := kp - (storetop - kmax) to kmax - 1 do write(f, kb[a]);
+  for a := 1 to (256 - (storetop - kp) mod 256) mod 256 do write(f, chr(0));
   close(f)
 end;

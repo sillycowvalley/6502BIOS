@@ -1,6 +1,6 @@
 {$S+}
 (* Pascal-P4's interpreter for a P-code program in a code file (Applets/Pascal/Docs/P4.md), as
-   pasm makes it: prun name [input [output]] runs name.bin and name.b0 ... Its instructions are
+   pasm and join make it: prun name [input [output]] runs name.bin. Its instructions are
    paged from the card as they are run, so a program can be far bigger than memory; the rest is
    pint's (the store, the instructions) *)
 
@@ -44,7 +44,8 @@ var   code        : array[0..1791] of   (* the pages kept: npages * 128 *)
       fin         : text;     (* the program's input when a file is named *)
       usefile     : boolean;
       prrshut     : boolean;   (* prr is not open *)
-      fname, cname: string;
+      fname, cname, bname: string;   (* bname: the code file *)
+      cblock      : integer;   (* the code's first block (256 bytes) in it *)
 
       (*locally used for interpreting one instruction*)
       ad,ad1      : integer;
@@ -70,9 +71,7 @@ begin
   begin s := 0;
     for k := 1 to npages-1 do if stamp[k] < stamp[s] then s := k;
     if owner[s] >= 0 then map[owner[s]] := -1;
-    fname := cname + '.b';
-    if pg < 80 then fname := fname + chr(48 + pg div 8) else fname := fname + chr(55 + pg div 8);
-    k := ReadAt(fname, (pg mod 8) * 2, code[s*128], 512);
+    k := ReadAt(bname, cblock + pg * 2, code[s*128], 512);
     map[pg] := s; owner[s] := pg; misses := misses+1
   end;
   clock := clock+1;
@@ -87,14 +86,15 @@ procedure start; (* the code file's header: its constants into the store *)
 var k: integer;
 begin
   cname := ParamStr(1);
-  fname := cname + '.bin';
-  k := ReadAt(fname, 0, store[0], 10);
-  if (k <> 10) or (store[0] <> 'P') or (store[1] <> '4') then
+  bname := cname + '.bin';
+  k := ReadAt(bname, 0, store[0], 12);
+  if (k <> 12) or (store[0] <> 'P') or (store[1] <> '4') then
   begin writeln('not a P-code file'); goto 1 end;
   if geti(8) <> storemax+1 then
   begin writeln('made for another store'); goto 1 end;
   kbase := geti(4);
-  k := ReadAt(fname, 1, store[kbase], geti(6));
+  cblock := geti(10);
+  k := ReadAt(bname, 1, store[kbase], geti(6));
   for k := 0 to maxpage do map[k] := -1;
   for k := 0 to npages-1 do begin owner[k] := -1; stamp[k] := 0 end;
   clock := 0; misses := 0; page := -1

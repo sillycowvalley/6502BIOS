@@ -199,6 +199,41 @@ public class CommandTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// join out in ...: the files one after the other as out; "-p prefix" stands for the current
+    /// folder's files whose names start with prefix, in name order (16 pieces fit a line); an empty in adds nothing; a missing in, a folder or out among the ins stops join
+    /// before out is touched.
+    /// </summary>
+    [Fact]
+    public void JoinSavesFilesOneAfterTheOther()
+    {
+        byte[] Piece(int i, int n) => Enumerable.Range(0, n).Select(k => (byte)(k * 3 + i)).ToArray();
+        var m = Machine(d =>
+        {
+            d.Write("a", Piece(1, 300), false);
+            d.Write("b", Piece(2, 5000), false);
+            d.Write("empty", Array.Empty<byte>(), false);
+            for (int i = 0; i < 16; i++) d.Write("p.j" + "0123456789ABCDEF"[i], Piece(i, 4096), false);
+            d.Write("p.j-", Piece(99, 256), false);
+            d.MakeFolder("d");
+        });
+        Assert.Equal("", Run(m, "join ab a b"));
+        Assert.Equal(Piece(1, 300).Concat(Piece(2, 5000)), m.Disk.Read("ab"));
+        Assert.Equal("", Run(m, "join ae a empty b"));
+        Assert.Equal(Piece(1, 300).Concat(Piece(2, 5000)), m.Disk.Read("ae"));
+        Assert.Equal("", Run(m, "join p.bin -p p.j"));
+        Assert.Equal(Piece(99, 256).Concat(Enumerable.Range(0, 16).SelectMany(i => Piece(i, 4096))), m.Disk.Read("p.bin"));
+        Assert.Equal("nothing: file not found\n", Run(m, "join ab a nothing b"));
+        Assert.Equal(Piece(1, 300).Concat(Piece(2, 5000)), m.Disk.Read("ab"));      // as it was
+        Assert.Equal("q: file not found\n", Run(m, "join x -p q"));
+        Assert.Equal("d: is a directory\n", Run(m, "join x a d"));
+        Assert.Equal("ab: is the output\n", Run(m, "join ab a ab"));
+        Assert.Equal("p.bin: is the output\n", Run(m, "join p.bin -p p."));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/x");
+        Assert.Equal("usage: join out in ...\n", Run(m, "join ab"));
+        m.Disk.Check();
+    }
+
     [Fact]
     public void CpCopiesAFileAndKeepsItsFlags()
     {
