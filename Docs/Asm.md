@@ -201,7 +201,7 @@ reached methods' bodies would not fit, it skips pass 2 (`Driver.passTwoFits`). B
    in 2), not by opening it again and reading up to there: after a 339 KB file that took about
    8 M cycles a `uses` line. (In one pass and two, it is opened again and read up to there.)
 2. As Gen sizes a method, and again as it writes it, `Source.BodyBack` reads its lines back
-   with `FileReadAt` (2 KB at a time, into `readBuf`: each read walks the file's chain from its
+   with `FileReadAt` (1.5 KB at a time, into `readBuf`: each read walks the file's chain from its
    start, so fewer and larger reads are faster) and tokenises them after the token store; Gen
    reads the body there. The names the body makes (its labels) go above the optimiser's list and
    are given back with it when the method is written (`Opt.Done`). The method's room is taken
@@ -241,8 +241,10 @@ The two-pass figures are from before `CMath`'s unrolled routines and its split i
 been measured again.
 
 A method has at most 64 labels of its own (`too many labels in a method`), 256 labels in all;
-a program at most 256 methods and data together (`more than 256 methods and data`); an
-expression at most 32 values waiting.
+a program at most 256 methods and data together (`more than 256 methods and data`), or in big
+mode 255 methods and 255 strings and arrays besides: there the data used are listed apart, in two
+pages taken from `readBuf` (`Gen.DataUsed`, `Source.dataLo`); an expression at most 32 values
+waiting.
 
 ## Open issues
 
@@ -260,7 +262,7 @@ expression at most 32 values waiting.
 - An error found once a statement's last token is read (`break;` outside a loop, a mode the
   instruction lacks) is reported with the line after it.
 - At most 32 files, 255 labels (64 of its own) and 255 branches in a method, 256 methods,
-  strings and arrays together.
+  strings and arrays together (big mode: 255 methods and 255 strings and arrays).
 - Big mode: a body is read back with the `#define`s as they are at the end of the program, not
   where the body is (a `#define` or `#undef` after a method that tests it inside its body would
   change it; no unit does). A line holds at most 255 bytes of tokens after a body's `{`. Its code
