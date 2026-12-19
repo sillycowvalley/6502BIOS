@@ -846,7 +846,7 @@ public class PasTests
     }
 
     /// <summary>
-    /// A long method is split: once one has written 416 lines, its further statements (runs of them
+    /// A long method is split: once one has written 288 lines, its further statements (runs of them
     /// in a begin ... end) go in methods of their own, dLNNNN, compiled after the routine, so asm
     /// never reads one too long; a frame's variables still reach them, and a statement a goto comes
     /// to stays where it is.
@@ -879,7 +879,7 @@ public class PasTests
             if (asm[i].StartsWith("    ") && !asm[i].StartsWith("     ") && asm[i].EndsWith("()")) start = i;
             else if (asm[i] == "    }" && start >= 0) { longest = Math.Max(longest, i - start); start = -1; }
         }
-        Assert.InRange(longest, 1, 500);
+        Assert.InRange(longest, 1, 400);
         Assert.Equal(AsmImageTests.BoardOnCard(m, "/usr/src/pas/split.asm"), m.Disk.Read("usr/src/pas/split"));
         int t = 5 + 5050;
         for (int j = 0; j < 40; j++) t += j % 4 == 0 ? j + 1 : j * 2;

@@ -358,7 +358,7 @@ arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (A
 ## Long methods
 
 asm reads a method's body whole, so a very long one can be too much for it. Once a method has
-written 416 lines, pas puts further statements off: in a `begin ... end` a run of them (up to about
+written 288 lines, pas puts further statements off: in a `begin ... end` a run of them (up to about
 256 lines), elsewhere one statement (a case's arm, an `if`'s branch); at a `case`'s arm, the rest of
 its arms (and its `else`) go together, as a case of them on the same selector in a method of their
 own. It first compiles them with
@@ -370,7 +370,7 @@ strings (`Gen.qLow`). After the routine's `}`, `Parse.Deferred` (in `pas.001`) w
 method of its own, `dLNNNN()`, compiling them again from their place (`Scanner.BackTo`, through
 `pas.002`'s second entry `Run`: two overlay loads each); their own statements may be put off in
 turn. A frame's variables are reached through `CRuntime.FP`, which a call keeps, so the routine's
-locals are the same there. A method under 416 lines is written as before.
+locals are the same there. A method under 288 lines is written as before.
 
 ## Include files: {$I name}
 

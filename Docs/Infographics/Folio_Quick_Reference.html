@@ -234,7 +234,7 @@ total 51!</pre>
           <li>Up to 8 arguments; a type to give a value; called as <code>f(a, b)</code>, or <code>f</code> alone.</li>
           <li><code>var p, k : ptr</code> anywhere in it: locals, to its end.</li>
           <li>Defined before it is called; it may call itself (two cannot call each other).</li>
-          <li>Changed arguments or type: its callers are not compiled again.</li>
+          <li>Arguments or type changed while others call it: refused, <code>f: arguments changed; called by g</code>.</li>
         </ul>
       </section>
     </div>

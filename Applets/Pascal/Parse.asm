@@ -2791,9 +2791,9 @@ unit Parse
     // pas writes a call to dLNNNN and keeps the statement's place (Scanner's Mark) in the pool's
     // top (Gen.qLow): after the routine, Deferred compiles it again as dLNNNN (whose own
     // statements may be put off too). asm reads a method whole, so none gets too long for it.
-    const byte deferAt = 0xA0;              // from 416 lines on (0x1A0)
+    const byte deferAt = 0x20;              // from 288 lines on (0x120)
 
-    // C set once the method has written 416 lines
+    // C set once the method has written 288 lines
     deferDue()
     {
         LDA Gen.lines+1
