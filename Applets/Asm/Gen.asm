@@ -288,13 +288,10 @@ unit Gen
         STA AZ.endAddrL
         LDA AZ.addrH
         STA AZ.endAddrH
-        // a BIOS file holds at most 32767 bytes
-        SEC
-        LDA AZ.endAddrL
-        SBC Origin16
+        // it must end below the BIOS (0xE000): the shell loads a program only below the top of RAM
         LDA AZ.endAddrH
-        SBC Origin16+1
-        if (MI)
+        CMP #0xE0
+        if (C)
         {
             LDA #(msgTooBig % 256)
             LDY #(msgTooBig / 256)

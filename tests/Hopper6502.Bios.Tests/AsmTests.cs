@@ -415,6 +415,53 @@ public class AsmTests
     }
 
     /// <summary>
+    /// A program may be larger than 32 KB (the BIOS loads a file of any size that fits below the
+    /// top of RAM): here about 40 KB of strings past 0x8000, and methods using them, assembled in
+    /// one pass (it goes big itself) and in big mode, each the IDE's program byte for byte. One
+    /// that would reach 0xE000 is "the program is too big".
+    /// </summary>
+    [Theory]
+    [InlineData(40, false)]
+    [InlineData(40, true)]
+    [InlineData(56, false)]
+    public void ProgramsPast32K(int strings, bool startBig)
+    {
+        var sb = new StringBuilder(Head);
+        for (int i = 0; i < strings; i++)
+        {
+            sb.Append($"    const string t{i} = ");
+            sb.Append(string.Join(" +\n        ", Enumerable.Range(0, 5).Select(r => "\"" + new string((char)('a' + (i + r) % 26), 200) + "\"")));
+            sb.Append(";\n");
+        }
+        sb.Append("    const string far = \"past 0x8000\";\n");
+        for (int i = 0; i < strings; i++)
+            sb.Append($"M{i}()\n{{\n    LDA #(t{i} % 256)\n    LDA #(t{i} / 256)\n    LDX #(far % 256) LDY #(far / 256)\n    if (Z) {{ BRA done{i} }}\n    NOP\ndone{i}:\n    M{(i + 1) % strings}();\n}}\n");
+        sb.Append("Hopper()\n{\n    M0();\n}\n}\n");
+        string program = sb.ToString();
+        var m = Board(("main.asm", program));
+        if (startBig)
+        {
+            var asm = Builds.Applet("Asm/asm.asm");
+            byte[] image = (byte[])asm.Image.Clone();
+            image[asm.Symbols["Asm.startMode"] - asm.Origin] = 3;
+            m.Disk.Write("bin/asm", image, true);
+        }
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        if (0x0B00 + plain.Image.Length >= 0xE000)
+        {
+            Assert.Null(output);
+            Assert.Contains("the program is too big", text);
+            return;
+        }
+        Assert.True(output != null, text);
+        Assert.True(output!.Length > 32767, $"{output.Length} bytes");
+        Assert.Equal(Hex(plain.Image), Hex(output));
+    }
+
+    /// <summary>
     /// In big mode a body read back must fit on its own: one that does not is "out of memory"
     /// (once: asm does not start again), and no piece is left.
     /// </summary>

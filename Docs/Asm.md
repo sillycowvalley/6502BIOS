@@ -244,7 +244,9 @@ A method has at most 64 labels of its own (`too many labels in a method`), 256 l
 a program at most 256 methods and data together (`more than 256 methods and data`), or in big
 mode 255 methods and 255 strings and arrays besides: there the data used are listed apart, in two
 pages taken from `readBuf` (`Gen.DataUsed`, `Source.dataLo`); an expression at most 32 values
-waiting.
+waiting. A program must end below 0xE000 (`the program is too big`): it may be larger than 32 KB,
+since the shell loads a program of any size that fits below the top of RAM
+(`AsmTests.ProgramsPast32K`).
 
 ## Open issues
 
