@@ -1745,8 +1745,8 @@ public partial class MainView
 
     private async void OnConsolePaste(object? sender, RoutedEventArgs e)
     {
-        if (Clipboard == null) return;
-        string? text = await Clipboard.GetTextAsync();
+        var (text, problem) = await ConsolePaste.ReadAsync(Clipboard == null ? null : Clipboard.GetTextAsync);
+        if (problem != null) SetStatus(problem);
         if (string.IsNullOrEmpty(text)) return;
         if (session == null)
         {

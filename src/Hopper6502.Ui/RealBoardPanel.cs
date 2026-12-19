@@ -117,7 +117,8 @@ public sealed class RealBoardPanel : UserControl
         terminal.PasteRequested += async () =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            string? text = clipboard == null ? null : await clipboard.GetTextAsync();
+            var (text, problem) = await ConsolePaste.ReadAsync(clipboard == null ? null : clipboard.GetTextAsync);
+            if (problem != null) status.Text = problem;
             if (string.IsNullOrEmpty(text) || link == null) return;
             if (transfer != null && transfer.Running) return;      // keys would break the transfer
             var bytes = TerminalModel.PasteBytes(text, terminal.Model.Extended);
