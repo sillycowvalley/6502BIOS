@@ -838,6 +838,62 @@ public class FolioTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// forget takes away a global, a function or a task no other source uses: a function leaves
+    /// a hole the next def takes, a global its record, and bytes at the end of the globals page
+    /// come back. With main forgotten, run starts the first function.
+    /// </summary>
+    [Fact]
+    public void ForgetTakesAwayWhatNothingUses()
+    {
+        var m = UsrBoard(("gone.fol", "forget hello\n"));
+        const string image = "usr/src/folio/forget";
+        Start(m, "forget");
+        Assert.Equal("", Line(m, "var a, b : word"));
+        Assert.Matches(@"^hello: \d+ bytes\n$", Define(m, "def hello", "  print \"hi\\n\"", "end"));
+        Assert.Matches(@"^f: \d+ bytes\n$", Define(m, "def f(x : word) : word", "  return x + 1", "end"));
+        Assert.Matches(@"^g: \d+ bytes\n$", Define(m, "def g", "  b := f(1)", "  print b, \"\\n\"", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  g", "end"));
+        Assert.Matches(@"^t: \d+ bytes\n$", Define(m, "task t", "  var c : word", "  c := 1", "end"));
+        Assert.Equal(6, m.Disk.Read(image)[3]);      // the start and five
+        Assert.Equal(6, GlobalsUsed(m, image));      // a, b, t's c
+        // used: refused
+        Assert.Equal("f: still used by g\n", Line(m, "forget f"));
+        Assert.Equal("b: still used by g\n", Line(m, "forget b"));
+        Assert.Equal("no such name: x\n", Line(m, "forget x"));
+        // a task and a global at the end: their bytes come back
+        Assert.Equal("t: forgotten\n", Line(m, "forget t"));
+        Assert.Equal(4, GlobalsUsed(m, image));
+        Assert.Equal("a: forgotten\n", Line(m, "forget a"));
+        Assert.Equal(4, GlobalsUsed(m, image));      // not the last: b is after it
+        Assert.Equal("", Line(m, "var d : byte"));
+        Assert.Equal(5, GlobalsUsed(m, image));
+        Assert.Equal("d: forgotten\n", Line(m, "forget d"));
+        Assert.Equal("", Line(m, "var d : byte"));
+        Assert.Equal(5, GlobalsUsed(m, image));      // the same byte again
+        // main forgotten: run starts the first function
+        Assert.Equal("main: forgotten\n", Line(m, "forget main"));
+        Assert.Equal("hi\nfolio: forget, 3 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Assert.Equal("g: forgotten\n", Line(m, "forget g"));
+        Assert.Equal("var b : word\nvar d : byte\ndef hello\ndef f(x : word) : word\n", Line(m, "list"));
+        Assert.Equal("no such name: g\n", Line(m, "list g"));
+        // defined afresh, in the holes (one that does not compile leaves the hole)
+        Assert.Equal("g, line 2: no such name: zz\n", Define(m, "def g", "  print zz", "end"));
+        Assert.Equal("no such name: g\n", Line(m, "list g"));
+        Assert.Matches(@"^g: \d+ bytes\n$", Define(m, "def g", "  print f(41), \"\\n\"", "end"));
+        Assert.Matches(@"^main: \d+ bytes\n$", Define(m, "def main", "  g", "end"));
+        Assert.Equal(6, m.Disk.Read(image)[3]);
+        Assert.Equal("42\nfolio: forget, 4 functions\n", Line(m, "run", "> ", 2_000_000_000));
+        Quit(m);
+        Assert.Equal("42\n", m.Command("forget").Replace("\r", ""));
+        // the image with its hole read again; forget in a load file
+        Assert.Equal("folio: forget, 4 functions\n", Start(m, "forget"));
+        Assert.Equal("hello: forgotten\n", Line(m, "load gone.fol"));
+        Assert.Equal("var b : word\nvar d : byte\ndef f(x : word) : word\ndef g\ndef main\n", Line(m, "list"));
+        Quit(m);
+        m.Disk.Check();
+    }
+
     /// <summary>The two functions of isodd and iseven call each other: isodd is declared first.</summary>
     private static readonly string[][] OddEven =
     {

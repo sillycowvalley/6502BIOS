@@ -342,10 +342,23 @@ program Folio
         LDA #(msgCommaSp % 256)
         LDY #(msgCommaSp / 256)
         text();
-        LDA FCount
+        STZ Tmp2                      // the functions, not the holes
+        STZ Tmp3
+        loop
+        {
+            LDA Tmp2
+            CMP FCount
+            if (Z) { break; }
+            LDX # FTab
+            Names.Point();
+            LDA [Rec]
+            if (NZ) { INC Tmp3 }
+            INC Tmp2
+        }
+        LDA Tmp3
         LDX #0
         PrintWord();
-        LDA FCount
+        LDA Tmp3
         CMP #1
         if (Z)
         {
@@ -420,6 +433,8 @@ program Folio
             if (Z) { define(); CLC return; }
             CMP # Kw.Declare
             if (Z) { Compile.Function(); CLC return; }
+            CMP # Kw.Forget
+            if (Z) { Files.Forget(); CLC return; }
             ErrorSyntax();
         }
         switch (A)
@@ -441,6 +456,10 @@ program Folio
             case Kw.List:
             {
                 list();
+            }
+            case Kw.Forget:
+            {
+                Files.Forget();
             }
             case Kw.Load:
             {
@@ -613,22 +632,26 @@ program Folio
             if (Z) { break; }
             LDX # FTab
             Names.Point();
-            LDY # Field.Src
-            LDA [Rec], Y
-            STA PtrL
-            INY
-            LDA [Rec], Y
-            STA PtrH
-            loop
+            LDA [Rec]                 // not a hole
+            if (NZ)
             {
-                LDA [Ptr]
-                PHA
-                PrintSource();
-                PLA
-                CMP #0x0A
-                if (Z) { break; }
-                INC PtrL
-                if (Z) { INC PtrH }
+                LDY # Field.Src
+                LDA [Rec], Y
+                STA PtrL
+                INY
+                LDA [Rec], Y
+                STA PtrH
+                loop
+                {
+                    LDA [Ptr]
+                    PHA
+                    PrintSource();
+                    PLA
+                    CMP #0x0A
+                    if (Z) { break; }
+                    INC PtrL
+                    if (Z) { INC PtrH }
+                }
             }
             INC Tmp2
         }

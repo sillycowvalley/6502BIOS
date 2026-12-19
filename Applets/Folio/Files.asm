@@ -14,9 +14,12 @@ unit Files
     const string msgCalled  = "still called: ";
     const string msgArgs    = ": arguments changed; called by ";
     const string msgComma   = ", ";
-    const byte[] callerScan = { 0, 0 };   // called(): listing (1: say each caller), hits
+    const string msgUsed    = ": still used by ";
+    const string msgForgot  = ": forgotten\n";
+    const byte[] callerScan = { 0, 0, 0, 0 };   // called(): listing (1: say each caller), hits, the message
     const uint listing = callerScan + 0;
     const uint hits    = callerScan + 1;
+    const uint saying  = callerScan + 2;
 
     // The function edited ("folio image -e name"): when folio.tmp comes back with another name
     // in its first line, a rename (renaming)
@@ -546,7 +549,7 @@ unit Files
 
     // C set if OldName is a word in the source of any function but OldIdx (outside strings,
     // characters and comments): a call, or a start. With listing set, each one is said (after
-    // FRec's name and msgArgs, then ", ") and the scan goes on.
+    // OldName and the message at saying, then ", ") and the scan goes on.
     called()
     {
         STZ Tmp2
@@ -587,11 +590,11 @@ unit Files
                     LDA hits
                     if (Z)
                     {
-                        LDA FRecL
-                        LDY FRecH
+                        LDA #(OldName % 256)
+                        LDY #(OldName / 256)
                         Text();
-                        LDA #(msgArgs % 256)
-                        LDY #(msgArgs / 256)
+                        LDA saying
+                        LDY saying + 1
                     }
                     else
                     {
@@ -622,11 +625,167 @@ unit Files
             if (MI) { break; }
         }
         LDA Slot
+        LDX #(msgArgs % 256)
+        LDY #(msgArgs / 256)
+        users();
+    }
+
+    // called() for function A (0xFF: none) with the message at X, Y: C set if any, all said
+    users()
+    {
         STA OldIdx
+        STX saying
+        STY saying + 1
         INC listing
         called();
         STZ listing
         if (C) { Print.NewLine(); SEC }
+    }
+
+    // ---- forget --------------------------------------------------------------------------------
+
+    // "forget name": a global (its record goes, and its bytes when they are the last in use) or a
+    // function or task (its slot stays, a hole the next def takes: no name, its code a HALT),
+    // refused while another function's source uses the name
+    Forget()
+    {
+        Lexer.Next();
+        Lexer.NameToken();
+        Lexer.Next();
+        Lexer.ExpectEOL();
+        STZ LCount
+        Names.Lookup();
+        if (NC)
+        {
+            LDA #(MsgUnknown % 256)
+            LDY #(MsgUnknown / 256)
+            ErrorName();
+        }
+        LDY #15
+        loop
+        {
+            LDA NameBuf, Y
+            STA OldName, Y
+            DEY
+            if (MI) { break; }
+        }
+        LDA #0xFF                     // a global: every source counts
+        LDX Kind
+        CPX # Found.Function
+        if (Z) { LDA FnIdx }
+        LDX #(msgUsed % 256)
+        LDY #(msgUsed / 256)
+        users();
+        if (C) { return; }
+        LDA Kind
+        CMP # Found.Function
+        if (Z)
+        {
+            LDA FnIdx
+            LDX # FTab
+            Names.Point();
+            LDA RecL
+            STA FRecL
+            LDA RecH
+            STA FRecH
+            hole();
+        }
+        else
+        {
+            LDA FnIdx                 // the globals after it move down
+            LDX # GTab
+            Names.Point();
+            LDA FnIdx
+            loop
+            {
+                INC A
+                CMP GCount
+                if (Z) { break; }
+                PHA
+                LDY #32
+                loop
+                {
+                    LDA [Rec], Y
+                    PHY
+                    PHA
+                    TYA
+                    SEC
+                    SBC #32
+                    TAY
+                    PLA
+                    STA [Rec], Y
+                    PLY
+                    INY
+                    CPY #64
+                    if (Z) { break; }
+                }
+                CLC
+                LDA RecL
+                ADC #32
+                STA RecL
+                if (C) { INC RecH }
+                PLA
+            }
+            DEC GCount
+        }
+        STZ Restore                   // the bytes in use: to the end of the last span
+        STZ TaskBase
+        STZ TaskNext
+        Compile.Spans();
+        STX GUsed
+        Image.Save();
+        LDA #(OldName % 256)
+        LDY #(OldName / 256)
+        Text();
+        LDA #(msgForgot % 256)
+        LDY #(msgForgot / 256)
+        Text();
+    }
+
+    // FRec becomes a hole: no name, a HALT for its code, a new line for its source
+    hole()
+    {
+        LDY # Field.Code
+        Compile.FreeField();
+        LDY # Field.Src
+        Compile.FreeField();
+        LDY #31
+        loop
+        {
+            LDA #0
+            STA [FRec], Y
+            DEY
+            if (MI) { break; }
+        }
+        LDA # OpCode.HALT
+        LDY # Field.Code
+        block();
+        LDA #0x0A
+        LDY # Field.Src
+        block();
+    }
+
+    // A one-byte block holding A, at field Y of FRec (and its length 1 after it)
+    block()
+    {
+        PHA
+        PHY
+        LDA #1
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Memory.Allocate();
+        if (NC) { noMemory(); }
+        PLY
+        PLA
+        STA [ZP.IDX]
+        LDA ZP.IDXL
+        STA [FRec], Y
+        INY
+        LDA ZP.IDXH
+        STA [FRec], Y
+        INY
+        LDA #1
+        STA [FRec], Y
     }
 
     // C set if OldName is a word of the text at IDY, CntL/H bytes (it ends with "end" and a

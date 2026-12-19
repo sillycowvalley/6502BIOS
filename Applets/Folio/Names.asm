@@ -101,6 +101,7 @@ unit Names
         Find();
         if (C)
         {
+            STA FnIdx                 // (its number)
             LDA # Found.Global
             STA Kind
             return;
