@@ -1970,7 +1970,7 @@ var
                      writeln(prr,'''')
                    end
                 else if fop = 42 then writeln(prr,chr(fp2))
-                     else writeln(prr,fp2:12);
+                     else writeln(prr,' ',fp2:1);
                 mes(fop)
               end
           end;
@@ -1984,28 +1984,28 @@ var
           begin putic; write(prr,mn[fop]:4);
             case fop of
               45,50,54,56:
-                writeln(prr,' ',fp1:3,fp2:8);
+                writeln(prr,' ',fp1:1,' ',fp2:1);
               47,48,49,52,53,55:
                 begin write(prr,chr(fp1));
-                  if chr(fp1) = 'm' then write(prr,fp2:11);
+                  if chr(fp1) = 'm' then write(prr,' ',fp2:1);
                   writeln(prr)
                 end;
               51:
                 case fp1 of
-                  1: writeln(prr,'i ',fp2);
+                  1: writeln(prr,'i ',fp2:1);
                   2: begin write(prr,'r ');
                        with cstptr[fp2]^ do
                          for k := 1 to strglgth do write(prr,rval[k]);
                        writeln(prr)
                      end;
-                  3: writeln(prr,'b ',fp2);
+                  3: writeln(prr,'b ',fp2:1);
                   4: writeln(prr,'n');
                   6: writeln(prr,'c ''':3,chr(fp2),'''');
                   5: begin write(prr,'(');
                        with cstptr[fp2]^ do
                          for k := setlow to sethigh do
                            (* increased for testing [sam] *)
-                           if k in pval then write(prr,k:7(*3*));
+                           if k in pval then write(prr,' ',k:1);
                        writeln(prr,')')
                      end
                 end
@@ -2052,7 +2052,7 @@ var
           begin putic;
             write(prr,mn[fop]:4);
             gentypindicator(fsp);
-            writeln(prr,fp2:11)
+            writeln(prr,' ',fp2:1)
           end;
         ic := ic + 1; mes(fop)
       end (*gen1t*);
@@ -2064,7 +2064,7 @@ var
             write(prr,mn[fop]: 4);
             gentypindicator(fsp);
             (* needed to increase the range of digits here. [sam] *)
-            writeln(prr,fp1:3+5*ord(abs(fp1)>99),fp2:11(*8*));
+            writeln(prr,' ',fp1:1,' ',fp2:1);
           end;
         ic := ic + 1; mes(fop)
       end (*gen2t*);
@@ -2151,14 +2151,14 @@ var
       begin load;
         if gattr.typtr <> nil then
           if gattr.typtr <> boolptr then error(144);
-        if prcode then begin putic; writeln(prr,mn[33]:4,' l':8,faddr:4) end;
+        if prcode then begin putic; writeln(prr,mn[33]:4,' l',faddr:1) end;
         ic := ic + 1; mes(33)
       end (*genfjp*) ;
 
       procedure genujpxjp(fop: oprange; fp2: integer);
       begin
        if prcode then
-          begin putic; writeln(prr, mn[fop]:4, ' l':8,fp2:4) end;
+          begin putic; writeln(prr, mn[fop]:4, ' l',fp2:1) end;
         ic := ic + 1; mes(fop)
       end (*genujpxjp*);
 
@@ -2167,7 +2167,7 @@ var
       begin
         if prcode then
           begin putic;
-            writeln(prr,mn[fop]:4,fp1:4,'l':4,fp2:4)
+            writeln(prr,mn[fop]:4,' ',fp1:1,' l',fp2:1)
           end;
         ic := ic + 1; mes(fop)
       end;
@@ -2188,7 +2188,7 @@ var
 
 
       procedure putlabel(labname: integer);
-      begin if prcode then writeln(prr, 'l', labname:4)
+      begin if prcode then writeln(prr, 'l', labname:1)
       end (*putlabel*);
 
       procedure statement(fsys: setofsys);
@@ -3639,16 +3639,16 @@ var
           else gen0t(42(*ret*),fprocp^.idtype);
           align(parmptr,lcmax);
           if prcode then
-            begin writeln(prr,'l',segsize:4,'=',lcmax);
-              writeln(prr,'l',stacktop:4,'=',topmax)
+            begin writeln(prr,'l',segsize:1,'=',lcmax:1);
+              writeln(prr,'l',stacktop:1,'=',topmax:1)
             end
         end
       else
         begin gen1(42(*ret*),ord('p'));
           align(parmptr,lcmax);
           if prcode then
-            begin writeln(prr,'l',segsize:4,'=',lcmax);
-              writeln(prr,'l',stacktop:4,'=',topmax);
+            begin writeln(prr,'l',segsize:1,'=',lcmax:1);
+              writeln(prr,'l',stacktop:1,'=',topmax:1);
               writeln(prr,'q')
             end;
           ic := 0;
