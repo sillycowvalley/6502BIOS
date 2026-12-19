@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (13,556 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (13,560 bytes).
 
 | File | What it is |
 |---|---|
@@ -62,7 +62,7 @@ total 51!
 | `forget name` | Takes away a global, a function or a task that no other function's source uses: `name: forgotten`, and the image is saved. A function leaves its place (its ID) empty, and the next new `def` or `task` takes it; a global's bytes, or a task's, come back when they are the last in use. Also in a `load` file |
 | `list name` | The function's source, as typed |
 | `list` | Every global, and the first line of every function |
-| `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each: `name: N bytes` for a `def` or `task`, `name: var` for each global, or the error (a `var` line's names its first variable and line 1; an error does not stop the rest). The image is saved once, at the end |
+| `load file` | Compiles every `var`, `def` and `task` in a text file, as if typed, and says each: `name: N bytes` for a `def` or `task`, `name: var` for each global, or the error (a `var` line's names its first variable and line 1; an error does not stop the rest). The file is read to its first 0 byte, so the image itself (`load demo` for `load demo.fol`) gives an error, not a hang. The image is saved once, at the end |
 | `edit name` | The function's source in EDIT (a new name starts as `def name` and `end`); when EDIT ends, `folio` comes back and takes it in |
 | `run` | Saves, sets the globals to 0, then the shell runs `vm name -k` (the globals kept), then `folio name -k` again (also after Ctrl+C) |
 | `quit` | Back to the shell |
