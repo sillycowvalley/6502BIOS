@@ -38,4 +38,3 @@ FOR ITER := 1 TO 10 DO BEGIN
         END;
 WRITELN(count,' primes')
 END.
-

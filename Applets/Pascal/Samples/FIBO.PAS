@@ -25,4 +25,3 @@ end;
 begin
   WriteLn('Fibo (', 16, ') = ', Fibo(16))
 end.
-

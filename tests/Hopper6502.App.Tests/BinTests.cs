@@ -227,6 +227,24 @@ public class BinTests
         Assert.Equal(8, UsrFiles.Columns("abcdefg\t"));
     }
 
+    /// <summary>
+    /// No text file Install /usr sends (sources, units, licences, manual pages) holds a control
+    /// byte but tab and LF: no CP/M end-of-file ^Z (0x1A) after the last line, which the
+    /// Pascal samples once had and edit showed as a stray character.
+    /// </summary>
+    [Fact]
+    public void UsrSourcesHoldNoControlBytes()
+    {
+        var found = new List<string>();
+        foreach (var file in UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal)
+            && !f.Path.Contains("/pcom.j", StringComparison.Ordinal) && f.Path != Hopper6502.Asm.UnitImage.IndexPath))
+        {
+            int at = Array.FindIndex(file.Data, b => (b < 0x20 && b != (byte)'\t' && b != (byte)'\n') || b == 0x7F);
+            if (at >= 0) found.Add($"{file.Path}: 0x{file.Data[at]:X2} at {at}");
+        }
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
+
     [Fact]
     public void UsrFilesDropCarriageReturns()
     {
