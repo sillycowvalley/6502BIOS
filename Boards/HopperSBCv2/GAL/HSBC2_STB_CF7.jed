@@ -1,6 +1,6 @@
 
 Used Program:   GalForge
-Name:           HSBC2_STB
+Name:           HSBC2_STB_CF7
 Device:         GAL22V10
 Pins:           1:PHI2 2:RWB 3:A3 4:A4 5:!IOBLK 6:!ROMCE 7:!SLOW 8:!FAST
 Pins:           9:!VIAIRQ 10:UARTINT 11:NC11 13:NC13 14:Q0 15:!VIACS
@@ -99,4 +99,4 @@ Pins:           23:Q2
 *L05856 11111111111111111111111111111111
 *L05888 1111
 *C11E9
-*EE1C
+*EF3B

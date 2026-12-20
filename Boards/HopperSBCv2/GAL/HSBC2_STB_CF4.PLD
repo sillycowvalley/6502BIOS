@@ -1,7 +1,7 @@
-Name     HSBC2_STB;
+Name     HSBC2_STB_CF4;
 PartNo   HSBC2-2;
-Date     2026-12-03;
-Revision A;
+Date     2026-12-20;
+Revision B;
 Designer Hopper SBC v2;
 Company  Hopper 6502;
 Assembly Hopper SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md);
@@ -10,6 +10,10 @@ Device   g22v10;
 
 /*  GAL 2: the wait counter, RDY, the CF/UART strobes, the ROM's /OE,
  *  the VIA's select and /IRQ.  Clocked by PHI2 (pin 1).
+ *
+ *  CF4: the CompactFlash counts 4 rises with J1 fitted, PIO mode 3 and 4
+ *  timing.  HSBC2_STB_CF7.PLD beside it is the same but for the CF (7
+ *  rises, PIO mode 0): for a card that cannot keep up with this one.
  *
  *  COUNTER.  Q2..Q0 hold L in Gray code (1 001, 2 011, 3 010, 4 110,
  *  5 111, 6 101, 7 100), so one bit changes a step and no decoded strobe
@@ -21,8 +25,13 @@ Device   g22v10;
  *  rises, so that first rise may or may not count: a device gets W - 1
  *  or W wait states, and every count below is right either way.
  *
- *      W (FAST fitted)   CF 7, UART 3, VIA 2, ROM 3
+ *      W (FAST fitted)   CF 4, UART 3, VIA 2, ROM 3
  *      W (FAST open)     CF 5, UART 3, VIA 2, ROM 2
+ *
+ *  The CF's 4 (FAST) gives PIO mode 3 and 4 timing: at 14.7456 MHz a
+ *  read strobe of about 170 ns, a write of about 136 ns (mode 4 asks 70).
+ *  Its 5 (FAST open) gives PIO mode 0 at 8 MHz (437 and 375 ns; mode 0
+ *  asks 290).
  *
  *  STROBES.  /IORD and /IOWR serve both the CF and the UART: A3 picks
  *  which answers (the CF's /CS0 and the UART's CS0 are A3).  They start
@@ -38,8 +47,10 @@ Device   g22v10;
  *  RDY is driven only during a slow cycle (low until DONE); between them
  *  the 3k3 pull-up holds it, so WAI can pull it low.
  *
- *  The JEDEC beside this file (HSBC2_STB.jed) is this logic, run in the
- *  board's capture at 14 MHz and 8 MHz in TTLSim (HopperSBCv2.md).
+ *  The JEDEC beside this file (HSBC2_STB_CF4.jed) is this logic, run in the
+ *  board's capture at 14 MHz and 8 MHz in TTLSim (HopperSBCv2.md); its boot
+ *  test leaves the CF alone, so the CF's count of 4 is checked in the
+ *  emulator only (open issue 13).
  */
 
 PIN  1 = PHI2;
@@ -74,17 +85,17 @@ z   = !Q2 & !Q1 & !Q0;
 
 Q0.d = SLOW & !Q2 & !Q1 & Q0
      # SLOW & Q2 & Q1
-     # SLOW & z & cf & FAST
      # SLOW & z & ua
      # SLOW & z & via
      # SLOW & z & rom;
 Q1.d = SLOW & !Q2 & Q0
      # SLOW & Q1 & !Q0
-     # SLOW & z & cf & !FAST
+     # SLOW & z & cf
      # SLOW & z & ua
      # SLOW & z & rom & FAST;
 Q2.d = SLOW & Q1 & !Q0
      # SLOW & Q2 & Q0
+     # SLOW & z & cf & FAST
      # SLOW & z & ua
      # SLOW & z & via
      # SLOW & z & rom;
@@ -94,10 +105,9 @@ PHI2D = PHI2;
 RDY    = Q2 & !Q1 & !Q0;
 RDY.oe = SLOW;
 
-IORD = cf & FAST & RWB & Q1
-     # cf & FAST & RWB & Q2 & Q0
-     # cf & FAST & RWB & Q2 & PHI2D
-     # cf & FAST & RWB & Q2 & PHI2
+IORD = cf & FAST & RWB & Q2 & Q0
+     # cf & FAST & RWB & Q2 & !Q1 & PHI2D
+     # cf & FAST & RWB & Q2 & !Q1 & PHI2
      # cf & !FAST & RWB & Q2 & Q1
      # cf & !FAST & RWB & Q2 & Q0
      # cf & !FAST & RWB & Q2 & PHI2D
@@ -106,8 +116,7 @@ IORD = cf & FAST & RWB & Q1
      # ua & RWB & Q2 & !Q1 & PHI2D
      # ua & RWB & Q2 & !Q1 & PHI2;
 
-IOWR = cf & FAST & !RWB & Q1
-     # cf & FAST & !RWB & Q2 & Q0
+IOWR = cf & FAST & !RWB & Q2 & Q0
      # cf & !FAST & !RWB & Q2 & Q1
      # cf & !FAST & !RWB & Q2 & Q0
      # ua & !RWB & Q2 & !Q1 & Q0;

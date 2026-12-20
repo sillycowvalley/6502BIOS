@@ -198,7 +198,7 @@ Every applet, sample and tool is tested on the v2 BIOS.
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
-| Wait states | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 3 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
 | Assembler symbols | `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 

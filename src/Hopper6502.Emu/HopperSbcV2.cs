@@ -6,8 +6,8 @@ namespace Hopper6502.Emu;
 /// </summary>
 public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, int Rom)
 {
-    /// <summary>The FAST jumper fitted (the 14 MHz counts, also safe at 8 MHz): CF 7, UART 3, VIA 2, ROM 3.</summary>
-    public static WaitCounts FastFitted => new(7, 3, 2, 3);
+    /// <summary>The FAST jumper fitted (the 14 MHz counts, also safe at 8 MHz): CF 4, UART 3, VIA 2, ROM 3.</summary>
+    public static WaitCounts FastFitted => new(4, 3, 2, 3);
 
     /// <summary>The FAST jumper open (8 MHz only): CF 5, UART 3, VIA 2, ROM 2.</summary>
     public static WaitCounts FastOpen => new(5, 3, 2, 2);

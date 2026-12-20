@@ -316,7 +316,10 @@ save swapping back and forth.
    dialog.
 5. The log ends with the verify passed, no error.
 6. Take the chip out. Label it **U5 DEC**.
-7. As steps 2-6 with `Boards\HopperSBCv2\GAL\HSBC2_STB.jed`. Label it **U6 STB**.
+7. As steps 2-6 with `Boards\HopperSBCv2\GAL\HSBC2_STB_CF4.jed`. Label it **U6 STB CF4**.
+8. As steps 2-6 with `Boards\HopperSBCv2\GAL\HSBC2_STB_CF7.jed` on a second GAL. Label it
+   **U6 STB CF7**: the same but slower on the card, for a card too slow for CF4 (stage 8).
+   U6 is CF4 unless a stage says otherwise.
 
 **3b. Burning a ROM**, every time:
 
@@ -379,7 +382,7 @@ The test `BlinkRunsWithNoRamAndNoUart` runs it on the emulated board with no RAM
    - the **8 MHz** can in X1, pin 1 at the south-west corner (half-size: the four receptacles at
      the pin-1 end; full-size: the four corners);
    - U1, the W65C02S;
-   - **U5 DEC** in U5, **U6 STB** in U6 (the labels from stage 3a);
+   - **U5 DEC** in U5, **U6 STB CF4** in U6 (the labels from stage 3a);
    - U7, the W65C22S.
 2. The **BLINK** AT28C64B in the ZIF, notch west. Close the lever.
 3. Look along the board: every notch faces west, every chip in its own socket.
@@ -902,6 +905,7 @@ Paste back: the first check that failed, and its reading.
 | 7 | Echo works, the BIOS shows nothing | the BIOS built for v1 (**Debug** -> **Board** must be v2); the wrong chip in the ZIF |
 | 8 | `disk not found` with the card on | the adapter turned round on H6; the card not pushed home |
 | 8 | `disk error` | a card that does not do 8-bit True IDE; try another card |
+| 8 | `disk error`, a failed build or a garbled file with U6 CF4, gone with U6 CF7 | the card is too slow for CF4: keep CF7 for it ([HopperSBCv2.md](HopperSBCv2.md#open-issues), open issue 13) |
 | 9 | `hex bench` ends in `bad hex` | the cable or its RTS/CTS wires; **Send Program to SBC...** again |
 | 9 | `I2C: NONE` with the module on | its SDA and SCL swapped; its VCC not on H2 pin 2; R3, R4 not soldered |
 | 9 | D2 never lights | D2 in backwards (long lead to the square pad); R7 |
