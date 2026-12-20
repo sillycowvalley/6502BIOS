@@ -564,8 +564,9 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
     then needs CF7 (PIO mode 0). The boot test ROM in [Simulation](#simulation) does not touch the
     CF, so CF4 is checked in the emulator only, not in TTLSim; the capture carries CF4. Either GAL
     runs the same BIOS; the emulator models CF4, so on CF7 the card's commands run a little slower
-    than the emulator's times. The author's card runs CF4: `cc sieve` and `cc mandel` each 0.07 s
-    quicker than on CF7, as the emulator predicts. Closes when Part 10 of the board proof passes with CF4 on
+    than the emulator's times. The author's card runs CF4: `cc sieve` and `cc mandel` each 0.07 s and
+    `du /usr` 0.35 s quicker than on CF7, as the emulator predicts, and `mku` and the builds run
+    clean. Closes when Part 10 of the board proof passes with CF4 on
     each card to hand.
 
 ## Files

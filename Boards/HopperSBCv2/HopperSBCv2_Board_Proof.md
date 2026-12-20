@@ -33,8 +33,9 @@ to within 0.02 s, except where it reads many files from the card (the builds: `a
 `pas`, `vasm`, `folio`'s load): the emulated card answers at once, a real card takes its own
 time, so those may take longer. How much longer is one of the things this script finds out.
 The CF7 column is for U6 burnt from `HSBC2_STB_CF7.jed`: only what reads or writes the card differs.
-On the author's board and card, `time cc sieve` printed 0.84 with CF4 and 0.91 with CF7, `time cc
-mandel` 1.11 and 1.18: the card adds about 0.07 s to each build, and CF4 saves what the emulator
+On the author's board and card, with CF4 and CF7: `time cc sieve` 0.84 and 0.91, `time cc mandel`
+1.11 and 1.18, `time du /usr` 2.55 and 2.90; `time mku` 1.38 with CF4 (the emulator 1.27). The card
+adds its own time (about 0.07 s to each build, 0.36 s to `du`), and CF4 saves what the emulator
 says.
 
 | Part | Folder | Command | `real` predicted (s), U6 CF4 | U6 CF7 |
