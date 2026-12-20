@@ -865,6 +865,25 @@ unit View
         CLC  // Not in block
     }
     
+    // The cell a byte of the text is drawn as: no byte of the text reaches the terminal as a
+    // control (which it would act on, or draw nothing for, leaving what was there before) or
+    // with bit 7 set (ScreenBuffer's dirty bit). A tab is a space, as a cell of its own (a
+    // column is a byte); any other control byte, DEL or a byte over 0x7F is a '?'.
+    // In: A = byte. Out: A = character to draw.
+    visible()
+    {
+        CMP #' '
+        if (NC)  // a control byte
+        {
+            CMP #'\t'
+            if (Z) { LDA #' ' return; }
+            LDA #'?'
+            return;
+        }
+        CMP #0x7F
+        if (C) { LDA #'?' }
+    }
+    
     // Render one line with block highlighting
     // Warning: assumes GapBuffer.GetCharAtFastPrep() has been called before entering
     renderLineWithBlock()
@@ -926,6 +945,7 @@ unit View
             }
                        
             // Display character
+            visible();
             ScreenBuffer.CharFast();
             INX
         }
@@ -989,6 +1009,7 @@ unit View
             }
             
             // Display character
+            visible();
             ScreenBuffer.CharFast();
             INX
         }

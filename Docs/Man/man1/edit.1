@@ -16,6 +16,11 @@ With a
 too the cursor starts on that line
 .RB ( turbo (1)
 opens a compile error this way).
+CR LF line ends are read as LF, and a ^Z (0x1A, the end-of-file mark of CP/M and Turbo
+Pascal) ends the text: anything after it is not loaded.
+A tab in the text shows as a space, and any other control byte, or a byte over 0x7E, as
+.BR ? ;
+each takes one column.
 A line wider than the screen is cut at its right edge; the view scrolls sideways to follow
 the cursor along it.
 F1 shows the keys.

@@ -467,6 +467,70 @@ public class TurboTests
         Assert.Equal("bad.pas(4): unknown name: FOO", Screen(m).RowText(14));
     }
 
+    /// <summary>
+    /// A file ending in ^Z (0x1A, CP/M's and Turbo Pascal's end-of-file mark): pas stops there,
+    /// and edit takes it as the end of the text, so nothing shows under the last line. The error
+    /// on sieve's last line puts that line on the row where "VAR" was drawn first, which an
+    /// undrawn ^Z once left as a stray "V"; help on and off again left a "C" there the same way.
+    /// </summary>
+    [Fact]
+    public void ACtrlZAtTheEndShowsNothingInEdit()
+    {
+        string sieve = System.IO.File.ReadAllText(TestPaths.Repo("Applets/Pascal/Samples/SIEVE.PAS")).Replace("\r", "")
+            .Replace("WRITELN(count", "RITELN(count") + "\x1A";
+        var m = PasTests.Board(disk =>
+        {
+            disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+            disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
+        }, ("usr/src/pas/eof.pas", sieve));
+        m.Command("cd /usr/src/pas");
+        Keys(m, "turbo eof.pas\r", "Console 80x30");
+        Keys(m, " ", "Free: ");
+        Keys(m, "C", "Press <ESC>");
+        Assert.Equal("eof.pas(39): unknown name: RITELN Press <ESC>", Screen(m).RowText(14));
+        Keys(m, "\x1B", "File loaded.");
+        var t = Screen(m);
+        Show(m);
+        Assert.Equal("RITELN(count,' primes')", t.RowText(14));
+        Assert.Equal("END.", t.RowText(15));
+        Assert.Equal("", t.RowText(16));                // no stray "V"
+        Assert.EndsWith("Ln:39/41  Ch:1", t.RowText(29)); // as for the file without its ^Z
+        string before = t.ScreenText();
+        m.Type("\x1F");                                 // help (Ctrl+?) on, then off again
+        Settle(m);
+        Assert.NotEqual(before, Screen(m).ScreenText());
+        m.Type("\x1B");
+        Settle(m);
+        t = Screen(m);
+        Show(m);
+        Assert.Equal(before, t.ScreenText());           // nothing left behind (once a stray "C")
+        Assert.Equal("", t.RowText(16));
+        Keys(m, "\x0BQ", "Free: ");
+    }
+
+    /// <summary>
+    /// edit sends no byte of the text to the terminal as a control or with bit 7 set: a tab is a
+    /// space (one cell, as a column is a byte), any other control byte, DEL or a byte over 0x7F
+    /// is a '?', so none can leave what was drawn there before.
+    /// </summary>
+    [Fact]
+    public void EditDrawsControlBytesAsCells()
+    {
+        var m = PasTests.Board(disk =>
+        {
+            disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+            disk.Write("usr/src/pas/ctl.txt", new byte[] { (byte)'a', 0x09, (byte)'b', 0x01, (byte)'c', 0x7F, (byte)'d', 0xC1, (byte)'e', 0x0A, (byte)'f', 0x0A }, false);
+        });
+        Keys(m, "edit /usr/src/pas/ctl.txt\r", "File loaded.");
+        var t = Screen(m);
+        Show(m);
+        Assert.Equal("a b?c?d?e", t.RowText(0));
+        Assert.Equal("f", t.RowText(1));
+        string sent = m.Output.Substring(m.Output.LastIndexOf("a b", StringComparison.Ordinal), 9);
+        Assert.Equal("a b?c?d?e", sent);                // drawn, not sent raw
+        Keys(m, "\x0BQ", "$ ");
+    }
+
     /// <summary>Ctrl+C in a Pascal program comes back to turbo, as in a C one.</summary>
     [Fact]
     public void CtrlCInAPascalProgramComesBackToTurbo()

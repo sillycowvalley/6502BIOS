@@ -43,4 +43,3 @@ begin
   WriteLn(Chr(7));
   WriteLn('Finished.')
 end.
-

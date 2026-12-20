@@ -1539,7 +1539,7 @@ unit Edit
         }
         
         // Track if last char was CR for \r\n handling
-        STZ ZP.TEMP  // 0 = last char not CR, 1 = last char was CR
+        STZ ZP.TEMP  // 0 = last char not CR, 1 = last char was CR, 0x80 = past a ^Z
         
         // Read file chunks and insert into GapBuffer
         loop
@@ -1563,46 +1563,61 @@ unit Edit
                     if (C) { break; }  // Y >= TransferLength
                 }
                 
-                LDA File.FileDataBuffer, Y
-                
-                // Handle line ending normalization
-                CMP #'\r'  // CR
-                if (Z)
+                // A ^Z (0x1A) ends the text, as in Turbo Pascal (and pas): the rest of the
+                // file is read but not kept, so the old end-of-file mark never shows
+                LDX ZP.TEMP
+                if (PL)  // not past a ^Z
                 {
-                    // Found CR - convert to LF and remember we saw it
-                    PHY
-                    LDA #'\n'
-                    GapBuffer.InsertChar();
-                    PLY
-                    LDA #1
-                    STA ZP.TEMP  // Mark that we saw CR
-                }
-                else
-                {
-                    CMP #'\n'  // LF
+                    LDA File.FileDataBuffer, Y
+                    CMP #0x1A
                     if (Z)
                     {
-                        // Found LF - check if it follows CR
-                        LDA ZP.TEMP
-                        if (Z)  // Last char was NOT CR
+                        LDA #0x80
+                        STA ZP.TEMP
+                    }
+                    else
+                    {
+                    
+                        // Handle line ending normalization
+                        CMP #'\r'  // CR
+                        if (Z)
                         {
-                            // Standalone LF - insert it
+                            // Found CR - convert to LF and remember we saw it
                             PHY
                             LDA #'\n'
                             GapBuffer.InsertChar();
                             PLY
+                            LDA #1
+                            STA ZP.TEMP  // Mark that we saw CR
                         }
-                        // else: LF after CR (\r\n) - skip it
-                        STZ ZP.TEMP  // Clear CR flag
-                    }
-                    else
-                    {
-                        // Regular character - insert as-is
-                        PHY
-                        LDA File.FileDataBuffer, Y  // Reload the character!
-                        GapBuffer.InsertChar();
-                        PLY
-                        STZ ZP.TEMP  // Clear CR flag
+                        else
+                        {
+                            CMP #'\n'  // LF
+                            if (Z)
+                            {
+                                // Found LF - check if it follows CR
+                                LDA ZP.TEMP
+                                if (Z)  // Last char was NOT CR
+                                {
+                                    // Standalone LF - insert it
+                                    PHY
+                                    LDA #'\n'
+                                    GapBuffer.InsertChar();
+                                    PLY
+                                }
+                                // else: LF after CR (\r\n) - skip it
+                                STZ ZP.TEMP  // Clear CR flag
+                            }
+                            else
+                            {
+                                // Regular character - insert as-is
+                                PHY
+                                LDA File.FileDataBuffer, Y  // Reload the character!
+                                GapBuffer.InsertChar();
+                                PLY
+                                STZ ZP.TEMP  // Clear CR flag
+                            }
+                        }
                     }
                 }
                 

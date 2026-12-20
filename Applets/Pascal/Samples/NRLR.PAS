@@ -19,4 +19,3 @@ begin
   end;
   WriteLn(s:6:0)
 end.
-

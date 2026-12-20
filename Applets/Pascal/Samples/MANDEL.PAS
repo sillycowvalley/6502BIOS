@@ -59,4 +59,3 @@ begin
     WriteLn
   end
 end.
-
