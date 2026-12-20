@@ -34,18 +34,14 @@ program Int
 
     Hopper()
     {
-        STZ Basic.flags
-        STZ Basic.column
-        STZ Basic.lastKey
-        STZ Basic.outCount
-        STZ Basic.traceOn
-        STZ Basic.contValid
-        STZ Basic.forSp
-        STZ Basic.gosubSp
-        STZ Basic.vsp
-        STZ Basic.osp
-        STZ Basic.dspAny
-        STZ Basic.autoOn
+        LDX #0x59                           // an applet's zero page (0x59-0xDE) cleared: the last
+        loop                                // program's bytes stay there (RND's state among them);
+        {                                   // 0xDF, the v3 bank register, is left alone
+            STZ 0x00, X
+            INX
+            CPX #0xDF
+            if (Z) { break; }
+        }
         setUp();
         if (NC)
         {

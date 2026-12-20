@@ -37,10 +37,16 @@ program Mku
 
     Hopper()
     {
+        LDX #0x59                           // an applet's zero page (0x59-0xDE) cleared: the last
+        loop                                // program's bytes stay there
+        {
+            STZ 0x00, X
+            INX
+            CPX #0xDF
+            if (Z) { break; }
+        }
         TSX
         STX AZ.savedSP
-        STZ AZ.run
-        STZ Writer.batch
         Args.Count();
         CMP #3
         if (C)
@@ -67,6 +73,25 @@ program Mku
             LDY #(Store.msgNoRoom / 256)
             Driver.PrintAY();
             return;
+        }
+        LDX #0                                // the variables in fixed RAM from 0, as the
+        loop                                  // zero page: Writer's (0xC000-0xC07F and
+        {                                     // 0xCD80-0xCD9F), AZ's (0xD3A0-0xD3BF) and
+            STZ Writer.mode, X                // Source's, Driver's and Opt's (0xDFC0-0xDFFF)
+            CPX #0x40
+            if (NC)
+            {
+                STZ Source.bgLine, X
+                CPX #0x20
+                if (NC)
+                {
+                    STZ Writer.batch, X
+                    STZ AZ.drop, X
+                }
+            }
+            INX
+            CPX #0x80
+            if (Z) { break; }
         }
         PLA
         CMP #1

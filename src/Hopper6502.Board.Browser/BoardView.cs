@@ -136,7 +136,7 @@ public sealed class BoardView : UserControl
     {
         this.drive = drive;
         http.BaseAddress = PageAddress();
-        session = new EmulatorSession(BoardModel.V2, ownThread: false);
+        session = new EmulatorSession(BoardModel.V2, ownThread: false) { RandomRam = true };
         session.LoadRom(drive.Rom, drive.RomOrigin);
         session.LoadCardImage(drive.Card);
         savedWrites = drive.FirstVisit ? -1 : 0;                     // a first visit keeps the release card at once

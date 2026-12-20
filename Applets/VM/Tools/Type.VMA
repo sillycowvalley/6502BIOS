@@ -49,6 +49,8 @@
     ; File handle is already in ZP.TOP from FOpen
     PUSHZW ZP.TOP
     POPZW ZP.NEXT        ; Move file handle to ZP.NEXT for FGetC and FClose
+    PUSHW0               ; a FILE* is all four bytes of ZP.NEXT:
+    POPZW ZP.NEXT2       ; clear the two above the handle's word
     
 read_loop:
     ; Read character: FGetC(file_handle)

@@ -38,9 +38,16 @@ program Asm
 
     Hopper()
     {
+        LDX #0x59                             // an applet's zero page (0x59-0xDE) cleared: the
+        loop                                  // last program's bytes stay there
+        {
+            STZ 0x00, X
+            INX
+            CPX #0xDF
+            if (Z) { break; }
+        }
         TSX
         STX AZ.savedSP
-        STZ AZ.run
         STZ AZ.drop
         LDX #1                                // the options first: -r, -d, or both as -rd
         loop
@@ -102,6 +109,13 @@ program Asm
             LDY #(Store.msgNoRoom / 256)
             Driver.PrintAY();
             Driver.Stop();
+        }
+        LDX #0x3F                             // Source's, Driver's and Opt's variables in fixed
+        loop                                  // RAM (0xDFC0-0xDFFF) from 0, as the zero page
+        {
+            STZ Source.bgLine, X
+            DEX
+            if (MI) { break; }
         }
         LDA startMode
         STA AZ.fMode                          // one pass (CcTests.AsmReadsBodiesBack: 3 in the image)

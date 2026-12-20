@@ -94,6 +94,7 @@ public sealed class HopperSbcV2 : HopperBoard
         FirstRiseCounted = clockHz <= FirstRiseClockHz;
         Array.Fill(rom, (byte)0xFF);
         UpdatePortB();
+        PowerOnRam(ram);
     }
 
     /// <inheritdoc/>
@@ -192,7 +193,7 @@ public sealed class HopperSbcV2 : HopperBoard
     protected override void PowerOnDevices() => Uart.Reset();
 
     /// <inheritdoc/>
-    protected override void ClearRam() => Array.Clear(ram);
+    protected override void ClearRam() => PowerOnRam(ram);
 
     /// <inheritdoc/>
     protected override void TickDevices(int cycles)

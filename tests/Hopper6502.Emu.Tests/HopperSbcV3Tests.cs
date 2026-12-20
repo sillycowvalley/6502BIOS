@@ -61,9 +61,10 @@ public class HopperSbcV3Tests
             sbc.Write(a, 0x5A);
             Assert.Equal(0x5A, sbc.Read(a));
         }
+        byte under = sbc.PeekRam(0x00E5);
         sbc.Write(0x00E5, 0x77);                                     // the expansion select, not RAM
         Assert.Equal(0xFF, sbc.Read(0x00E5));
-        Assert.Equal(0, sbc.PeekRam(0x00E5));
+        Assert.Equal(under, sbc.PeekRam(0x00E5));
     }
 
     [Fact]
@@ -187,10 +188,11 @@ public class HopperSbcV3Tests
     {
         var sbc = new HopperSbcV3();
         sbc.Reset();
+        byte under = sbc.PeekRam(HopperSbcV3.BankRegister);
         Assert.Equal(0, sbc.Read(HopperSbcV3.BankRegister));
         sbc.Write(HopperSbcV3.BankRegister, 0xFF);
         Assert.Equal(0x7F, sbc.Read(HopperSbcV3.BankRegister));     // seven bits; bit 7 reads 0
-        Assert.Equal(0, sbc.PeekRam(HopperSbcV3.BankRegister));      // the RAM under it is never written
+        Assert.Equal(under, sbc.PeekRam(HopperSbcV3.BankRegister));  // the RAM under it is never written
         sbc.Reset();
         Assert.Equal(0, sbc.Bank);
     }
@@ -261,7 +263,7 @@ public class HopperSbcV3Tests
     [Fact]
     public void TheResetButtonClearsTheFifoInterruptButKeepsItsBytes()
     {
-        var sbc = new HopperSbcV3();
+        var sbc = new HopperSbcV3 { RamSeed = 0 };                   // no ROM: the CPU runs the RAM, zeros (BRK), not noise
         sbc.Reset();
         sbc.Write(0x00E9, 0x01);                                     // receive interrupt on
         sbc.Receive("ab");
@@ -341,7 +343,7 @@ public class HopperSbcV3Tests
     [Fact]
     public void AFullFifoHoldsThePcOffAndAFullTransmitBufferSaysSo()
     {
-        var sbc = new HopperSbcV3();
+        var sbc = new HopperSbcV3 { RamSeed = 0 };                   // no ROM: the CPU runs the RAM, zeros (BRK), not noise
         sbc.Reset();
         sbc.Receive(new byte[300]);
         sbc.RunCycles(100_000);
@@ -377,13 +379,13 @@ public class HopperSbcV3Tests
     }
 
     [Fact]
-    public void PowerCycleClearsRamAndKeepsTheFlash()
+    public void PowerCycleRefillsRamAndKeepsTheFlash()
     {
         var sbc = Boot(new byte[] { 0xDB });
         sbc.Write(0x1234, 0x99);
         sbc.Flash.Data[100] = 0x55;
         sbc.PowerCycle();
-        Assert.Equal(0, sbc.Read(0x1234));
+        Assert.Equal(new HopperSbcV3().PeekRam(0x1234), sbc.Read(0x1234));   // the power-on noise again
         Assert.Equal(0xDB, sbc.Read(0xE000));
         Assert.Equal(0x55, sbc.Flash.Data[100]);
     }
