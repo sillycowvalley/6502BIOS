@@ -508,6 +508,29 @@ public class TurboTests
         Keys(m, "\x0BQ", "Free: ");
     }
 
+    /// <summary>
+    /// edit sends no byte of the text to the terminal as a control or with bit 7 set: a tab is a
+    /// space (one cell, as a column is a byte), any other control byte, DEL or a byte over 0x7F
+    /// is a '?', so none can leave what was drawn there before.
+    /// </summary>
+    [Fact]
+    public void EditDrawsControlBytesAsCells()
+    {
+        var m = PasTests.Board(disk =>
+        {
+            disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+            disk.Write("usr/src/pas/ctl.txt", new byte[] { (byte)'a', 0x09, (byte)'b', 0x01, (byte)'c', 0x7F, (byte)'d', 0xC1, (byte)'e', 0x0A, (byte)'f', 0x0A }, false);
+        });
+        Keys(m, "edit /usr/src/pas/ctl.txt\r", "File loaded.");
+        var t = Screen(m);
+        Show(m);
+        Assert.Equal("a b?c?d?e", t.RowText(0));
+        Assert.Equal("f", t.RowText(1));
+        string sent = m.Output.Substring(m.Output.LastIndexOf("a b", StringComparison.Ordinal), 9);
+        Assert.Equal("a b?c?d?e", sent);                // drawn, not sent raw
+        Keys(m, "\x0BQ", "$ ");
+    }
+
     /// <summary>Ctrl+C in a Pascal program comes back to turbo, as in a C one.</summary>
     [Fact]
     public void CtrlCInAPascalProgramComesBackToTurbo()
