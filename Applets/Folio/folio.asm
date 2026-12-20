@@ -235,6 +235,14 @@ program Folio
 
     Hopper()
     {
+        LDX #0x60                     // folio's zero page (0x60-0xDF) from 0: the RAM holds what the
+        loop                          // last program left there (Batch set would skip every save)
+        {
+            STZ 0x00, X
+            INX
+            CPX #0xE0
+            if (Z) { break; }
+        }
         Lexer.Keywords();
         setUp();
         if (NC)
