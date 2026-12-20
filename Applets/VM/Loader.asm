@@ -35,8 +35,8 @@ unit Loader
     const byte binNameL         = vmSlots+13;
     const byte binNameH         = vmSlots+14;
     
-    const string msgFileNotFound = "File not found";
-    const string msgOutOfMemory  = "Out of memory";
+    const string msgFileNotFound = "File not found\n";
+    const string msgOutOfMemory  = "Out of memory\n";
     const string msgBadBinary    = "Bad Binary";
     const string msgBadStart     = "Bad function\n";
 

@@ -1294,4 +1294,20 @@ public class FolioTests
         Assert.True(onDemand > inMemory, "the pages were not read when called");
         m.Disk.Check();
     }
+
+    /// <summary>A statement typed after a def runs at once against the image just made, and the image keeps its functions.</summary>
+    [Fact]
+    public void AStatementAfterADefRunsAndKeepsTheImage()
+    {
+        var m = Board();
+        for (int a = 0x60; a < 0xE0; a++) m.Board.Poke((ushort)a, 0xFF);   // what another program left in zero page
+        Assert.Equal("folio: demo, 0 functions\n", Start(m, "demo"));
+        Assert.Equal("", Line(m, "var total : word"));
+        Assert.Matches(@"^square: \d+ bytes\n$", Define(m, "def square(n : word) : word", "  return n * n", "end"));
+        Assert.Equal("var total : word\ndef square(n : word) : word\n", Line(m, "list"));
+        Assert.Equal("49\nfolio: demo, 1 function\n", Line(m, "print square(7), \"\\n\"", "> ", 2_000_000_000));
+        Assert.Equal("var total : word\ndef square(n : word) : word\n", Line(m, "list"));
+        Quit(m);
+        m.Disk.Check();
+    }
 }
