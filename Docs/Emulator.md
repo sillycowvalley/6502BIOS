@@ -99,7 +99,8 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 | `Model`, `Name` | `BoardModel.V2` or `V3`; "Hopper 6502 SBC v2" or "Hopper 6502 SBC v3". |
 | `LoadRom(byte[] image, ushort origin)` | Puts an image in the ROM, normally `AssemblyResult.Image` at `AssemblyResult.Origin`. On v2 it must lie within `0xE000`-`0xFFFF`; v3 below. |
 | `Reset()` | The reset button: CPU and devices reset; RAM, ROM and the disk kept. |
-| `PowerCycle()` | Clears RAM and pending input, then resets. ROM and the disk kept. |
+| `PowerCycle()` | Fills RAM as at power-on (`RamSeed`), empties pending input, then resets. ROM and the disk kept. |
+| `RamSeed` | What RAM holds at power-on (a new board, `PowerCycle`): pseudo-random bytes from this seed, as real RAM holds noise, so a program that reads memory it never wrote shows it here too. `DefaultRamSeed` (0x6502) at first, the same noise each time, so tests repeat; 0 gives zeroed RAM (for comparisons). Setting it fills RAM again at once. The reset button leaves RAM as it is. The IDE and the board page use a new random seed at each power-on (`EmulatorSession.RandomRam`). |
 | `PressNmi()` | The NMI button (the BIOS treats it as `<Ctrl><C>`). |
 | `RunCycles(long cycles)` | Runs about that many cycles. Returns a `RunResult` (below). |
 | `Step()` | Exactly one CPU step (an instruction, or entering an interrupt). Returns cycles used, wait states included. |

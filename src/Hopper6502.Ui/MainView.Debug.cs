@@ -282,7 +282,7 @@ public partial class MainView
             Report("hvm, hvmf and hvmd (Applets/Hopper/VM) were not found or do not build: a Hopper program needs them.", MessageLevel.Error);
             return false;
         }
-        var board = new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread);
+        var board = new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
         var shell = BoardShell;
         string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
         string name = shell.ProgramName(declared);
@@ -515,8 +515,8 @@ public partial class MainView
             rom = bios;
         }
 
-        var board = v3 ? new EmulatorSession(BoardModel.V3, ownThread: Platform.EmulatorThread)
-            : new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread);
+        var board = v3 ? new EmulatorSession(BoardModel.V3, ownThread: Platform.EmulatorThread) { RandomRam = true }
+            : new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
         try
         {
             if (v3) board.LoadFlash(Settings.FlashFile);                    // first: the BIOS goes over its part

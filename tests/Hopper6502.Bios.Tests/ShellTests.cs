@@ -211,7 +211,7 @@ public class ShellTests
         // "mem xyz" rubbed out to "mem": the old argument must not survive in LineBuffer
         m.Command("mem xyz\b\b\b\b");
         Assert.Equal(3, m.Sbc.Peek(0x2A));                    // ArgLength
-        for (int i = 3; i < 8; i++) Assert.Equal(0, m.Sbc.Peek((ushort)(0x0700 + i)));
+        for (int i = 3; i < 7; i++) Assert.Equal(0, m.Sbc.Peek((ushort)(0x0700 + i)));   // what was typed there
     }
 
     [Fact]

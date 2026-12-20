@@ -95,7 +95,7 @@ while the window is moved must not be in `0xC000`-`0xDFFF`.
 | `0x42`-`0x45` | `FS0`-`FS3` | `SectorSource`, `TransferLength` (file call parameters) | parameter |
 | `0x46`-`0x52` | `FS4`-`FS16` | File system and CompactFlash state | do not touch |
 | `0x53`-`0x58` | | C file state, directory scan, file type | do not touch |
-| `0x59`-`0xDE` | | **Free for applets** | yours |
+| `0x59`-`0xDE` | | **Free for applets**: they hold what the last program left there (or power-on noise), so an applet sets what it reads, or clears the range first | yours |
 | `0xDF` | `BANK` | v3: the bank register. Applets leave it alone on every board | v3: read, write |
 | `0xE0`-`0xEB` | | CompactFlash and UART | hardware |
 | `0xEC`-`0xFF` | | UART and VIA | hardware |

@@ -325,11 +325,32 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
-    /// <summary>Switches the board off and on: RAM cleared, CPU and devices reset; ROM and the disk kept.</summary>
+    private bool randomRam;
+
+    /// <summary>
+    /// True: each power-on fills RAM from a new random seed (the IDE and the board page), as real RAM
+    /// differs from one power-on to the next. False (the default): the board's fixed seed, so a run
+    /// repeats (<see cref="HopperBoard.RamSeed"/>). Setting it true powers the RAM again at once.
+    /// </summary>
+    public bool RandomRam
+    {
+        get => randomRam;
+        set
+        {
+            lock (gate)
+            {
+                randomRam = value;
+                if (value) board.RamSeed = Random.Shared.Next(1, int.MaxValue);
+            }
+        }
+    }
+
+    /// <summary>Switches the board off and on: RAM filled as at power-on (<see cref="RandomRam"/>), CPU and devices reset; ROM and the disk kept.</summary>
     public void PowerCycle()
     {
         lock (gate)
         {
+            if (randomRam) board.RamSeed = Random.Shared.Next(1, int.MaxValue);
             board.PowerCycle();
             ResetThrottle();
         }

@@ -1300,7 +1300,7 @@ public class FolioTests
     public void AStatementAfterADefRunsAndKeepsTheImage()
     {
         var m = Board();
-        for (int a = 0x60; a < 0xE0; a++) m.Board.Poke((ushort)a, 0xFF);   // what another program left in zero page
+        for (int a = 0x59; a < 0xDF; a++) m.Board.Poke((ushort)a, 0xFF);   // what another program left in zero page
         Assert.Equal("folio: demo, 0 functions\n", Start(m, "demo"));
         Assert.Equal("", Line(m, "var total : word"));
         Assert.Matches(@"^square: \d+ bytes\n$", Define(m, "def square(n : word) : word", "  return n * n", "end"));

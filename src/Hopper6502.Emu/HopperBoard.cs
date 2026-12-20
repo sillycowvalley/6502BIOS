@@ -170,7 +170,30 @@ public abstract class HopperBoard : IBus
         TakeWaits();
     }
 
-    /// <summary>Power off and on: RAM is cleared to zero, then the board is reset. ROM and the disk are kept, as is <see cref="Cycles"/>.</summary>
+    /// <summary>The seed <see cref="RamSeed"/> starts at: the same noise every power-on, so tests repeat.</summary>
+    public const int DefaultRamSeed = 0x6502;
+
+    private int ramSeed = DefaultRamSeed;
+
+    /// <summary>
+    /// What RAM holds at power-on: pseudo-random bytes from this seed, as real RAM holds noise, so a
+    /// program that reads memory it never wrote shows it here too. 0: RAM is zero (for comparisons).
+    /// Setting it powers the RAM again (fills it from the new seed). The reset button leaves RAM as it is.
+    /// </summary>
+    public int RamSeed
+    {
+        get => ramSeed;
+        set { ramSeed = value; ClearRam(); }
+    }
+
+    /// <summary>Fills a RAM array as at power-on, from <see cref="RamSeed"/>.</summary>
+    protected void PowerOnRam(byte[] ram)
+    {
+        if (ramSeed == 0) Array.Clear(ram);
+        else new Random(ramSeed).NextBytes(ram);
+    }
+
+    /// <summary>Power off and on: RAM is filled as <see cref="RamSeed"/> says, then the board is reset. ROM and the disk are kept, as is <see cref="Cycles"/>.</summary>
     public void PowerCycle()
     {
         ClearRam();
@@ -185,7 +208,7 @@ public abstract class HopperBoard : IBus
     /// <summary>Resets the board's devices (not the CPU).</summary>
     protected abstract void ResetDevices();
 
-    /// <summary>Clears the RAM (power off).</summary>
+    /// <summary>Puts the RAM in its power-on state (<see cref="PowerOnRam"/>).</summary>
     protected abstract void ClearRam();
 
     /// <summary>Advances the devices by CPU cycles (wait states included).</summary>

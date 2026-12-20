@@ -77,6 +77,7 @@ public sealed class HopperSbcV3 : HopperBoard
     {
         Flash = new Sst39Flash(clockHz);
         UpdatePortB();
+        PowerOnRam(ram);
     }
 
     /// <inheritdoc/>
@@ -157,7 +158,7 @@ public sealed class HopperSbcV3 : HopperBoard
     }
 
     /// <inheritdoc/>
-    protected override void ClearRam() => Array.Clear(ram);
+    protected override void ClearRam() => PowerOnRam(ram);
 
     /// <inheritdoc/>
     protected override void TickDevices(int cycles)

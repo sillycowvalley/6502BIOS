@@ -57,9 +57,10 @@ public class HopperSbcV2Tests
             sbc.Write(a, 0x5A);
             Assert.Equal(0x5A, sbc.Read(a));
         }
+        byte under = sbc.PeekRam(0x00E5);
         sbc.Write(0x00E5, 0x77);                                     // the CF's LBA 2 register, not RAM
         Assert.Equal(0x77, sbc.Card.Lba2);
-        Assert.Equal(0, sbc.PeekRam(0x00E5));
+        Assert.Equal(under, sbc.PeekRam(0x00E5));
     }
 
     [Fact]
@@ -339,15 +340,38 @@ public class HopperSbcV2Tests
     }
 
     [Fact]
-    public void PowerCycleClearsRamAndKeepsRomAndCard()
+    public void PowerCycleRefillsRamAndKeepsRomAndCard()
     {
         var sbc = Boot(new byte[] { 0xDB });
         sbc.Write(0x1234, 0x99);
         sbc.Card.Image[100] = 0x55;
         sbc.PowerCycle();
-        Assert.Equal(0, sbc.Read(0x1234));
+        Assert.Equal(new HopperSbcV2().PeekRam(0x1234), sbc.Read(0x1234));   // the power-on noise again
         Assert.Equal(0xDB, sbc.Read(0xE000));
         Assert.Equal(0x55, sbc.Card.Image[100]);
+    }
+
+    [Fact]
+    public void RamHoldsNoiseAtPowerOnAndTheResetButtonKeepsIt()
+    {
+        var sbc = Boot(new byte[] { 0xDB });
+        var a = new HopperSbcV2();
+        int zeros = 0;
+        for (int i = 0x0100; i < 0x1100; i++) if (a.PeekRam((ushort)i) == 0) zeros++;
+        Assert.InRange(zeros, 1, 64);                                // about 16 of 4096 by chance
+        Assert.Equal(HopperBoard.DefaultRamSeed, a.RamSeed);
+        Assert.Equal(a.PeekRam(0x4000), new HopperSbcV2().PeekRam(0x4000));   // the same seed, the same noise
+        sbc.Write(0x1234, 0x99);
+        sbc.Reset();
+        Assert.Equal(0x99, sbc.Read(0x1234));                        // the reset button leaves RAM as it is
+        sbc.RamSeed = 0;                                             // RAM powered again, from zero
+        Assert.Equal(0, sbc.PeekRam(0x1234));
+        sbc.Write(0x1234, 0x99);
+        sbc.PowerCycle();
+        Assert.Equal(0, sbc.Read(0x1234));
+        sbc.RamSeed = 7;
+        Assert.NotEqual(a.PeekRam(0x4000) | a.PeekRam(0x4001) << 8 | a.PeekRam(0x4002) << 16,
+            sbc.PeekRam(0x4000) | sbc.PeekRam(0x4001) << 8 | sbc.PeekRam(0x4002) << 16);
     }
 
     [Fact]

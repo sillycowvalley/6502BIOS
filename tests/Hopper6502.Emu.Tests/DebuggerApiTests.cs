@@ -30,6 +30,7 @@ public class DebuggerApiTests
         Put(0xFFFA, 0x30, 0xE0, 0x00, 0xE0, 0x00, 0xE0);
         var sbc = new HopperSbcV2();
         sbc.LoadRom(rom, 0xE000);
+        for (ushort a = 0x20; a <= 0x22; a++) sbc.Poke(a, 0);     // the counters start at 0
         sbc.Reset();
         return sbc;
     }
@@ -175,13 +176,13 @@ public class DebuggerApiTests
     }
 
     [Fact]
-    public void PowerCycleClearsRamButKeepsTheCard()
+    public void PowerCycleRefillsRamButKeepsTheCard()
     {
         var sbc = Board();
         sbc.Write(0x0400, 0x55);
         sbc.Card.Image[0x1234] = 0x66;
         sbc.PowerCycle();
-        Assert.Equal(0, sbc.Peek(0x0400));
+        Assert.Equal(new HopperSbcV2().PeekRam(0x0400), sbc.Peek(0x0400));   // the power-on noise again
         Assert.Equal(0x66, sbc.Card.Image[0x1234]);
         Assert.Equal(0xE000, sbc.Cpu.PC);
     }
