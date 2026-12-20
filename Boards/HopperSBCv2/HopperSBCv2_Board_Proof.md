@@ -17,7 +17,7 @@ what the screen shows, and how long it takes.
 ## What you need
 
 - The board as the bring-up left it: BIOS 1.11 in the ZIF, the card filled by Install /bin and
-  Install /usr, J1 fitted, U6 burnt from `GAL\HSBC2_STB.jed` revision B (the CF counts 4 rises;
+  Install /usr, J1 fitted, U6 burnt from `GAL\HSBC2_STB_CF4.jed` (the CF counts 4 rises;
   the predictions are for it).
 - The FTDI cable, and the PC with the Hopper 6502 IDE.
 - A stopwatch (the phone's).
@@ -32,43 +32,47 @@ make), from `BoardProofTests` (`tests/Hopper6502.App.Tests`). The board should p
 to within 0.02 s, except where it reads many files from the card (the builds: `asm`, `cc`,
 `pas`, `vasm`, `folio`'s load): the emulated card answers at once, a real card takes its own
 time, so those may take longer. How much longer is one of the things this script finds out.
+The CF7 column is for U6 burnt from `HSBC2_STB_CF7.jed`: only what reads or writes the card differs.
+On the author's board and card, `time cc sieve` printed 0.84 with CF4 and 0.91 with CF7, `time cc
+mandel` 1.11 and 1.18: the card adds about 0.07 s to each build, and CF4 saves what the emulator
+says.
 
-| Part | Folder | Command | `real` predicted (s) |
-|---|---|---|---:|
-| 2 | `/usr/src/int` | `time int sieve.int` | 77.45 |
-| 3 | `/usr/src/asm` | `time asm sieve.asm sieve` | 1.14 |
-| 3 | | `time sieve` | 0.73 |
-| 3 | | `time asm fibo.asm fibo` | 0.96 |
-| 3 | | `time fibo` | 0.02 |
-| 3 | | `time asm mandelbrot.asm mandelbrot` | 0.92 |
-| 3 | | `time mandelbrot` | 2.94 |
-| 3 | | `time asm nrl.asm nrl` | 1.07 |
-| 3 | | `time nrl` | 0.14 |
-| 3 | | `time asm crunch.asm crunch` | 1.12 |
-| 3 | | `time crunch` | 1.99 |
-| 4 | `/usr/src/c` | `time cc sieve` | 0.80 |
-| 4 | | `time sieve` | 0.68 |
-| 4 | | `time cc fibo` | 0.59 |
-| 4 | | `time fibo` | 0.03 |
-| 4 | | `time cc mandel` | 1.07 |
-| 4 | | `time mandel` | 2.46 |
-| 4 | | `time cc crunch` | 0.70 |
-| 4 | | `time crunch` | 1.76 |
-| 5 | `/usr/src/vasm` | `time vasm sieve` | 0.09 |
-| 5 | | `time sieve` | 4.89 |
-| 5 | | `time vasm mandel` | 0.08 |
-| 5 | | `time mandel` | 4.61 |
-| 5 | `/usr/src/folio` | `time vm sieve` | 4.86 |
-| 6 | `/usr/src/pas` | `time pas sieve` | 0.96 |
-| 6 | | `time sieve` | 0.78 |
-| 6 | | `time pas nrl` | 0.77 |
-| 6 | | `time nrl` | 0.10 |
-| 6 | `/usr/src/int` | `time int fibo.int` | 1.93 |
-| 6 | `/usr/src/gibl` | `time gibl nrl.bas` | 4.46 |
-| 6 | | `time gibl prime.bas` | 0.92 |
-| 6 | | `time gibl mandelbrot.bas` | 86.53 |
-| 7 | `/` | `time hvm /sieve` | 7.4 (Benchmarks/README.md, Hopper) |
-| 9 | `/` | `time ls /usr/src/c` | 0.06 |
+| Part | Folder | Command | `real` predicted (s), U6 CF4 | U6 CF7 |
+|---|---|---|---:|---:|
+| 2 | `/usr/src/int` | `time int sieve.int` | 77.61 | 77.61 |
+| 3 | `/usr/src/asm` | `time asm sieve.asm sieve` | 1.04 | 1.14 |
+| 3 | | `time sieve` | 0.73 | 0.73 |
+| 3 | | `time asm fibo.asm fibo` | 0.88 | 0.96 |
+| 3 | | `time fibo` | 0.02 | 0.02 |
+| 3 | | `time asm mandelbrot.asm mandelbrot` | 0.85 | 0.92 |
+| 3 | | `time mandelbrot` | 2.94 | 2.94 |
+| 3 | | `time asm nrl.asm nrl` | 0.98 | 1.07 |
+| 3 | | `time nrl` | 0.14 | 0.15 |
+| 3 | | `time asm crunch.asm crunch` | 1.03 | 1.12 |
+| 3 | | `time crunch` | 1.99 | 1.99 |
+| 4 | `/usr/src/c` | `time cc sieve` | 0.77 | 0.83 |
+| 4 | | `time sieve` | 0.68 | 0.68 |
+| 4 | | `time cc fibo` | 0.55 | 0.61 |
+| 4 | | `time fibo` | 0.03 | 0.03 |
+| 4 | | `time cc mandel` | 1.02 | 1.09 |
+| 4 | | `time mandel` | 2.46 | 2.46 |
+| 4 | | `time cc crunch` | 0.66 | 0.73 |
+| 4 | | `time crunch` | 1.75 | 1.76 |
+| 5 | `/usr/src/vasm` | `time vasm sieve` | 0.08 | 0.09 |
+| 5 | | `time sieve` | 4.88 | 4.89 |
+| 5 | | `time vasm mandel` | 0.07 | 0.08 |
+| 5 | | `time mandel` | 4.60 | 4.61 |
+| 5 | `/usr/src/folio` | `time vm sieve` | 4.86 | 4.86 |
+| 6 | `/usr/src/pas` | `time pas sieve` | 0.91 | 0.99 |
+| 6 | | `time sieve` | 0.78 | 0.78 |
+| 6 | | `time pas nrl` | 0.73 | 0.80 |
+| 6 | | `time nrl` | 0.09 | 0.10 |
+| 6 | `/usr/src/int` | `time int fibo.int` | 1.93 | 1.93 |
+| 6 | `/usr/src/gibl` | `time gibl nrl.bas` | 4.46 | 4.46 |
+| 6 | | `time gibl prime.bas` | 0.91 | 0.92 |
+| 6 | | `time gibl mandelbrot.bas` | 86.53 | 86.53 |
+| 7 | `/` | `time hvm /sieve` | 7.4 (Benchmarks/README.md, Hopper) | |
+| 9 | `/` | `time ls /usr/src/c` | 0.05 | 0.05 |
 
 If every `real` on the board is about **1.47 times** the prediction, the board runs the 10 MHz
 build (`hopper-bios-10mhz.bin`); about **1.84 times**, the 8 MHz build. Part 2 tells which.
@@ -134,17 +138,17 @@ The log file is what you paste back: it holds every line, each with the PC's tim
 
    ```
    1899 PRIMES
-   real 77.45
+   real 77.61
    ```
 
 9. Stop the stopwatch when D2 goes dark. Write down the stopwatch's seconds.
 
 | `real` says | Stopwatch | It means |
 |---|---|---|
-| about 77.5 | about 77 | right: the 14.7456 MHz can and `hopper-bios-14mhz.bin` |
+| about 77.6 | about 77 | right: the 14.7456 MHz can and `hopper-bios-14mhz.bin` |
 | about 114 | about 77 | the 10 MHz build on the 14.7456 MHz can: burn `hopper-bios-14mhz.bin` |
 | about 143 | about 77 | the 8 MHz build on the 14.7456 MHz can: burn `hopper-bios-14mhz.bin` |
-| about 77.5 | more than 79 | the can is slower than 14.7456 MHz (the time is right in cycles, not seconds) |
+| about 77.6 | more than 79 | the can is slower than 14.7456 MHz (the time is right in cycles, not seconds) |
 
 Paste back: the can's top line, J1 on or off, the stopwatch's seconds.
 
@@ -164,7 +168,7 @@ Each is assembled on the board by `asm`, then run.
    time asm sieve.asm sieve
    ```
 
-   Shows `sieve: 290 bytes`, `real 1.14`. About 1 second.
+   Shows `sieve: 290 bytes`, `real 1.04`. About 1 second.
 
 3. Type:
 
@@ -180,7 +184,7 @@ Each is assembled on the board by `asm`, then run.
    time asm fibo.asm fibo
    ```
 
-   Shows `fibo: 92 bytes`, `real 0.96`. About 1 second.
+   Shows `fibo: 92 bytes`, `real 0.88`. About 1 second.
 
 5. Type:
 
@@ -196,7 +200,7 @@ Each is assembled on the board by `asm`, then run.
    time asm mandelbrot.asm mandelbrot
    ```
 
-   Shows `mandelbrot: 794 bytes`, `real 0.92`. About 1 second.
+   Shows `mandelbrot: 794 bytes`, `real 0.85`. About 1 second.
 
 7. Type:
 
@@ -212,7 +216,7 @@ Each is assembled on the board by `asm`, then run.
    time asm nrl.asm nrl
    ```
 
-   Shows `nrl: 237 bytes`, `real 1.07`. About 1 second.
+   Shows `nrl: 237 bytes`, `real 0.98`. About 1 second.
 
 9. Type:
 
@@ -228,7 +232,7 @@ Each is assembled on the board by `asm`, then run.
     time asm crunch.asm crunch
     ```
 
-    Shows `crunch: 391 bytes`, `real 1.12`. About 1 second.
+    Shows `crunch: 391 bytes`, `real 1.03`. About 1 second.
 
 11. Type:
 
@@ -255,7 +259,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time cc sieve
    ```
 
-   Shows `Compiling sieve.c`, `Wrote sieve.asm`, `sieve: 512 bytes`, `real 0.80`. About 1 second.
+   Shows `Compiling sieve.c`, `Wrote sieve.asm`, `sieve: 512 bytes`, `real 0.77`. About 1 second.
 
 3. Type:
 
@@ -271,7 +275,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time cc fibo
    ```
 
-   Shows `fibo: 222 bytes`, `real 0.59`. Under a second.
+   Shows `fibo: 222 bytes`, `real 0.55`. Under a second.
 
 5. Type:
 
@@ -287,7 +291,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time cc mandel
    ```
 
-   Shows `mandel: 1195 bytes`, `real 1.07`. About 1 second.
+   Shows `mandel: 1195 bytes`, `real 1.02`. About 1 second.
 
 7. Type:
 
@@ -303,7 +307,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time cc crunch
    ```
 
-   Shows `crunch: 648 bytes`, `real 0.70`. Under a second.
+   Shows `crunch: 648 bytes`, `real 0.66`. Under a second.
 
 9. Type:
 
@@ -311,7 +315,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time crunch
    ```
 
-   Shows `Starting:`, the primes, `Finished.`, `real 1.76`. About 2 seconds.
+   Shows `Starting:`, the primes, `Finished.`, `real 1.75`. About 2 seconds.
 
 ## Part 5: the VM (vasm, vm) and Folio
 
@@ -327,7 +331,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time vasm sieve
    ```
 
-   Shows `VM Assembler v1.0`, `sieve Created`, `real 0.09`. At once.
+   Shows `VM Assembler v1.0`, `sieve Created`, `real 0.08`. At once.
 
 3. Type:
 
@@ -335,7 +339,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time sieve
    ```
 
-   Shows `10 iterations`, a blank line, `1899 primes`, `real 4.89`. About 5 seconds.
+   Shows `10 iterations`, a blank line, `1899 primes`, `real 4.88`. About 5 seconds.
 
 4. Type:
 
@@ -343,7 +347,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time vasm mandel
    ```
 
-   Shows `mandel Created`, `real 0.08`. At once.
+   Shows `mandel Created`, `real 0.07`. At once.
 
 5. Type:
 
@@ -351,7 +355,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time mandel
    ```
 
-   Shows the Mandelbrot picture, `real 4.61`. About 5 seconds.
+   Shows the Mandelbrot picture, `real 4.60`. About 5 seconds.
 
 6. Type:
 
@@ -405,7 +409,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time pas sieve
    ```
 
-   Shows `Compiling sieve.pas`, `Wrote sieve.asm`, `sieve: 491 bytes`, `real 0.96`. About 1 second.
+   Shows `Compiling sieve.pas`, `Wrote sieve.asm`, `sieve: 491 bytes`, `real 0.91`. About 1 second.
 
 3. Type:
 
@@ -421,7 +425,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time pas nrl
    ```
 
-   Shows `nrl: 196 bytes`, `real 0.77`. Under a second.
+   Shows `nrl: 196 bytes`, `real 0.73`. Under a second.
 
 5. Type:
 
@@ -429,7 +433,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
    time nrl
    ```
 
-   Shows `..........500500`, `real 0.10`. At once.
+   Shows `..........500500`, `real 0.09`. At once.
 
 6. Type:
 
@@ -474,7 +478,7 @@ Each is compiled on the board by `cc`, which chains to `cc2` and `asm`.
     100
     ```
 
-    Shows the primes `1 2 3 5 7` ... `97` in rows of ten, `Found 26 primes.`, `real 0.92`.
+    Shows the primes `1 2 3 5 7` ... `97` in rows of ten, `Found 26 primes.`, `real 0.91`.
     About 1 second.
 
 12. Type:
@@ -630,7 +634,7 @@ Each of these takes under a second.
     ```
 
     Shows the folder's files in columns (`args.c` ... `zp.c`, and the programs Part 4 made),
-    `real 0.06`.
+    `real 0.05`.
 
 11. Type:
 
@@ -715,7 +719,7 @@ for each card.
     time cc mandel
     ```
 
-    Shows `mandel: 1195 bytes`, `real 1.07` (the emulator; this card's figure is the result).
+    Shows `mandel: 1195 bytes`, `real 1.02` (the emulator; this card's figure is the result).
 
 11. Type:
 
@@ -737,7 +741,7 @@ for each card.
     time pas sieve
     ```
 
-    Shows `sieve: 491 bytes`, `real 0.96` (the emulator).
+    Shows `sieve: 491 bytes`, `real 0.91` (the emulator).
 
 14. Type:
 

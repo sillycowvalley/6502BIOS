@@ -30,7 +30,7 @@ TTLSim's schematic guidelines. The design and its reasons are in
 | ROM (boot copy only) | 2 or 3 | 1 or 2 |
 | VIA | 1 or 2 | 1 or 2 |
 | UART | 2 or 3 | 2 or 3 |
-| CompactFlash | 3 or 4 | 4 or 5 |
+| CompactFlash | 3 or 4 (CF7: 6 or 7) | 4 or 5 |
 
 "2 or 3": at 14.7456 MHz the address decode reaches GAL 2 about when PHI2 first rises, so a fast GAL
 counts that rise and a slow one does not ([Wait states](#wait-states-gal-2)). At 8 MHz the rise
@@ -78,7 +78,7 @@ flowchart LR
 | U2, U3 | CY7C199-15 (DIP-28, 0.3") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
 | U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high; pins 1 and 26 on A14 and A13, so a 28C256 fits ([ROM size](#rom-size)) |
 | U5 | GAL22V10D-7LP `HSBC2_DEC` | Address decode |
-| U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
+| U6 | GAL22V10D-7LP `HSBC2_STB_CF4` (or `HSBC2_STB_CF7`) | Wait counter, RDY, strobes, VIA select, `/IRQ` |
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
 | U8 | TL16C550CN | UART |
 | U9 | DS1813-15 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
@@ -139,8 +139,9 @@ GAL 1 (`GAL/HSBC2_DEC.PLD`) is combinational. Its equations, with `io` = `0x00E0
 
 ## Wait states (GAL 2)
 
-GAL 2 (`GAL/HSBC2_STB.PLD`) counts PHI2 rises during a slow cycle and holds RDY low until the
-count is done.
+GAL 2 (`GAL/HSBC2_STB_CF4.PLD`) counts PHI2 rises during a slow cycle and holds RDY low until the
+count is done. `GAL/HSBC2_STB_CF7.PLD` is the same but for the CF with J1 fitted: 7 rises, PIO
+mode 0 timing, for a card that cannot keep up with CF4's 4 ([open issue 13](#open-issues)).
 
 - **The count.** Three registers hold a count L in Gray code (one bit changes per step, so no
   strobe decoded from them can glitch). L is 0 between slow cycles. The first rise counted loads
@@ -155,7 +156,7 @@ count is done.
 
 | Device | Rises counted (W), FAST | W, FAST open | Strobe |
 |--------|------------------------:|-------------:|--------|
-| CF (A3 low) | 4 | 5 | `/IORD` or `/IOWR` from the 2nd rise counted |
+| CF (A3 low) | 4 (CF7: 7) | 5 | `/IORD` or `/IOWR` from the 2nd rise counted |
 | UART (A3 high) | 3 | 3 | `/IORD` or `/IOWR` from the 2nd rise counted |
 | VIA | 2 | 2 | `/VIACS` from the 1st rise counted |
 | ROM | 3 | 2 | `/ROMOE` through the cycle |
@@ -290,10 +291,10 @@ in. This departs from TTLSim's house rule (VCC on the highest pin) on the mainta
 board's CF module uses with a CF-to-IDE-44 adapter, and its footprint already carries that
 adapter's row order. The adapter grounds the card's `/OE` pin, so the card powers up in True IDE
 mode. For a 6502: only D0-D7 are wired, the BIOS sends SET FEATURES `0x01` (8-bit transfers)
-first, `/CS0` with DA0-DA2 reach the task file at `0x00E0`-`0x00E7`, and with J1 fitted the strobes give
+first, `/CS0` with DA0-DA2 reach the task file at `0x00E0`-`0x00E7`, and with J1 fitted GAL 2 CF4's strobes give
 PIO mode 3 and 4 timing (at 14.7456 MHz a read strobe of about 170 ns and a write of about 136 ns,
-against 80 and 70 ns); with J1 open, at 8 MHz, PIO mode 0 (437 and 375 ns, against 290 ns), for
-a card too slow for the faster count. IORDY is only pulled up ([open issue 13](#open-issues)). The IDE-44 has no card-detect line, so
+against 80 and 70 ns), and CF7's PIO mode 0 (about 370 and 340 ns, against 290 ns), for a card too
+slow for CF4; with J1 open, at 8 MHz, both give PIO mode 0 (437 and 375 ns). IORDY is only pulled up ([open issue 13](#open-issues)). The IDE-44 has no card-detect line, so
 the board has no card detect.
 
 ## Timing at 14.7456 MHz
@@ -557,14 +558,16 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
     decode out of the window at 14.7456 MHz, or the bench runs the CF, UART and boot copy for hours at
     14.7456 MHz without a fault.
 
-13. **The CF at PIO mode 3 and 4 timing.** GAL 2 revision B counts 4 rises for the CF with J1
-    fitted (revision A counted 7, PIO mode 0), so the card must keep up with a 136 ns write strobe,
-    and the board does not use IORDY, which the ATA standard expects a host to use for modes 3
-    and 4. Most CompactFlash cards meet mode 4 without it; an old or slow one may not, and then
-    runs with J1 open at 8 MHz (PIO mode 0). The boot test ROM in [Simulation](#simulation) does
-    not touch the CF, so revision B is checked in the emulator only, not in TTLSim. A board with
-    revision A runs the same BIOS, only slower on the card. Closes when Part 10 of the board proof
-    passes with revision B on each card to hand.
+13. **The CF at PIO mode 3 and 4 timing.** With GAL 2 CF4 the card must keep up with a 136 ns
+    write strobe, and the board does not use IORDY, which the ATA standard expects a host to use for
+    modes 3 and 4. Most CompactFlash cards meet mode 4 without it; an old or slow one may not, and
+    then needs CF7 (PIO mode 0). The boot test ROM in [Simulation](#simulation) does not touch the
+    CF, so CF4 is checked in the emulator only, not in TTLSim; the capture carries CF4. Either GAL
+    runs the same BIOS; the emulator models CF4, so on CF7 the card's commands run a little slower
+    than the emulator's times. The author's card runs CF4: `cc sieve` and `cc mandel` each 0.07 s
+    quicker than on CF7, as the emulator predicts. Closes when Part 10 of the board proof passes with CF4 on
+    each card to hand.
+
 ## Files
 
 | File | |
@@ -576,7 +579,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `HopperSBCv2_BOM.html`, `HopperSBCv2_BOM.pdf` | The bill of materials on one A4 page (Parts above, with the bring-up's sockets and headers); the PDF printed from the HTML, as its opening comment says. `BomTests` checks it names every part above |
 | `HopperSBCv2.dsn`, `HopperSBCv2.ses` | The board for Freerouting, and its route: 86 nets, VCC, GND and the 5 V legs at 1.0 mm, the stitching vias kept clear |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
-| `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
+| `GAL/HSBC2_STB_CF4.PLD`, `GAL/HSBC2_STB_CF4.jed` | GAL 2: CUPL source and fuse map, the CF at PIO mode 3 and 4 (the capture's) |
+| `GAL/HSBC2_STB_CF7.PLD`, `GAL/HSBC2_STB_CF7.jed` | GAL 2 with the CF at PIO mode 0, for a card too slow for CF4 |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
 | `BringUp/Blink`, `BlinkStack`, `Echo` (`.asm`, and `.hex` for Xgpro) | The bring-up's first three ROMs: the LED with no RAM, then with the RAMs, then the UART |
 | `BringUp/Blink10Hz` (`.asm`, `.hex` addressed from 0) | Blink at 10 Hz on the capture's 14 MHz, for a demo in TTLSim (bring-up document, Demo in TTLSim) |

@@ -117,7 +117,7 @@ decode needs about 15 inputs and 13 outputs, so it splits in two: GAL 1 decodes 
 
 The equations of record, with their fuse maps and the board they run in, are in
 [Boards/HopperSBCv2](../../Boards/HopperSBCv2/HopperSBCv2.md) (`GAL/HSBC2_DEC.PLD`,
-`GAL/HSBC2_STB.PLD`); this section gives the shape and the reasons.
+`GAL/HSBC2_STB_CF4.PLD`, or `HSBC2_STB_CF7.PLD` for a slow card); this section gives the shape and the reasons.
 
 ### GAL 1: decode
 

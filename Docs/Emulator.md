@@ -40,7 +40,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   free pin): with no card in the adapter (`CardInserted` false) the CF registers read `0xFF` and
   writes to them are lost. The reset button resets the CPU, the VIA and the card, not the UART
   (its MR is tied low); a power cycle resets it too.
-- **v2 wait states**, as GAL 2 counts them (Boards/HopperSBCv2, `HSBC2_STB.PLD`), on every bus
+- **v2 wait states**, as GAL 2 counts them (Boards/HopperSBCv2, `HSBC2_STB_CF4.PLD`), on every bus
   cycle including the CPU's dummy cycles: a CF, UART or VIA access or a ROM read is held for W
   PHI2 rises (`Counts`): CF 4, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
   VIA 2, ROM 2 with it open. That is W wait cycles when the bus cycle before was also slow (the
