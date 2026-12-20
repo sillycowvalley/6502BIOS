@@ -17,7 +17,8 @@ what the screen shows, and how long it takes.
 ## What you need
 
 - The board as the bring-up left it: BIOS 1.11 in the ZIF, the card filled by Install /bin and
-  Install /usr, J1 fitted.
+  Install /usr, J1 fitted, U6 burnt from `GAL\HSBC2_STB.jed` revision B (the CF counts 4 rises;
+  the predictions are for it).
 - The FTDI cable, and the PC with the Hopper 6502 IDE.
 - A stopwatch (the phone's).
 - For Part 10: each other CompactFlash card to try, whose contents can be lost.

@@ -61,7 +61,7 @@ which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/Hopp
 | Device | Waits at 14.7456 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
 |--------|--------------------------------:|-----------------------------:|
 | RAM | 0 | 0 |
-| CompactFlash | 6 or 7 | 4 or 5 |
+| CompactFlash | 3 or 4 | 4 or 5 |
 | UART | 2 or 3 | 2 or 3 |
 | VIA | 1 or 2 | 1 or 2 |
 | ROM (reads, during the copy) | 2 or 3 | 1 or 2 |

@@ -34,7 +34,7 @@ public class HopperSbcV2Tests
         Assert.Equal("Hopper 6502 SBC v2", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(14_745_600, sbc.ClockHz);                     // the 14.7456 MHz can
-        Assert.Equal(new WaitCounts(7, 3, 2, 3), sbc.Counts);
+        Assert.Equal(new WaitCounts(4, 3, 2, 3), sbc.Counts);
         Assert.Equal(new WaitCounts(5, 3, 2, 2), new HopperSbcV2(8_000_000, fastJumper: false).Counts);
         Assert.False(sbc.FirstRiseCounted);                          // 14.7456 MHz: the slowest corner
         Assert.True(new HopperSbcV2(8_000_000).FirstRiseCounted);
@@ -118,12 +118,12 @@ public class HopperSbcV2Tests
 
     [Theory]
     // LDA zp from RAM: the read follows a RAM cycle. 14 MHz: W (the first rise is missed at the slowest corner).
-    [InlineData(14_000_000, true, 0xE0, 3 + 7)]   // the CF
+    [InlineData(14_000_000, true, 0xE0, 3 + 4)]   // the CF
     [InlineData(14_000_000, true, 0xE8, 3 + 3)]   // the UART
     [InlineData(14_000_000, true, 0xF0, 3 + 2)]   // the VIA
     [InlineData(14_000_000, true, 0x80, 3)]       // RAM: none
     // 8 MHz: GAL 2 sees the first rise, so W - 1
-    [InlineData(8_000_000, true, 0xE0, 3 + 6)]
+    [InlineData(8_000_000, true, 0xE0, 3 + 3)]
     [InlineData(8_000_000, true, 0xE8, 3 + 2)]
     [InlineData(8_000_000, true, 0xF0, 3 + 1)]
     [InlineData(8_000_000, false, 0xE0, 3 + 4)]   // FAST open: CF 5 rises
@@ -177,8 +177,8 @@ public class HopperSbcV2Tests
         long start = sbc.Cycles, waits = sbc.WaitCycles;
         sbc.Step();
         sbc.Step();
-        Assert.Equal(14, sbc.WaitCycles - waits);
-        Assert.Equal(20, sbc.Cycles - start);
+        Assert.Equal(8, sbc.WaitCycles - waits);
+        Assert.Equal(14, sbc.Cycles - start);
         Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 14_745_600.0), sbc.ElapsedTime);
     }
 

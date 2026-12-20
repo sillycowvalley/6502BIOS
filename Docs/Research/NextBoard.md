@@ -206,7 +206,7 @@ after another (back to back) and at 14 MHz at the slowest corner. Both are safe:
 | Device | Waits (`FAST` fitted) | Waits at 8 MHz (`FAST` open) | Why |
 |--------|---------------------:|-----------------------------:|-----|
 | RAM (CY7C199-15) | 0 | 0 | 3.9 ns to spare in the simulation |
-| CompactFlash | 6 or 7 | 4 or 5 | PIO mode 0: strobe ≥ 290 ns (357 ns at 14 MHz) |
+| CompactFlash | 3 or 4 | 4 or 5 | PIO mode 3 and 4 with `FAST` (write strobe ≥ 80 and 70 ns: 143 ns at 14 MHz); mode 0 open at 8 MHz (≥ 290 ns: 375 ns) |
 | TL16C550C | 2 or 3 | 2 or 3 | strobe ≥ 40 ns, starting at the second rise counted |
 | W65C22S | 1 or 2 | 1 or 2 | its select is set up a whole cycle before the PHI2 rise it acts on |
 | ROM (only during the copy at start-up) | 2 or 3 | 1 or 2 | AT28C64B-15: 150 ns access |
@@ -462,9 +462,11 @@ The IDE-44 carries no card-detect line, so the board has no card detect.
 
 ### Timing
 
-CF PIO mode 0 (8-bit): strobe ≥ 290 ns, address setup ≥ 70 ns, cycle ≥ 600 ns. GAL 2 starts the
-strobe at the second PHI2 rise it counts (70 ns or more after `/CS0`), holds a read until the
-cycle ends and ends a write half a cycle early: a write strobe of 357 ns at 14 MHz. The sector
+CF PIO mode 4 (8-bit): strobe ≥ 70 ns, address setup ≥ 25 ns, cycle ≥ 120 ns; mode 0: strobe ≥ 290 ns,
+address setup ≥ 70 ns, cycle ≥ 600 ns. GAL 2 starts the strobe at the second PHI2 rise it counts
+(70 ns or more after `/CS0`), holds a read until the cycle ends and ends a write half a cycle
+early: with `FAST` (4 rises) a write strobe of 143 ns at 14 MHz, mode 3 and 4 timing; open (5
+rises, at 8 MHz) 375 ns, mode 0. IORDY is not used (HopperSBCv2.md, open issue 13). The sector
 loop itself spaces data reads 11 cycles apart, so the cycle limit is met. Use real CF cards
 (industrial 1-8 GB) at 5 V, not SD-to-CF adapters.
 

@@ -42,7 +42,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   (its MR is tied low); a power cycle resets it too.
 - **v2 wait states**, as GAL 2 counts them (Boards/HopperSBCv2, `HSBC2_STB.PLD`), on every bus
   cycle including the CPU's dummy cycles: a CF, UART or VIA access or a ROM read is held for W
-  PHI2 rises (`Counts`): CF 7, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
+  PHI2 rises (`Counts`): CF 4, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
   VIA 2, ROM 2 with it open. That is W wait cycles when the bus cycle before was also slow (the
   rise that ends one count clears it, so back-to-back slow cycles each wait the full count) or
   when GAL 2 misses the cycle's first PHI2 rise (14.7456 MHz at the slowest corner), else W - 1 (8 MHz,

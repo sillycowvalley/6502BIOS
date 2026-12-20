@@ -30,7 +30,7 @@ TTLSim's schematic guidelines. The design and its reasons are in
 | ROM (boot copy only) | 2 or 3 | 1 or 2 |
 | VIA | 1 or 2 | 1 or 2 |
 | UART | 2 or 3 | 2 or 3 |
-| CompactFlash | 6 or 7 | 4 or 5 |
+| CompactFlash | 3 or 4 | 4 or 5 |
 
 "2 or 3": at 14.7456 MHz the address decode reaches GAL 2 about when PHI2 first rises, so a fast GAL
 counts that rise and a slow one does not ([Wait states](#wait-states-gal-2)). At 8 MHz the rise
@@ -155,7 +155,7 @@ count is done.
 
 | Device | Rises counted (W), FAST | W, FAST open | Strobe |
 |--------|------------------------:|-------------:|--------|
-| CF (A3 low) | 7 | 5 | `/IORD` or `/IOWR` from the 2nd rise counted |
+| CF (A3 low) | 4 | 5 | `/IORD` or `/IOWR` from the 2nd rise counted |
 | UART (A3 high) | 3 | 3 | `/IORD` or `/IOWR` from the 2nd rise counted |
 | VIA | 2 | 2 | `/VIACS` from the 1st rise counted |
 | ROM | 3 | 2 | `/ROMOE` through the cycle |
@@ -290,8 +290,10 @@ in. This departs from TTLSim's house rule (VCC on the highest pin) on the mainta
 board's CF module uses with a CF-to-IDE-44 adapter, and its footprint already carries that
 adapter's row order. The adapter grounds the card's `/OE` pin, so the card powers up in True IDE
 mode. For a 6502: only D0-D7 are wired, the BIOS sends SET FEATURES `0x01` (8-bit transfers)
-first, `/CS0` with DA0-DA2 reach the task file at `0x00E0`-`0x00E7`, and the strobes give PIO
-mode 0 timing (strobe 339 ns at 14.7456 MHz against 290 ns). The IDE-44 has no card-detect line, so
+first, `/CS0` with DA0-DA2 reach the task file at `0x00E0`-`0x00E7`, and with J1 fitted the strobes give
+PIO mode 3 and 4 timing (at 14.7456 MHz a read strobe of about 170 ns and a write of about 136 ns,
+against 80 and 70 ns); with J1 open, at 8 MHz, PIO mode 0 (437 and 375 ns, against 290 ns), for
+a card too slow for the faster count. IORDY is only pulled up ([open issue 13](#open-issues)). The IDE-44 has no card-detect line, so
 the board has no card detect.
 
 ## Timing at 14.7456 MHz
@@ -410,7 +412,8 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
 | 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
 
 - **J1 fitted above 8 MHz.** Open, the ROM gets 2 waits: 10 MHz leaves 2.5 ns (-7 GALs) or none
-  (-10), and the CF strobe is short above 12 MHz. Fitted is safe at every clock.
+  (-10), and the CF's mode 0 strobe is short above 12 MHz. Fitted is safe at every clock, the CF at
+  PIO mode 3 and 4 timing.
 - **Only the tick needs the build.** The BIOS knows the clock only for the VIA's 1 ms tick
   (`BIOS/Time.asm`) and the CF time-out (2 s in the 14 and 10 MHz builds; the 8 MHz build's is
   longer). Serial keeps its
@@ -554,6 +557,14 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
     decode out of the window at 14.7456 MHz, or the bench runs the CF, UART and boot copy for hours at
     14.7456 MHz without a fault.
 
+13. **The CF at PIO mode 3 and 4 timing.** GAL 2 revision B counts 4 rises for the CF with J1
+    fitted (revision A counted 7, PIO mode 0), so the card must keep up with a 136 ns write strobe,
+    and the board does not use IORDY, which the ATA standard expects a host to use for modes 3
+    and 4. Most CompactFlash cards meet mode 4 without it; an old or slow one may not, and then
+    runs with J1 open at 8 MHz (PIO mode 0). The boot test ROM in [Simulation](#simulation) does
+    not touch the CF, so revision B is checked in the emulator only, not in TTLSim. A board with
+    revision A runs the same BIOS, only slower on the card. Closes when Part 10 of the board proof
+    passes with revision B on each card to hand.
 ## Files
 
 | File | |
