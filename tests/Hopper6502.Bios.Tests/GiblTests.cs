@@ -586,7 +586,7 @@ public class GiblPascalTests : GiblSessions
 
     private static string Session(BiosMachine m, string command)
     {
-        m.Command("cd /usr/src/pas");
+        m.Command("cd /");
         m.Type(command + "\r");
         m.WaitFor(">", 200_000_000);
         m.Mark();
