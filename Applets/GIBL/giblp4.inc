@@ -1,6 +1,5 @@
 { giblp4.inc: part of giblp.pas (giblp.pas has the notes) }
 
-{$S-}
 
 procedure doGoto;
 begin

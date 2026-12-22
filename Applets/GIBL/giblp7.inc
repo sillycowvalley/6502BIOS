@@ -1,93 +1,8 @@
 { giblp7.inc: part of giblp.pas (giblp.pas has the notes) }
 
-{ the file FNAME, to be typed in from the top of the program's block. 1 if it
-  was. }
-function loadText;
-var p, q, n, c : integer;
-    ch : char;
-begin
-  loadText := 0;
-  Assign(inFile, fname);
-  {$I-}
-  Reset(inFile);
-  {$I+}
-  if IOResult <> 0 then Exit;
-  p := top + 1;
-  n := 0;
-  while not Eof(inFile) do
-  begin
-    if Eoln(inFile) then
-    begin
-      ReadLn(inFile);
-      c := 10
-    end
-    else
-    begin
-      Read(inFile, ch);
-      c := Ord(ch)
-    end;
-    if p + n >= memEnd then
-    begin
-      Close(inFile);
-      Exit
-    end;
-    ram[p + n] := Chr(c);
-    n := n + 1
-  end;
-  Close(inFile);
-  feedPtr := memEnd - n;
-  q := memEnd;
-  while n > 0 do
-  begin
-    n := n - 1;
-    q := q - 1;
-    ram[q] := ram[p + n]
-  end;
-  feeding := 1;
-  loadText := 1
-end;
-
-procedure doSv;
-var c, y, width : integer;
-begin
-  Assign(outFile, fname);
-  {$I-}
-  Rewrite(outFile);
-  {$I+}
-  if IOResult <> 0 then
-  begin
-    progErr(eFILE);
-    Exit
-  end;
-  c := cursor;
-  width := Ord(ram[vL]);
-  ram[vL] := Chr(0);
-  saving := 1;
-  resetCursor;
-  while (Ord(ram[cursor]) and 128) = 0 do
-  begin
-    regA := Ord(ram[cursor]) shl 8 + Ord(ram[cursor + 1]);
-    pDec;
-    y := 3;
-    while Ord(ram[cursor + y]) <> 13 do
-    begin
-      putChar(Ord(ram[cursor + y]));
-      y := y + 1
-    end;
-    newLine;
-    cursor := cursor + y + 1
-  end;
-  saving := 0;
-  ram[vL] := Chr(width);
-  cursor := c;
-  {$I-}
-  Close(outFile);
-  {$I+}
-  if IOResult <> 0 then progErr(eFILE)
-end;
-
 { Ctrl+C: the BIOS's break (Mem[$0644] is 0, so pas leaves it to giblp). 1
   (after BRK ERROR) if there was one. }
+{$S+}
 function checkInt;
 begin
   checkInt := 0;
@@ -95,22 +10,6 @@ begin
   begin
     progErr(eBRK);
     checkInt := 1
-  end
-end;
-
-{ DIR: the current folder, one name a line (a folder's with '/') }
-procedure doDir;
-var n, i : integer;
-begin
-  n := 0;
-  dname := DirEntry('', n);
-  while dname <> '' do
-  begin
-    for i := 1 to Length(dname) do
-      putChar(Ord(dname[i]));
-    newLine;
-    n := n + 1;
-    dname := DirEntry('', n)
   end
 end;
 
@@ -318,3 +217,74 @@ begin
     end
   end
 end;
+
+procedure ml;
+begin
+  if n <= 19 then
+    ml0(n)
+  else if n <= 38 then
+    ml1(n)
+  else if n <= 57 then
+    ml2(n)
+  else
+    ml3(n)
+end;
+
+{$S+}
+{ The overlays: what runs between programs or seldom, each in a file beside
+  giblp (giblp.001 ...) and loaded when it is called, all in one area of
+  memory. Nothing but overlays may stand between them, here and in giblp8.inc,
+  or there are two areas. Small code too. }
+
+overlay procedure oldProg;
+var y : integer;
+begin
+    resetCursor;
+    y := (((Ord(ram[cursor + 2]) + 255)) and 255);
+    if (Ord(ram[cursor + y]) <> 13) then
+    begin
+      progErr(eBAD);
+      Exit;
+    end;
+    ram[cursor] := Chr(0);
+    regA := (-1);
+    findLine;
+    top := cursor
+end;
+
+overlay procedure progStart;
+var h : integer;
+begin
+    resetCursor;
+    h := Ord(ram[cursor]);
+    if ((h and 128) <> 0) then
+    begin
+      progFin;
+      Exit;
+    end;
+    line := ((h shl 8) + Ord(ram[cursor + 1]));
+    cursor := cursor + 3;
+    runMod := 1
+end;
+
+overlay procedure listProg;
+var y : integer;
+begin
+    resetCursor;
+    ram[vL] := Chr(4);
+    while (((Ord(ram[cursor]) and 128)) = 0) do
+    begin
+      regA := ((Ord(ram[cursor]) shl 8) + Ord(ram[cursor + 1]));
+      pDec;
+      putChar(32);
+      y := 3;
+      while (Ord(ram[cursor + y]) <> 13) do
+      begin
+        putChar(Ord(ram[cursor + y]));
+        y := y + 1;
+      end;
+      newLine;
+      cursor := cursor + (y + 1);
+    end
+end;
+{$S-}

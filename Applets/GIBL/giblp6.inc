@@ -84,41 +84,6 @@ begin
   progErr(eSTMT)
 end;
 
-{$S+}  { small code for what runs seldom (errors, files, DIR), so that giblp
-         fits a BIOS file }
-procedure progErr;
-var i, k : integer;
-begin
-  newLine;
-  i := errBase;
-  for k := 1 to e do                    { scan to the message }
-  begin
-    while (Ord(il[i]) and 128) = 0 do
-      i := i + 1;
-    i := i + 1
-  end;
-  while (Ord(il[i]) and 128) = 0 do
-  begin
-    putChar(Ord(il[i]));
-    i := i + 1
-  end;
-  putChar(Ord(il[i]) and 127);
-  if e <> eBRK then
-  begin
-    msg := ' ERROR';
-    putMsg
-  end;
-  if runMod <> 0 then
-  begin
-    msg := ' AT ';
-    putMsg;
-    regA := line;
-    pDec
-  end;
-  progFin
-end;
-
-{$S-}
 { testNum: a number onto the stack (VALU if it grows past 15 bits, as he
   checks it) }
 procedure testNum;
@@ -193,6 +158,57 @@ begin
 end;
 
 {$S+}
+{ port: after ESC, the rest of an escape sequence (an arrow key, Delete):
+  ESC [ ... final or ESC O final, the final character 64 or above. Left out,
+  as int does. }
+procedure skipEscape;
+var c : integer;
+begin
+  c := getChar;
+  if (c = 91) or (c = 79) then
+    repeat
+      c := getChar
+    until c >= 64
+end;
+
+{ port: the line at lineInput in upper case, as int takes it, but for text in
+  quotes and the file name after LD, SV or CH (names keep their case). mode: 0
+  folding, 1 in quotes, 2 in a file name (to a colon). }
+procedure foldLine;
+var y, c, mode, w : integer;
+begin
+  mode := 0;
+  y := lineInput;
+  c := Ord(ram[y]);
+  while c <> 13 do
+  begin
+    if mode = 1 then
+    begin
+      if c = 34 then mode := 0
+    end
+    else if mode = 2 then
+    begin
+      if c = 58 then mode := 0
+    end
+    else if c = 34 then
+      mode := 1
+    else if (c >= 97) and (c <= 122) then
+      ram[y] := Chr(c - 32)
+    else if (c = 32) and (y >= lineInput + 2) then
+    begin
+      w := Ord(ram[y - 3]);
+      if (y = lineInput + 2) or (w < 65) or (w > 90) then
+      begin
+        w := Ord(ram[y - 2]) * 256 + Ord(ram[y - 1]);
+        if (w = 19524) or (w = 21334) or (w = 17224) then
+          mode := 2
+      end
+    end;
+    y := y + 1;
+    c := Ord(ram[y])
+  end
+end;
+
 { the next line of a file being typed in; 0 at its end (then RUN, or the
   keyboard) }
 function feedLine;
@@ -236,34 +252,4 @@ begin
   end;
   ram[lineInput + n] := Chr(13)
 end;
-
-{ the file name at the cursor into FNAME, ".bas" added to a name with no dot }
-procedure getName;
-var k, dot, c : integer;
-begin
-  skipSpaces;
-  fname := '';
-  k := 0;
-  dot := 0;
-  while true do
-  begin
-    c := Ord(ram[cursor]);
-    if (c = 32) or (c = 58) or (c = 13) then Break;
-    if k = 63 then
-    begin
-      progErr(eSNTX);
-      Exit
-    end;
-    if c = 46 then dot := 1;
-    fname := fname + Chr(c);
-    k := k + 1;
-    cursor := cursor + 1
-  end;
-  if (k = 0) or ((dot = 0) and (k > 59)) then
-  begin
-    progErr(eSNTX);
-    Exit
-  end;
-  if dot = 0 then
-    fname := fname + '.bas'
-end;
+{$S-}

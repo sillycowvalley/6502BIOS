@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
@@ -523,7 +522,7 @@ public class GiblCTests : GiblSessions
 }
 
 /// <summary>
-/// giblp: giblp.pas (with giblp1.inc to giblp5.inc), the IL in Pascal, built on the board by pas and
+/// giblp: giblp.pas (with giblp1.inc to giblp8.inc), the IL in Pascal, built on the board by pas and
 /// asm (once per test run) and run from /bin. CALL is STMT ERROR here: Pascal cannot run machine code.
 /// </summary>
 public class GiblPascalTests : GiblSessions
@@ -536,18 +535,13 @@ public class GiblPascalTests : GiblSessions
 
     protected override BiosMachine NewMachine() => PascalMachine();
 
-    /// <summary>What pas and asm printed, and the program they made.</summary>
-    internal static readonly Lazy<(string Text, byte[] Program)> Build = new(() =>
-    {
-        var (text, m) = Compile(source => source);
-        return (text, m.Disk.Read("usr/src/pas/giblp"));
-    });
+    private const int Overlays = 10;
 
-    /// <summary>Compiles giblp, each source file first changed by <paramref name="edit"/>.</summary>
-    private static (string Text, BiosMachine Machine) Compile(Func<string, string> edit)
+    /// <summary>What pas and asm printed, the program they made and its overlays (giblp.001 ...).</summary>
+    internal static readonly Lazy<(string Text, byte[] Program, byte[][] Overlays)> Build = new(() =>
     {
         var files = Directory.GetFiles(TestPaths.Repo("Applets/GIBL"), "giblp*")
-            .Select(p => ("usr/src/pas/" + Path.GetFileName(p), edit(File.ReadAllText(p)))).ToArray();
+            .Select(p => ("usr/src/pas/" + Path.GetFileName(p), File.ReadAllText(p))).ToArray();
         var m = PasTests.Board(files);
         m.Command("cd /usr/src/pas");
         m.Mark();
@@ -558,47 +552,16 @@ public class GiblPascalTests : GiblSessions
             text += m.WaitFor("$ ", 20_000_000_000);        // asm, chained
         text = text.Replace("\r", "");
         if (!text.Contains("giblp: ")) throw new InvalidOperationException("pas giblp:\n" + text);
-        return (text, m);
-    }
-
-    /// <summary>
-    /// The routines that only run between programs, as overlays: the largest program asm builds with
-    /// overlays. It is smaller by them, and a session that loads each kind is the same.
-    /// </summary>
-    [Fact]
-    public void WithOverlays()
-    {
-        const string routines = "doLd|doSv|doDir|getName|loadText|listProg|editor|insertNew|deleteLine|" +
-            "newProg|oldProg|getPage|getTop|progStart|seedRnd|doCh|feedLine";
-        var (text, m) = Compile(source => Regex.Replace(source,
-            $@"^(procedure|function)(\s+(?:{routines})\b)(?![^;\r\n]*;\s*forward)", "overlay $1$2",
-            RegexOptions.IgnoreCase | RegexOptions.Multiline));
-        log.WriteLine(text);
-        int size = m.Disk.Read("usr/src/pas/giblp").Length;
-        Assert.Equal(17, Enumerable.Range(1, 17).Count(i => m.Disk.Read($"usr/src/pas/giblp.{i:000}").Length > 0));
-        Assert.True(size < Build.Value.Program.Length - 3000, $"{size} bytes, {Build.Value.Program.Length} without overlays");
-
-        string overlaid = Session(m, "/usr/src/pas/giblp");
-        log.WriteLine(overlaid);
-        Assert.Matches("HI +42", overlaid);
-        Assert.Equal(Session(PascalMachine(), "giblp"), overlaid);
-    }
-
-    private static string Session(BiosMachine m, string command)
-    {
-        m.Command("cd /");
-        m.Type(command + "\r");
-        m.WaitFor(">", 200_000_000);
-        m.Mark();
-        m.Type("10 LET A=42\r20 PRINT \"HI \",A\r15 REM\r15\rLIST\rRUN\rNEW\rLIST\r\x04");
-        return m.WaitFor("$ ", 2_000_000_000);
-    }
+        return (text, m.Disk.Read("usr/src/pas/giblp"),
+            Enumerable.Range(1, Overlays).Select(i => m.Disk.Read($"usr/src/pas/giblp.{i:D3}")).ToArray());
+    });
 
     /// <summary>The board with /bin/giblp and the samples.</summary>
     internal static BiosMachine PascalMachine()
     {
         var m = SampleCard();
         m.Disk.Write("bin/giblp", Build.Value.Program, true);
+        for (int i = 0; i < Overlays; i++) m.Disk.Write($"bin/giblp.{i + 1:D3}", Build.Value.Overlays[i], false);
         m.Boot();
         return m;
     }
@@ -608,6 +571,13 @@ public class GiblPascalTests : GiblSessions
     {
         log.WriteLine(Build.Value.Text);
         Assert.Contains("Wrote giblp.asm", Build.Value.Text);
+
+        // its overlays, in one area: the program is smaller by all but the largest
+        int program = Build.Value.Program.Length;
+        var sizes = Build.Value.Overlays.Select(o => o.Length).ToArray();
+        log.WriteLine($"giblp: {program:N0} bytes, {Overlays} overlays of {sizes.Sum():N0} ({string.Join(", ", sizes)}), {program + sizes.Max():N0} in memory");
+        Assert.All(sizes, size => Assert.InRange(size, 1, 1024));
+        Assert.True(program + sizes.Max() < 30_000, $"{program} bytes and {sizes.Max()}");
     }
 
     [Fact]
@@ -680,7 +650,7 @@ public class GiblCMandelbrotTests
 /// <summary>Mandelbrot.bas on giblp (Pascal): 9.9 billion cycles (five minutes of emulation), so it runs only with HOPPER6502_GIBL_LONG.</summary>
 public class GiblPascalMandelbrotTests
 {
-    public const long Recorded = 9_943_156_171;
+    public const long Recorded = 9_886_978_722;
     private readonly ITestOutputHelper log;
 
     public GiblPascalMandelbrotTests(ITestOutputHelper log) { this.log = log; }
