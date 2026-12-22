@@ -534,7 +534,8 @@ public partial class MainView
         {
             // its overlays (name.001 ...) beside it, where Overlay.Start looks first
             string stem = BoardShell.ProgramFile(BoardShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program)));
-            for (int i = 0; i < result.Overlays.Count; i++) board.WriteCardFile($"/{stem}.{i + 1:D3}", result.Overlays[i].Image, 0);
+            for (int i = 0; i < result.Overlays.Count; i++)
+                if (result.Overlays[i].Size > 0) board.WriteCardFile($"/{stem}.{i + 1:D3}", result.Overlays[i].Image, 0);
         }
         board.Reset();
         session = board;

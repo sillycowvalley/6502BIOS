@@ -34,7 +34,7 @@ public static class AsmClassifier
     {
         "program", "unit", "uses", "const", "enum", "flags", "friend", "reserve",
         "if", "else", "loop", "switch", "case", "default", "return", "break", "continue",
-        "inline", "noopt",
+        "inline", "noopt", "overlay",
     };
 
     /// <summary>The flags an <c>if</c> tests.</summary>

@@ -234,6 +234,18 @@ unit Parse
                 Gen.Fmt();
             }
         }
+        LDA ov
+        if (NZ)                             // the areas' end, and the overlays' runtime
+        {
+            INC A
+            STA Gen.FmtNumL
+            LDA #(tOver % 256)
+            LDY #(tOver / 256)
+            Gen.Fmt();
+            LDA #(tOverLast % 256)
+            LDY #(tOverLast / 256)
+            Gen.Fmt();
+        }
         DEC AsmOut.depth
         LDA #(tEnd % 256)
         LDY #(tEnd / 256)
@@ -248,12 +260,47 @@ unit Parse
         Scanner.Next();
     }
 
+    // overlays: how many, the group (counted from 1), 1 while one more declaration joins it,
+    // and not 0 in one's routine() (until its heading is known: 1; its block: 2)
+    const byte[] ov = { 0, 0, 0, 0 };
+    const string tOver      = "overlay %n";
+    const string tOverFirst = ", 1";
+    const string tOverEnd   = ";|";
+    const string tOverBack  = "overlay 0;|%m() noopt|{|JSR POvl.Call|JMP o%m|BIT ";
+    const string tOverBack2 = "%w|}|";
+    const string tOverHead  = "o%m()|{|";
+    const string tOverStart = "LDA #(oEND %% 256)|STA ZP.ACCL|LDA #(oEND / 256)|STA ZP.ACCH|POvl.Start();|if (NC) { return; }|";
+    const string tOverLast  = ", 1;|const string oEND = \"\";|overlay 0;|uses \"/usr/include/pas/povl\"|";
+    const string tOverUnwind = "POvl.Unwind();|";
+
     // const, var, procedure and function sections, until begin
     Declarations()
     {
         loop
         {
             LDA Scanner.Tok
+            CMP #Scanner.kOverlay
+            if (Z)
+            {
+                Scanner.Next();
+                LDA Level
+                if (Z)                      // (one inside a routine is an ordinary routine of it)
+                {
+                    INC ov
+                    LDA ov
+                    CMP #62
+                    if (C) { Fail.ErrorTooMany(); }
+                    LDA #1
+                    STA ov+3
+                    inner();
+                    STZ ov+3
+                    LDA #1
+                    STA ov+2
+                }
+                continue;
+            }
+            LDX Level
+            if (Z) { STZ ov+2 }             // any other declaration ends the group
             CMP #Scanner.kConst
             if (Z) { constSection(); continue; }
             CMP #Scanner.kVar
@@ -315,6 +362,13 @@ unit Parse
         LDY #(tBreakSP / 256)
         LDX #Gen.uPas
         Gen.Call();
+        LDA ov
+        if (NZ)                             // the overlays' areas first: the heap's first block
+        {
+            LDA #(tOverStart % 256)
+            LDY #(tOverStart / 256)
+            Gen.Fmt();
+        }
         // the data area first: the heap's top block, cleared
         SEC
         LDA #(dataTop % 256)
@@ -2549,6 +2603,8 @@ unit Parse
         CMP #Scanner.kForward
         if (Z)
         {
+            LDA ov+3
+            if (NZ) { Fail.ErrorUnsupported(); }
             // its heading now, its block later: eLocals 0xFF until then
             topRoutine();
             LDA #0xFF
@@ -2594,6 +2650,8 @@ unit Parse
             Gen.Width();
             STA FrameNext
         }
+        LDA ov+3
+        if (NZ) { overHead(); }
         // its with and for statements' slots, counted ahead (its routines' too)
         slotsAhead();
         LDX Level
@@ -2606,8 +2664,19 @@ unit Parse
         LDA CurFunc
         LDX CurFuncH
         Symbols.At();
-        LDA #(tMethod % 256)
-        LDY #(tMethod / 256)
+        LDX ov+3
+        if (NZ) { LDX Level DEX }
+        else    { LDX #1 }
+        if (Z)
+        {
+            LDA #(tOverHead % 256)
+            LDY #(tOverHead / 256)
+        }
+        else
+        {
+            LDA #(tMethod % 256)
+            LDY #(tMethod / 256)
+        }
         Gen.Fmt();
         INC AsmOut.depth
         LDA FrameNext
@@ -2700,6 +2769,8 @@ unit Parse
         endMethod();
         LDA defer+1
         if (NZ) { Deferred(); }
+        LDA ov+3
+        if (NZ) { overBack(); }
         PLA
         STA CurFuncH
         PLA
@@ -2758,6 +2829,55 @@ unit Parse
         STA Symbols.ScopeStart
         LDA #Scanner.tSemi
         Expect();
+    }
+
+    // an overlay's block starts (Level 1): what follows is in its file
+    overHead()
+    {
+        LDX Level
+        DEX
+        if (NZ) { return; }
+        Gen.FlushStrings();                 // the program's own string constants stay in it
+        LDA ov
+        STA Gen.FmtNumL
+        LDA #(tOver % 256)
+        LDY #(tOver / 256)
+        Gen.Fmt();
+        LDA ov+2
+        if (Z)
+        {
+            INC ov+1
+            LDA ov+1
+            CMP #16                         // (POvl's tables)
+            if (Z) { Fail.ErrorTooMany(); }
+            LDA #(tOverFirst % 256)
+            LDY #(tOverFirst / 256)
+            Gen.Fmt();
+        }
+        LDA #(tOverEnd % 256)
+        LDY #(tOverEnd / 256)
+        Gen.Fmt();
+    }
+
+    // and ends: the program again, with its stub
+    overBack()
+    {
+        LDX Level
+        DEX
+        if (NZ) { return; }
+        LDA CurFunc
+        LDX CurFuncH
+        Symbols.At();
+        LDA #(tOverBack % 256)
+        LDY #(tOverBack / 256)
+        Gen.Fmt();
+        LDA ov
+        STA Gen.FmtNumL
+        LDA ov+1
+        STA Gen.FmtNumH
+        LDA #(tOverBack2 % 256)
+        LDY #(tOverBack2 / 256)
+        Gen.Fmt();
     }
 
     // ---- statements -------------------------------------------------
@@ -3331,6 +3451,13 @@ unit Parse
             LDA #(tFarHead % 256)
             LDY #(tFarHead / 256)
             Gen.Fmt();
+            LDA ov
+            if (NZ)
+            {
+                LDA #(tOverUnwind % 256)
+                LDY #(tOverUnwind / 256)
+                Gen.Fmt();
+            }
             INC AsmOut.depth
         }
         else

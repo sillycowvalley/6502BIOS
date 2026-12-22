@@ -1,6 +1,6 @@
 unit Driver
 {
-    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
+    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // What asm (asm.asm) and mku (mku.asm) share: a build's start and restarts, messages, the
     // stop back to the shell, and the output file.
@@ -393,6 +393,31 @@ unit Driver
         Source.AppendPath();
         LDA AZ.outPathH
         if (Z) { Source.DropExtension(); }
+#ifndef MKU
+        LDA Gen.seg
+        if (NZ)                               // an overlay: ".NNN"
+        {
+            Source.pathLen();
+            LDA #'0'
+            STA AZ.pathBuf+1, X
+            TAY
+            LDA Gen.seg
+            loop
+            {
+                CMP #10
+                if (NC) { break; }
+                SBC #10
+                INY
+            }
+            ORA #'0'
+            STA AZ.pathBuf+3, X
+            TYA
+            STA AZ.pathBuf+2, X
+            LDA #'.'
+            STA AZ.pathBuf, X
+            STZ AZ.pathBuf+4, X
+        }
+#endif
         Source.CopyPath();
         STZ AZ.outLen
 #ifndef MKU
@@ -590,23 +615,15 @@ unit Driver
         if (Z) { bigClose(); }
 #endif
         LDA # File.Flags.Executable
-        LDX Decls.Header+Decls.hAtTok+1
-        if (NZ) { LDA #0 }                    // a program "at" elsewhere (an overlay): data
+#ifndef MKU
+        LDX Gen.seg
+        if (NZ) { LDA #0 }
+#endif
         File.EndSave();
 #ifndef MKU
         LDA AZ.fMode
         CMP #3
         if (Z) { bigDelete(); }
-        LDA Decls.Header+Decls.hExports
-        if (NZ)
-        {
-            LDA AZ.fMode
-            PHA
-            STZ AZ.fMode                      // (the .sym is written straight, not in pieces)
-            Exports.Write();
-            PLA
-            STA AZ.fMode
-        }
 #endif
     }
 }

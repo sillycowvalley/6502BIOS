@@ -86,30 +86,31 @@ unit Scanner
     const byte kNot      = 52;
     const byte kOf       = 53;
     const byte kOr       = 54;
-    const byte kPacked   = 55;
-    const byte kProcedure = 56;
-    const byte kProgram  = 57;
-    const byte kRecord   = 58;
-    const byte kRepeat   = 59;
-    const byte kSet      = 60;
-    const byte kShl      = 61;
-    const byte kShr      = 62;
-    const byte kString   = 63;
-    const byte kThen     = 64;
-    const byte kTo       = 65;
-    const byte kType     = 66;
-    const byte kUntil    = 67;
-    const byte kVar      = 68;
-    const byte kWhile    = 69;
-    const byte kWith     = 70;
-    const byte kXor      = 71;
+    const byte kOverlay  = 55;
+    const byte kPacked   = 56;
+    const byte kProcedure = 57;
+    const byte kProgram  = 58;
+    const byte kRecord   = 59;
+    const byte kRepeat   = 60;
+    const byte kSet      = 61;
+    const byte kShl      = 62;
+    const byte kShr      = 63;
+    const byte kString   = 64;
+    const byte kThen     = 65;
+    const byte kTo       = 66;
+    const byte kType     = 67;
+    const byte kUntil    = 68;
+    const byte kVar      = 69;
+    const byte kWhile    = 70;
+    const byte kWith     = 71;
+    const byte kXor      = 72;
 
-    const string keywords = "AND\0ARRAY\0BEGIN\0CASE\0CONST\0DIV\0DO\0DOWNTO\0ELSE\0END\0FILE\0FOR\0FORWARD\0FUNCTION\0GOTO\0IF\0IN\0LABEL\0MOD\0NIL\0NOT\0OF\0OR\0PACKED\0PROCEDURE\0PROGRAM\0RECORD\0REPEAT\0SET\0SHL\0SHR\0STRING\0THEN\0TO\0TYPE\0UNTIL\0VAR\0WHILE\0WITH\0XOR\0\0";
+    const string keywords = "AND\0ARRAY\0BEGIN\0CASE\0CONST\0DIV\0DO\0DOWNTO\0ELSE\0END\0FILE\0FOR\0FORWARD\0FUNCTION\0GOTO\0IF\0IN\0LABEL\0MOD\0NIL\0NOT\0OF\0OR\0OVERLAY\0PACKED\0PROCEDURE\0PROGRAM\0RECORD\0REPEAT\0SET\0SHL\0SHR\0STRING\0THEN\0TO\0TYPE\0UNTIL\0VAR\0WHILE\0WITH\0XOR\0\0";
 
     // for each first letter A..Z: where its keywords start in keywords (or the next letter's), and
     // the first one's token
-    const byte[] kwStart = { 0, 10, 16, 27, 41, 50, 76, 81, 81, 87, 87, 87, 93, 97, 105, 111, 136, 136, 150, 169, 182, 188, 192, 203, 207, 207 };
-    const byte[] kwToken = { 32, 34, 35, 37, 40, 42, 46, 47, 47, 49, 49, 49, 50, 51, 53, 55, 58, 58, 60, 64, 67, 68, 69, 71, 72, 72 };
+    const byte[] kwStart = { 0, 10, 16, 27, 41, 50, 76, 81, 81, 87, 87, 87, 93, 97, 105, 119, 144, 144, 158, 177, 190, 196, 200, 211, 215, 215 };
+    const byte[] kwToken = { 32, 34, 35, 37, 40, 42, 46, 47, 47, 49, 49, 49, 50, 51, 53, 56, 59, 59, 61, 65, 68, 69, 70, 72, 73, 73 };
 
     // the one-character tokens
     const string singles  = ";,()[]=+-*/^";

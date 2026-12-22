@@ -77,6 +77,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - `Exit` leaves the routine (a function with the value it has) or the program's statements;
   `Break` leaves the innermost `while`, `repeat` or `for` (8 deep at most); `Halt` ends the
   program.
+- `overlay procedure` and `overlay function`: see [Overlays](#overlays).
 - `with r, ... do`: the records' fields are names in the statement (the innermost record's
   first). A record whose address is worked out when the program runs (`with p^ do`,
   `with a[i] do`) has it kept for the statement: in the frame in a routine (2 bytes each, counted
@@ -136,7 +137,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
-value parameters, a string function), arrays of strings, strings in records, `file of`, `Read` of a longint or string, a `goto` to an outer routine's label, overlays, real literals (`1.5`; an integer becomes
+value parameters, a string function), arrays of strings, strings in records, `file of`, `Read` of a longint or string, a `goto` to an outer routine's label, real literals (`1.5`; an integer becomes
 a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
@@ -319,6 +320,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 | `PFile` | Text files and the console's input: `IoCheck` and `IOResult` ({$I-}), `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int`, `BoolText` ..., `From`, `ReadChar`, `ReadInt`, `ReadLn`, `Eof`, `Eoln` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 | `PFrame` | Under `{$S+}`: a word in a frame or through `IDY` (`FrameTop`, `TopFrame`, `FrameIdy`, `IdyTop`, `TopIdy`), `IDY += A` (`AddIdy`), a frame made and dropped (`Enter`, `Leave`) | It has small code that needs them |
+| `POvl` | Overlays: the areas (`Start`), a call (`Call`), a goto out of them (`Unwind`) | It has an overlay |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
 `PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
@@ -348,12 +350,12 @@ pas is in four parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,566 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm); `Deferred` | 7,215 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,770 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,581 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm, what an earlier compile left deleted); `Deferred` | 7,774 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,798 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,271 |
 
-The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-exports-and-at)),
+The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-built-on-their-own-exports-and-at-ide-only)),
 loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.003` (`Begin`), then
 `pas.001` (`ParseProgram`, then `Finish`); the declarations call `pas.002` (through pas's stub
 `Compound`) for the statements of each routine and of the program, so each routine loads both
@@ -362,7 +364,7 @@ loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.00
 the data they change, so that `pas` has them. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 35,439 bytes (0x0B00-0x956F, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 35,400 bytes (0x0B00-0x9547, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
 about 450 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
@@ -402,6 +404,42 @@ editor there). An include in an include is `not taken yet`. A statement may run 
 next: where pas looks ahead and comes back over an include's end, it loads the include again
 (its `{$I name}` read again from the source, `Scanner.Back`). Without an include, pas writes the same
 code as before; looking for one costs about 0.1% of a compile (20-40K cycles).
+
+## Overlays
+
+`overlay` before a procedure or function of the program (Turbo Pascal 3's) keeps its code in a file
+beside the program, `name.001`, `name.002` ..., loaded when it is called:
+
+```pascal
+overlay procedure Load;  begin ... end;     { these two take turns in one area ... }
+overlay procedure Save;  begin ... end;
+var n : integer;                            { any other declaration ends the group }
+overlay procedure Help;  begin ... end;     { ... and this one has another }
+```
+
+| | |
+|---|---|
+| Memory | One area a group, as big as its largest overlay, between the program and the heap |
+| Calls | Any, recursion too. A call between two overlays of a group loads the called one, then the caller again when it returns |
+| Routines inside | They are in the overlay with it. `overlay` on a routine inside another is read and not used |
+| `forward` | `overlay ... forward` is `not taken yet`; an ordinary `forward` heading may have its body as an overlay |
+| Limits | 61 overlays, 15 groups (`too many names or too much data`) |
+| A missing file | `overlay not found: name.002`, exit status 2. Looked for beside the program as it was typed, then in `/bin` |
+
+A call costs about 150 cycles more when the overlay is there, and a load about 61K cycles and 15.5 a
+byte (4.9 ms for 757 bytes, 11.4 ms for 6,889). Turbo Pascal 3 has one file a group; a file each
+loads faster above about 1 KB (`FileLoad` against `FileReadAt`). Variables, parameters and typed constants
+are never in an overlay, so nothing they hold is lost when it goes.
+
+pas writes a routine's method (and its strings and inner routines) as `opNAME()` between
+`overlay N;` and `overlay 0;` ([Assembler.md](../../../Docs/Assembler.md#overlays-overlay-n)), and `pNAME()` as the stub
+that `POvl.Call` reads: `JSR POvl.Call  JMP opNAME  BIT 0xGGNN` (group GG, overlay NN). `Hopper()`
+first has `POvl.Start` take the areas, up to `oEND`. A `goto` to the program's statements clears what `POvl` has as
+running (`POvl.Unwind`). Before asm runs, pas deletes the program and the overlays an earlier compile
+left, so that a program never loads another compile's.
+
+Overlays save memory when the program runs, not when it is compiled: pas's names and asm's arena
+hold them all.
 
 ## Small code: {$S+}
 
@@ -469,7 +507,6 @@ need: P4 is the planned overlay showcase.
 | 17 | The console: `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
 | 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles: giblp, 31.5K, does) | high | large | yes |
-| 21 | Overlays (`overlay procedure`) | medium | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 
 ### Code

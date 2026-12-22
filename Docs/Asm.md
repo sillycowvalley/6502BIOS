@@ -143,19 +143,18 @@ What the IDE does that asm does not, and what it would give:
 
 ## Overlays
 
-asm builds a program with overlays ([Assembler.md](Assembler.md#overlays-exports-and-at)) in steps:
-the program first (`program Demo exports`), which also writes `demo.sym`; then each overlay,
-named as its file (`asm ov1.asm demo.001`), which `uses "demo.sym"` and is assembled `at
-DemoSym.Overlays`. An overlay is written as data, and its size is printed from its start. Each
-step has asm's whole arena, so a program and its overlays together may be much bigger than one
-program; any step may be in big mode (the `.sym` is written straight to its file, not in pieces). The bytes and the symbols are the IDE's, in one pass and in big mode (`OverlayTests`). asm exports at most 127 of the
-program's own methods (`too many methods to export`); the IDE has no limit.
-An overlay calls a unit the program has by its own names: asm finds each of the program's methods
-and data in the `.sym` (`Unit_Name`) and uses its address there instead of assembling it again.
+`overlay N;` in a program puts the methods and strings after it in the overlay `name.NNN`
+([Assembler.md](Assembler.md#overlays-overlay-n)); pas writes them for an `overlay procedure`. asm
+assembles the program and all its overlays together, then writes the overlays (data files), then
+the program, whose size it prints. The bytes are the IDE's, in one pass and in big mode
+(`OverlayTests`, `PasOverlayTests`). An overlay with no method that is used gets no file.
+
+The overlays need not be in memory together when the program runs, but asm's arena holds the names
+and declarations of them all. The IDE's `exports` and `at` are not in asm.
 
 ## Memory
 
-asm's code is 17,380 bytes, from 0x0B00 to 0x4EE4 (28 bytes short of the next page). Its arena (the source's tokens, names and
+asm's code is 16,684 bytes, from 0x0B00 to 0x4C2B (212 bytes short of the next page). Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:

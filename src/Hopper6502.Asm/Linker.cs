@@ -26,7 +26,7 @@ internal static class Linker
         int address = origin;
         int bankAddress = BankOrigin;
         bool anyBanked = false;
-        foreach (var method in context.Used)
+        foreach (var method in context.Used.Where(m => m.Overlay == 0))
         {
             int size = method.Code!.Sum(n => n.Size);
             bool banked = method.Unit.IsBanked;
@@ -56,7 +56,7 @@ internal static class Linker
                 catch (DeferredValueException) { }
             }
         }
-        foreach (var data in context.DataUsedList)
+        foreach (var data in context.DataUsedList.Where(d => d.Overlay == 0))
         {
             bool banked = data.Unit.IsBanked;
             anyBanked |= banked;
@@ -102,9 +102,13 @@ internal static class Linker
                     : $"the program does not fit: code and data run from 0x{origin:X4} to 0x{address - 1:X4}, past the vectors at 0xFFFA (a larger ROM_xxK may help)");
         }
 
-        var memory = result.Memory;
+        PlaceOverlays(context, result, model);
+        AssemblyResult Segment(int overlay) => overlay == 0 ? result : result.Overlays[overlay - 1];
+
         foreach (var method in context.Used)
         {
+            var part = Segment(method.Overlay);
+            var memory = part.Memory;
             var labels = new Dictionary<int, int>();
             foreach (var n in method.Code!)
             {
@@ -112,38 +116,40 @@ internal static class Linker
                 if (n is LabelNode l)
                 {
                     labels[l.Id] = n.Address;
-                    if (l.Name != null) result.Symbols[method.FullName + "." + l.Name] = n.Address;
+                    if (l.Name != null) part.Symbols[method.FullName + "." + l.Name] = n.Address;
                 }
             }
             foreach (var n in method.Code!)
             {
                 Encode(n, labels, memory, context);
                 if (n.Size > 0)
-                    result.Lines.Add(new LineInfo(n.Address, n.Size, n.Source.File.Path, n.Source.Line));
+                    part.Lines.Add(new LineInfo(n.Address, n.Size, n.Source.File.Path, n.Source.Line));
             }
-            result.Methods.Add(new MethodSpan(method.FullName, method.Address, method.Size, method.Token.File.Path, method.Token.Line));
-            result.Symbols[method.FullName] = method.Address;
+            part.Methods.Add(new MethodSpan(method.FullName, method.Address, method.Size, method.Token.File.Path, method.Token.Line));
+            part.Symbols[method.FullName] = method.Address;
         }
         // code copied from other methods: a span for each copy, and a symbol for a method that
         // only exists as copies (at its first copy), for the debugger
         var copies = new List<MethodSpan>();
-        foreach (var method in context.Used) copies.AddRange(InlinedSpans(method));
+        foreach (var method in context.Used.Where(m => m.Overlay == 0)) copies.AddRange(InlinedSpans(method));
         result.Methods.AddRange(copies);
         foreach (var span in copies.OrderBy(s => s.Address)) result.Symbols.TryAdd(span.Name, span.Address);
 
 
         foreach (var data in context.DataUsedList)
         {
+            var part = Segment(data.Overlay);
+            var memory = part.Memory;
             int at = context.DataAddresses[data];
-            result.Symbols[data.FullName] = at;
-            result.Data.Add(new DataSpan(data.FullName, at, data.DataSize, data.Token.File.Path, data.Token.Line));
+            part.Symbols[data.FullName] = at;
+            part.Data.Add(new DataSpan(data.FullName, at, data.DataSize, data.Token.File.Path, data.Token.Line));
             if (data.StringBytes != null)
             {
                 Array.Copy(data.StringBytes, 0, memory, at, data.StringBytes.Length);
             }
             else if (data.LabelTableEnum != null)
             {
-                FillLabelTable(data, at, memory, result);
+                FillLabelTable(data, at, memory, part);
             }
             else
             {
@@ -167,6 +173,7 @@ internal static class Linker
 
         if (!context.IsApplet)
         {
+            var memory = result.Memory;
             string program = model.Program!.Name;
             int Vector(string name) => model.Methods.TryGetValue(program + "." + name, out var m) ? m.Address : 0;
             int nmi = Vector("NMI"), reset = Vector("Hopper"), irq = Vector("IRQ");
@@ -175,8 +182,11 @@ internal static class Linker
             memory[0xFFFE] = (byte)irq; memory[0xFFFF] = (byte)(irq >> 8);
             result.HasVectors = true;
         }
-        result.Methods.Sort((a, b) => a.Address.CompareTo(b.Address));
-        result.Lines.Sort((a, b) => a.Address.CompareTo(b.Address));
+        foreach (var part in result.Overlays.Prepend(result))
+        {
+            part.Methods.Sort((a, b) => a.Address.CompareTo(b.Address));
+            part.Lines.Sort((a, b) => a.Address.CompareTo(b.Address));
+        }
 
         // the values of simple constants, for debuggers (zero page names and the like);
         // a plain resolver, so nothing new is marked as used after layout
@@ -189,6 +199,48 @@ internal static class Linker
                 result.ConstantTypes[c.FullName] = c.Type;
             }
             catch (Exception e) when (e is AsmException or DeferredValueException) { }
+        }
+    }
+
+    /// <summary>
+    /// Places the program's own overlays (<c>overlay N;</c>): each group's area is after the one before it,
+    /// the first the heap's first block (its data, on the page after the program), and as big as its
+    /// largest overlay. One that nothing calls is empty.
+    /// </summary>
+    private static void PlaceOverlays(CompileContext context, AssemblyResult result, Model model)
+    {
+        if (model.LastOverlay == 0) return;
+        if (!context.IsApplet) throw new AsmException(null, "only a program for the BIOS (HOPPER_BIOS_APPLET) can have overlays");
+        int area = (((result.End - 1) >> 8) + 1) * 256 + 2;
+        int largest = area;
+        for (int n = 1; n <= model.LastOverlay; n++)
+        {
+            if (model.OverlayGroups.Contains(n)) area = largest;
+            int address = area;
+            var part = new AssemblyResult { Origin = area, FixedOrigin = area, IsAt = true, IsApplet = true, Cpu = result.Cpu };
+            part.Files.AddRange(result.Files);
+            foreach (var (path, text) in result.Sources) part.Sources[path] = text;
+            bool called = false;
+            foreach (var method in context.Used.Where(m => m.Overlay == n))
+            {
+                called = true;
+                method.Address = address;
+                method.Size = method.Code!.Sum(c => c.Size);
+                foreach (var node in method.Code!)
+                {
+                    node.Address = address;
+                    address += node.Size;
+                }
+            }
+            foreach (var data in context.DataUsedList.Where(d => d.Overlay == n))
+            {
+                context.DataAddresses[data] = address;
+                address += data.DataSize;
+            }
+            if (address > BankEnd) throw new AsmException(null, $"the program is too big: overlay {n} ends at 0x{address:X4}");
+            part.End = called ? address : area;
+            largest = Math.Max(largest, address);
+            result.Overlays.Add(part);
         }
     }
 

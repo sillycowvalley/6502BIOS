@@ -186,7 +186,8 @@ public static class Assembler
         }
         if (!result.Success) return result;
 
-        if (options.Optimise && !options.AsTheBoard) ProgramOptimiser.Optimise(context, entries);
+        // (nothing is copied between methods in a program with overlays: they are not all in memory)
+        if (options.Optimise && !options.AsTheBoard && model.LastOverlay == 0) ProgramOptimiser.Optimise(context, entries);
         foreach (var method in context.Used)
             Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise || options.AsTheBoard ? null : () => context.NextLabelId++);
 

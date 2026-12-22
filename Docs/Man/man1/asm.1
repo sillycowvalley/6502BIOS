@@ -57,17 +57,16 @@ it takes longer. Each method's body must then fit in memory on its own: a long o
 hundreds of lines, fewer the larger the program) is "out of memory" at its first line, and is
 split.
 .PP
-A
-.B program
-declared with
-.B exports
-also gets
-.IR program .sym
-beside it: a unit of its symbols, which its overlays use; one declared
-.B at
-an address is assembled to run there and written as data (an overlay; see
-.BR Asm.md ),
-and calls what the program has by its own names, at its addresses there.
+A program with overlays (parts that share memory, loaded when they are called:
+.B overlay
+in
+.BR pas (1)
+or in the assembly) is made as
+.I program
+and a file for each,
+.IR program .001,
+.IR program .002
+and so on, which stay beside it.
 .TP
 .B \-d
 Delete

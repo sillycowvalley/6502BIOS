@@ -13,7 +13,8 @@ public sealed record BinProgram(string Name, string Source, AssemblyResult Resul
     {
         yield return new PackedFile("/bin/" + Name, CardWriter.Executable, Result.Image);
         for (int i = 0; i < Result.Overlays.Count; i++)
-            yield return new PackedFile($"/bin/{Name}.{i + 1:D3}", 0, Result.Overlays[i].Image);
+            if (Result.Overlays[i].Size > 0)
+                yield return new PackedFile($"/bin/{Name}.{i + 1:D3}", 0, Result.Overlays[i].Image);
     }
 }
 

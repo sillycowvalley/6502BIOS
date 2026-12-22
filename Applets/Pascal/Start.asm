@@ -57,6 +57,8 @@ unit Start
         STZ Fail.outOpen
         AsmOut.Close();
         if (NC) { noWrite(); return; }
+        LDA Parse.ov
+        if (NZ) { oldOverlays(); }
         LDA #(msgWrote % 256)
         LDY #(msgWrote / 256)
         text();
@@ -70,6 +72,71 @@ unit Start
         STA ZP.STRH
         Args.Chain();
         SEC
+    }
+
+    // A program with overlays: what an earlier compile left of it is deleted, the program and all its
+    // overlays (name.001 ...), so that none is ever run with another compile's.
+    oldOverlays()
+    {
+        LDX #0xFF                           // StrBuf: outName without ".asm"
+        loop
+        {
+            INX
+            LDA Fail.outName, X
+            STA Fail.StrBuf, X
+            if (Z) { break; }
+        }
+        DEX DEX DEX DEX
+        STZ Fail.StrBuf, X
+        PHX
+        delete();
+        PLX
+        LDA #'.'
+        STA Fail.StrBuf, X
+        STZ Fail.StrBuf+4, X
+        LDY #0
+        loop                                // until one past the last now is not there
+        {
+            INY
+            TYA
+            STZ ZP.TEMP
+            loop
+            {
+                CMP #10
+                if (NC) { break; }
+                SBC #10
+                INC ZP.TEMP
+            }
+            ORA #'0'
+            STA Fail.StrBuf+3, X
+            LDA #'0'
+            STA Fail.StrBuf+1, X
+            ORA ZP.TEMP
+            STA Fail.StrBuf+2, X
+            PHX
+            PHY
+            delete();
+            PLY
+            PLX
+            if (NC)
+            {
+                CPY Parse.ov
+                if (C) { break; }
+            }
+            CPY #99
+            if (Z) { break; }
+        }
+    }
+
+    // StrBuf's file: C clear if it was not there (no matter)
+    delete()
+    {
+        LDA #(Fail.StrBuf % 256)
+        STA ZP.STRL
+        LDA #(Fail.StrBuf / 256)
+        STA ZP.STRH
+        File.Delete();
+        STZ ZP.LastError
     }
 
     // "cannot write" the output, C clear
