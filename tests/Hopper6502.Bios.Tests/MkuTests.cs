@@ -62,7 +62,7 @@ public class MkuTests
     internal static BiosMachine Card(bool images)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         m.Disk.Write("bin/mku", Builds.Applet("Asm/mku.asm").Image, true);
         CcTests.UsrInclude(m.Disk, images);
         m.Boot();
@@ -332,7 +332,7 @@ public class MkuTests
         // unit's source (the program is the IDE's build, as the board makes it, of the sources as they are now), and
         // mku makes the image again
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         m.Disk.Write("bin/mku", Builds.Applet("Asm/mku.asm").Image, true);
         CcTests.UsrInclude(m.Disk, true, (path, source) =>
         {
@@ -359,7 +359,7 @@ public class MkuTests
         // an image of format 1 (as Install /usr made them before): asm reads the source, and mku
         // makes the image again
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         m.Disk.Write("bin/mku", Builds.Applet("Asm/mku.asm").Image, true);
         CcTests.UsrInclude(m.Disk, false, "t", "usr/lib", "usr/lib/system");
         byte[] old = IdeImage("Applets/System/Long.asm");

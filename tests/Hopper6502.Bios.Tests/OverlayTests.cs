@@ -23,7 +23,7 @@ public class OverlayTests
         var asmA = Builds.Applet("Asm/asm.asm");
         byte[] img = (byte[])asmA.Image.Clone();
         if (big) img[asmA.Symbols["Asm.startMode"] - asmA.Origin] = 3;
-        m.Disk.Write("bin/asm", img, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm", img);
         foreach (string f in new[] { "h", "h/Applets", "h/Applets/System", "h/Applets/Pascal", "h/Applets/Pascal/Runtime", "h/Interface", "h/tests", "h/tests/TestData", Folder })
             m.Disk.MakeFolder(f);
         foreach (var (repo, card) in new[] { ("Applets/System", "h/Applets/System"), ("Interface", "h/Interface"), ("Applets/Pascal/Runtime", "h/Applets/Pascal/Runtime") })
@@ -62,7 +62,7 @@ public class OverlayTests
         for (int i = 0; i < 3; i++) Assert.Equal(demo.Overlays[i].Image, m.Disk.Read($"{Folder}/demo.00{i + 1}"));
         Assert.Equal(0, demo.Overlays[3].Size);
         Assert.Equal(demo.Overlays[0].Origin, demo.Overlays[1].Origin);
-        Assert.Equal(demo.Overlays[1].End, demo.Overlays[2].Origin);            // the larger of the first group
+        Assert.Equal(Math.Max(demo.Overlays[0].End, demo.Overlays[1].End), demo.Overlays[2].Origin);
         m.Disk.Check();
     }
 
@@ -74,11 +74,23 @@ public class OverlayTests
         Assert.True(demo.Success, string.Join("\n", demo.Messages));
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/demo", demo.Image, true);
+        m.Disk.Write("other", demo.Image, true);                                 // its overlays are not beside it
         for (int i = 0; i < 3; i++) m.Disk.Write($"bin/demo.00{i + 1}", demo.Overlays[i].Image, false);
         m.Boot();
         Assert.Equal("start [one number two one] number two <[one number two one]> number two \n", m.Command("demo", 200_000_000).Replace("\r", ""));
-        m.Disk.Write("other", demo.Image, true);                                 // its overlays are not beside it
-        Assert.Contains("overlay not found: other.001", m.Command("/other", 200_000_000));
+        Assert.Contains("overlay not found: /other.001", m.Command("/other", 200_000_000));
+    }
+
+    /// <summary>asm is in overlays itself (Docs/Asm.md, Memory): without them it says which is missing.</summary>
+    [Fact]
+    public void AsmWithoutItsOverlays()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        m.Disk.Write("p.asm", Encoding.ASCII.GetBytes("program P\n{\n    Hopper() { }\n}\n"), false);
+        m.Boot();
+        Assert.Equal("overlay not found: /bin/asm.001\n", m.Command("asm p.asm", 400_000_000).Replace("\r", ""));
+        Assert.Equal(2, m.Sbc.PeekRam(0x0642));
     }
 
     [Theory]

@@ -154,10 +154,22 @@ and declarations of them all. The IDE's `exports` and `at` are not in asm.
 
 ## Memory
 
-asm's code is 16,684 bytes, from 0x0B00 to 0x4C2B (212 bytes short of the next page). Its arena (the source's tokens, names and
-declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
-code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
-one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
+asm keeps two parts of itself in overlays ([Overlays](#overlays)), which take turns below its arena:
+
+| File | Holds | Bytes |
+|---|---|---:|
+| `asm` | What both need: `Source`, `Names`, `Store`, `Expr`, `Opt`, `Driver` | 8,897 |
+| `asm.001` | Reading: declarations, `uses`, `#define`s, what is reached | 3,555 |
+| `asm.002` | Making the program: statements, instructions, data | 4,413 |
+
+`Driver.phase` loads each when its turn comes (once a pass for `asm.001`), from beside asm as it was
+typed, else `/bin`; without one, asm says `overlay not found: /bin/asm.001`. The three are built
+together and go together: an asm with another build's overlays does not work. `mku`, which is made
+of the same units, has no overlays.
+
+asm's arena (the source's tokens, names and declarations) starts right after the larger overlay
+(at 0x3F3F) and runs to 0xCFFF, about 36K: every byte `asm` or `asm.002` grows costs every
+program one. Tokens grow up from the start, names and declarations down from the end:
 
 - a token is a byte (a symbol, a line mark), a number (2 or 5 bytes), a string (2 + its
   characters) or a name: 2 bytes a part (`LDA` 2, `ZP.ACCL` 4), the address of its name entry;
@@ -224,24 +236,19 @@ runs out first is 17 M; the program is 17,899 bytes, the IDE's byte for byte.
 
 A method's body read back must fit, with the optimiser's list, between the token store and the
 names: about 6.6 bytes of tokens a line of asm. GIBL in Pascal (`giblp`, pas's 308 KB `.asm`,
-about 16,000 lines and 550 labels) leaves about 4.5 KB, so its methods must stay under about 600
+about 16,000 lines and 550 labels) leaves about 8 KB, so its methods must stay under about 600
 lines; a longer body is "out of memory" at its first line (`AsmTests.ABodyTooBigToReadBack`).
 
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
 free in one pass, with and without pre-built units ([AsmUnits.md](AsmUnits.md)); it fails if a
-figure shrinks by more than 10%. "Two passes" is what is left in the fuller of the two passes when
-they are used. A pre-built unit is loaded whole in either pass:
+figure shrinks by more than 10%. A pre-built unit is loaded whole:
 
-| Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
-|---|---:|---:|---:|---:|
-| `hello.c` | 29,550 | 31,910 | 29,310 | 31,702 |
-| `sieve.c` | 27,033 | 29,387 | 26,793 | 29,179 |
-| `snake.c` (and the OLED unit) | 6,496 | 10,706 | 9,791 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 648 | not measured | 5,177 | not measured |
-
-The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
-`CMath32`, from an older asm and from 17-byte declarations (19 for a member); they have not
-been measured again.
+| Program (with the C runtime and System units) | Free | With pre-built units |
+|---|---:|---:|
+| `hello.c` | 33,593 | 33,353 |
+| `sieve.c` | 31,076 | 30,836 |
+| `snake.c` (and the OLED unit) | 10,539 | 13,834 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 4,691 | 9,220 |
 
 A method has at most 64 labels of its own (`too many labels in a method`), 256 labels in all;
 a program at most 256 methods and data together (`more than 256 methods and data`), or in big
@@ -271,8 +278,7 @@ since the shell loads a program of any size that fits below the top of RAM
 - Big mode: a body is read back with the `#define`s as they are at the end of the program, not
   where the body is (a `#define` or `#undef` after a method that tests it inside its body would
   change it; no unit does). A line holds at most 255 bytes of tokens after a body's `{`. Its code
-  (1.4 KB: reading bodies back, the pieces, giving names back) costs every program's arena five
-  pages. A method's body must fit on its own (about 600 lines of asm for a program of giblp's
+  (1.4 KB: reading bodies back, the pieces, giving names back) costs every program's arena as much. A method's body must fit on its own (about 600 lines of asm for a program of giblp's
   size): a longer one has to be split by hand.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
@@ -293,9 +299,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,188,206 | 0.35 s | 5,308,847 | 0.36 s |
-| `snake.asm` (31.5 KB, from `snake.c`) | 30,388,960 | 2.06 s | 23,206,677 | 1.57 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,859,266 | 2.57 s | 28,686,638 | 1.95 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,055,921 | 0.34 s | 5,171,810 | 0.35 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 29,940,928 | 2.03 s | 22,702,723 | 1.54 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,224,119 | 2.52 s | 27,969,383 | 1.90 s |
 
 The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 

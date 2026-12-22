@@ -230,7 +230,7 @@ A program for the BIOS too big for memory keeps some of its methods in files bes
   program), the next group's is after it.
 - One assembly makes the program and its overlays: the board's asm writes the files; the IDE has them
   in `AssemblyResult.Overlays`, and Install /bin and Run put them on the card. An overlay that nothing calls has
-  no file. The IDE copies no method into another in such a program.
+  no file. The IDE copies an overlay's method only into the same overlay.
 - A call to a method in an overlay needs the overlay in memory: call its stub, as `Greet` above,
   which `Applets/Pascal/Runtime/POvl.asm` reads (`BIT 0xGGNN`: group GG, 1-15, overlay NN). `POvl.Start`
   first takes the areas from the heap, given their end: the address of a string in one more

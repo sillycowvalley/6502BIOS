@@ -19,6 +19,18 @@ public static class Builds
     /// <summary>An applet under Applets/ (the living copies, built against Interface/).</summary>
     public static AssemblyResult Applet(string relative) => Get(TestPaths.Repo(Path.Combine("Applets", relative)));
 
+    /// <summary>
+    /// An applet in /bin as Install /bin puts it: the program (or <paramref name="image"/> in its place) and its
+    /// overlays beside it.
+    /// </summary>
+    public static void Install(CfDisk disk, string name, string relative, byte[]? image = null)
+    {
+        var build = Applet(relative);
+        disk.Write("bin/" + name, image ?? build.Image, true);
+        for (int i = 0; i < build.Overlays.Count; i++)
+            if (build.Overlays[i].Size > 0) disk.Write($"bin/{name}.{i + 1:D3}", build.Overlays[i].Image, false);
+    }
+
     /// <summary>A benchmark under Benchmarks/ (the regular benchmarks, built as applets).</summary>
     public static AssemblyResult Benchmark(string relative) => Get(TestPaths.Repo(Path.Combine("Benchmarks", relative)));
 

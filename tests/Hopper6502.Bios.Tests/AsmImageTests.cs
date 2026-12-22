@@ -95,7 +95,7 @@ public class AsmImageTests
         byte[]? image = UnitImage.Build("/v/u.asm", Encoding.ASCII.GetBytes(imageOf), Array.Empty<string>(), out string? why);
         Assert.True(image != null, why);
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         foreach (string f in new[] { "t", "usr", "usr/include", "usr/include/t", "usr/lib", "usr/lib/t" }) m.Disk.MakeFolder(f);
         m.Disk.Write("t/main.asm", Encoding.ASCII.GetBytes(program), false);
         m.Disk.Write(folder + "/u.asm", Encoding.ASCII.GetBytes(unit), false);

@@ -29,7 +29,7 @@ public class SameWorkTests
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
         m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);

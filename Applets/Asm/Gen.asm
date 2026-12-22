@@ -17,6 +17,9 @@ unit Gen
         Emitting = 1,
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     const string msgNoHopper = "where is Hopper()?\n";
     const string msgNoApplet = "only BIOS applets (HOPPER_BIOS_APPLET) are assembled\n";
     const string msgTooBig   = "the program is too big\n";
@@ -26,6 +29,9 @@ unit Gen
     const string msgMode     = "no such addressing mode\n";
     const string msgLabels   = "too many labels in a method\n";
     const string msgCase     = "'case' or 'default' expected\n";
+#ifndef MKU
+    overlay 0;
+#endif
     const string msgTooMany  = "more than 256 methods and data\n";
 
     // ---- the used lists ----
@@ -93,6 +99,9 @@ unit Gen
 #endif
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // X = a data's number in the used list (its order of first use): AZ.decl = it. Preserves: X
     dataDecl()
     {
@@ -117,6 +126,9 @@ unit Gen
         PLX
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // A = the methods or the data used so far: stops if their list is full (methods and data,
     // 256 in all; big: 255 of each, the data listed apart).
     roomForOne()
@@ -140,6 +152,9 @@ unit Gen
 
     // ---- the whole program ----
 
+#ifndef MKU
+    overlay 2;
+#endif
     // Out: the program written to the output file (AZ.outPath) or a message.
     Run()
     {
@@ -841,6 +856,9 @@ unit Gen
     // the order a build first uses them. A target table entry: its
     // unit's name and its name (2 + 2; once found, 0 0 then its declaration).
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.decl = a declaration. Out: Z clear and AZ.p = its body if it is pre-built.
     prebuilt()
     {
@@ -856,6 +874,9 @@ unit Gen
         STA AZ.pH                             // not 0: Z clear
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body: Out: AZ.q = its relocations' count.
     relocations()
     {
@@ -863,6 +884,9 @@ unit Gen
         pointer();
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.p = a body, Y = where a pointer is in it: Out: AZ.q = the pointer.
     pointer()
     {
@@ -873,6 +897,9 @@ unit Gen
         STA AZ.qH
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body: what it uses is used (methods assembled, data placed), in its order.
     markUses()
     {
@@ -905,6 +932,9 @@ unit Gen
         }
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.p = a body: Out: AZ.q = the count of what it uses.
     UsesOf()
     {
@@ -912,6 +942,9 @@ unit Gen
         pointer();
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body, A = a target's number in its table. Out: AZ.decl = the method or
     // data it is (found once: else asm starts again without pre-built units).
     target()
@@ -961,6 +994,9 @@ unit Gen
         STA [AZ.q], Y
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.p = a body, A = a target's number: Out: AZ.r = its entry in the target table.
     Entry()
     {
@@ -979,6 +1015,9 @@ unit Gen
         STA AZ.rH
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body: its bytes go through byte(), each relocation patched for where its
     // target is.
     emitBody()
@@ -2305,4 +2344,7 @@ unit Gen
         LDA AZ.val0
         byte();
     }
+#ifndef MKU
+    overlay 0;
+#endif
 }

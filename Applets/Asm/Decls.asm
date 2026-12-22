@@ -5,6 +5,9 @@ unit Decls
     // The declaration pass: walks the token store once and makes a declaration for every unit,
     // constant, string, array, enum member and method (as the IDE's DeclarationParser does).
 
+#ifndef MKU
+    overlay 1, 1;
+#endif
     const string msgUnit   = "'program' or 'unit' expected\n";
     const string msgDecl   = "declaration expected\n";
     const string msgTable  = "label tables are not supported\n";
@@ -658,6 +661,9 @@ unit Decls
         Store.Skip();
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.q += A
     addQ()
     {
@@ -667,6 +673,9 @@ unit Decls
         if (C) { INC AZ.qH }
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // AZ.q at a declaration event (0xF0, kind, name, then dTok, dValue, dState and dName as
     // the declaration keeps them, 2 bytes on): its declaration (a member's dName is its enum's;
     // any other's is its own name, which NewDecl has written if it keeps one).
@@ -908,4 +917,7 @@ unit Decls
             if (Z) { break; }
         }
     }
+#ifndef MKU
+    overlay 0;
+#endif
 }

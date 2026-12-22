@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
@@ -538,8 +539,15 @@ public class GiblPascalTests : GiblSessions
     /// <summary>What pas and asm printed, and the program they made.</summary>
     internal static readonly Lazy<(string Text, byte[] Program)> Build = new(() =>
     {
+        var (text, m) = Compile(source => source);
+        return (text, m.Disk.Read("usr/src/pas/giblp"));
+    });
+
+    /// <summary>Compiles giblp, each source file first changed by <paramref name="edit"/>.</summary>
+    private static (string Text, BiosMachine Machine) Compile(Func<string, string> edit)
+    {
         var files = Directory.GetFiles(TestPaths.Repo("Applets/GIBL"), "giblp*")
-            .Select(p => ("usr/src/pas/" + Path.GetFileName(p), File.ReadAllText(p))).ToArray();
+            .Select(p => ("usr/src/pas/" + Path.GetFileName(p), edit(File.ReadAllText(p)))).ToArray();
         var m = PasTests.Board(files);
         m.Command("cd /usr/src/pas");
         m.Mark();
@@ -550,8 +558,41 @@ public class GiblPascalTests : GiblSessions
             text += m.WaitFor("$ ", 20_000_000_000);        // asm, chained
         text = text.Replace("\r", "");
         if (!text.Contains("giblp: ")) throw new InvalidOperationException("pas giblp:\n" + text);
-        return (text, m.Disk.Read("usr/src/pas/giblp"));
-    });
+        return (text, m);
+    }
+
+    /// <summary>
+    /// The routines that only run between programs, as overlays: the largest program asm builds with
+    /// overlays. It is smaller by them, and a session that loads each kind is the same.
+    /// </summary>
+    [Fact]
+    public void WithOverlays()
+    {
+        const string routines = "doLd|doSv|doDir|getName|loadText|listProg|editor|insertNew|deleteLine|" +
+            "newProg|oldProg|getPage|getTop|progStart|seedRnd|doCh|feedLine";
+        var (text, m) = Compile(source => Regex.Replace(source,
+            $@"^(procedure|function)(\s+(?:{routines})\b)(?![^;\r\n]*;\s*forward)", "overlay $1$2",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline));
+        log.WriteLine(text);
+        int size = m.Disk.Read("usr/src/pas/giblp").Length;
+        Assert.Equal(17, Enumerable.Range(1, 17).Count(i => m.Disk.Read($"usr/src/pas/giblp.{i:000}").Length > 0));
+        Assert.True(size < Build.Value.Program.Length - 3000, $"{size} bytes, {Build.Value.Program.Length} without overlays");
+
+        string overlaid = Session(m, "/usr/src/pas/giblp");
+        log.WriteLine(overlaid);
+        Assert.Matches("HI +42", overlaid);
+        Assert.Equal(Session(PascalMachine(), "giblp"), overlaid);
+    }
+
+    private static string Session(BiosMachine m, string command)
+    {
+        m.Command("cd /usr/src/pas");
+        m.Type(command + "\r");
+        m.WaitFor(">", 200_000_000);
+        m.Mark();
+        m.Type("10 LET A=42\r20 PRINT \"HI \",A\r15 REM\r15\rLIST\rRUN\rNEW\rLIST\r\x04");
+        return m.WaitFor("$ ", 2_000_000_000);
+    }
 
     /// <summary>The board with /bin/giblp and the samples.</summary>
     internal static BiosMachine PascalMachine()

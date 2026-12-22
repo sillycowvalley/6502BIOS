@@ -28,7 +28,7 @@ public class DirFilterTests
             m.Disk.Write("bin/" + Path.GetFileNameWithoutExtension(file).ToLowerInvariant(), Builds.Applet("Commands/" + Path.GetFileName(file)).Image, true);
         foreach (var (name, source) in new[] { ("cc", "C/CC.asm"), ("cc2", "C/CC2.asm"), ("vasm", "VM/vasm.asm"), ("vm", "VM/VM.asm"),
                      ("edit", "Editor/edit.asm"), ("receive", "Tools/receive.asm"), ("asm", "Asm/asm.asm"), ("mku", "Asm/mku.asm"), ("int", "Int/int.asm"), ("turbo", "Turbo/turbo.asm") })
-            m.Disk.Write("bin/" + name, Builds.Applet(source).Image, true);
+            Builds.Install(m.Disk, name, source);
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/src/int",
                      "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c",
                      "usr/lib", "usr/lib/system", "usr/lib/interface", "usr/lib/c" })

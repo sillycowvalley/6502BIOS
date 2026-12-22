@@ -113,6 +113,9 @@ unit Names
         9, "CPU_14MHZ", 10, "W65C22_VIA", 11, "UART_16C550", 0
     };
 
+#ifndef MKU
+    overlay 1;
+#endif
     // Clears the hash buckets and makes the keyword entries and the board's #defines.
     Initialize()
     {
@@ -260,6 +263,9 @@ unit Names
         if (C) { INC AZ.qH }
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // A = keyword (Kw). Out: AZ.name = its entry.
     KwName()
     {
@@ -456,6 +462,9 @@ unit Names
         STA AZ.opRecH                         // not 0: Z clear
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // Makes a declaration of kind A for the name entry AZ.name, in file AZ.file (so in its
     // unit), at the end of the name's chain. Out: AZ.decl = it (zeroed but for kind, file and
     // line; mku's has its name).
@@ -533,6 +542,9 @@ unit Names
 #endif
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // Prints the name entry AZ.name's characters.
     PrintName()
     {
