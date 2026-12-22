@@ -1,6 +1,6 @@
 unit Source
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // Reads the program and every unit it uses into the token store, a line at a time, doing
     // conditional assembly (#define, #undef, #ifdef, #ifndef, #if, #else, #endif, #error) as
@@ -15,6 +15,9 @@ unit Source
     const string msgBadIf    = "bad #if\n";
     const string asmExt      = ".asm";
 
+#ifndef MKU
+    overlay 1;
+#endif
     // Reads the program: AZ.argPath = its path (relative to the current folder or from /).
     // Out: C set when every file is in the token store.
     ReadProgram()
@@ -76,6 +79,9 @@ unit Source
         }
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // Out: X = the length of the path in pathBuf.
     pathLen()
     {
@@ -145,6 +151,9 @@ unit Source
         if (C) { stripExtension(); }
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // A = a character: Out: A, a capital letter in lower case.
     lower()
     {
@@ -426,6 +435,9 @@ unit Source
         open();
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // pathBuf without its last 4 characters (".asm")
     stripExtension()
     {
@@ -435,6 +447,9 @@ unit Source
         STZ AZ.pathBuf-4, X
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // Opens pathBuf for reading. Out: C set if it is there.
     open()
     {
@@ -457,6 +472,9 @@ unit Source
         STZ bgSeek                           // (read in order)
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // Reads the file's next chunk into FileDataBuffer. Out: C clear at the end of the file.
     nextChunk()
     {
@@ -698,7 +716,13 @@ lineEnd:
             // past the spaces at its start (skipped above) unless that was a directive's line
             LDA AZ.linePos
             PHA
+#ifdef MKU
             usesLine();
+#else
+            LDA bgReading
+            CMP #1                           // (a body read back: no uses line, and overlay 1 is gone)
+            if (NC) { usesLine(); } else { CLC }
+#endif
             PLA
             if (C) { return; }
             STA AZ.linePos
@@ -1128,6 +1152,9 @@ lineEnd:
         Driver.FailAY();
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.
     usesLine()
     {
@@ -1236,6 +1263,9 @@ lineEnd:
         SEC
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // pathBuf = the path of file AZ.file. Out: X = its length.
     filePath()
     {
@@ -1425,6 +1455,9 @@ lineEnd:
         }
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // Driver.Build in big mode: the names and declarations start below the two buffers
     BigBegin()
     {
@@ -1464,6 +1497,9 @@ lineEnd:
         STA bgLine+2
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // The '{' that starts a body was kept (AZ.q past it): the Body token after it (bgInject 1);
     // or a const string's value is not kept (bgInject 2): the StrBack token for it (bigStr). The
     // rest of the line's tokens (AZ.tok to tokW) move up if they are closer than 4 bytes.
@@ -1941,6 +1977,9 @@ strGoes:
         CMP AZ.fDrop
     }
 
+#ifndef MKU
+    overlay 1;
+#endif
     // Y = where a unit's path (as written, up to a '"' or 0) starts in lineBuf: pathBuf = the
     // current file's folder and that path (or the path, from '/'), ".asm" added, normalised.
     unitPath()
@@ -2543,6 +2582,9 @@ sumB:
 
     // ---- tokens ----
 
+#ifndef MKU
+    overlay 0;
+#endif
     // Writes the lines counted since the last token.
     flushLines()
     {

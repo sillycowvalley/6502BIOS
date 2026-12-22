@@ -55,13 +55,17 @@ public class AppletWorkflowTests
             Assert.True(result.Success, string.Join("\n", result.Messages));
             Script(new AppletUploader(name, result.ToIntelHex(), formatFirst: !formatted));
             Pump(() => output.ToString().EndsWith("$ ", StringComparison.Ordinal), 400_000_000);
+            for (int i = 0; i < result.Overlays.Count; i++)
+                if (result.Overlays[i].Size > 0) Send(result.Overlays[i].Image, $"/{name}.{i + 1:D3}");
         }
 
         /// <summary>Copies a file from Applets/ to the card, as Tools → Copy File to Board does.</summary>
-        public void Copy(string relative, string boardName)
+        public void Copy(string relative, string boardName) =>
+            Send(File.ReadAllBytes(Path.Combine(TestPaths.Root, "Applets", relative)), boardName);
+
+        private void Send(byte[] bytes, string boardName)
         {
             var receive = BuildService.Build(Path.Combine(TestPaths.Root, "Applets", "Tools", "receive.asm"), p => File.Exists(p) ? File.ReadAllText(p) : null);
-            byte[] bytes = File.ReadAllBytes(Path.Combine(TestPaths.Root, "Applets", relative));
             var u = new AppletUploader("receive", receive.ToIntelHex(), formatFirst: !formatted, arguments: boardName,
                 payload: AppletUploader.ReceivePayload(bytes));
             Script(u);

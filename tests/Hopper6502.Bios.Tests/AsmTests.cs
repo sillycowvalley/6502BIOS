@@ -26,7 +26,7 @@ public class AsmTests
     private static BiosMachine Board(bool images, params (string path, string text)[] extra)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         m.Disk.MakeFolder("h");
         m.Disk.MakeFolder("h/Applets");
         if (images) CcTests.UsrInclude(m.Disk, true);
@@ -183,7 +183,7 @@ public class AsmTests
     {
         // the card as the IDE's Install /usr leaves it: lower-case names, the units in /usr/include
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface" })
             m.Disk.MakeFolder(folder);
         void Lower(string repoFolder, string diskFolder)
@@ -445,7 +445,7 @@ public class AsmTests
             var asm = Builds.Applet("Asm/asm.asm");
             byte[] image = (byte[])asm.Image.Clone();
             image[asm.Symbols["Asm.startMode"] - asm.Origin] = 3;
-            m.Disk.Write("bin/asm", image, true);
+            Builds.Install(m.Disk, "asm", "Asm/asm.asm", image);
         }
         var (text, output) = Assemble(m, "/h/t/main.asm");
         var files = new Dictionary<string, string> { ["/v/main.asm"] = program };
@@ -552,14 +552,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 29_550)]
-    [InlineData("hello.c", true, 29_310)]
-    [InlineData("sieve.c", false, 27_033)]
-    [InlineData("sieve.c", true, 26_793)]
-    [InlineData("snake.c", false, 6_496)]
-    [InlineData("snake.c", true, 9_791)]
-    [InlineData("fmandel.c", false, 648)]
-    [InlineData("fmandel.c", true, 5_177)]
+    [InlineData("hello.c", false, 33_593)]
+    [InlineData("hello.c", true, 33_353)]
+    [InlineData("sieve.c", false, 31_076)]
+    [InlineData("sieve.c", true, 30_836)]
+    [InlineData("snake.c", false, 10_539)]
+    [InlineData("snake.c", true, 13_834)]
+    [InlineData("fmandel.c", false, 4_691)]
+    [InlineData("fmandel.c", true, 9_220)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

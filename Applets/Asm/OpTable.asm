@@ -1,6 +1,6 @@
 unit OpTable
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // The 65C02S's instructions, made from the IDE's Opcodes table (src/Hopper6502.Asm/Opcodes.cs),
     // in alphabetical order.

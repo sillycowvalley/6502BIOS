@@ -52,6 +52,9 @@ public sealed class ConstInfo
     /// <summary>For arrays: bytes per element (1 for byte/char, 2 for uint).</summary>
     public int ElementSize { get; init; } = 1;
 
+    /// <summary>For a string: the overlay it is in (<c>overlay N;</c>), or 0 for the program.</summary>
+    public int Overlay { get; init; }
+
     /// <summary>For an enum-typed array with no initialiser: the enum, whose members name labels.</summary>
     public EnumInfo? LabelTableEnum { get; set; }
 
@@ -119,6 +122,9 @@ public sealed class MethodInfo
     /// <summary>True for <c>noopt</c> methods.</summary>
     public bool NoOptimise { get; init; }
 
+    /// <summary>The overlay it is in (<c>overlay N;</c>), or 0 for the program.</summary>
+    public int Overlay { get; init; }
+
     /// <summary>The method's address once laid out.</summary>
     public int Address { get; set; } = -1;
 
@@ -161,6 +167,12 @@ public sealed class Model
 
     /// <summary><c>program Name exports</c>: its symbols are written as a unit of constants.</summary>
     public bool Exports { get; set; }
+
+    /// <summary>The highest overlay declared (<c>overlay N;</c>); 0 when there are none.</summary>
+    public int LastOverlay { get; set; }
+
+    /// <summary>The overlays that start a group (<c>overlay N, 1;</c>), each group with its own area.</summary>
+    public HashSet<int> OverlayGroups { get; } = new();
 
     /// <summary>Records a short name.</summary>
     public void AddShortName(string shortName, string fullName)

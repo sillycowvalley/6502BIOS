@@ -38,6 +38,17 @@ type (with variants), pointers with New, Dispose, Mark and Release, sets of 0..2
 procedures and functions (nested, recursive, forward), with, goto, and the builtins.
 Applets/Pascal/Docs/Pas.md has what it does not take yet.
 .PP
+.B overlay
+before a procedure or function of the program puts it in a file of its own beside the program,
+.IR name .001
+and so on, loaded when it is called. Overlays declared one after another take turns in one
+place in memory, as big as the largest of them; any other declaration between them starts another
+place. At most 61 overlays in 15 such groups;
+.B forward
+cannot follow one, and one inside a routine is an ordinary routine.
+Keep the files beside the program, or with it in
+.BR /bin .
+.PP
 A comment
 .B {$S+}
 makes the code that follows smaller (calls into the runtime) and slower;
@@ -99,6 +110,10 @@ the assembly; deleted by
 .B asm
 once the program is made, unless
 .B \-k
+.TP
+.IR name .001,
+.IR name .002
+the program's overlays, if it has any
 .TP
 /usr/include/pas
 the Pascal runtime

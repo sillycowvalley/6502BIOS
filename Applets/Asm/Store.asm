@@ -1,6 +1,6 @@
 unit Store
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // The arena and the token store.
     //
@@ -60,10 +60,17 @@ unit Store
         ADC ZP.ACCH
         CMP #(AZ.ramStart / 256 + 0x0F)       // to 0xDFxx: the fixed RAM ends at 0xDF67
         if (NC) { CLC return; }
+#ifdef MKU
         LDA ZP.IDXL
         STA AZ.baseL
         LDA ZP.IDXH
         STA AZ.baseH
+#else
+        LDA #(Driver.areaEnd % 256)           // past the area of asm's overlays, the block's start
+        STA AZ.baseL
+        LDA #(Driver.areaEnd / 256)
+        STA AZ.baseH
+#endif
         SEC
     }
 

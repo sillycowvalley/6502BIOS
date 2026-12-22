@@ -1,6 +1,6 @@
 unit Gen
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // Compiles methods into 65C02S code, as the IDE's MethodCompiler and Linker do with only
     // the optimisations asm makes (AssemblerOptions.AsTheBoard): every used method in order of
@@ -17,6 +17,9 @@ unit Gen
         Emitting = 1,
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     const string msgNoHopper = "where is Hopper()?\n";
     const string msgNoApplet = "only BIOS applets (HOPPER_BIOS_APPLET) are assembled\n";
     const string msgTooBig   = "the program is too big\n";
@@ -26,6 +29,9 @@ unit Gen
     const string msgMode     = "no such addressing mode\n";
     const string msgLabels   = "too many labels in a method\n";
     const string msgCase     = "'case' or 'default' expected\n";
+#ifndef MKU
+    overlay 0;
+#endif
     const string msgTooMany  = "more than 256 methods and data\n";
 
     // ---- the used lists ----
@@ -93,6 +99,9 @@ unit Gen
 #endif
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // X = a data's number in the used list (its order of first use): AZ.decl = it. Preserves: X
     dataDecl()
     {
@@ -117,6 +126,9 @@ unit Gen
         PLX
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // A = the methods or the data used so far: stops if their list is full (methods and data,
     // 256 in all; big: 255 of each, the data listed apart).
     roomForOne()
@@ -140,6 +152,9 @@ unit Gen
 
     // ---- the whole program ----
 
+#ifndef MKU
+    overlay 2;
+#endif
     // Out: the program written to the output file (AZ.outPath) or a message.
     Run()
     {
@@ -155,11 +170,6 @@ unit Gen
             LDY #(msgNoApplet / 256)
             Driver.FailAY();
         }
-#ifndef MKU
-        // a program "at" an exporting program's symbols: what that program has is not assembled again
-        LDA Decls.Header+Decls.hAtTok+1
-        if (NZ) { Exports.Resident(); }
-#endif
         // Hopper() in the program
         LDA # Names.Kw.Hopper
         Names.KwName();
@@ -185,21 +195,6 @@ unit Gen
         STZ AZ.nUsedM
         STZ AZ.nUsedD
         MethodUsed();
-        // an exporting program: all its own methods (in the order they are declared)
-        LDX #0
-        loop
-        {
-            CPX Decls.Header+Decls.hCount
-            if (Z) { break; }
-            INX
-            LDA AZ.usedMLo, X
-            STA AZ.declL
-            LDA AZ.usedMHi, X
-            STA AZ.declH
-            PHX
-            MethodUsed();
-            PLX
-        }
         // compile every used method (finding more as it goes), then look in the used arrays
         STZ AZ.t0                             // methods compiled
         loop
@@ -255,14 +250,20 @@ unit Gen
         emitAll();
     }
 
-    // The addresses: methods from 0x0B00 in order, then the data.
-    layout()
+    // Overlays: each used method's and data's overlay (a byte each, the methods' first), above the
+    // token store; the one being laid out or written; its group's area and the group's end so far
+    const byte segP  = 0x5A;                  // (2)
+    const byte[] seg = { 0, 0, 0, 0, 0 };     // now, base (2), end (2)
+
+    // the list, from the numbers Decls left in the addresses' place (only with overlays)
+    segments()
     {
-        Origin();
-        LDA Origin16
-        STA AZ.addrL
-        LDA Origin16+1
-        STA AZ.addrH
+        LDA Decls.Over+1
+        if (Z) { return; }
+        LDA AZ.tokWL
+        STA segP
+        LDA AZ.tokWH
+        STA segP+1
         LDX #0
         loop
         {
@@ -272,7 +273,7 @@ unit Gen
             STA AZ.declL
             LDA AZ.usedMHi, X
             STA AZ.declH
-            placeDecl();
+            segNote();
             INX
         }
         LDX #0
@@ -281,21 +282,160 @@ unit Gen
             CPX AZ.nUsedD
             if (Z) { break; }
             dataDecl();
-            placeDecl();
+            segNote();
             INX
         }
-        LDA AZ.addrL
-        STA AZ.endAddrL
-        LDA AZ.addrH
-        STA AZ.endAddrH
-        // it must end below the BIOS (0xE000): the shell loads a program only below the top of RAM
-        LDA AZ.endAddrH
-        CMP #0xE0
+        LDA AZ.tokWL
+        STA Source.bgStoreEnd
+        LDA AZ.tokWH
+        STA Source.bgStoreEnd+1
+    }
+    segNote()
+    {
+        LDY # Names.dValue
+        LDA [AZ.decl], Y
+        STA [AZ.tokW]
+        INC AZ.tokWL
+        if (Z) { INC AZ.tokWH }
+    }
+
+    // Z set if method X (C clear) or data X (C set) is in the overlay seg (the program: 0)
+    inSeg()
+    {
+        LDA Decls.Over+1
+        if (Z) { return; }
+        TXA
         if (C)
         {
-            LDA #(msgTooBig % 256)
-            LDY #(msgTooBig / 256)
-            Driver.FailAY();
+            CLC
+            ADC AZ.nUsedM
+            TAY
+            if (C)
+            {
+                INC segP+1
+                LDA [segP], Y
+                DEC segP+1
+                CMP seg
+                return;
+            }
+        }
+        TAY
+        LDA [segP], Y
+        CMP seg
+    }
+
+    // The addresses: methods from 0x0B00 in order, then the data; then each overlay's, from its
+    // group's area: the first group's is the heap's first block, the next's after the largest.
+    layout()
+    {
+        Origin();
+        segments();
+        STZ seg
+        LDA Origin16
+        STA AZ.addrL
+        LDA Origin16+1
+        STA AZ.addrH
+        loop
+        {
+            LDX #0
+            loop
+            {
+                CPX AZ.nUsedM
+                if (Z) { break; }
+                CLC
+                inSeg();
+                if (Z)
+                {
+                    LDA AZ.usedMLo, X
+                    STA AZ.declL
+                    LDA AZ.usedMHi, X
+                    STA AZ.declH
+                    placeDecl();
+                }
+                INX
+            }
+            LDX #0
+            loop
+            {
+                CPX AZ.nUsedD
+                if (Z) { break; }
+                SEC
+                inSeg();
+                if (Z)
+                {
+                    dataDecl();
+                    placeDecl();
+                }
+                INX
+            }
+            // it must end below the BIOS (0xE000): the shell loads a program only below the top of RAM
+            LDA AZ.addrH
+            CMP #0xE0
+            if (C)
+            {
+                LDA #(msgTooBig % 256)
+                LDY #(msgTooBig / 256)
+                Driver.FailAY();
+            }
+            LDA seg
+            if (Z)
+            {
+                LDA AZ.addrL
+                STA AZ.endAddrL
+                LDA AZ.addrH
+                STA AZ.endAddrH
+                SEC                           // the heap's first block's data: the page after, + 2
+                LDA AZ.addrL
+                SBC #1
+                LDA AZ.addrH
+                SBC #0
+                INC A
+                STA seg+4
+                LDA #2
+                STA seg+3
+                SEC
+            }
+            else
+            {
+                LDA seg+3
+                CMP AZ.addrL
+                LDA seg+4
+                SBC AZ.addrH
+                if (NC)
+                {
+                    LDA AZ.addrL
+                    STA seg+3
+                    LDA AZ.addrH
+                    STA seg+4
+                }
+                CLC
+            }
+            LDA seg
+            CMP Decls.Over+1
+            if (Z) { break; }
+            INC seg
+            // the first overlay, or the first of a group: the area after what is there
+            LDA seg
+            AND #7
+            TAX
+            LDA seg
+            LSR A
+            LSR A
+            LSR A
+            TAY
+            LDA Decls.bitOf, X
+            AND Decls.Over+2, Y
+            if (NZ)
+            {
+                LDA seg+3
+                STA seg+1
+                LDA seg+4
+                STA seg+2
+            }
+            LDA seg+1
+            STA AZ.addrL
+            LDA seg+2
+            STA AZ.addrH
         }
     }
 
@@ -308,29 +448,6 @@ unit Gen
         STZ Origin16
         LDA #0x0B
         STA Origin16+1
-        LDA Decls.Header+Decls.hAtTok+1
-        if (Z) { return; }
-        Expr.SaveCursor();
-        LDA Decls.Header+Decls.hAtTok
-        STA AZ.tokL
-        LDA Decls.Header+Decls.hAtTok+1
-        STA AZ.tokH
-        LDA Decls.Header+Decls.hAtFile
-        STA AZ.file
-        LDA Decls.Header+Decls.hAtLine
-        STA AZ.lineL
-        LDA Decls.Header+Decls.hAtLine+1
-        STA AZ.lineH
-        LDA AZ.progUnitL
-        STA AZ.unitL
-        LDA AZ.progUnitH
-        STA AZ.unitH
-        Expr.Eval();
-        LDA AZ.val0
-        STA Origin16
-        LDA AZ.val1
-        STA Origin16+1
-        Expr.RestoreCursor();
     }
 
     // AZ.decl's address = AZ.addr; AZ.addr += its size
@@ -353,59 +470,89 @@ unit Gen
         STA AZ.addrH
     }
 
-    // Writes the code and the data.
+    // Writes the code and the data: the overlays (name.NNN), then the program.
     emitAll()
     {
+        loop
+        {
+            emitSegment();
+            LDA seg
+            if (Z) { break; }
+            DEC seg
+        }
+    }
+
+    emitSegment()
+    {
+        LDX #0                                // an overlay with no method (never called): no file
+        loop
+        {
+            CPX AZ.nUsedM
+            if (Z) { return; }
+            CLC
+            inSeg();
+            if (Z) { break; }
+            INX
+        }
         Driver.OpenOutput();
         STZ AZ.t0
         loop
         {
-            LDA AZ.t0
-            CMP AZ.nUsedM
+            LDX AZ.t0
+            CPX AZ.nUsedM
             if (Z) { break; }
-            TAX
-            LDA AZ.usedMLo, X
-            STA AZ.methodL
-            LDA AZ.usedMHi, X
-            STA AZ.methodH
-            LDA AZ.t0
-            PHA
-            size();                           // the same branches as before
-            LDY # Names.dValue
-            LDA [AZ.method], Y
-            STA AZ.addrL
-            INY
-            LDA [AZ.method], Y
-            STA AZ.addrH
-            LDA # Pass.Emitting
-            STA AZ.pass
-            body();
-            Opt.Done();
-            PLA
-            STA AZ.t0
+            CLC
+            inSeg();
+            if (Z)
+            {
+                LDA AZ.usedMLo, X
+                STA AZ.methodL
+                LDA AZ.usedMHi, X
+                STA AZ.methodH
+                LDA AZ.t0
+                PHA
+                size();                           // the same branches as before
+                LDY # Names.dValue
+                LDA [AZ.method], Y
+                STA AZ.addrL
+                INY
+                LDA [AZ.method], Y
+                STA AZ.addrH
+                LDA # Pass.Emitting
+                STA AZ.pass
+                body();
+                Opt.Done();
+                PLA
+                STA AZ.t0
+            }
             INC AZ.t0
         }
         STZ AZ.t1
         loop
         {
-            LDA AZ.t1
-            CMP AZ.nUsedD
+            LDX AZ.t1
+            CPX AZ.nUsedD
             if (Z) { break; }
-            PHA
-            TAX
-            dataDecl();
-            LDY # Names.dKind
-            LDA [AZ.decl], Y
-            CMP # Names.Kind.String
-            if (Z) { stringBytes(); }
-            else
+            SEC
+            inSeg();
+            if (Z)
             {
-                LDA # Pass.Emitting
-                STA AZ.pass
-                arrayElements();
+                LDA AZ.t1
+                PHA
+                dataDecl();
+                LDY # Names.dKind
+                LDA [AZ.decl], Y
+                CMP # Names.Kind.String
+                if (Z) { stringBytes(); }
+                else
+                {
+                    LDA # Pass.Emitting
+                    STA AZ.pass
+                    arrayElements();
+                }
+                PLA
+                STA AZ.t1
             }
-            PLA
-            STA AZ.t1
             INC AZ.t1
         }
         Driver.CloseOutput();
@@ -709,6 +856,9 @@ unit Gen
     // the order a build first uses them. A target table entry: its
     // unit's name and its name (2 + 2; once found, 0 0 then its declaration).
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.decl = a declaration. Out: Z clear and AZ.p = its body if it is pre-built.
     prebuilt()
     {
@@ -724,6 +874,9 @@ unit Gen
         STA AZ.pH                             // not 0: Z clear
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body: Out: AZ.q = its relocations' count.
     relocations()
     {
@@ -731,6 +884,9 @@ unit Gen
         pointer();
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.p = a body, Y = where a pointer is in it: Out: AZ.q = the pointer.
     pointer()
     {
@@ -741,6 +897,9 @@ unit Gen
         STA AZ.qH
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body: what it uses is used (methods assembled, data placed), in its order.
     markUses()
     {
@@ -773,6 +932,9 @@ unit Gen
         }
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.p = a body: Out: AZ.q = the count of what it uses.
     UsesOf()
     {
@@ -780,6 +942,9 @@ unit Gen
         pointer();
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body, A = a target's number in its table. Out: AZ.decl = the method or
     // data it is (found once: else asm starts again without pre-built units).
     target()
@@ -829,6 +994,9 @@ unit Gen
         STA [AZ.q], Y
     }
 
+#ifndef MKU
+    overlay 0;
+#endif
     // AZ.p = a body, A = a target's number: Out: AZ.r = its entry in the target table.
     Entry()
     {
@@ -847,6 +1015,9 @@ unit Gen
         STA AZ.rH
     }
 
+#ifndef MKU
+    overlay 2;
+#endif
     // AZ.p = a body: its bytes go through byte(), each relocation patched for where its
     // target is.
     emitBody()
@@ -2173,4 +2344,7 @@ unit Gen
         LDA AZ.val0
         byte();
     }
+#ifndef MKU
+    overlay 0;
+#endif
 }

@@ -207,15 +207,15 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 | | Without | With pre-built units |
 |---|---:|---:|
 | `cc hello` (cc, cc2, then asm) | 3,187,922 cycles | 3,302,495 |
-| asm `sieve.asm` | 5,188,206 (0.35 s) | 5,308,847 (0.36 s) |
-| asm `snake.asm` | 30,388,960 (2.06 s) | 23,206,677 (1.57 s) |
-| asm `fmandel.asm` | 37,859,266 (2.57 s) | 28,686,638 (1.95 s) |
-| Free after `hello.asm` | 29,550 bytes | 29,310 |
-| Free after `sieve.asm` | 27,033 | 26,793 |
-| Free after `snake.asm` | 6,496 | 9,791 |
-| Free after `fmandel.asm` | 648 | 5,177 |
+| asm `sieve.asm` | 5,055,921 (0.34 s) | 5,171,810 (0.35 s) |
+| asm `snake.asm` | 29,940,928 (2.03 s) | 22,702,723 (1.54 s) |
+| asm `fmandel.asm` | 37,224,119 (2.52 s) | 27,969,383 (1.90 s) |
+| Free after `hello.asm` | 33,593 bytes | 33,353 |
+| Free after `sieve.asm` | 31,076 | 30,836 |
+| Free after `snake.asm` | 10,539 | 13,834 |
+| Free after `fmandel.asm` | 4,691 | 9,220 |
 
-asm's code ends at 0x4EB5 (`AsmTests.ArenaLeft`), and its arena follows it.
+asm's arena starts at 0x3F3F, after its overlays ([Asm.md](Asm.md#memory)).
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
@@ -223,7 +223,7 @@ reads each listed unit's source (open already) once for its checksum, looks up i
 reads each unit the image depends on once for its checksum (`zeropage.asm`, 12 KB, for Float or
 Long; `czp.asm`, 1.7 KB, for CMath or COled). Every lookup reads the card's directory up to the
 file, so the image files, the list and the folders of `/usr/lib` also make lookups a little
-slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 24%
+slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 25%
 faster with them than without and has 4,529 bytes more free. The checks are still a good part of
 a build: for `fmandel.c`, asm sums 67 KB of sources (2.5 M cycles of its own code, and the
 reading).

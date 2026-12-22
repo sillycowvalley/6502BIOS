@@ -210,19 +210,48 @@ outside the bank switches the window to page 9 before it jumps in.
   between the bank's end and the fixed part. `AssemblyResult.FixedOrigin` and `BankEnd` give the
   two parts.
 
-### Overlays: `exports` and `at`
+### Overlays: `overlay N;`
 
 ```hopper
-program Demo exports                  // also writes demo.sym: the unit DemoSym
+overlay 1, 1;                         // demo.001, the first of a group
+    greet() { ... }
+overlay 0;                            // the program again
+    Greet() noopt { JSR POvl.Call  JMP greet  BIT 0x0101 }
+```
+
+A program for the BIOS too big for memory keeps some of its methods in files beside it
+(`demo.001`, `demo.002` ...), loaded when they are called:
+
+- `overlay N;` (N a number, 1-63) among a unit's declarations: the methods and `string` constants after
+  it are in overlay N, until `overlay 0;` (the program again) or another. Arrays (`const byte[]`)
+  stay in the program, so what they hold is kept when an overlay goes.
+- `overlay N, 1;` starts a group. The overlays of a group take turns in one area, as big as the
+  largest of them. The first group's area is the heap's first block (its data, on the page after the
+  program), the next group's is after it.
+- One assembly makes the program and its overlays: the board's asm writes the files; the IDE has them
+  in `AssemblyResult.Overlays`, and Install /bin and Run put them on the card. An overlay that nothing calls has
+  no file. The IDE copies an overlay's method only into the same overlay.
+- A call to a method in an overlay needs the overlay in memory: call its stub, as `Greet` above,
+  which `Applets/Pascal/Runtime/POvl.asm` reads (`BIT 0xGGNN`: group GG, 1-15, overlay NN). `POvl.Start`
+  first takes the areas from the heap, given their end: the address of a string in one more
+  overlay that starts a group (`tests/TestData/Overlays/demo.asm`).
+
+pas writes all this for Turbo Pascal's `overlay procedure`
+([Pas.md](../Applets/Pascal/Docs/Pas.md#overlays)).
+
+### Overlays built on their own: `exports` and `at` (IDE only)
+
+```hopper
+program Demo exports                  // also makes demo.sym: the unit DemoSym
 program Ov1 at DemoSym.Overlays       // assembled to run there (uses "demo.sym")
 ```
 
-A program bigger than memory keeps part of its code in overlay files beside it (`demo.001`,
-`demo.002` ...), loaded on demand into one area by `Applets/System/Overlay.asm`:
+Each overlay is a program of its own, with its own uses of the program's units, loaded on demand
+into one area by `Applets/System/Overlay.asm`. pas is built so. The board's asm does not take these:
 
 - `program Name exports`: all the program's own methods are assembled (not only those
   `Hopper()` reaches), and its symbols are written as a unit of constants, `NameSym`
-  (`AssemblyResult.SymbolUnit`; the board's asm writes it as `name.sym` beside the program):
+  (`AssemblyResult.SymbolUnit`):
   `Overlays`, where overlays run (the heap's first block's data, on the page after the program),
   and each method, string and array placed, as `Unit_Name` (`DemoSym.Demo_Shared`).
 - `program Name at address`: the program is assembled to run at that address (a constant, worked

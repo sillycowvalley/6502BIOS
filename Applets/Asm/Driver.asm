@@ -1,6 +1,6 @@
 unit Driver
 {
-    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt, Exports;
+    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // What asm (asm.asm) and mku (mku.asm) share: a build's start and restarts, messages, the
     // stop back to the shell, and the output file.
@@ -116,10 +116,94 @@ unit Driver
     }
 #endif
 
+#ifndef MKU
+    // ---- asm's own overlays (Docs/Asm.md, "Memory") ----
+    //
+    // asm.001 (the reading of files and the declarations: before Gen.Run) and asm.002 (most of Gen)
+    // take turns below the arena. Code in one is called only while it is there.
+
+    overlay 3, 1;
+    const string areaEnd = "";                // where the area ends: the arena's start
+    overlay 0;
+
+    const byte[] there   = { 0 };             // the overlay in the area: '1', '2'
+    const string inBin   = "/bin/asm";
+    const string msgLoad = "overlay not found: ";
+
+    // A = '1' or '2': that overlay into the area, from beside asm as it was typed, or from /bin
+    phase()
+    {
+        CMP there
+        if (Z) { return; }
+        STA there
+        LDA #0
+        Args.GetArg();
+        load();
+        if (C) { return; }
+        STZ ZP.LastError
+        LDA #(inBin % 256)
+        STA ZP.STRL
+        LDA #(inBin / 256)
+        STA ZP.STRH
+        load();
+        if (C) { return; }
+        STZ ZP.LastError                      // (said here)
+        LDA #(msgLoad % 256)
+        LDY #(msgLoad / 256)
+        PrintAY();
+        LDA #(AZ.pathBuf % 256)
+        LDY #(AZ.pathBuf / 256)
+        PrintAY();
+        Print.NewLine();
+        Stop();
+    }
+
+    // ZP.STR = asm's path: the overlay 'there' beside it. Out: C clear if it is not there
+    load()
+    {
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            if (Z) { break; }
+            STA AZ.pathBuf, Y
+            INY
+            CPY #120
+            if (Z) { break; }
+        }
+        LDA #'.'
+        STA AZ.pathBuf, Y
+        LDA #'0'
+        STA AZ.pathBuf+1, Y
+        STA AZ.pathBuf+2, Y
+        LDA there
+        STA AZ.pathBuf+3, Y
+        LDA #0
+        STA AZ.pathBuf+4, Y
+        LDA #(AZ.pathBuf % 256)
+        STA ZP.STRL
+        LDA #(AZ.pathBuf / 256)
+        STA ZP.STRH
+        LDA #2                                // the area: the heap's first block (Store.Initialize's)
+        STA ZP.IDXL
+        LDA ZP.HEAPSTART
+        STA ZP.IDXH
+        STZ ZP.ACCL
+        LDA #0x40
+        STA ZP.ACCH
+        LDA # File.FileType.Any
+        File.Load();
+    }
+#endif
+
     // Assembles the program (AZ.fMode: 0 in one pass, 1 in two) and says how big it is.
     Build()
     {
         STZ Opt.mode                          // (fixed RAM: not cleared when asm starts)
+#ifndef MKU
+        LDA #'1'
+        phase();
+#endif
 #ifdef MKU
         Writer.Build();                       // mku: the unit's image
 #else
@@ -178,6 +262,8 @@ unit Driver
         STA AZ.tokWL
         LDA Source.bgStoreEnd+1
         STA AZ.tokWH
+        LDA #'2'
+        phase();
         Gen.Run();
         // "name: N bytes"
         LDA #(AZ.pathBuf2 % 256)
@@ -393,6 +479,31 @@ unit Driver
         Source.AppendPath();
         LDA AZ.outPathH
         if (Z) { Source.DropExtension(); }
+#ifndef MKU
+        LDA Gen.seg
+        if (NZ)                               // an overlay: ".NNN"
+        {
+            Source.pathLen();
+            LDA #'0'
+            STA AZ.pathBuf+1, X
+            TAY
+            LDA Gen.seg
+            loop
+            {
+                CMP #10
+                if (NC) { break; }
+                SBC #10
+                INY
+            }
+            ORA #'0'
+            STA AZ.pathBuf+3, X
+            TYA
+            STA AZ.pathBuf+2, X
+            LDA #'.'
+            STA AZ.pathBuf, X
+            STZ AZ.pathBuf+4, X
+        }
+#endif
         Source.CopyPath();
         STZ AZ.outLen
 #ifndef MKU
@@ -590,23 +701,15 @@ unit Driver
         if (Z) { bigClose(); }
 #endif
         LDA # File.Flags.Executable
-        LDX Decls.Header+Decls.hAtTok+1
-        if (NZ) { LDA #0 }                    // a program "at" elsewhere (an overlay): data
+#ifndef MKU
+        LDX Gen.seg
+        if (NZ) { LDA #0 }
+#endif
         File.EndSave();
 #ifndef MKU
         LDA AZ.fMode
         CMP #3
         if (Z) { bigDelete(); }
-        LDA Decls.Header+Decls.hExports
-        if (NZ)
-        {
-            LDA AZ.fMode
-            PHA
-            STZ AZ.fMode                      // (the .sym is written straight, not in pieces)
-            Exports.Write();
-            PLA
-            STA AZ.fMode
-        }
 #endif
     }
 }

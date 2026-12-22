@@ -10,7 +10,11 @@ public sealed class DeclarationParser
         "byte", "char", "bool", "uint", "int", "word", "long", "string", "type",
     };
 
+    /// <summary>One past the highest overlay a program may have.</summary>
+    private const int MaxOverlays = 64;
+
     private readonly Model model;
+    private int overlay;                        // the one being declared ("overlay N;"), 0 the program
     private readonly List<AsmMessage> messages;
 
     /// <summary>Assembles an <c>embed</c>: the token naming it, the file, the origin; returns the bytes.</summary>
@@ -156,6 +160,24 @@ public sealed class DeclarationParser
             model.PendingReserves.Add((unit, start, length));
             return;
         }
+        if (t.IsWord("overlay") && !cursor.Next.Is("("))
+        {
+            // overlay N;  overlay N, 1; (the first of a group)  overlay 0; (the program again)
+            cursor.Advance();
+            var parser = new ExpressionParser(cursor);
+            Expr number = parser.Parse();
+            if (number is not NumberExpr { Value: >= 0 and < MaxOverlays } n)
+                throw new AsmException(t, $"overlay: a number from 0 to {MaxOverlays - 1} expected");
+            overlay = (int)n.Value;
+            model.LastOverlay = Math.Max(model.LastOverlay, overlay);
+            if (cursor.Accept(","))
+            {
+                parser.Parse();
+                model.OverlayGroups.Add(overlay);
+            }
+            cursor.Expect(";");
+            return;
+        }
         if (t.Kind == TokenKind.Identifier && cursor.Next.Is("("))
         {
             ParseMethod(unit, cursor, tokens);
@@ -265,7 +287,7 @@ public sealed class DeclarationParser
             cursor.Expect(";");
             byte[] bytes = new byte[sb.Length + 1];
             for (int i = 0; i < sb.Length; i++) bytes[i] = (byte)sb[i];
-            info = new ConstInfo { FullName = fullName, Unit = unit, Type = type, Token = name, IsData = true, StringBytes = bytes };
+            info = new ConstInfo { FullName = fullName, Unit = unit, Type = type, Token = name, IsData = true, StringBytes = bytes, Overlay = overlay };
         }
         else
         {
@@ -333,6 +355,7 @@ public sealed class DeclarationParser
             BodyStart = bodyStart,
             IsInline = isInline,
             NoOptimise = noOpt,
+            Overlay = overlay,
         };
         model.AddShortName(name.Text, fullName);
     }

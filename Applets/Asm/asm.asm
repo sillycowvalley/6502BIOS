@@ -31,7 +31,6 @@ program Asm
     uses "Opt"
     uses "Gen"
     uses "Driver"
-    uses "Exports"
 
     const string msgUsage  = "usage: asm [-d] [-r] source [program]\n";
     const byte[] startMode = { 0 };

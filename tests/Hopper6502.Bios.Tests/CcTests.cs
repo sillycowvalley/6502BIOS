@@ -39,7 +39,7 @@ public class CcTests
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
         m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         UsrInclude(m.Disk, images, "c");
         m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
         foreach (var (path, text) in files)
@@ -922,7 +922,7 @@ public class CcTests
         var asm = Builds.Applet("Asm/asm.asm");
         byte[] image = (byte[])asm.Image.Clone();
         image[asm.Symbols["Asm.startMode"] - asm.Origin] = 3;
-        m.Disk.Write("bin/asm", image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm", image);
         UsrInclude(m.Disk, false, "c");
         m.Disk.Write("c/" + name + ".c", File.ReadAllBytes(file), false);
         m.Boot();
@@ -943,7 +943,7 @@ public class CcTests
         image[at + 1] = (byte)(reserve >> 8);
         m.Disk.Write("bin/cc", image, true);
         m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        Builds.Install(m.Disk, "asm", "Asm/asm.asm");
         UsrInclude(m.Disk, false, "c");
         m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
         m.Boot();

@@ -96,6 +96,7 @@ program Pas exports
         Expr.variable();
         LDA Parse.defer
         LDA Parse.dHere
+        LDA Parse.ov
         Scanner.SaveMark();
         Scanner.BackTo();
         LDA Parse.CurFuncH
