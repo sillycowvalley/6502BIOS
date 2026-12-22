@@ -10,7 +10,9 @@
   be treated as such.
 
   The IL is in giblp1.inc and the routines in giblp2.inc onwards, included
-  with $I: pas holds the file it reads whole, so each is kept under 6K.
+  with $I: pas holds the file it reads whole, so each is kept under 6K. The
+  overlays (giblp7.inc, giblp8.inc) are files beside giblp, giblp.001 to
+  giblp.010: they go where it goes.
 
   GIBL's memory is one array, RAM: an address is an index in it (? and ! reach
   RAM only, the address taken modulo its size). RAM holds the workspace (the

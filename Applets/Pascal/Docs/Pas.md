@@ -439,9 +439,13 @@ running (`POvl.Unwind`). Before asm runs, pas deletes the program and the overla
 left, so that a program never loads another compile's.
 
 Overlays save memory when the program runs, not when it is compiled: pas's names and asm's arena
-hold them all. giblp with 17 of its routines as overlays (`GiblPascalTests.WithOverlays`) builds on the
-board with about 5 KB of the arena to spare: 28,509 bytes and a 4,266-byte area's overlays, for
-32,147 bytes in one piece.
+hold them all. giblp ([GIBL.md](../../GIBL/Docs/GIBL.md#giblp-gibl-in-pascal)) has ten overlays in one
+group, 4,129 bytes in all: with their area it takes 29,513 bytes of memory, for 32,147 in one
+piece, and its programs run at the same speed, since none is called while one runs.
+
+What an overlay saves is its size less 9 bytes for its stub, and only the largest of a group takes
+memory: so the most is saved by one group, the overlays side by side in the source, of routines
+that do not call each other in a loop. A routine of a few dozen bytes is not worth one.
 
 ## Small code: {$S+}
 
@@ -508,7 +512,7 @@ need: P4 is the planned overlay showcase.
 | 16 | Typed constants of any type (arrays, records, numbers) | medium | small | no |
 | 17 | The console: `ClrScr`, `GotoXY`, `ClrEol` | medium | small | no |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles: giblp, 31.5K, does) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 
 ### Code

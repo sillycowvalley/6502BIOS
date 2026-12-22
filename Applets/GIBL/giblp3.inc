@@ -139,33 +139,6 @@ begin
     push(1)
 end;
 
-{$S+}
-procedure newProg;
-begin
-    resetCursor;
-    ram[cursor] := Chr(255);
-    top := cursor
-end;
-{$S-}
-
-{$S+}
-procedure oldProg;
-var y : integer;
-begin
-    resetCursor;
-    y := (((Ord(ram[cursor + 2]) + 255)) and 255);
-    if (Ord(ram[cursor + y]) <> 13) then
-    begin
-      progErr(eBAD);
-      Exit;
-    end;
-    ram[cursor] := Chr(0);
-    regA := (-1);
-    findLine;
-    top := cursor
-end;
-{$S-}
-
 procedure pokeCommon;
 begin
     regB := rd(((arith + ap) - 2));
@@ -312,17 +285,10 @@ begin
 end;
 
 {$S+}
-procedure progStart;
-var h : integer;
+procedure newProg;
 begin
     resetCursor;
-    h := Ord(ram[cursor]);
-    if ((h and 128) <> 0) then
-    begin
-      progFin;
-      Exit;
-    end;
-    line := ((h shl 8) + Ord(ram[cursor + 1]));
-    cursor := cursor + 3;
-    runMod := 1
+    ram[cursor] := Chr(255);
+    top := cursor
 end;
+{$S-}

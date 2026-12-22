@@ -167,104 +167,12 @@ begin
 end;
 
 {$S+}
-procedure listProg;
-var y : integer;
-begin
-    resetCursor;
-    ram[vL] := Chr(4);
-    while (((Ord(ram[cursor]) and 128)) = 0) do
-    begin
-      regA := ((Ord(ram[cursor]) shl 8) + Ord(ram[cursor + 1]));
-      pDec;
-      putChar(32);
-      y := 3;
-      while (Ord(ram[cursor + y]) <> 13) do
-      begin
-        putChar(Ord(ram[cursor + y]));
-        y := y + 1;
-      end;
-      newLine;
-      cursor := cursor + (y + 1);
-    end
-end;
-{$S-}
-
-{$S+}
-procedure editor;
-var x : integer;
-begin
-    line := regA;
-    x := 4;
-    while (Ord(ram[svCursor + (x - 4)]) <> 13) do
-      x := x + 1;
-    if (x = 4) then
-    begin
-      if ((findlFlag and 128) <> 0) then
-        Exit;
-      deleteLine;
-      Exit;
-    end;
-    if (((findlFlag and 128)) = 0) then
-      deleteLine;
-    insertNew(x)
-end;
-{$S-}
-
-{$S+}
-procedure insertNew;
-var b : integer; c : integer; y : integer;
-begin
-    b := top;
-    c := (top + x);
-    top := c;
-    while true do
-    begin
-      ram[c] := ram[b];
-      if (b = cursor) then
-        Break;
-      b := b - 1;
-      c := c - 1;
-    end;
-    ram[cursor] := Chr(hi(line));
-    ram[cursor + 1] := Chr((line and 255));
-    ram[cursor + 2] := Chr(x);
-    cursor := cursor + 3;
-    y := 0;
-    while (y <= (x - 4)) do
-    begin
-      ram[cursor + y] := ram[svCursor + y];
-      y := y + 1;
-    end
-end;
-{$S-}
-
-{$S+}
-procedure deleteLine;
-var b : integer; c : integer;
-begin
-    b := cursor;
-    c := (cursor + Ord(ram[cursor + 2]));
-    while true do
-    begin
-      ram[b] := ram[c];
-      if (Ord(ram[c]) = 255) then
-        Break;
-      b := b + 1;
-      c := c + 1;
-    end;
-    top := b
-end;
-{$S-}
-
-{$S+}
 procedure doLd;
 begin
     if (loadText = 0) then
       progErr(eFILE)
 end;
-{$S-}
 
-{$S+}
 procedure doCh;
 begin
     doLd;
@@ -306,3 +214,68 @@ begin
   ap := ap - 2;
   remDiv := 1
 end;
+
+{$S+}
+procedure getLine;
+var iLen : integer; c : integer;
+begin
+    if (feeding <> 0) then
+    begin
+      if (feedLine <> 0) then
+        Exit;
+    end
+    else if ((feedExit = 2) and (runMod = 0)) then
+    begin
+      quit := 1;
+      Exit;
+    end;
+    putChar(prompt);
+    iLen := 0;
+    while true do
+    begin
+      c := getChar;
+      if (c = 3) then
+      begin
+        putChar(92);
+        newLine;
+        putChar(prompt);
+        iLen := 0;
+      end
+      else if (c = 4) then
+      begin
+        if (iLen = 0) then
+        begin
+          quit := 1;
+          Exit;
+        end;
+      end
+      else if (c = 27) then
+        skipEscape
+      else if ((c = 8) or (c = 127)) then
+      begin
+        if (iLen <> 0) then
+        begin
+          putChar(8);
+          putChar(32);
+          putChar(8);
+          iLen := iLen - 1;
+        end;
+      end
+      else if ((c = 13) or (c = 10)) then
+      begin
+        ram[lineInput + iLen] := Chr(13);
+        newLine;
+        Exit;
+      end
+      else if ((c >= 32) and (c < 127)) then
+      begin
+        if (iLen <> (maxLen - 1)) then
+        begin
+          ram[lineInput + iLen] := Chr(c);
+          putChar(c);
+          iLen := iLen + 1;
+        end;
+      end;
+    end
+end;
+{$S-}

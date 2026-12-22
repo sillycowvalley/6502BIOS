@@ -155,6 +155,7 @@ procedure moveString; forward;
 procedure iString; forward;
 procedure doGetChar; forward;
 procedure doGetLine; forward;
+procedure skipEscape; forward;
 procedure foldLine; forward;
 procedure oHex4(v : integer); forward;
 procedure pHex; forward;
@@ -163,8 +164,6 @@ procedure pStringP; forward;
 procedure vdu; forward;
 procedure listProg; forward;
 procedure editor; forward;
-procedure insertNew(x : integer); forward;
-procedure deleteLine; forward;
 procedure doLd; forward;
 procedure doCh; forward;
 

@@ -1,20 +1,237 @@
-{ giblp8.inc: part of giblp.pas (giblp.pas has the notes) }
-
-procedure ml;
-begin
-  if n <= 19 then
-    ml0(n)
-  else if n <= 38 then
-    ml1(n)
-  else if n <= 57 then
-    ml2(n)
-  else
-    ml3(n)
-end;
+{ giblp8.inc: part of giblp.pas (giblp.pas has the notes): the rest of the
+  overlays }
 
 {$S+}
+{ typed at the prompt or in a file: a line in, out or changed }
+overlay procedure editor;
+var x : integer;
+
+  procedure deleteLine;
+  var b : integer; c : integer;
+  begin
+      b := cursor;
+      c := (cursor + Ord(ram[cursor + 2]));
+      while true do
+      begin
+        ram[b] := ram[c];
+        if (Ord(ram[c]) = 255) then
+          Break;
+        b := b + 1;
+        c := c + 1;
+      end;
+      top := b
+  end;
+
+  procedure insertNew(x : integer);
+  var b : integer; c : integer; y : integer;
+  begin
+      b := top;
+      c := (top + x);
+      top := c;
+      while true do
+      begin
+        ram[c] := ram[b];
+        if (b = cursor) then
+          Break;
+        b := b - 1;
+        c := c - 1;
+      end;
+      ram[cursor] := Chr(hi(line));
+      ram[cursor + 1] := Chr((line and 255));
+      ram[cursor + 2] := Chr(x);
+      cursor := cursor + 3;
+      y := 0;
+      while (y <= (x - 4)) do
+      begin
+        ram[cursor + y] := ram[svCursor + y];
+        y := y + 1;
+      end
+  end;
+
+begin
+    line := regA;
+    x := 4;
+    while (Ord(ram[svCursor + (x - 4)]) <> 13) do
+      x := x + 1;
+    if (x = 4) then
+    begin
+      if ((findlFlag and 128) <> 0) then
+        Exit;
+      deleteLine;
+      Exit;
+    end;
+    if (((findlFlag and 128)) = 0) then
+      deleteLine;
+    insertNew(x)
+end;
+
+overlay procedure progErr;
+var i, k : integer;
+begin
+  newLine;
+  i := errBase;
+  for k := 1 to e do                    { scan to the message }
+  begin
+    while (Ord(il[i]) and 128) = 0 do
+      i := i + 1;
+    i := i + 1
+  end;
+  while (Ord(il[i]) and 128) = 0 do
+  begin
+    putChar(Ord(il[i]));
+    i := i + 1
+  end;
+  putChar(Ord(il[i]) and 127);
+  if e <> eBRK then
+  begin
+    msg := ' ERROR';
+    putMsg
+  end;
+  if runMod <> 0 then
+  begin
+    msg := ' AT ';
+    putMsg;
+    regA := line;
+    pDec
+  end;
+  progFin
+end;
+
+{ the file name at the cursor into FNAME, ".bas" added to a name with no dot }
+overlay procedure getName;
+var k, dot, c : integer;
+begin
+  skipSpaces;
+  fname := '';
+  k := 0;
+  dot := 0;
+  while true do
+  begin
+    c := Ord(ram[cursor]);
+    if (c = 32) or (c = 58) or (c = 13) then Break;
+    if k = 63 then
+    begin
+      progErr(eSNTX);
+      Exit
+    end;
+    if c = 46 then dot := 1;
+    fname := fname + Chr(c);
+    k := k + 1;
+    cursor := cursor + 1
+  end;
+  if (k = 0) or ((dot = 0) and (k > 59)) then
+  begin
+    progErr(eSNTX);
+    Exit
+  end;
+  if dot = 0 then
+    fname := fname + '.bas'
+end;
+
+{ the file FNAME, to be typed in from the top of the program's block. 1 if it
+  was. }
+overlay function loadText;
+var p, q, n, c : integer;
+    ch : char;
+begin
+  loadText := 0;
+  Assign(inFile, fname);
+  {$I-}
+  Reset(inFile);
+  {$I+}
+  if IOResult <> 0 then Exit;
+  p := top + 1;
+  n := 0;
+  while not Eof(inFile) do
+  begin
+    if Eoln(inFile) then
+    begin
+      ReadLn(inFile);
+      c := 10
+    end
+    else
+    begin
+      Read(inFile, ch);
+      c := Ord(ch)
+    end;
+    if p + n >= memEnd then
+    begin
+      Close(inFile);
+      Exit
+    end;
+    ram[p + n] := Chr(c);
+    n := n + 1
+  end;
+  Close(inFile);
+  feedPtr := memEnd - n;
+  q := memEnd;
+  while n > 0 do
+  begin
+    n := n - 1;
+    q := q - 1;
+    ram[q] := ram[p + n]
+  end;
+  feeding := 1;
+  loadText := 1
+end;
+
+overlay procedure doSv;
+var c, y, width : integer;
+begin
+  Assign(outFile, fname);
+  {$I-}
+  Rewrite(outFile);
+  {$I+}
+  if IOResult <> 0 then
+  begin
+    progErr(eFILE);
+    Exit
+  end;
+  c := cursor;
+  width := Ord(ram[vL]);
+  ram[vL] := Chr(0);
+  saving := 1;
+  resetCursor;
+  while (Ord(ram[cursor]) and 128) = 0 do
+  begin
+    regA := Ord(ram[cursor]) shl 8 + Ord(ram[cursor + 1]);
+    pDec;
+    y := 3;
+    while Ord(ram[cursor + y]) <> 13 do
+    begin
+      putChar(Ord(ram[cursor + y]));
+      y := y + 1
+    end;
+    newLine;
+    cursor := cursor + y + 1
+  end;
+  saving := 0;
+  ram[vL] := Chr(width);
+  cursor := c;
+  {$I-}
+  Close(outFile);
+  {$I+}
+  if IOResult <> 0 then progErr(eFILE)
+end;
+
+{ DIR: the current folder, one name a line (a folder's with '/') }
+overlay procedure doDir;
+var n, i : integer;
+begin
+  n := 0;
+  dname := DirEntry('', n);
+  while dname <> '' do
+  begin
+    for i := 1 to Length(dname) do
+      putChar(Ord(dname[i]));
+    newLine;
+    n := n + 1;
+    dname := DirEntry('', n)
+  end
+end;
+
 { an IL constant into IL }
-procedure ilLoad(var s : string);
+overlay procedure ilLoad(var s : string);
 var i : integer;
 begin
   for i := 1 to Length(s) do
@@ -22,122 +239,5 @@ begin
     il[ilN] := s[i];
     ilN := ilN + 1
   end
-end;
-
-{$S+}
-{ port: after ESC, the rest of an escape sequence (an arrow key, Delete):
-  ESC [ ... final or ESC O final, the final character 64 or above. Left out,
-  as int does. }
-procedure skipEscape;
-var c : integer;
-begin
-  c := getChar;
-  if (c = 91) or (c = 79) then
-    repeat
-      c := getChar
-    until c >= 64
-end;
-
-{ port: the line at lineInput in upper case, as int takes it, but for text in
-  quotes and the file name after LD, SV or CH (names keep their case). mode: 0
-  folding, 1 in quotes, 2 in a file name (to a colon). }
-procedure foldLine;
-var y, c, mode, w : integer;
-begin
-  mode := 0;
-  y := lineInput;
-  c := Ord(ram[y]);
-  while c <> 13 do
-  begin
-    if mode = 1 then
-    begin
-      if c = 34 then mode := 0
-    end
-    else if mode = 2 then
-    begin
-      if c = 58 then mode := 0
-    end
-    else if c = 34 then
-      mode := 1
-    else if (c >= 97) and (c <= 122) then
-      ram[y] := Chr(c - 32)
-    else if (c = 32) and (y >= lineInput + 2) then
-    begin
-      w := Ord(ram[y - 3]);
-      if (y = lineInput + 2) or (w < 65) or (w > 90) then
-      begin
-        w := Ord(ram[y - 2]) * 256 + Ord(ram[y - 1]);
-        if (w = 19524) or (w = 21334) or (w = 17224) then
-          mode := 2
-      end
-    end;
-    y := y + 1;
-    c := Ord(ram[y])
-  end
-end;
-{$S-}
-
-{$S+}
-procedure getLine;
-var iLen : integer; c : integer;
-begin
-    if (feeding <> 0) then
-    begin
-      if (feedLine <> 0) then
-        Exit;
-    end
-    else if ((feedExit = 2) and (runMod = 0)) then
-    begin
-      quit := 1;
-      Exit;
-    end;
-    putChar(prompt);
-    iLen := 0;
-    while true do
-    begin
-      c := getChar;
-      if (c = 3) then
-      begin
-        putChar(92);
-        newLine;
-        putChar(prompt);
-        iLen := 0;
-      end
-      else if (c = 4) then
-      begin
-        if (iLen = 0) then
-        begin
-          quit := 1;
-          Exit;
-        end;
-      end
-      else if (c = 27) then
-        skipEscape
-      else if ((c = 8) or (c = 127)) then
-      begin
-        if (iLen <> 0) then
-        begin
-          putChar(8);
-          putChar(32);
-          putChar(8);
-          iLen := iLen - 1;
-        end;
-      end
-      else if ((c = 13) or (c = 10)) then
-      begin
-        ram[lineInput + iLen] := Chr(13);
-        newLine;
-        Exit;
-      end
-      else if ((c >= 32) and (c < 127)) then
-      begin
-        if (iLen <> (maxLen - 1)) then
-        begin
-          ram[lineInput + iLen] := Chr(c);
-          putChar(c);
-          iLen := iLen + 1;
-        end;
-      end;
-    end
 end;
 {$S-}

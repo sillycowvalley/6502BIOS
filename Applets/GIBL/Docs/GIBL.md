@@ -160,10 +160,21 @@ sessions on both.
 | `CALL` is `STMT ERROR` | pas cannot call machine code |
 | `?` and `!` reach giblp's own 16K array (the address taken modulo its size), not the board's memory | pas cannot take an array's address; `TOP` and `PAGE` are indices in the array |
 
-The program is 31.5K, near the most a BIOS file holds (32K): the routines that run seldom (errors,
-files, `DIR`, the line editor, `LIST`) are small code (`{$S+}`), and no method may be over about
+The routines that run seldom are Turbo Pascal 3 overlays
+([Pas.md](../../Pascal/Docs/Pas.md#overlays)) and small code (`{$S+}`): errors, `LD`, `SV`, `DIR`,
+`LIST`, `OLD`, the start of `RUN` and the line editor. They are ten files beside the program,
+`giblp.001` to `giblp.010`, which take turns in one area of memory; nothing is loaded while a
+program runs, but for an error or a statement that needs one.
+
+| | Bytes |
+|---|---:|
+| `giblp` | 28,576 |
+| The ten overlays | 4,129 |
+| In memory: `giblp` and the largest overlay (the line editor, 937) | 29,513 |
+
+No method may be over about
 600 lines of pas's output, which asm's big mode reads back whole (`ml`, the dispatch, is in four).
-Install /usr puts the nine files (42,907 bytes, 44,544 of the card) in `/usr/src/gibl`, beside
+Install /usr puts the nine files (43,339 bytes, 45,056 of the card) in `/usr/src/gibl`, beside
 the samples, his `license` and his `manual.txt`. Nothing here is sold, so his licence's terms
 (use, copy and modify for your own use; no reselling) are kept. From a card filled by Install /bin and Install /usr:
 
@@ -173,8 +184,8 @@ pas giblp
 giblp sieve
 ```
 
-`pas giblp` writes `giblp.asm` and chains to asm, which says `giblp: 32147 bytes`; `giblp` is
-then in `/usr/src/gibl` (run it from there, or copy it to `/bin`). `giblp sieve` runs `sieve.bas`
+`pas giblp` writes `giblp.asm` and chains to asm, which says `giblp: 28576 bytes`; `giblp` is
+then in `/usr/src/gibl` (run it from there, or copy it to `/bin` with its ten overlays). `giblp sieve` runs `sieve.bas`
 (about 76 s); `giblp` alone gives the `>` prompt, and Ctrl+D goes back to the shell. asm first
 tries with the pre-built units in `/usr/lib`, runs out of memory (an image is loaded whole), and
 starts again in big mode from their sources: about 12 of the 65 seconds.
