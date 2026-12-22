@@ -104,35 +104,37 @@ ul.rules li::marker { color: var(--accent); }
   <div class="chips">
     <div class="chip"><b>pas</b> sieve</div>
     <div class="chip"><b>pas -r</b> sieve</div>
+    <div class="chip"><b>pas -k</b> sieve</div>
     <div class="chip">samples in <b>/usr/src/pas</b></div>
     <div class="chip">runtime in <b>/usr/include/pas</b></div>
   </div>
 </header>
 <main>
     <!-- Column 1 -->
-    <div class="col">
+    <div class="col dense">
       <section class="panel">
         <h2>One command, two programs <small>the chained line is quiet: not shown</small></h2>
 <pre class="crt"><i>/usr/src/pas $</i> <b>pas sieve</b>
 Compiling sieve.pas              <u>// pas</u>
 Wrote sieve.asm                  <u>// pas</u>
-sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
+sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
 <i>/usr/src/pas $</i> <b>sieve</b>
 10 iterations
 1899 primes</pre>
         <table class="tight" style="margin-top:6px">
           <tr><th>Step</th><th>Reads</th><th>Writes</th><th>Then chains</th></tr>
-          <tr><td class="k"><code>pas</code></td><td><code>name.pas</code></td><td><code>name.asm</code>, beside it</td><td><code>@asm name.asm</code></td></tr>
+          <tr><td class="k"><code>pas</code></td><td><code>name.pas</code></td><td><code>name.asm</code>, beside it</td><td><code>@asm -d name.asm</code></td></tr>
           <tr><td class="k"><code>asm</code></td><td><code>name.asm</code></td><td>the program <code>name</code></td><td><code>@name</code> (only with <code>-r</code>)</td></tr>
         </table>
-        <div class="note" style="margin-top:4px">One pass: the source is loaded whole, the <code>.asm</code> is written as it compiles.</div>
+        <div class="note" style="margin-top:4px"><code>asm -d</code> deletes <code>name.asm</code> once the program is made; after an <code>asm</code> error it stays.</div>
       </section>
 
       <section class="panel">
-        <h2>Typing it <small><code>usage: pas [-r] name</code></small></h2>
+        <h2>Typing it <small><code>usage: pas [-k] [-r] name</code></small></h2>
         <table class="tight">
           <tr><td class="k"><code>pas sieve</code></td><td>compiles <code>sieve.pas</code> (<code>.pas</code> added when the name has none)</td></tr>
           <tr><td class="k"><code>pas -r sieve</code></td><td>compiles, assembles, then runs: <code>-r</code> is passed on to <code>asm</code></td></tr>
+          <tr><td class="k"><code>pas -k sieve</code></td><td>keeps <code>sieve.asm</code> · with run: <code>pas -rk sieve</code></td></tr>
           <tr><td class="k"><code>sieve</code></td><td>runs the program · <code>time sieve</code> times it · Ctrl+C stops it, wherever it is</td></tr>
           <tr><td class="k"><code>turbo x.pas</code></td><td>a menu: edit, compile, run; an error opens <code>edit</code> on its line</td></tr>
           <tr><td class="k"><code>man pas</code></td><td>the manual page</td></tr>
@@ -149,14 +151,15 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
         <h2>What it writes <small><code>name.asm</code>: <code>program PasProgram</code></small></h2>
         <table class="tight">
           <tr><td class="k">routine <code>f</code></td><td>a method <code>pF()</code> (upper case) · main block: <code>Hopper()</code></td></tr>
-          <tr><td class="k">globals</td><td>in zero page <code>0x70</code>-<code>0xDE</code> · arrays, strings, records: heap, cleared</td></tr>
+          <tr><td class="k">globals</td><td>zero page <code>0x70</code>-<code>0xDE</code>, then the top of memory</td></tr>
+          <tr><td class="k">big ones</td><td>the first 16 arrays, records, strings: heap · then the top</td></tr>
           <tr><td class="k">routines' frames</td><td>a 1 KB heap block, not the 6502 stack</td></tr>
           <tr><td class="k"><code>uses</code></td><td>only the runtime units the program calls:</td></tr>
-          <tr><td class="k"><code>CZP</code> · <code>CRuntime</code></td><td>zero page names, always · frames</td></tr>
-          <tr><td class="k"><code>CMath</code> · <code>CPrint</code></td><td><code>* div mod</code> · writing</td></tr>
-          <tr><td class="k"><code>CFloat</code> · <code>PReal</code></td><td><code>real</code> · <code>Write(r:w:d)</code></td></tr>
-          <tr><td class="k"><code>PRuntime</code></td><td>arrays, records, field widths, <code>Abs</code>, widening to longint</td></tr>
-          <tr><td class="k"><code>PStr</code></td><td>strings: a 256-byte work buffer <code>Sb</code></td></tr>
+          <tr><td class="k"><code>CRuntime</code> · <code>CMath</code></td><td>frames · <code>* div mod</code> (<code>CMath32</code>: longint)</td></tr>
+          <tr><td class="k"><code>CPrint</code> · <code>CFloat</code></td><td>writing · <code>real</code>, with <code>PReal</code> and <code>PRead</code></td></tr>
+          <tr><td class="k"><code>PRuntime</code></td><td>always: memory, <code>New</code>, keys, field widths</td></tr>
+          <tr><td class="k"><code>PStr</code> · <code>PSet</code> · <code>PFile</code></td><td>strings · sets · files and <code>Read</code></td></tr>
+          <tr><td class="k"><code>POvl</code> · <code>PFrame</code></td><td>overlays · small code, <code>{$S+}</code></td></tr>
         </table>
       </section>
 
@@ -171,15 +174,16 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
           <tr><td class="k"><code>unexpected character</code></td><td class="k"><code>division by zero</code> (constants)</td></tr>
           <tr><td class="k"><code>real numbers are not taken yet</code></td><td class="k"><code>internal error</code></td></tr>
           <tr><td class="k" colspan="2"><code>too many names or too much data</code></td></tr>
-          <tr><td class="k" colspan="2"><code>a for variable must be a global integer, char or boolean</code></td></tr>
-          <tr><td class="k" colspan="2"><code>an outer routine's variable is not reached yet</code></td></tr>
+          <tr><td class="k" colspan="2"><code>cannot read include X</code> · in an include: <code>x.inc line 4: …</code></td></tr>
+          <tr><td class="k" colspan="2"><code>a for variable must be a global integer, char or boolean</code>*</td></tr>
         </table>
         <div class="sub2">Before compiling</div>
         <table class="tight">
-          <tr><td class="k"><code>usage: pas [-r] name</code></td><td class="k"><code>file not found: x.pas</code></td></tr>
+          <tr><td class="k"><code>usage: pas [-k] [-r] name</code></td><td class="k"><code>file not found: x.pas</code></td></tr>
           <tr><td class="k"><code>out of memory</code></td><td class="k"><code>cannot write x.asm</code></td></tr>
         </table>
         <ul class="rules" style="margin-top:5px">
+          <li>* A routine's own variable is taken too; an outer routine's is not.</li>
           <li>The first error stops it: the <code>.asm</code> is deleted, nothing runs.</li>
           <li>Exit status <code>Failed</code> (<code>man sh</code>) · with <code>/.turbo.err</code> there, the line goes to it too.</li>
         </ul>
@@ -187,11 +191,10 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
     </div>
 
     <!-- Column 2 -->
-    <div class="col">
+    <div class="col dense">
       <section class="panel">
         <h2>A program <small><code>fibo.pas</code>, from <code>/usr/src/pas</code></small></h2>
 <pre class="crt"><b>program</b> Fibonacci;
-
 <b>function</b> Fibo(n : integer) : integer;
 <b>begin</b>
   <b>if</b> n &lt;= 1 <b>then</b>
@@ -199,30 +202,32 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
   <b>else</b>
     Fibo := Fibo(n - 1) + Fibo(n - 2)
 <b>end</b>;
-
 <b>begin</b>
   WriteLn('Fibo (', 16, ') = ', Fibo(16))
 <b>end</b>.</pre>
         <ul class="rules" style="margin-top:6px">
           <li><code>program name;</code> (a <code>(input, output)</code> list is read, not used).</li>
-          <li><code>const</code> <code>type</code> <code>var</code> <code>procedure</code> <code>function</code>: in any order, then <code>begin … end.</code></li>
-          <li>Case does not matter · first 15 letters of a name count · <code>^Z</code> ends the source · CR LF taken.</li>
+          <li><code>label const type var procedure function</code>: in any order, then <code>begin … end.</code></li>
+          <li>Case does not matter · first 15 letters of a name count · <code>^Z</code> ends the source.</li>
         </ul>
       </section>
 
       <section class="panel">
         <h2>Types</h2>
         <table class="tight">
-          <tr><th>Type</th><th>Size</th><th>Holds</th></tr>
-          <tr><td class="k"><code>integer</code></td><td>16 bits</td><td>signed · <code>MAXINT</code> = 32767</td></tr>
-          <tr><td class="k"><code>longint</code></td><td>32 bits</td><td>signed</td></tr>
-          <tr><td class="k"><code>real</code></td><td>32 bits</td><td>IEEE single, about 7 digits</td></tr>
-          <tr><td class="k"><code>boolean</code> · <code>char</code></td><td>8 bits</td><td><code>TRUE</code> <code>FALSE</code> · a character</td></tr>
-          <tr><td class="k"><code>string[n]</code></td><td>n + 2</td><td>length, then up to n characters · <code>string</code> = <code>string[255]</code></td></tr>
-          <tr><td class="k"><code>array [lo..hi] of T</code></td><td></td><td>one dimension · constant bounds · <code>lo</code> may be negative</td></tr>
-          <tr><td class="k"><code>record … end</code></td><td></td><td>fields of integer, longint, real, boolean, char</td></tr>
+          <tr><th>Type</th><th>Bytes</th><th>Holds</th></tr>
+          <tr><td class="k"><code>integer</code> · <code>longint</code></td><td class="k">2 · 4</td><td>signed · <code>MAXINT</code> = 32767</td></tr>
+          <tr><td class="k"><code>real</code></td><td>4</td><td>IEEE single, about 7 digits</td></tr>
+          <tr><td class="k"><code>boolean</code> · <code>char</code></td><td>1</td><td><code>TRUE</code> <code>FALSE</code> · a character</td></tr>
+          <tr><td class="k"><code>string[n]</code></td><td class="k">n + 2</td><td>up to n characters · <code>string</code> = <code>string[255]</code></td></tr>
+          <tr><td class="k"><code>(Red, Green)</code></td><td>1</td><td>an enumeration · subranges <code>0..9</code> <code>'A'..'Z'</code> <code>Red..Blue</code></td></tr>
+          <tr><td class="k"><code>array [a, b] of T</code></td><td></td><td>indexes <code>1..8</code>, <code>-5..5</code>, <code>char</code>, <code>Colour</code> · T: not a string</td></tr>
+          <tr><td class="k"><code>record … end</code></td><td class="k">to 255</td><td>any field but a string · a <code>case</code> variant part last</td></tr>
+          <tr><td class="k"><code>^T</code></td><td>2</td><td>a pointer · <code>nil</code> · <code>T</code> may be declared later</td></tr>
+          <tr><td class="k"><code>set of T</code></td><td>to 32</td><td>values 0 to 255: <code>set of char</code>, <code>set of 0..15</code></td></tr>
+          <tr><td class="k"><code>text</code></td><td>48</td><td>a text file · <code>input</code> and <code>output</code> are the console</td></tr>
         </table>
-        <div class="note" style="margin-top:3px">An integer becomes a longint or a real where one is wanted. <code>type</code> names any of them.</div>
+        <div class="note" style="margin-top:3px">An integer becomes a longint or a real where one is wanted.</div>
       </section>
 
       <section class="panel">
@@ -233,32 +238,33 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
           <tr><td class="k"><b>Strings</b></td><td><code>'it''s'</code> (no <code>#0</code> inside)</td></tr>
           <tr><td class="k"><b>const</b></td><td><code>SIZE = 8190;</code> · <code>N = SIZE + 1;</code> worked out when compiling</td></tr>
           <tr><td class="k"><b>Typed</b></td><td><code>Letters : string[5] = 'abcde';</code> a string variable</td></tr>
-          <tr><td class="k"><b>Comments</b></td><td><code>{ … }</code> · <code>(* … *)</code> · <code>{$A-}</code> read as a comment</td></tr>
+          <tr><td class="k"><b>Comments</b></td><td><code>{ … }</code> · <code>(* … *)</code></td></tr>
+          <tr><td class="k"><b>Directives</b></td><td><code>{$I name}</code> include a file · <code>{$S+}</code> small code, <code>{$S-}</code> fast</td></tr>
+          <tr><td class="k"></td><td><code>{$I-}</code> file errors go to <code>IOResult</code> · others are comments
         </table>
       </section>
 
       <section class="panel">
-        <h2>Records, arrays, strings <small>the program's own</small></h2>
-<pre class="crt"><b>type</b> Point = <b>record</b> x, y : integer; tag : char <b>end</b>;
-     Row = <b>array</b> [1..4] <b>of</b> Point;
-<b>var</b>  p, q : Point;  pts : Row;  s : string;  u : string[5];</pre>
+        <h2>Using them</h2>
+<pre class="crt"><b>type</b> Link = ^Node;
+     Node = <b>record</b> key : integer; next : Link <b>end</b>;
+<b>var</b>  p : Link;  a : <b>array</b> [1..4] <b>of</b> Node;  s : string[20];</pre>
         <table class="grp tight" style="margin-top:5px">
-          <tr><td class="k"><b>Records</b></td><td><code>p.x</code> · <code>pts[i].x</code> read and written · <code>q := p</code> copies</td></tr>
-          <tr><td class="k"><b>Strings</b></td><td><code>:=</code> (too long: cut to n) · <code>+</code> strings and chars · compare <code>= &lt;&gt; &lt; &lt;= &gt; &gt;=</code></td></tr>
-          <tr><td class="k"></td><td><code>s[i]</code> a char, read and written · <code>s[0]</code> the length</td></tr>
+          <tr><td class="k"><b>Reach</b></td><td><code>p^.next^.key</code> · <code>a[i].key</code> · <code>a[1] := p^</code> copies</td></tr>
+          <tr><td class="k"><b>Pointers</b></td><td><code>New</code> <code>Dispose</code> · <code>Mark</code> <code>Release</code> · <code>=</code> <code>&lt;&gt;</code></td></tr>
+          <tr><td class="k"><b>Sets</b></td><td><code>['a'..'z', '_']</code> · <code>+ - *</code> · <code>in</code> · <code>= &lt;&gt; &lt;= &gt;=</code></td></tr>
+          <tr><td class="k"><b>Strings</b></td><td><code>:=</code> (too long: cut) · <code>+</code> · compared · <code>s[i]</code> · <code>s[0]</code> the length</td></tr>
         </table>
       </section>
 
       <section class="panel" style="flex:1">
         <h2>Procedures and functions</h2>
-<pre class="crt"><b>procedure</b> Move(<b>var</b> a : Point; dx, dy : integer);
-<b>begin</b>
-  a.x := a.x + dx;  a.y := a.y + dy
-<b>end</b>;</pre>
         <ul class="rules" style="margin-top:6px">
-          <li>Value and <code>var</code> parameters · nested in the program · recursive.</li>
-          <li>A <code>var</code> argument: a global, a local, a <code>var</code> parameter, an element or field.</li>
-          <li>Strings and records: only as <code>var</code> parameters.</li>
+          <li><code>procedure Move(var a : Node; dx, dy : integer);</code> · <code>function F : char;</code></li>
+          <li>Value and <code>var</code> parameters · nested, reaching outer variables · recursive.</li>
+          <li><code>forward;</code> after a heading: the body comes later, without parameters.</li>
+          <li>Arrays, records and sets by value or <code>var</code>; strings only as <code>var</code>.</li>
+          <li>Declare a routine's variables before its inner routines.</li>
         </ul>
       </section>
     </div>
@@ -272,36 +278,36 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
           <tr><td class="k"><b>Choose</b></td><td><code>if c then … else …</code></td></tr>
           <tr><td class="k"></td><td><code>case e of 1: …; 2, 3: …; 4..6: … else … end</code></td></tr>
           <tr><td class="k"><b>Loop</b></td><td><code>while c do …</code> · <code>repeat … until c</code></td></tr>
-          <tr><td class="k"></td><td><code>for i := a to b do …</code> · <code>downto</code></td></tr>
+          <tr><td class="k"></td><td><code>for i := a to b do …</code> · <code>downto</code> · after it, i is the limit</td></tr>
+          <tr><td class="k"><b>Jump</b></td><td><code>Break</code> · <code>Exit</code> the routine · <code>Halt</code> · <code>goto 1</code> (<code>label 1;</code>)</td></tr>
+          <tr><td class="k"><b>Records</b></td><td><code>with p^ do …</code> · <code>with a[i], b do …</code></td></tr>
         </table>
-        <ul class="rules" style="margin-top:5px">
-          <li><code>case</code>: integer, char or boolean · labels are constants.</li>
-          <li><code>for</code>: the variable a global integer, char or boolean; after it, the limit.</li>
-        </ul>
       </section>
 
       <section class="panel">
         <h2>Operators <small>highest first</small></h2>
         <table class="grp tight">
           <tr><td class="k"><b>Unary</b></td><td><code>not</code> · <code>-x</code> <code>+x</code></td></tr>
-          <tr><td class="k"><b>Multiply</b></td><td><code>*</code> · <code>/</code> (a real) · <code>div</code> <code>mod</code> · <code>and</code></td></tr>
+          <tr><td class="k"><b>Multiply</b></td><td><code>*</code> · <code>/</code> (a real) · <code>div</code> <code>mod</code> · <code>and</code> · <code>shl</code> <code>shr</code></td></tr>
           <tr><td class="k"><b>Add</b></td><td><code>+</code> <code>-</code> · <code>or</code> <code>xor</code></td></tr>
-          <tr><td class="k"><b>Compare</b></td><td><code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td></tr>
+          <tr><td class="k"><b>Compare</b></td><td><code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>in</code></td></tr>
         </table>
         <div class="note" style="margin-top:3px"><code>and or xor not</code>: on booleans, short-circuit, left to right; on integers, bit by bit.</div>
       </section>
 
       <section class="panel">
         <h2>Built-ins</h2>
-        <table class="tight">
-          <tr><td class="k"><code>Write(…)</code> <code>WriteLn(…)</code></td><td>strings, chars, integers, longints, booleans (<code>TRUE</code>), reals</td></tr>
-          <tr><td class="k"><code>x:w</code> · <code>r:w:d</code></td><td>field width · decimals (<code>Write(r)</code> alone: 6 decimals)</td></tr>
-          <tr><td class="k"><code>Chr</code> <code>Ord</code> · <code>Succ</code> <code>Pred</code></td><td>number to char · char to number · next · previous</td></tr>
-          <tr><td class="k"><code>Odd</code> <code>Abs</code> <code>Sqr</code></td><td>odd? · absolute value · square</td></tr>
-          <tr><td class="k"><code>Length(s)</code></td><td>the string's length · <code>Concat(a, b, …)</code> joins, as <code>+</code></td></tr>
-          <tr><td class="k"><code>Copy(s, i, n)</code></td><td>n characters from i · <code>Pos(t, s)</code> where <code>t</code> is, 0 if not</td></tr>
+        <table class="grp tight">
+          <tr><td class="k"><b>Write</b></td><td><code>Write</code> <code>WriteLn</code> · <code>x:w</code> width · <code>r:w:d</code> decimals</td></tr>
+          <tr><td class="k"><b>Read</b></td><td><code>Read</code> <code>ReadLn</code> chars, integers, reals · <code>Eof</code> <code>Eoln</code></td></tr>
+          <tr><td class="k"><b>Files</b></td><td><code>Assign</code> <code>Reset</code> <code>Rewrite</code> <code>Close</code> · <code>f^</code> <code>Get</code> <code>Put</code> · <code>IOResult</code></td></tr>
+          <tr><td class="k"><b>Keys</b></td><td><code>KeyPressed</code> · <code>Read(Kbd, c)</code> unseen · <code>IsBreak</code></td></tr>
+          <tr><td class="k"><b>Numbers</b></td><td><code>Abs</code> <code>Sqr</code> <code>Odd</code> <code>Trunc</code> · <code>Ord</code> <code>Chr</code> <code>Succ</code> <code>Pred</code></td></tr>
+          <tr><td class="k"><b>Strings</b></td><td><code>Length</code> · <code>Copy(s, i, n)</code> · <code>Pos(t, s)</code> · <code>Concat(a, b)</code></td></tr>
+          <tr><td class="k"><b>Board</b></td><td><code>Mem[$C000]</code> · <code>Millis</code> · <code>ParamCount</code> <code>ParamStr(i)</code></td></tr>
+          <tr><td class="k"><b>Disk</b></td><td><code>DirEntry(folder, n)</code> · <code>ReadAt(name, block, v, n)</code></td></tr>
+          <tr><td class="k"><b>Shell</b></td><td><code>Chain('ls')</code> runs that line when the program ends</td></tr>
         </table>
-        <div class="note" style="margin-top:3px">Output only: no <code>Read</code>, no files.</div>
       </section>
 
       <section class="panel">
@@ -320,23 +326,22 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
       </section>
 
       <section class="panel">
-        <h2>Not taken yet <small>says <code>not taken yet</code> or <code>syntax error</code></small></h2>
+        <h2>Not taken yet <small>an error, often <code>not taken yet</code></small></h2>
         <table class="grp no tight">
-          <tr><td class="k"><b>Types</b></td><td>pointers <code>^</code> <code>nil</code> · sets <code>in</code> · files · <code>a[1..2, 1..3]</code> · arrays of strings</td></tr>
-          <tr><td class="k"><b>In routines</b></td><td>local arrays, strings, records · string and record value parameters · a string function · an outer routine's variables</td></tr>
-          <tr><td class="k"><b>In records</b></td><td>strings, records or arrays as fields</td></tr>
-          <tr><td class="k"><b>Statements</b></td><td><code>with</code> · <code>goto</code> <code>label</code> · <code>forward</code> · <code>Read</code></td></tr>
-          <tr><td class="k"><b>Other</b></td><td>real literals <code>1.5</code> · <code>shl</code> <code>shr</code> · range checks <code>{$R+}</code></td></tr>
+          <tr><td class="k"><b>Strings</b></td><td>in routines: locals, value parameters, results · in arrays, records</td></tr>
+          <tr><td class="k"><b>Reals</b></td><td>literals <code>1.5</code> · <code>Round</code> <code>Int</code> <code>Sqrt</code> <code>Sin</code> <code>Exp</code> …</td></tr>
+          <tr><td class="k"><b>Built-ins</b></td><td><code>Insert</code> <code>Delete</code> <code>Str</code> <code>Val</code> <code>UpCase</code> <code>Random</code> <code>GotoXY</code> …</td></tr>
+          <tr><td class="k"><b>Other</b></td><td><code>file of</code> · <code>Read</code> of a longint or string · <code>{$R+}</code></td></tr>
         </table>
-        <div class="note" style="margin-top:3px">No check of division by zero when the program runs.</div>
+        <div class="note" style="margin-top:3px">Nothing checks an index or a division by zero when the program runs.</div>
       </section>
 
       <section class="panel">
         <h2>Limits</h2>
         <table class="tight">
-          <tr><td class="k"><b>Names</b></td><td>160 in the table (with the standard ones) · 15 letters count</td></tr>
-          <tr><td class="k"><b>Strings</b></td><td>2 KB pool of literals for each method · <code>string</code> up to 255</td></tr>
-          <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method: a very long main block may be too much</td></tr>
+          <tr><td class="k"><b>Names</b></td><td>about 450 beside a 6 KB source · 15 letters count</td></tr>
+          <tr><td class="k"><b>Sizes</b></td><td>a string 255 characters · a file 32,767 bytes (use <code>{$I name}</code>)</td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method; pas splits a long one itself</td></tr>
         </table>
       </section>
 
@@ -351,7 +356,7 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
 </main>
 <footer>
   <span>The design: <span class="mono">Applets/Pascal/Docs/Pas.md</span> · manual: <span class="mono">man pas</span>, <span class="mono">man turbo</span></span>
-  <span>The code: <span class="mono">Applets/Pascal</span> (pas, Scanner, Symbols, Gen, Expr, Parse, Loops), <span class="mono">Applets/Pascal/Runtime</span></span>
+  <span>The code: <span class="mono">Applets/Pascal</span> (pas, Scanner, Symbols, Gen, Expr, Parse, Loops, Types, Desig), <span class="mono">Applets/Pascal/Runtime</span></span>
 </footer>
 </body>
 </html>
