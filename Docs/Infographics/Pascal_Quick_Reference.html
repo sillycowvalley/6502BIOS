@@ -90,6 +90,9 @@ ul.rules li::marker { color: var(--accent); }
   .grp td:first-child { width: 96px; }
   .no code { color: #b91c1c; }
   .crt u { color: #fde68a; text-decoration: none; }
+  .dense { gap: 8px; }
+  .dense .panel { padding-top: 8px; padding-bottom: 8px; }
+  .dense .panel h2 { margin-bottom: 5px; }
 </style>
 </head>
 <body>
@@ -261,7 +264,7 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
     </div>
 
     <!-- Column 3 -->
-    <div class="col">
+    <div class="col dense">
       <section class="panel">
         <h2>Statements</h2>
         <table class="grp tight">
@@ -293,15 +296,27 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
         <table class="tight">
           <tr><td class="k"><code>Write(…)</code> <code>WriteLn(…)</code></td><td>strings, chars, integers, longints, booleans (<code>TRUE</code>), reals</td></tr>
           <tr><td class="k"><code>x:w</code> · <code>r:w:d</code></td><td>field width · decimals (<code>Write(r)</code> alone: 6 decimals)</td></tr>
-          <tr><td class="k"><code>Chr(i)</code> · <code>Ord(c)</code></td><td>number to char · char to number</td></tr>
+          <tr><td class="k"><code>Chr</code> <code>Ord</code> · <code>Succ</code> <code>Pred</code></td><td>number to char · char to number · next · previous</td></tr>
           <tr><td class="k"><code>Odd</code> <code>Abs</code> <code>Sqr</code></td><td>odd? · absolute value · square</td></tr>
-          <tr><td class="k"><code>Succ</code> <code>Pred</code></td><td>next · previous</td></tr>
-          <tr><td class="k"><code>Length(s)</code></td><td>the string's length</td></tr>
-          <tr><td class="k"><code>Copy(s, i, n)</code></td><td>n characters from i</td></tr>
-          <tr><td class="k"><code>Pos(t, s)</code></td><td>where <code>t</code> is in <code>s</code>, 0 if not</td></tr>
-          <tr><td class="k"><code>Concat(a, b, …)</code></td><td>strings joined, as <code>+</code></td></tr>
+          <tr><td class="k"><code>Length(s)</code></td><td>the string's length · <code>Concat(a, b, …)</code> joins, as <code>+</code></td></tr>
+          <tr><td class="k"><code>Copy(s, i, n)</code></td><td>n characters from i · <code>Pos(t, s)</code> where <code>t</code> is, 0 if not</td></tr>
         </table>
         <div class="note" style="margin-top:3px">Output only: no <code>Read</code>, no files.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Overlays <small>for a program too big for memory, as Turbo Pascal 3's</small></h2>
+<pre class="crt"><b>overlay procedure</b> Load; <b>begin</b> … <b>end</b>;  <i>{ name.001 }</i> <u>\ take turns</u>
+<b>overlay procedure</b> Save; <b>begin</b> … <b>end</b>;  <i>{ name.002 }</i> <u>/ in one area</u>
+<b>var</b> n : integer;                      <i>{ ends the group }</i>
+<b>overlay procedure</b> Help; <b>begin</b> … <b>end</b>;  <i>{ name.003 }</i> <u>- its own area</u></pre>
+        <table class="grp tight" style="margin-top:4px">
+          <tr><td class="k"><b>Files</b></td><td>each loaded when called · keep them beside the program, or all in <code>/bin</code></td></tr>
+          <tr><td class="k"><b>Area</b></td><td>one a group, as big as its largest overlay · variables are never in it</td></tr>
+          <tr><td class="k"><b>Speed</b></td><td>a load is 5 to 11 ms: two that call each other often go in separate groups</td></tr>
+          <tr><td class="k"><b>Limits</b></td><td>61 overlays, 15 groups · no <code>overlay … forward</code></td></tr>
+          <tr><td class="k"><b>Missing</b></td><td><code>overlay not found: name.002</code></td></tr>
+        </table>
       </section>
 
       <section class="panel">
@@ -321,16 +336,14 @@ sieve: 488 bytes                 <u>// asm, from @asm sieve.asm</u>
         <table class="tight">
           <tr><td class="k"><b>Names</b></td><td>160 in the table (with the standard ones) · 15 letters count</td></tr>
           <tr><td class="k"><b>Strings</b></td><td>2 KB pool of literals for each method · <code>string</code> up to 255</td></tr>
-          <tr><td class="k"><b>Zero page</b></td><td>globals <code>0x70</code>-<code>0xDE</code></td></tr>
           <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method: a very long main block may be too much</td></tr>
-          <tr><td class="k"><b>pas</b></td><td>25.0 KB, loads at <code>0x0B00</code></td></tr>
         </table>
       </section>
 
       <section class="panel" style="flex:1">
         <h2>Samples and speed <small>14.7456 MHz</small></h2>
         <table class="tight">
-          <tr><td class="k"><b>/usr/src/pas</b></td><td><span class="mono">sieve fibo mandel nrl crunch</span> · <span class="mono">nrlr nrlw</span>: Turbo Pascal 3 versions</td></tr>
+          <tr><td class="k"><b>/usr/src/pas</b></td><td><span class="mono">sieve fibo mandel nrl crunch</span> · <span class="mono">nrlr nrlw</span>: Turbo 3's</td></tr>
           <tr><td class="k"><b>Pas vs asm</b></td><td>sieve 0.77 s vs 0.72 s · mandel 2.52 s vs 2.93 s · fibo 0.05 s vs 0.01 s</td></tr>
         </table>
       </section>
