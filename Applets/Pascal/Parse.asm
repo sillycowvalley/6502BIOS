@@ -6,7 +6,7 @@ unit Parse
     // taken when the program starts); a routine's parameters, locals and result are in a frame
     // (CRuntime: [FP] + offset), so routines may recurse.
 
-    friend Expr, Pas, Start, Gen, Symbols, Loops, Desig, Types;
+    friend Expr, Pas, Start, Gen, Symbols, Loops, Desig, Types, More;
 
     const byte Level     = 0x62;          // the routine being compiled: 0 the program, 1 a routine in it ...
     const byte CurFunc   = 0x63;          // its entry (low byte; CurFuncH; 0xFFFF: none)
@@ -82,6 +82,8 @@ unit Parse
     const string tUsesFile = "uses \"/usr/include/pas/pfile\"|";
     const string tUsesRead = "uses \"/usr/include/pas/pread\"|";
     const string tUsesFrame = "uses \"/usr/include/pas/pframe\"|";
+    const string tUsesEdit = "uses \"/usr/include/pas/pedit\"|";
+    const string tUsesSys  = "uses \"/usr/include/pas/psys\"|";
 
     // program name; block.
     Program()
@@ -217,6 +219,22 @@ unit Parse
         {
             LDA #(tUsesFrame % 256)
             LDY #(tUsesFrame / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.moreUsed
+        AND #Gen.mEdit
+        if (NZ)
+        {
+            LDA #(tUsesEdit % 256)
+            LDY #(tUsesEdit / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.moreUsed
+        AND #Gen.mSys
+        if (NZ)
+        {
+            LDA #(tUsesSys % 256)
+            LDY #(tUsesSys / 256)
             Gen.Fmt();
         }
         LDA Gen.fileUsed
@@ -419,6 +437,25 @@ unit Parse
             PLX
             INX
         }
+        // the typed constants' first values
+        STZ Gen.FmtNumL
+        STZ Gen.FmtNumH
+        loop
+        {
+            LDA Gen.FmtNumL
+            CMP tc+tcCount
+            if (Z)
+            {
+                LDA Gen.FmtNumH
+                CMP tc+tcCount+1
+                if (Z) { break; }
+            }
+            LDA #(tInitCall % 256)
+            LDY #(tInitCall / 256)
+            Gen.Fmt();
+            INC Gen.FmtNumL
+            if (Z) { INC Gen.FmtNumH }
+        }
         exitStart();
 #ifdef PAS_OVERLAY
         JSR PasSym.Pas_Compound            // the statements: pas.002, through pas's stub
@@ -489,46 +526,33 @@ unit Parse
         LDA brkUsed, X
     }
 
-    const string tHalt = "PRuntime.Break();|";
-
-    // Exit, Break or Halt (A): a jump out of the routine or the loop, or the program's end
+    // Exit or Break (A): a jump out of the routine or the loop
     wayOut()
     {
         INC defer                           // (Exit, Break: not put off)
-        CMP #Symbols.bHalt
+        CMP #Symbols.bExit
         if (Z)
         {
-            LDA #(tHalt % 256)
-            LDY #(tHalt / 256)
-            LDX #Gen.uPas
-            Gen.Call();
+            LDA #1
+            STA exitLbl+2
+            LDA exitLbl
+            STA Gen.FmtLabelL
+            LDA exitLbl+1
+            STA Gen.FmtLabelH
         }
         else
         {
-            CMP #Symbols.bExit
-            if (Z)
-            {
-                LDA #1
-                STA exitLbl+2
-                LDA exitLbl
-                STA Gen.FmtLabelL
-                LDA exitLbl+1
-                STA Gen.FmtLabelH
-            }
-            else
-            {
-                LDX brkCount
-                if (Z) { Fail.ErrorExpected(); }   // Break outside a loop
-                DEX
-                LDA #1
-                STA brkUsed, X
-                LDA brkLo, X
-                STA Gen.FmtLabelL
-                LDA brkHi, X
-                STA Gen.FmtLabelH
-            }
-            Gen.Jump();
+            LDX brkCount
+            if (Z) { Fail.ErrorExpected(); }   // Break outside a loop
+            DEX
+            LDA #1
+            STA brkUsed, X
+            LDA brkLo, X
+            STA Gen.FmtLabelL
+            LDA brkHi, X
+            STA Gen.FmtLabelH
         }
+        Gen.Jump();
         Scanner.Next();
     }
 
@@ -939,8 +963,279 @@ unit Parse
     const string tTypedEnd = " };|";
     const string tTypedLine = "|   ";       // a new line every 16 bytes (asm reads lines of up to 255 characters)
 
-    // name : string[n] = 'text'; (the entry at SymPtr): a string in the program, gNAME
+    const string tInitHead = "const byte[] c%w = { ";
+    const string tInitByte = "%n";
+    const string tInitCall = "LDA #(c%w %% 256)|LDY #(c%w / 256)|PRuntime.Init();|";
+
+    // The typed constants other than strings: how many cNNNN tables so far (2 bytes); and of the
+    // one being read, the address of its next byte (2), the bytes to come (2), those to come in
+    // this table, those on its line, and not 0 while its place is chosen
+    const byte[] tc = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte tcCount = 0;
+    const byte tcAddr  = 2;
+    const byte tcLeft  = 4;
+    const byte tcChunk = 6;
+    const byte tcLine  = 7;
+    const byte tcPlace = 8;
+
+    // name : type = value; (the entry at SymPtr). A string is in the program (typedString). Any
+    // other is a variable of the program's (a routine's too: it keeps its value) which Hopper() gives its
+    // first value from tables cNNNN: its address, how many bytes (128 at most), the bytes
     typedConst()
+    {
+        Symbols.Push();
+        Scanner.Next();                     // past ':'
+        parseType();
+        LDA #Scanner.tEq
+        Expect();
+        Symbols.Pop();
+        LDA tyArray
+        ORA tyGen
+        if (Z)
+        {
+            LDA tyType
+            CMP #Gen.tStr
+            if (Z) { typedString(); return; }
+        }
+        LDA Level
+        PHA
+        STZ Level
+        INC tc+tcPlace
+        variable();
+        STZ tc+tcPlace
+        PLA
+        STA Level
+        LDA dataNext
+        STA tc+tcAddr
+        LDA dataNext+1
+        STA tc+tcAddr+1
+        LDY #Symbols.eStore
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stZp
+        if (Z)
+        {
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            STA tc+tcAddr
+            STZ tc+tcAddr+1
+        }
+        LDA tyFull
+        PHA
+        Types.Size();
+        LDA ZP.ACCL
+        STA tc+tcLeft
+        LDA ZP.ACCH
+        STA tc+tcLeft+1
+        STZ tc+tcChunk
+        PLA
+        typedValue();
+        LDA #Scanner.tSemi
+        Expect();
+    }
+
+    // a value of type A, its bytes into the tables: a constant; an array's (value, ...), or a string
+    // of its length for an array of char
+    typedValue()
+    {
+        PHA
+        Types.Kind();
+        CMP #Types.kArr
+        if (Z)
+        {
+            PLA
+            PHA
+            LDY #Types.yCount
+            Types.Get();
+            TAX
+            INY
+            LDA [Types.TypPtr], Y
+            PHA                             // how many (high, low), the element's type
+            PHX
+            LDY #Types.yLink
+            LDA [Types.TypPtr], Y
+            PHA
+            CMP #Gen.tChar
+            if (Z)
+            {
+                LDA Scanner.Tok
+                CMP #Scanner.tString
+                if (Z)
+                {
+                    PLA
+                    PLA
+                    CMP Scanner.StrLen
+                    if (NZ) { Fail.ErrorConstant(); }
+                    PLA
+                    if (NZ) { Fail.ErrorConstant(); }
+                    PLA
+                    LDX #0
+                    loop
+                    {
+                        CPX Scanner.StrLen
+                        if (Z) { break; }
+                        LDA Fail.StrBuf, X
+                        PHX
+                        typedByte();
+                        PLX
+                        INX
+                    }
+                    Scanner.Next();
+                    return;
+                }
+            }
+            LDA #Scanner.tLParen
+            Expect();
+            loop
+            {
+                PLA
+                PHA
+                typedValue();
+                PLA                         // one fewer to come
+                PLX
+                PLY
+                CPX #0
+                if (Z) { DEY }
+                DEX
+                PHY
+                PHX
+                PHA
+                TXA
+                if (Z) { TYA }
+                if (Z) { break; }
+                LDA #Scanner.tComma
+                Expect();
+            }
+            PLA
+            PLA
+            PLA
+            PLA
+            LDA #Scanner.tRParen
+            Expect();
+            return;
+        }
+        CMP #Gen.tReal
+        if (C) { Fail.ErrorUnsupported(); }  // a real, a record, a set, a pointer: not yet
+        Expr.Expression();
+        LDA Gen.dKind
+        CMP #Gen.kConst
+        if (NZ) { Fail.ErrorConstant(); }
+        PLA
+        Types.Kind();
+        CMP Gen.dType
+        if (NZ)
+        {
+            CMP #Gen.tLong
+            if (Z)
+            {
+                LDX Gen.dType
+                CPX #Gen.tInt
+            }
+            else
+            {
+                CMP #Gen.tInt               // $C000 in an integer
+                if (Z)
+                {
+                    LDX Gen.dType
+                    CPX #Gen.tLong
+                    if (Z)
+                    {
+                        LDX Gen.dVal2
+                        if (Z) { LDX Gen.dVal3 }
+                    }
+                }
+            }
+            if (NZ) { Fail.ErrorType(); }
+        }
+        Gen.Width();
+        LDX #0
+        loop
+        {
+            PHA
+            PHX
+            LDA Gen.dVal0, X
+            typedByte();
+            PLX
+            INX
+            PLA
+            DEC A
+            if (Z) { break; }
+        }
+    }
+
+    // the byte A into the table (a new one when it is full)
+    typedByte()
+    {
+        PHA
+        LDA tc+tcChunk
+        if (Z)
+        {
+            LDA tc+tcCount
+            STA Gen.FmtNumL
+            LDA tc+tcCount+1
+            STA Gen.FmtNumH
+            INC tc+tcCount
+            if (Z) { INC tc+tcCount+1 }
+            LDA #(tInitHead % 256)
+            LDY #(tInitHead / 256)
+            Gen.Fmt();
+            LDA tc+tcAddr
+            STA Gen.FmtNumL
+            LDA #(tInitByte % 256)
+            LDY #(tInitByte / 256)
+            Gen.Fmt();
+            LDA tc+tcAddr+1
+            typedText();
+            LDA tc+tcLeft                   // 128 bytes, or what is left
+            LDX tc+tcLeft+1
+            if (NZ) { LDA #128 }
+            CMP #128
+            if (C) { LDA #128 }
+            STA tc+tcChunk
+            typedText();
+            SEC
+            LDA tc+tcLeft
+            SBC tc+tcChunk
+            STA tc+tcLeft
+            if (NC) { DEC tc+tcLeft+1 }
+            CLC
+            LDA tc+tcAddr
+            ADC tc+tcChunk
+            STA tc+tcAddr
+            if (C) { INC tc+tcAddr+1 }
+            STZ tc+tcLine
+        }
+        PLA
+        typedText();
+        INC tc+tcLine
+        DEC tc+tcChunk
+        if (Z)
+        {
+            LDA #(tTypedEnd % 256)
+            LDY #(tTypedEnd / 256)
+            Gen.Fmt();
+            return;
+        }
+        LDA tc+tcLine
+        AND #15
+        if (Z)
+        {
+            LDA #(tTypedLine % 256)
+            LDY #(tTypedLine / 256)
+            Gen.Fmt();
+        }
+    }
+
+    // ", " and A
+    typedText()
+    {
+        STA Gen.FmtNumL
+        LDA #(tTypedByte % 256)
+        LDY #(tTypedByte / 256)
+        Gen.Fmt();
+    }
+
+    // name : string[n] = 'text'; (the entry at SymPtr, tyCount n): a string in the program, gNAME
+    typedString()
     {
         LDA #Symbols.sVar
         LDY #Symbols.eKind
@@ -951,32 +1246,16 @@ unit Parse
         LDA #Symbols.stImage
         INY
         STA [Symbols.SymPtr], Y
-        Symbols.Push();
-        Scanner.Next();                     // past ':'
-        LDA #Scanner.kString
-        Expect();
-        LDA #Scanner.tLBrack
-        Expect();
-        Expr.Expression();
-        LDA Gen.dKind
-        CMP #Gen.kConst
-        if (NZ) { Fail.ErrorConstant(); }
-        LDA Gen.dVal1
-        if (NZ) { Fail.ErrorConstant(); }
-        LDA Gen.dVal0
-        PHA                                 // n
-        LDA #Scanner.tRBrack
-        Expect();
-        LDA #Scanner.tEq
-        Expect();
+        LDA #Gen.tStr
+        LDY #Symbols.eFull
+        STA [Symbols.SymPtr], Y
         LDA Scanner.Tok
         CMP #Scanner.tString
         if (NZ) { Fail.ErrorConstant(); }
-        PLA
+        LDA tyCount
         STA pTemp
         CMP Scanner.StrLen
         if (NC) { Fail.ErrorConstant(); }    // longer than n
-        Symbols.Pop();
         LDA pTemp
         LDY #Symbols.eCount
         STA [Symbols.SymPtr], Y
@@ -1320,6 +1599,8 @@ unit Parse
     // room: a while's pointer loop takes only such an array (its address is low in the heap)
     pointerRoom()
     {
+        LDA tc+tcPlace
+        if (NZ) { CLC return; }             // a typed constant: its address is needed when compiling
         LDA ptrCount
         CMP #maxPointers
         if (C) { CLC return; }
@@ -3595,29 +3876,11 @@ unit Parse
                 if (Z) { memWrite(); return; }
                 CMP #Symbols.bWriteln
                 if (Z) { write(); return; }
-                CMP #Symbols.bNew
-                if (Z) { Desig.New(); return; }
                 CMP #Symbols.bExit
-                if (C)
-                {
-                    CMP #(Symbols.bHalt + 1)
-                    if (NC) { wayOut(); return; }
-                }
-                CMP #Symbols.bChain
-                if (Z) { Expr.ChainLine(); return; }
-                CMP #Symbols.bGet
-                if (Z) { getPut(); return; }
-                CMP #Symbols.bPut
-                if (Z) { getPut(); return; }
-                CMP #Symbols.bAssign
-                if (C)
-                {
-                    CMP #Symbols.bEof
-                    if (NC) { fileStatement(); return; }
-                }
-                CMP #Symbols.bDispose
-                if (C) { Desig.Heap(); return; }   // Dispose, Mark, Release
-                Fail.ErrorExpected();
+                if (Z) { wayOut(); return; }
+                CMP #Symbols.bBreak
+                if (Z) { wayOut(); return; }
+                Expr.MoreStatement();       // (it refuses a function)
             }
             default: { Fail.ErrorExpected(); }
         }
@@ -5681,14 +5944,19 @@ unit Parse
     const string tFReset    = "PFile.Reset();|";
     const string tFRewrite  = "PFile.Rewrite();|";
     const string tFClose    = "PFile.Close();|";
-    const string tFAssign   = "LDX #%n|PFile.Assign();|";
+    const string tFErase    = "PFile.Erase();|";
+    const string tFNameX    = "LDX #%n|";
+    const string tFAssign   = "PFile.Assign();|";
+    const string tFRename   = "PFile.Rename();|";
+    const string tFReadLong = "PFile.ReadLong();|";
+    const string tFReadStr  = "PFile.ReadStr();|";
     const string tFReadLn   = "PFile.ReadLn();|";
     const string tFReadChar = "PFile.ReadChar();|STA ZP.TOP0|";
     const string tFReadInt  = "PFile.ReadInt();|";
     const string tFReadReal = "PRead.ReadReal();|";
     const string tFStore    = "LDY #%n|LDA ZP.TOP%k|STA [ZP.IDYL], Y|";
 
-    // Assign(f, name), Reset(f), Rewrite(f), Close(f), Read([f,] v, ...), ReadLn([f,] v, ...)
+    // Assign(f, name), Reset(f), Rewrite(f), Close(f), Erase(f), Rename(f, name), Read([f,] v, ...), ReadLn([f,] v, ...)
     // (SymPtr: the builtin)
     fileStatement()
     {
@@ -5698,7 +5966,11 @@ unit Parse
         Scanner.Next();
         PLA
         CMP #Symbols.bRead
-        if (C) { readStatement(); return; }
+        if (C)
+        {
+            CMP #Symbols.bErase
+            if (NC) { readStatement(); return; }
+        }
         PHA
         LDA #Scanner.tLParen
         Expect();
@@ -5712,14 +5984,23 @@ unit Parse
         Gen.LoadTop();
         PLA
         CMP #Symbols.bAssign
+        if (NZ) { CMP #Symbols.bRename }
         if (Z)
         {
+            PHA
             LDA #(Expr.tPushTop % 256)
             LDY #(Expr.tPushTop / 256)
             Gen.Fmt();
             LDA #Scanner.tComma
             Expect();
-            Expr.Inner();                   // the name: a string
+            Expr.Inner();                   // the name: a string (or a char: a string of one)
+            LDA Gen.dType
+            CMP #Gen.tStr
+            if (NZ)
+            {
+                LDX #Gen.D
+                Gen.StrToSb();
+            }
             LDX #Gen.D
             Gen.StrAddr();
             LDX #0                          // a C string
@@ -5730,8 +6011,21 @@ unit Parse
             LDA #(tFPullTop2 % 256)
             LDY #(tFPullTop2 / 256)
             Gen.Fmt();
-            LDA #(tFAssign % 256)
-            LDY #(tFAssign / 256)
+            LDA #(tFNameX % 256)
+            LDY #(tFNameX / 256)
+            Gen.Fmt();
+            PLA
+            CMP #Symbols.bAssign
+            if (Z)
+            {
+                LDA #(tFAssign % 256)
+                LDY #(tFAssign / 256)
+            }
+            else
+            {
+                LDA #(tFRename % 256)
+                LDY #(tFRename / 256)
+            }
             Gen.FileCall();
             Fail.ExpectRParen();
             return;
@@ -5752,8 +6046,17 @@ unit Parse
             }
             else
             {
-                LDA #(tFClose % 256)
-                LDY #(tFClose / 256)
+                CMP #Symbols.bErase
+                if (Z)
+                {
+                    LDA #(tFErase % 256)
+                    LDY #(tFErase / 256)
+                }
+                else
+                {
+                    LDA #(tFClose % 256)
+                    LDY #(tFClose / 256)
+                }
             }
         }
         Gen.FileCall();
@@ -5761,7 +6064,8 @@ unit Parse
     }
     const string tFPullTop2 = "TAX|PLA|STA ZP.TOP1|PLA|STA ZP.TOP0|TXA|";
 
-    // Read([f,] v, ...), ReadLn (A: which): each v a char, an integer (or a subrange of one)
+    // Read([f,] v, ...), ReadLn (A: which): each v a char, an integer (or a subrange of one), a longint,
+    // a real or a string
     readStatement()
     {
         PHA
@@ -5822,12 +6126,20 @@ unit Parse
         LDY #(Expr.tPushTop / 256)
         Gen.Fmt();
         LDA Expr.exType
-        CMP #Gen.tLong
-        if (C)
+        CMP #Gen.tStr
+        if (Z)
         {
-            CMP #Gen.tReal
-            if (NZ) { Fail.ErrorType(); }   // (a longint, a string: not yet)
+            LDA kbdRead
+            if (NZ) { Fail.ErrorType(); }
+            LDA #(Desig.tPullIdy % 256)
+            LDY #(Desig.tPullIdy / 256)
+            Gen.Fmt();
+            LDA #(tFReadStr % 256)
+            LDY #(tFReadStr / 256)
+            Gen.FileCall();
+            return;
         }
+        if (C) { Fail.ErrorType(); }
         PHA
         Gen.Width();
         PHA
@@ -5866,6 +6178,12 @@ unit Parse
                 {
                     LDA #(tFReadChar % 256)
                     LDY #(tFReadChar / 256)
+                }
+                CPX #Gen.tLong
+                if (Z)
+                {
+                    LDA #(tFReadLong % 256)
+                    LDY #(tFReadLong / 256)
                 }
                 Gen.FileCall();
             }

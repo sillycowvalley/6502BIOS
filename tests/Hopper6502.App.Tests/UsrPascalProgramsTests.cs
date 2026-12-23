@@ -83,7 +83,8 @@ public class UsrPascalProgramsTests
                      System.Text.Encoding.ASCII.GetString(card.Read("usr/src/p4/hello.pc")!));
         Run(board, "cp hello.p4 prd");
         Assert.Equal("Hello, world", Said(Run(board, "pint", 400_000_000)));
-        output.WriteLine(Run(board, "pasm hello", 400_000_000));
+        // (the prompt shows before the join it chains, too)
+        output.WriteLine(Run(board, "pasm hello", 400_000_000, text => text.Contains("join -d", StringComparison.Ordinal)));
         card = new BoardFileSystem(board.Session.CardSnapshot());
         Assert.NotNull(card.Read("usr/src/p4/hello.bin"));
         Assert.Null(card.Read("usr/src/p4/hello.j-"));

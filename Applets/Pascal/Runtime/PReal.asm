@@ -25,6 +25,20 @@ unit PReal
         swap();
     }
 
+    // Random: TOP / 32768 (its exponent less 15; 0 stays 0)
+    Fraction()
+    {
+        LDA ZP.TOP3
+        if (Z) { return; }
+        SEC
+        LDA ZP.TOP2
+        SBC #0x80
+        STA ZP.TOP2
+        LDA ZP.TOP3
+        SBC #0x07
+        STA ZP.TOP3
+    }
+
     // TOP and NEXT change places
     swap()
     {

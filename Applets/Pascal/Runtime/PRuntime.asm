@@ -711,6 +711,28 @@ unit PRuntime
         }
     }
 
+    // A typed constant's first value: A (low), Y (high) = its address (2 bytes), how many bytes, the bytes
+    Init()
+    {
+        STA ZP.IDYL
+        STY ZP.IDYH
+        LDA [ZP.IDYL]
+        STA ZP.IDXL
+        LDY #1
+        LDA [ZP.IDYL], Y
+        STA ZP.IDXH
+        INY
+        LDA [ZP.IDYL], Y
+        PHA
+        CLC
+        LDA ZP.IDYL
+        ADC #3
+        STA ZP.IDYL
+        if (C) { INC ZP.IDYH }
+        PLA
+        Move();
+    }
+
     // New's blocks: each is the next one's address (2 bytes), then the variable; the newest first
     const byte[] heapList = { 0, 0 };
 

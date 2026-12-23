@@ -9,7 +9,7 @@ unit Symbols
     // table takes the heap left once the source and pas's other tables are in: entries grow up
     // from its start, names down from its end.
 
-    friend Expr, Parse, Gen, Pas, Start, Loops, Types, Desig;
+    friend Expr, Parse, Gen, Pas, Start, Loops, Types, Desig, More;
 
     const byte symSlots   = 0xA0;
     const byte SymBase    = symSlots+0;   // the table
@@ -133,6 +133,27 @@ unit Symbols
     const byte bPut       = 42;
     const byte bReadAt    = 43;           // ReadAt(name, block, v, n): n bytes of a file into v (Expr.readAt)
     const byte bChain     = 44;           // Chain(s): the shell runs the line s when the program returns (a statement: Expr.ChainLine)
+    // the ones pas.004 has (More): the functions, then the statements, the files' last
+    const byte bMore      = 45;
+    const byte bHi        = 45;
+    const byte bLo        = 46;
+    const byte bSwap      = 47;
+    const byte bUpCase    = 48;
+    const byte bRandom    = 49;
+    const byte bSizeOf    = 50;
+    const byte bInsert    = 51;
+    const byte bDelete    = 52;
+    const byte bStr       = 53;
+    const byte bVal       = 54;
+    const byte bRandomize = 55;
+    const byte bFillChar  = 56;
+    const byte bMove      = 57;
+    const byte bDelay     = 58;
+    const byte bClrScr    = 59;
+    const byte bClrEol    = 60;
+    const byte bGotoXY    = 61;
+    const byte bErase     = 62;
+    const byte bRename    = 63;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -189,6 +210,25 @@ unit Symbols
         "PUT", 0, sBuiltin, 0, bPut, 0,
         "READAT", 0, sBuiltin, 0, bReadAt, 0,
         "CHAIN", 0, sBuiltin, 0, bChain, 0,
+        "HI", 0, sBuiltin, 0, bHi, 0,
+        "LO", 0, sBuiltin, 0, bLo, 0,
+        "SWAP", 0, sBuiltin, 0, bSwap, 0,
+        "UPCASE", 0, sBuiltin, 0, bUpCase, 0,
+        "RANDOM", 0, sBuiltin, 0, bRandom, 0,
+        "SIZEOF", 0, sBuiltin, 0, bSizeOf, 0,
+        "INSERT", 0, sBuiltin, 0, bInsert, 0,
+        "DELETE", 0, sBuiltin, 0, bDelete, 0,
+        "STR", 0, sBuiltin, 0, bStr, 0,
+        "VAL", 0, sBuiltin, 0, bVal, 0,
+        "RANDOMIZE", 0, sBuiltin, 0, bRandomize, 0,
+        "FILLCHAR", 0, sBuiltin, 0, bFillChar, 0,
+        "MOVE", 0, sBuiltin, 0, bMove, 0,
+        "DELAY", 0, sBuiltin, 0, bDelay, 0,
+        "CLRSCR", 0, sBuiltin, 0, bClrScr, 0,
+        "CLREOL", 0, sBuiltin, 0, bClrEol, 0,
+        "GOTOXY", 0, sBuiltin, 0, bGotoXY, 0,
+        "ERASE", 0, sBuiltin, 0, bErase, 0,
+        "RENAME", 0, sBuiltin, 0, bRename, 0,
         0 };
 
     const byte[] symMask = { 0xFF };      // same(): the bits of a name's length that count

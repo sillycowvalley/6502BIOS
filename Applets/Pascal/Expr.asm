@@ -8,7 +8,7 @@ unit Expr
     // `and`, `or` and `not` branch on each side in turn (left to right, as Turbo Pascal's
     // short-circuit code does).
 
-    friend Parse, Pas, Start, Gen, Symbols, Loops, Desig, Types;
+    friend Parse, Pas, Start, Gen, Symbols, Loops, Desig, Types, More;
 
     const byte StopAndOr = 0x66;          // not 0: `and` and `or` end a simple expression (a condition's leaf)
     const byte exOp      = 0x67;
@@ -1854,11 +1854,17 @@ unit Expr
         Gen.LoadTop();
     }
 
+    // pas.004's (More): the builtin at SymPtr, a statement or a function
+    MoreStatement() noopt { JSR Overlay.Call  BIT 0x8004 }
+    MoreFunction() noopt  { JSR Overlay.Call  BIT 0x8104 }
+
     // a builtin function at SymPtr
     builtin()
     {
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
+        CMP #Symbols.bMore
+        if (C) { MoreFunction(); return; }
         CMP #Symbols.bMem
         if (Z) { memRead(); return; }
         CMP #Symbols.bMillis
