@@ -12,7 +12,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Start, Symbols, Loops, Types, Desig, Scanner;
+    friend Expr, Parse, Pas, Start, Symbols, Loops, Types, Desig, Scanner, More;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;
@@ -590,6 +590,9 @@ unit Gen
     const byte[] mute     = { 0 };       // not 0: Fmt writes nothing
     const byte[] qLow     = { 0, 0 };    // the pool's top: Parse's statements put off are above it
     const byte[] frameUsed = { 0 };       // and PFrame ({$S+})
+    const byte[] moreUsed = { 0 };        // and PEdit, PSys (mEdit, mSys)
+    const byte mEdit      = 1;
+    const byte mSys       = 2;
 
     const byte[] small = { 0 };           // 1 under {$S+}: small code (calls into PFrame)
     const byte[] alt = { 0, 0 };          // Either's small template
@@ -1285,6 +1288,7 @@ unit Gen
     const string tStrPush    = "PStr.Push();|";
     const string tSetPush    = "PSet.Push();|";
     const string tAddrLit    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
+    const string tAddrSb     = "LDA #(PStr.Sb %% 256)|LDY #(PStr.Sb / 256)|";
     const string tAddrZp     = "LDA %d|LDY ";
     const string tAddrZp2    = "%d|";
     const string tAddrImage  = "LDA #((%g + 1) %% 256)|LDY #((%g + 1) / 256)|";
@@ -1307,7 +1311,7 @@ unit Gen
         CLC
     }
 
-    // A, Y = the address of the string at X: a literal (a C string) or a string variable
+    // A, Y = the address of the string at X: a literal (a C string), a string variable or Sb
     StrAddr()
     {
         STX fmtX
@@ -1323,6 +1327,14 @@ unit Gen
             STA FmtOff
             LDA #(tAddrLit % 256)
             LDY #(tAddrLit / 256)
+            Fmt();
+            return;
+        }
+        CMP #kSb
+        if (Z)
+        {
+            LDA #(tAddrSb % 256)
+            LDY #(tAddrSb / 256)
             Fmt();
             return;
         }

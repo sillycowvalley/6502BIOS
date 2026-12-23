@@ -1090,6 +1090,124 @@ public class PasTests
         m.Disk.Check();
     }
 
+    /// <summary>Compiles tests/TestData/Pascal's name.pas on the board and runs it; returns its output without CRs.</summary>
+    private string RunTestData(string name, out BiosMachine m)
+    {
+        m = Board(($"usr/src/pas/{name}.pas", File.ReadAllText(TestPaths.TestData($"Pascal/{name}.pas")).Replace("\r", "")));
+        string built = Compile(m, name);
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/pas/{name}"), built);
+        string text = m.Command(name, 400_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        return text;
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/editing.pas: Insert (in the middle, past the end, of itself, cut at
+    /// the string's length), Delete (past the end, of nothing), Str with a width, Val with its error
+    /// positions and ranges; a program long enough for statements to be put off.
+    /// </summary>
+    [Fact]
+    public void InsertDeleteStrVal()
+    {
+        Assert.Equal("abc\nababc-c\nab123456789012345678 20\nhelloworld\nhello\nhello\n[]\nxyz\nxqyz\n<BCDEFG\n" +
+                     "42|\n  -1234567|\n  -5|\n20000000|\n  0|\n" +
+                     "123 0\n-32768 0\n7 3\n7 1\n7 5\n431 0\n-1 0\n-2147483648 0\n-2147483648 10\n-2147483648 10\n70000 0\n17 0\n1\n2\n",
+                     RunTestData("editing", out _));
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/builtins.pas: Hi, Lo, Swap (of constants and variables), UpCase,
+    /// SizeOf of types and variables, FillChar, Move (past 256 bytes, overlapping both ways), Random
+    /// in its ranges, Delay, the screen's escape sequences and Halt(3), which fails.
+    /// </summary>
+    [Fact]
+    public void SystemBuiltins()
+    {
+        Assert.Equal("2 1 258 192 -256\n2 1 259\n2411 7 21 7 5 10 10 300 42\nZA[5\nxxxe\nTRUE\nTRUE\nab****ghi\n0\n0\nAAAAA\n0 5 TRUE\n",
+                     RunTestData("builtins", out var m).Split("TRUE 0.")[0]);
+        string text = m.Command("builtins", 400_000_000).Replace("\r", "");
+        Assert.Matches("\nTRUE 0\\.\\d\\d\\d\nTRUE\n\x1B\\[2J\x1B\\[H\x1B\\[5;10H\x1B\\[K\n$", text);
+        Assert.Equal(2, m.Sbc.PeekRam(0x0642));             // the exit status: Failed (Halt of any n but 0)
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/typed.pas: typed constants of every simple type, arrays of them (of two
+    /// dimensions, of chars as a string), changed as variables are, and kept between a routine's and
+    /// an overlay's calls.
+    /// </summary>
+    [Fact]
+    public void TypedConstants()
+    {
+        Assert.Equal("5 -2 -16384 100000 -7 x TRUE 1\n10 20 30 -1 70000 3 helloabC\n75 c 31 12 abcz\n6 6\n1:79 2:710 10ovl 11ovl 4 662\n",
+                     RunTestData("typed", out _));
+    }
+
+    /// <summary>A typed constant longer than one of asm's data groups: 200 integers, each read back.</summary>
+    [Fact]
+    public void LongTypedArray()
+    {
+        int[] v = Enumerable.Range(0, 200).Select(i => i * 137 % 20011 - 10000).ToArray();
+        string rows = string.Join(",\n", v.Chunk(10).Select(c => string.Join(", ", c)));
+        var m = Board(("usr/src/pas/longa.pas", $"program LongA;\nconst\n  a : array[1..200] of integer = (\n{rows});\nvar i : integer;\nbegin\n  for i := 1 to 200 do WriteLn(a[i])\nend.\n"));
+        string built = Compile(m, "longa");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/longa"), built);
+        Assert.Equal(string.Join("\n", v) + "\n", m.Command("longa", 400_000_000).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/erase.pas: ReadLn of strings (cut at their length, an empty line) and of
+    /// a longint, Rename and Erase, their errors kept under {$I-}: the program ends well after them.
+    /// </summary>
+    [Fact]
+    public void EraseRenameAndReadLn()
+    {
+        Assert.Equal("[one line t]\n[two]\n-123456789 77x\n[]TRUE\none line t\n1\n1\n1\n1\nTRUE\n", RunTestData("erase", out var m));
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));             // the errors were the program's to see to
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path is "/usr/src/pas/a.txt" or "/usr/src/pas/b.txt" or "/usr/src/pas/q" or "/usr/src/pas/r1");
+        m.Disk.Check();
+    }
+
+    /// <summary>ReadLn of a string, a longint, and an integer with the rest of its line, typed at the console.</summary>
+    [Fact]
+    public void ReadLnTyped()
+    {
+        var m = Board(("usr/src/pas/ask.pas",
+            "program Ask;\nvar s : string[20]; n : string[5]; l : longint; i : integer;\nbegin\n" +
+            "  Write('s?'); ReadLn(s); WriteLn('[', s, ']');\n  Write('l?'); ReadLn(l); WriteLn(l);\n" +
+            "  Write('i?'); ReadLn(i, s); WriteLn(i, '[', s, ']');\n  Write('n?'); ReadLn(n); WriteLn('[', n, ']')\nend.\n"));
+        string built = Compile(m, "ask");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/ask"), built);
+        m.Mark();
+        m.Type("ask\r");
+        string text = "";
+        foreach (string line in new[] { "Hello there", "-100000", "-12 rest", "abcdefgh" })
+        {
+            text += m.WaitFor("?", 200_000_000);
+            m.Type(line + "\r");
+        }
+        text = (text + m.WaitFor("$ ", 200_000_000)).Replace("\r", "");
+        log.WriteLine(text);
+        foreach (string expected in new[] { "\n[Hello there]\n", "\n-100000\n", "\n-12[ rest]\n", "\n[abcde]\n" })
+            Assert.Contains(expected, text);
+    }
+
+    /// <summary>What the builtins and typed constants do not take is said so, with its line.</summary>
+    [Theory]
+    [InlineData("const a : array[1..3] of integer = (1, 2);\nbegin end.", "line 2: ")]
+    [InlineData("const a : array[1..2] of integer = (1, 2, 3);\nbegin end.", "line 2: ")]
+    [InlineData("const a : integer = 'x';\nbegin end.", "line 2: ")]
+    [InlineData("const a : real = 1;\nbegin end.", "line 2: not taken yet")]
+    [InlineData("type r = record a : integer end;\nconst a : r = (a : 1);\nbegin end.", "line 3: not taken yet")]
+    [InlineData("var r : real; e : integer;\nbegin Val('1', r, e) end.", "line 3: not taken yet")]
+    [InlineData("var s : string[3];\nbegin s := Insert('a', s, 1) end.", "line 3: ")]
+    [InlineData("begin Hi(3) end.", "line 2: ")]
+    public void BuiltinErrors(string source, string message)
+    {
+        var m = Board(("usr/src/pas/bad.pas", "program Bad;\n" + source + "\n"));
+        Assert.Contains(message, Compile(m, "bad"));
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/usr/src/pas/bad");
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

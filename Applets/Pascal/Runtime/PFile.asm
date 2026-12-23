@@ -17,6 +17,8 @@ unit PFile
     const byte sysWaitChar    = 0x1C;
     const byte sysPrintString = 0x22;
     const byte sysPrintChar   = 0x24;
+    const byte sysFileDelete  = 0x0A;
+    const byte sysFileRename  = 0x7C;
     const byte sysFileLoad    = 0x70;
     const byte sysFileSize    = 0x72;
 
@@ -220,6 +222,72 @@ unit PFile
         STA [fp], Y
     }
 
+    // Erase(f) (TOP): the file with its name deleted
+    Erase()
+    {
+        TOPfp();
+        nameSTR();
+        LDX #sysFileDelete
+        bios();
+        if (NC) { cannot(); }
+    }
+
+    // Rename(f, name): TOP = f, A Y = the name (X as Assign's): the file gets it, and f too. A
+    // string gets a 0 after its last character while the BIOS reads it
+    Rename()
+    {
+        STA work
+        STY work+1
+        STX work+2
+        TOPfp();
+        LDA work
+        STA ZP.IDXL
+        STY ZP.IDXH
+        LDY #0
+        CPX #0
+        if (NZ)
+        {
+            LDA [ZP.IDXL]
+            TAY
+            INC ZP.IDXL
+            if (Z) { INC ZP.IDXH }
+            LDA [ZP.IDXL], Y
+            STA work+3
+            LDA #0
+            STA [ZP.IDXL], Y
+        }
+        STY work+4
+        LDA ZP.IDXL
+        STA work+5
+        LDA ZP.IDXH
+        STA work+6
+        nameSTR();
+        LDX #sysFileRename
+        bios();
+        ROL work+7                          // C kept
+        LDA work+5
+        STA ZP.IDXL
+        LDA work+6
+        STA ZP.IDXH
+        LDX work+2
+        if (NZ)
+        {
+            LDY work+4
+            LDA work+3
+            STA [ZP.IDXL], Y
+        }
+        LSR work+7
+        if (NC) { cannot(); return; }
+        LDA fpL
+        STA ZP.TOP0
+        LDA fpH
+        STA ZP.TOP1
+        LDA work
+        LDY work+1
+        LDX work+2
+        Assign();
+    }
+
     // Close(f) (TOP): a file written is saved now; its buffer goes back to the heap
     Close()
     {
@@ -316,6 +384,7 @@ unit PFile
     {
         LDX IoCheck
         if (NZ) { CLC return; }
+        STZ ZP.LastError                    // (the program's to see to, not the shell's)
         LDX ioCode
         if (Z) { STA ioCode }               // (the first error since IOResult)
         SEC
@@ -994,23 +1063,25 @@ unit PFile
         STA out
     }
 
-    // Read(i): TOP = an integer (blanks and line ends before it skipped)
+    // Read(i): TOP = an integer (the low 16 bits)
     ReadInt()
     {
+        ReadLong();
+    }
+
+    // Read(l): TOP = a longint (blanks and line ends before it skipped)
+    ReadLong()
+    {
+        LDX #3
         loop
         {
-            peek();
-            if (C) { STZ ZP.TOP0 STZ ZP.TOP1 return; }
-            CMP #' '
-            if (Z) { skip(); continue; }
-            CMP #0x0A
-            if (Z) { skip(); continue; }
-            CMP #0x09
-            if (Z) { skip(); continue; }
-            break;
+            STZ ZP.TOP0, X
+            DEX
+            if (MI) { break; }
         }
-        STZ ZP.TOP0
-        STZ ZP.TOP1
+        Blanks();
+        peek();
+        if (C) { return; }
         STZ work+7                          // 1: negative
         CMP #'-'
         if (Z) { INC work+7 skip(); }
@@ -1030,41 +1101,108 @@ unit PFile
             AND #0x0F
             PHA
             // TOP = TOP * 10 + digit
-            LDA ZP.TOP0
-            STA ZP.NEXT0
-            LDA ZP.TOP1
-            STA ZP.NEXT1
-            ASL ZP.TOP0
-            ROL ZP.TOP1
-            ASL ZP.TOP0
-            ROL ZP.TOP1
+            LDX #3
+            loop
+            {
+                LDA ZP.TOP0, X
+                STA ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+            double();
+            double();
             CLC
-            LDA ZP.TOP0
-            ADC ZP.NEXT0
-            STA ZP.TOP0
-            LDA ZP.TOP1
-            ADC ZP.NEXT1
-            STA ZP.TOP1
-            ASL ZP.TOP0
-            ROL ZP.TOP1
+            LDX #0xFC                       // up to 0: INX keeps the carry
+            loop
+            {
+                LDA ZP.TOP0+4, X
+                ADC ZP.NEXT0+4, X
+                STA ZP.TOP0+4, X
+                INX
+                if (Z) { break; }
+            }
+            double();
             PLA
             CLC
             ADC ZP.TOP0
             STA ZP.TOP0
-            if (C) { INC ZP.TOP1 }
+            if (C)
+            {
+                INC ZP.TOP1
+                if (Z)
+                {
+                    INC ZP.TOP2
+                    if (Z) { INC ZP.TOP3 }
+                }
+            }
             skip();
         }
         LDA work+7
         if (NZ)
         {
             SEC
-            LDA #0
-            SBC ZP.TOP0
-            STA ZP.TOP0
-            LDA #0
-            SBC ZP.TOP1
-            STA ZP.TOP1
+            LDX #0xFC
+            loop
+            {
+                LDA #0
+                SBC ZP.TOP0+4, X
+                STA ZP.TOP0+4, X
+                INX
+                if (Z) { break; }
+            }
         }
+    }
+
+    // TOP = TOP * 2
+    double()
+    {
+        ASL ZP.TOP0
+        ROL ZP.TOP1
+        ROL ZP.TOP2
+        ROL ZP.TOP3
+    }
+
+    // Read(s): the string at IDY (its n in the byte before it) = the characters up to the end of the
+    // line (left for ReadLn) or the file, n at most
+    ReadStr()
+    {
+        LDA ZP.IDYL
+        STA work+4
+        LDX ZP.IDYH
+        STX work+5
+        CMP #0
+        if (Z) { DEC ZP.IDYH }
+        DEC ZP.IDYL
+        LDA [ZP.IDYL]
+        STA work+3                          // n
+        STZ work+2                          // how many so far
+        loop
+        {
+            LDA work+2
+            CMP work+3
+            if (Z) { break; }
+            peek();
+            if (C) { break; }
+            CMP #0x0A
+            if (Z) { break; }
+            PHA
+            skip();
+            INC work+2
+            strIDY();
+            LDY work+2
+            PLA
+            STA [ZP.IDYL], Y
+        }
+        strIDY();
+        LDA work+2
+        STA [ZP.IDYL]
+    }
+    strIDY()
+    {
+        LDA work+4
+        STA ZP.IDYL
+        LDA work+5
+        STA ZP.IDYH
     }
 
     // the BIOS call X

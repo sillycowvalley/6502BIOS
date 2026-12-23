@@ -32,7 +32,7 @@ program Pas exports
     uses "Fail"
     uses "../System/Overlay"
 
-    friend Scanner, Symbols, Gen, Expr, Parse, Loops, Types, Desig, Fail;
+    friend Scanner, Symbols, Gen, Expr, Parse, Loops, Types, Desig, Fail, More;
 
     Hopper()
     {
@@ -44,7 +44,7 @@ program Pas exports
             CPX #0xDF
             if (Z) { break; }
         }
-        LDA #3                              // pas.001, pas.002 and pas.003
+        LDA #4                              // pas.001 to pas.004
         Overlay.Start();
         if (NC) { Fail.failed(); return; }
         TSX
@@ -70,7 +70,8 @@ program Pas exports
 
 
 
-    // ---- the overlays: pas.001 (the declarations), pas.002 (the statements) ----
+    // ---- the overlays: pas.001 (the declarations), pas.002 (the statements), pas.003 (the start)
+    // and pas.004 (More: the builtins used seldom; its stubs are in Expr, MoreStatement and MoreFunction) ----
     // pas keeps here what both need: Expr, Desig and the rest of the units, all their changing
     // data, and the stubs to the two overlays' entries (Overlay.Call reads BIT 0x8000 + KK*256 + NN)
 
@@ -81,34 +82,51 @@ program Pas exports
     Run() noopt          { JSR Overlay.Call  BIT 0x8102 }   // pas.002: Parse.Run (Parse.Deferred's)
 
     // Never run: what the overlays call and the data they change that pas's own code does not
-    // use, so that pas has them too (and pas.sym names them)
+    // use, so that pas has them too (and pas.sym names them). A method called once is written
+    // where it is called, so one that only this calls is no use here
     Keep()
     {
         LDA Fail.srcName
         LDA Fail.chainLine
-        Desig.Assign();
-        Desig.New();
-        Desig.WithAssign();
-        Desig.WithRecord();
         Expr.Cond();
+        Expr.Expression();
+        Desig.storeSet();
+        Desig.variableKind();
+        Desig.readAny();
+        Desig.moveAcc();
+        Types.Target();
+        Gen.Store();
+        Parse.Temp();
         Expr.ElemSize();
         Expr.RefElement();
         Expr.variable();
         LDA Parse.defer
         LDA Parse.dHere
+        LDA Parse.dSemi
+        LDA Parse.dSlot
         LDA Parse.ov
-        Scanner.SaveMark();
-        Scanner.BackTo();
         LDA Parse.CurFuncH
         LDA Parse.pFirstH
         LDA Parse.tyRec
         LDA Parse.arrList
         LDA Parse.arrListH
+        LDA Parse.slotNext
+        LDA Parse.slotEnd
         LDA Parse.slotBytes
         LDA Parse.frozen
         LDA Parse.recVars
         LDA Parse.forVars
         LDA Parse.exitLbl
+        LDA Parse.tc
+        LDA Parse.kbdRead
+        LDA Gen.moreUsed
+        LDA Gen.mute
+        Expr.MoreStatement();
+        Expr.pushTop();
+        Gen.Volatile();
+        Gen.Push();
+        Scanner.Mark();
+        Scanner.Back();
         LDA Parse.brkLo
         LDA Parse.brkHi
         LDA Parse.brkUsed

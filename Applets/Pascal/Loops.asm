@@ -13,7 +13,7 @@ unit Loops
     //                                 p against a + b, the step moves p, and v = p - a after the loop.
     // While such a loop is compiled its entry is in the table below (innermost last).
 
-    friend Parse, Expr, Gen, Pas, Start;
+    friend Parse, Expr, Gen, Pas, Start, More;
 
     const byte maxLoops = 4;
     const byte[] trCount = { 0 };
@@ -253,6 +253,12 @@ unit Loops
                         CMP #(Symbols.bHalt + 1)
                         if (NC) { INC sc+scFail }   // Exit, Break, Halt: a way out, past the loop
                     }
+                    CMP #Symbols.bInsert
+                    if (C) { INC sc+scFail return; }    // those that change a variable (Val ...)
+                    CMP #Symbols.bRead
+                    if (Z) { INC sc+scFail return; }
+                    CMP #Symbols.bReadln
+                    if (Z) { INC sc+scFail }
                     return;
                 }
                 CMP #Symbols.sVar

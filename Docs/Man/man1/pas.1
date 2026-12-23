@@ -35,7 +35,8 @@ is left, nothing runs, and the exit status is a failure (see
 The language is Turbo Pascal 3.0's, with 16-bit integers: integer, longint, real (single
 precision), boolean, char, enumerations and subranges, strings, arrays and records of any
 type (with variants), pointers with New, Dispose, Mark and Release, sets of 0..255, text files,
-procedures and functions (nested, recursive, forward), with, goto, and the builtins.
+typed constants (numbers, strings and arrays), procedures and functions (nested, recursive,
+forward), with, goto, and the builtins.
 Applets/Pascal/Docs/Pas.md has what it does not take yet.
 .PP
 .B overlay
@@ -59,7 +60,11 @@ reads the file
 .I name
 there (.pas added when it has no extension); an include file cannot name another.
 .PP
-A program pas makes stops on Ctrl+C or the NMI button, wherever it is, back to the shell (or to
+A program that ends with
+.B Halt(n)
+has failed when n is not 0: its exit status is a failure (see
+.BR sh (1)).
+One pas makes stops on Ctrl+C or the NMI button, wherever it is, back to the shell (or to
 .BR turbo (1),
 which chained it).
 .TP
@@ -97,8 +102,8 @@ sieve: 488 bytes
 .fi
 .SH FILES
 .TP 22
-/bin/pas.001, /bin/pas.002, /bin/pas.003
-pas's overlays (the declarations, the statements, the start), loaded while it compiles; beside
+/bin/pas.001 to /bin/pas.004
+pas's overlays (the declarations, the statements, the start, the builtins), loaded while it compiles; beside
 .B pas
 when it is run from another folder
 .TP
