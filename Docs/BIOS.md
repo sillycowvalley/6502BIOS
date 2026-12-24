@@ -10,18 +10,18 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,183 bytes | 3 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,144 bytes | 42 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.11**, shown at boot as `system ready 1.11`. The version is
+**Version.** The v2 BIOS is version **1.12**, shown at boot as `system ready 1.12`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
-(0xE000-0xFFFF) and prints what follows it (`BIOS 1.11`). The IDE's Real Board Console shows the
-version the repository would build (`Repository BIOS 1.11`), and before Install /bin or Install
+(0xE000-0xFFFF) and prints what follows it (`BIOS 1.12`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.12`), and before Install /bin or Install
 /usr it runs `ver` on the board and stops if the board's BIOS is older. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
@@ -34,17 +34,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,635 |
+| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,609 |
 | `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,305 |
-| `Heap` | 746 |
+| `Heap` | 741 |
 | `CFile` | 494 |
 | `Messages` | 426 |
 | `CompactFlash` (with its read loop, copied to RAM) | 343 |
 | `Shell` (its own methods and data) | 221 |
 | `SysCalls` (with a break's delivery at a call's return) | 190 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 707 |
-| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 116 |
-| **Total** | **8,183** (3 bytes left below the vectors) |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 705 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 110 |
+| **Total** | **8,144** (42 bytes left below the vectors) |
 
 ## Source
 

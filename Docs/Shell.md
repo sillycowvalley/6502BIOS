@@ -2,12 +2,12 @@
 
 The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
 case-sensitive names, programs without an extension, and the current folder in the prompt.
-After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`system ready 1.11`; `ver` prints it later) and the free memory
+After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`system ready 1.12`; `ver` prints it later) and the free memory
 and disk space, then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
 (here a 32 MB card):
 
 ```
-system ready 1.11
+system ready 1.12
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -61,7 +61,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 |---------|--------|
 | `ls [-l] [path]` | List a folder, sorted by name byte by byte (capitals before small letters); a folder's name has `/` after it. The names run down columns, as many as fit 79 characters, each as wide as the longest name plus two spaces. `-l`: one a line, with the length, and `x` for a program or `v` for a VM program. No dates (the board has no clock). If the heap cannot hold the folder, one a line, unsorted |
 | `pwd` | Print the current folder's path |
-| `ver` | Print the BIOS's version (`BIOS 1.11`), found in the banner text in the ROM: /bin's programs are built for one BIOS, so check it on a board that may have an older one |
+| `ver` | Print the BIOS's version (`BIOS 1.12`), found in the banner text in the ROM: /bin's programs are built for one BIOS, so check it on a board that may have an older one |
 | `mkdir [-p] path...` | Make each folder (the folder it goes in must exist). `-p`: also the folders on the way, and one that exists is no error |
 | `rmdir path...` | Remove each folder: it must be empty and not the current folder |
 | `rm [-r] path...` | Remove each file, or empty folder. `-r`: empty a folder first (all in it, folders too), then remove it; the root, the current folder and a folder it is in are refused (`cannot remove`) |
