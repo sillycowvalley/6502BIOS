@@ -29,7 +29,7 @@ public class BootTests
         string text = m.Boot();
         log.WriteLine(text);
         Assert.StartsWith("\x1b[2J\x1b[H", text);
-        Assert.Contains("system ready 1.12\n", text);
+        Assert.Contains("system ready 1.13\n", text);
         Assert.Contains("memory 54526 bytes free\n", text);   // 0x0B00-0xDFFF, one 2-byte header
         Assert.Contains("disk 33389568 bytes free\n", text);  // 65214 data sectors of 512 bytes
         Assert.EndsWith("\n/ $ ", text);                    // the root, then Ken's "$"
@@ -40,10 +40,10 @@ public class BootTests
     public void TheRamCopyIsWriteProtected()
     {
         var m = new BiosMachine();
-        byte before = m.Sbc.PeekRam(0xE000);
-        m.Sbc.Write(0xE000, (byte)~before);
-        Assert.Equal(before, m.Sbc.PeekRam(0xE000));
-        Assert.Equal(Builds.Bios().Image[0], before);
+        byte before = m.Sbc.PeekRam(0xE020);
+        m.Sbc.Write(0xE020, (byte)~before);
+        Assert.Equal(before, m.Sbc.PeekRam(0xE020));
+        Assert.Equal(Builds.Bios().Image[0x20], before);
     }
 
     [Fact]

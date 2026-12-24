@@ -1,8 +1,8 @@
 program Ver
 {
-    // ver: prints the BIOS's version ("BIOS 1.11"). The BIOS has no call for it: ver finds the
-    // banner's "system ready " in the BIOS (0xE000-0xFFFF) and prints what follows it, to the
-    // line end.
+    // ver: prints the BIOS's version ("BIOS 1.13"). The BIOS has no call for it: ver finds the
+    // banner's "system ready " in the BIOS (0xE020-0xFFFF: the v3 board's cards are below it) and
+    // prints what follows it, to the line end.
 
     #define CPU_65C02
 
@@ -18,7 +18,8 @@ program Ver
 
     Hopper()
     {
-        STZ ptrL
+        LDA #0x20
+        STA ptrL
         LDA #0xE0
         STA ptrH
         loop

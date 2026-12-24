@@ -16,7 +16,7 @@ what the screen shows, and how long it takes.
 
 ## What you need
 
-- The board as the bring-up left it: BIOS 1.12 in the ZIF, the card filled by Install /bin and
+- The board as the bring-up left it: BIOS 1.13 in the ZIF, the card filled by Install /bin and
   Install /usr, J1 fitted, U6 burnt from `GAL\HSBC2_STB_CF4.jed` (the CF counts 4 rises;
   the predictions are for it).
 - The FTDI cable, and the PC with the Hopper 6502 IDE.
@@ -106,7 +106,7 @@ The log file is what you paste back: it holds every line, each with the PC's tim
 3. Press SW1 (reset). The screen shows, in under a second:
 
    ```
-   system ready 1.12
+   system ready 1.13
    memory 54526 bytes free
    disk 32385024 bytes free
    / $
@@ -120,7 +120,7 @@ The log file is what you paste back: it holds every line, each with the PC's tim
    ver
    ```
 
-   Shows `BIOS 1.12`. Under a second.
+   Shows `BIOS 1.13`. Under a second.
 
 5. Type:
 
@@ -677,7 +677,7 @@ for each card.
 3. Board on. Press SW1. Shows:
 
    ```
-   system ready 1.12
+   system ready 1.13
    memory 54526 bytes free
    disk not formatted
     $

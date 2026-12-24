@@ -2,13 +2,16 @@ program BIOS
 {
     // Hopper 6502 BIOS for the Hopper 6502 SBC (Docs/BIOS.md).
     // Needs a 65C02S (WDC W65C02S or Rockwell R65C02: RMB/SMB/BBR/BBS, no WAI/STP)
-    // and runs from an 8K ROM at 0xE000.
+    // and runs from an 8K ROM at 0xE000. Its first 32 bytes are the v3 board's card window, kept
+    // empty, so one BIOS serves both boards.
     // For the v2 board (UART_16C550): a TL16C550C UART, a CompactFlash file system, and the ROM
     // copied into the RAM under it at reset.
 
     #define CPU_65C02S
     #define ROM_8K
     #define HOPPER_BIOS
+
+    reserve 0xE000, 32                  // the v3 board's cards (Boards/HopperSBCv3): never read or written
 
     uses "../Interface/ZeroPage"
     uses "../Interface/Limits"
@@ -94,15 +97,16 @@ program BIOS
         STZ Buffers.BreakPending
     }
 
-    // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off
-    // with VIA PB7. Reads come from the ROM and writes go to the RAM until then; afterwards
+    // Copies the ROM (0xE020-0xFFFF) into the RAM under it, then switches the ROM off with VIA PB7.
+    // It starts past the card window, where a copy would read and write the v3 board's cards.
+    // Reads come from the ROM and writes go to the RAM until then; afterwards
     // the identical RAM copy runs and the board makes it read-only.
     copyRom()
     {
         STZ ZP.IDYL
         LDA #0xE0
         STA ZP.IDYH
-        LDY #0
+        LDY #0x20                       // the first page from 0xE020
         loop
         {
             LDA [ZP.IDY], Y

@@ -384,7 +384,7 @@ run and step commands are off (Clock and Run Mode stay: they set what F7 builds)
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   The bar also shows the version the repository's BIOS would build (`Repository BIOS 1.12`):
+   The bar also shows the version the repository's BIOS would build (`Repository BIOS 1.13`):
    compare it with the board's `system ready` line, or what `ver` prints, to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `).
 3. With the board at its prompt:
@@ -401,7 +401,7 @@ and the port closes and the emulator's console comes back.
      `/bin/ver` with `hex`, runs it and reads the board's BIOS version. The programs are built for
      the repository's BIOS, and an older one can run them wrongly with no message, so an older
      board stops the install there: the status line says, for example, *The board has BIOS 1.7;
-     these programs need 1.12. Burn hopper-bios-14mhz.bin (board page) first.* The emulator's
+     these programs need 1.13. Burn hopper-bios-14mhz.bin (board page) first.* The emulator's
      installs are not checked (it runs the repository's BIOS).
 
 **A Hopper program on the board** (Hopper mode): with the board at its prompt, F5, Ctrl+F5,

@@ -6,9 +6,10 @@ namespace Hopper6502.Bios.Tests;
 public sealed class BiosMachine : BoardConsole
 {
     /// <summary>Boots a v2 board at a clock with a card of a number of sectors (default 32 MB).</summary>
+    /// <param name="slots">Card slots, for the v3 board.</param>
     /// <param name="format">Writes an empty file system to the card before reset.</param>
-    public BiosMachine(bool format = true, long clockHz = HopperSbcV2.FastClockHz, int cardSectors = 65536, bool boot = true)
-        : base(new HopperSbcV2(clockHz, cardSectors))
+    public BiosMachine(bool format = true, long clockHz = HopperSbcV2.FastClockHz, int cardSectors = 65536, bool boot = true, CardSlots? slots = null)
+        : base(new HopperSbcV2(clockHz, cardSectors, slots: slots))
     {
         var bios = Builds.Bios(clockHz);
         Sbc.LoadRom(bios.Image, (ushort)bios.Origin);

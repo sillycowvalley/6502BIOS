@@ -34,6 +34,8 @@ public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, in
 /// slow (the rise that ends DONE clears the count, so the next one starts a rise late), else W - 1
 /// when GAL 2 sees the cycle's first PHI2 rise (<see cref="FirstRiseCounted"/>) and W when it does
 /// not. <see cref="HopperBoard.Cycles"/> is true to the board; the devices see the wait cycles too.</item>
+/// <item>With <see cref="Slots"/> it is the v3 board (Boards/HopperSBCv3/HopperSBCv3.md): v2 with card
+/// slots, whose window hides the ROM and the RAM at 0xE000-0xE01F, and has a wait counter of its own.</item>
 /// </list>
 /// Threading rules are <see cref="HopperBoard"/>'s.
 /// </summary>
@@ -50,6 +52,9 @@ public sealed class HopperSbcV2 : HopperBoard
 
     /// <summary>The board's name.</summary>
     public const string BoardName = "Hopper 6502 SBC v2";
+
+    /// <summary>The name of the board with card slots.</summary>
+    public const string V3BoardName = "Hopper 6502 SBC v3";
 
     /// <summary>The ROM's size (an AT28C64B).</summary>
     public const int RomSize = 0x2000;
@@ -84,16 +89,18 @@ public sealed class HopperSbcV2 : HopperBoard
     private readonly byte[] ram = new byte[0x10000];
     private readonly byte[] rom = new byte[RomSize];
     private bool lastCycleSlow;
+    private bool lastCycleCard;
 
     /// <summary>
     /// A v2 board at a clock (14 MHz, or 8 MHz for bring-up) with a card of a number of sectors,
-    /// and the FAST jumper fitted (the board's default) or open.
+    /// and the FAST jumper fitted (the board's default) or open. With card slots it is the v3 board.
     /// </summary>
-    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536, bool fastJumper = true)
+    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536, bool fastJumper = true, CardSlots? slots = null)
         : base(clockHz, new Uart16C550(clockHz))
     {
         Card = new CompactFlash(cardSectors);
         FastJumper = fastJumper;
+        Slots = slots;
         FirstRiseCounted = clockHz <= FirstRiseClockHz;
         Array.Fill(rom, (byte)0xFF);
         UpdatePortB();
@@ -101,7 +108,10 @@ public sealed class HopperSbcV2 : HopperBoard
     }
 
     /// <inheritdoc/>
-    public override string Name => BoardName;
+    public override string Name => Slots is null ? BoardName : V3BoardName;
+
+    /// <summary>The v3 board's card slots, or null on the v2 board, which has none.</summary>
+    public CardSlots? Slots { get; }
 
     /// <summary>The serial port.</summary>
     public Uart16C550 Uart => (Uart16C550)Serial;
@@ -188,7 +198,9 @@ public sealed class HopperSbcV2 : HopperBoard
     {
         Via.Reset();
         Card.Reset();
+        Slots?.Reset();
         lastCycleSlow = false;
+        lastCycleCard = false;
         UpdatePortB();
     }
 
@@ -215,6 +227,26 @@ public sealed class HopperSbcV2 : HopperBoard
         NoteSideEffect();
         Wait(lastCycleSlow || !FirstRiseCounted ? counted : counted - 1);
         lastCycleSlow = true;
+        lastCycleCard = false;
+    }
+
+    private bool InWindow(ushort address) => Slots is not null && CardSlots.Contains(address);
+
+    /// <summary>A bus cycle in the card window, held by U11, whose counter is GAL 2's over again.</summary>
+    private void SlowCard(ushort address)
+    {
+        NoteSideEffect();
+        int counted = CardSlots.Count(address - CardSlots.WindowBase);
+        Wait(lastCycleCard || !FirstRiseCounted ? counted : counted - 1);
+        lastCycleCard = true;
+        lastCycleSlow = false;
+    }
+
+    /// <summary>A bus cycle no wait counter holds.</summary>
+    private void Fast()
+    {
+        lastCycleSlow = false;
+        lastCycleCard = false;
     }
 
     /// <summary>The rises GAL 2 counts for a read at an address, or 0 for a cycle with no wait (RAM).</summary>
@@ -233,10 +265,15 @@ public sealed class HopperSbcV2 : HopperBoard
 
     private byte ReadBus(ushort address)
     {
+        if (InWindow(address))
+        {
+            SlowCard(address);
+            return Slots!.Read(address - CardSlots.WindowBase);
+        }
         int counted = ReadCount(address);
         if (counted == 0)
         {
-            lastCycleSlow = false;
+            Fast();
             if (RamFitted(address)) return ram[address];
             NoteSideEffect();
             return busValue;
@@ -254,8 +291,13 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <inheritdoc/>
     public override void Idle(ushort address)
     {
+        if (InWindow(address))
+        {
+            busValue = ReadBus(address);        // a dummy read is a read to a card
+            return;
+        }
         int counted = ReadCount(address);
-        if (counted == 0) lastCycleSlow = false;
+        if (counted == 0) Fast();
         else Slow(counted);
     }
 
@@ -264,6 +306,12 @@ public sealed class HopperSbcV2 : HopperBoard
     {
         NoteSideEffect();
         busValue = value;
+        if (InWindow(address))
+        {
+            SlowCard(address);
+            Slots!.Write(address - CardSlots.WindowBase, value);
+            return;
+        }
         if (address >= CompactFlashBase && address <= 0x00FF)
         {
             WaitCounts counts = Counts;
@@ -285,7 +333,7 @@ public sealed class HopperSbcV2 : HopperBoard
             UpdateIrq();
             return;
         }
-        lastCycleSlow = false;                                      // RAM, also under the ROM: no wait
+        Fast();                                                     // RAM, also under the ROM: no wait
         if (address >= RomBase && !RomEnabled) return;              // the BIOS's RAM copy is write-protected
         if (RamFitted(address)) ram[address] = value;
     }
@@ -299,6 +347,7 @@ public sealed class HopperSbcV2 : HopperBoard
             if (address >= UartBase) return Uart.Peek(address - UartBase);
             return CardInserted ? PeekCard(address - CompactFlashBase) : (byte)0xFF;
         }
+        if (InWindow(address)) return Slots!.Peek(address - CardSlots.WindowBase);
         if (address >= RomBase && RomEnabled) return rom[address - RomBase];
         return ram[address];
     }

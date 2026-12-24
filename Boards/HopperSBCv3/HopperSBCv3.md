@@ -22,7 +22,7 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 | **Gone** | The USB-B socket and the power jumper J2 |
 | **Chips** | 16: v2's 11, less one RAM, plus six |
 | **Board** | About 295 x 135 mm, four layers (v2: 160 x 155 mm, two layers) |
-| **BIOS** | v2's, moved to start at `0xE020`: one BIOS for both boards |
+| **BIOS** | v2's: one BIOS for both boards |
 
 ## Decisions
 
@@ -177,16 +177,13 @@ the single resistors) are not drawn. The board's size is an estimate until the l
 
 ## BIOS
 
-What has to change, none of it done yet:
+One BIOS serves v2 and v3 ([BIOS.md](../../Docs/BIOS.md)): it leaves `0xE000`-`0xE01F` empty, copies the ROM
+to RAM from `0xE020`, and never touches the window on its own. It has 10 bytes to spare.
 
-- **Origin.** The BIOS starts at `0xE020`; the assembler's `reserve 0xE000, 32` keeps the window clear.
-- **`copyRom`** starts at offset `0x20`. From 0 it would write the ROM's first 32 bytes to the cards.
-- **`ver`** looks for its text from `0xE020`.
-- **Size.** BIOS 1.12 leaves 42 bytes free, 10 after the window. A trial build passes the boot,
-  file, folder and shell tests; `TheRamCopyIsWriteProtected` reads `0xE000`, which is the window, and
-  needs another address.
-- **Emulator.** It needs the window, the cards and a v3 board to choose.
-- **Card drivers** wait between accesses: video 0.84 us, sound 1.25 us, the clock 2.5 us.
+The emulator has the window and its waits (`CardSlots`, [Emulator.md](../../Docs/Emulator.md)), but no cards.
+
+A program drives the cards itself, and waits between accesses: video 0.84 us, sound 1.25 us, the
+clock 2.5 us.
 
 ## Simulation
 
@@ -265,6 +262,8 @@ strobe is low, when A0 has been steady for over 100 ns.
 4. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
 5. **The supply.** The 0.65 A for the cards is an estimate. Closes when each card's current is measured.
 6. **The GAL files.** GalForge has not compiled them. Closes when it has, with the same logic.
+7. **No card in the emulator.** The IDE cannot run a program that drives a card. Closes when the emulator
+   has the cards and the IDE a v3 board to choose.
 
 ## Files
 

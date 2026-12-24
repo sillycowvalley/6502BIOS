@@ -44,7 +44,7 @@ SCL, SDA) takes an SSD1306 OLED module (address `0x3C`) or an RTC directly.
 ## ROM copy
 
 At reset VIA PB7 is an input and a 10k pull-down holds it low: the ROM is read at `0xE000`. The
-BIOS copies `0xE000`-`0xFFFF` onto itself (reads come from the ROM, writes go to the RAM
+BIOS copies `0xE020`-`0xFFFF` onto itself (reads come from the ROM, writes go to the RAM
 underneath), then drives PB7 high: the RAM copy carries on, and GAL 1 blocks writes to it. The
 reset button brings the ROM back.
 
