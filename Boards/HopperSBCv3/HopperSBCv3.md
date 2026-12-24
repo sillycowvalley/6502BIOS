@@ -64,6 +64,7 @@ flowchart LR
     BUS <--> U14["U14 '245<br/>low byte"] <--> RN2["RN2 47R"] <--> SLOTS
     BUS --> U15["U15 '574<br/>high byte out"] --> RN3["RN3 47R"] --> SLOTS
     SLOTS --> U16["U16 '574<br/>high byte in"] --> BUS
+    SLOTS --- RN45["RN4, RN5 10k<br/>data pull-downs"]
     SLOTS -- "/IRQ" --> U6
 ```
 
@@ -114,6 +115,7 @@ The capture is v2's with these changes. Every other part keeps v2's designator.
 | U15 | 74AHCT574 | The high byte the CPU wrote, to the slots |
 | U16 | 74AHCT574 | The high byte the card gave, held for the CPU |
 | RN1-RN3 | 8 x 47 ohm, DIP-16 | In series with U13, U14 and U15 |
+| RN4, RN5 | 8 x 10k bussed, SIP-9 | Pull the slots' D0-D7 and D8-D15 down |
 | R15 | 47 ohm | In series with the slots' RST |
 | R16 | 1k | Pull-up on the slots' `/IRQ` |
 | R17 | 33 ohm, chosen on the scope | In series with PHI2 |
@@ -122,8 +124,9 @@ The capture is v2's with these changes. Every other part keeps v2's designator.
 | C16-C21 | 100 nF | U11-U16's decouplers |
 
 **RAM.** One W24512-15 (64K x 8, 15 ns, DIP-32, 0.3") for v2's two CY7C199-15. Its access time is the
-same, and the RAM is not what limits v2's clock. It must be the -15 grade. The part is old and sold only by
-brokers and surplus sellers; the maintainer has stock.
+same, and the RAM is not what limits v2's clock. It must be the -15 grade in the 0.3" DIP (`W24512AK-15`). The
+part is old and sold only by brokers and surplus sellers; the maintainer has stock. Its sheet guarantees a
+high of only 2.4 V, as the CY7C199's does, where the W65C02S's asks for 3.5 V: v2 runs so.
 
 **U5 (decode).** One RAM select in place of two: low except for the I/O block, a ROM read and the
 cards' window. The W24512's CS2 is tied high. The output pin that frees is `/WIN`. The window must not
@@ -141,6 +144,9 @@ is let go, as U6 drives it.
 **Data.** `/MEMRD`'s rise clocks the card's high byte into U16, so the CPU can fetch it afterwards. U16
 listens on the slots' side of RN3. U14 is on only inside an access, and is off before R/W can turn
 it round.
+
+**Pull-downs.** Between accesses nothing drives the slots' data lines. RN4 and RN5 hold them low, so the
+CMOS inputs on them, U14's, U16's and the cards', do not float. An empty slot reads as 0.
 
 **Interrupt.** The cards' open-drain `/IRQ` goes to U6 pin 11 (spare on v2), and U6 adds it to the
 CPU's `/IRQ`. Only the keyboard and mouse card interrupts.
@@ -180,11 +186,12 @@ drawn from the same places.
 | **Layers** | four: signals on Top and Bottom, GND on Inner1, VCC on Inner2 |
 | **Slots** | H13-H17, pin 1 to the east, the first 13.5 mm from the north edge; a card's east edge is the board's |
 | **Series networks** | RN3, RN2, RN1 from the west, under the slot pins they feed, 25.4 mm apart |
+| **Pull-downs** | RN5 and RN4, between those and the UART |
 | **ICs** | every one at rotation 0, notch west, each with its decoupler at its supply pin |
 | **Video card's hole** | 102.8 mm west of the slots' middle, and 3.5 mm south of it: level with the hole at the card's west end, on its component side, for a right-angle bracket |
 | **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
-| **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.1 m) |
-| **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,049 pins |
+| **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.2 m) |
+| **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,067 pins |
 
 | Card | Length | Past its slot, over the board | Held by |
 |------|-------:|------------------------------:|---------|
@@ -251,7 +258,7 @@ version's CompactFlash timing is exercised.
 | Address before either strobe | 144 ns | 124 ns | 162 ns |
 | Data before `/MEMWR` rises | 197 ns | 287 ns | 362 ns |
 | Address after `/MEMWR` rises | 52 ns | 68 ns | 80 ns |
-| Data after `/MEMWR` rises | 452 ns | 545 ns | 670 ns |
+| Data after `/MEMWR` rises | 36 ns | 52 ns | 65 ns |
 
 **The board's margins are v2's**, to the tenth of a nanosecond. The cards' circuit costs the CPU
 nothing:
@@ -282,7 +289,9 @@ strobe is low, when A0 has been steady for over 100 ns.
 1. **The load on the CPU's bus.** The card circuit adds inputs to a bus that runs at 14.7456 MHz with
    negative margins, and TTLSim does not model load. D0-D7 are the ones that grow: ten pins and about
    450 mm each, against v2's eight and 330 mm. A5-A14 shrink, from about 245 mm to 165. An estimate for the
-   data lines is 2 ns later than v2's. Closes when the board runs at 14.7456 MHz, with the 10 MHz can as
+   data lines is 2 ns later than v2's, so the opcode fetch's -2.2 ns (above) is nearer -4 ns with every part at
+   its slowest. Moving U15's inputs and U16's outputs behind U14 would take two pins and 30 mm off each
+   line, about 1 ns, for a change to U11's equations. Closes when the board runs at 14.7456 MHz, with the 10 MHz can as
    the fallback.
 
 <!-- 2 retired -->
