@@ -325,7 +325,7 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 35 s of the board's time for 207 files, 704 KB
+with the next Install /usr. It takes about 36 s of the board's time for 215 files, 740 KB
 (755 KB of the card; `ReceiveTests`); sent as hex, file by file, fewer files took 59 s.
 
 ### The transfer format

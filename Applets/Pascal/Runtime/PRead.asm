@@ -1,7 +1,7 @@
 unit PRead
 {
     // Read(r) for pas's programs (Applets/Pascal/Docs/Pas.md): a real read with PFile's
-    // characters and made with System/Float (both in the program when it reads a real). Its own
+    // characters and made by PScale (both in the program when it reads a real). Its own
     // unit, so that a program that does not read reals does not carry its source through asm.
     // On the board this is /usr/include/pas/pread.asm.
 
@@ -84,29 +84,9 @@ unit PRead
                 STA rr+rrExp
             }
         }
-        Float.FromLong();                   // NEXT = the digits as a real
-        LDA #0x00                           // TOP = 10.0
-        STA ZP.TOP0
-        STA ZP.TOP1
-        LDA #0x20
-        STA ZP.TOP2
-        LDA #0x41
-        STA ZP.TOP3
-        loop
-        {
-            LDA rr+rrExp
-            if (Z) { break; }
-            if (MI)
-            {
-                Float.Div();
-                INC rr+rrExp
-            }
-            else
-            {
-                Float.Mul();
-                DEC rr+rrExp
-            }
-        }
+        LDA rr+rrExp
+        STA PScale.Ten
+        PScale.Make();                      // NEXT = the digits as a real
         LDA rr+rrSign
         if (NZ)
         {

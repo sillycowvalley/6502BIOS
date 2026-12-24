@@ -139,21 +139,25 @@ unit Symbols
     const byte bLo        = 46;
     const byte bSwap      = 47;
     const byte bUpCase    = 48;
-    const byte bRandom    = 49;
-    const byte bSizeOf    = 50;
-    const byte bInsert    = 51;
-    const byte bDelete    = 52;
-    const byte bStr       = 53;
-    const byte bVal       = 54;
-    const byte bRandomize = 55;
-    const byte bFillChar  = 56;
-    const byte bMove      = 57;
-    const byte bDelay     = 58;
-    const byte bClrScr    = 59;
-    const byte bClrEol    = 60;
-    const byte bGotoXY    = 61;
-    const byte bErase     = 62;
-    const byte bRename    = 63;
+    const byte bRound     = 49;           // the reals' (More.realFunction)
+    const byte bInt       = 50;
+    const byte bFrac      = 51;
+    const byte bSqrt      = 52;
+    const byte bRandom    = 53;
+    const byte bSizeOf    = 54;
+    const byte bInsert    = 55;
+    const byte bDelete    = 56;
+    const byte bStr       = 57;
+    const byte bVal       = 58;
+    const byte bRandomize = 59;
+    const byte bFillChar  = 60;
+    const byte bMove      = 61;
+    const byte bDelay     = 62;
+    const byte bClrScr    = 63;
+    const byte bClrEol    = 64;
+    const byte bGotoXY    = 65;
+    const byte bErase     = 66;
+    const byte bRename    = 67;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -214,6 +218,10 @@ unit Symbols
         "LO", 0, sBuiltin, 0, bLo, 0,
         "SWAP", 0, sBuiltin, 0, bSwap, 0,
         "UPCASE", 0, sBuiltin, 0, bUpCase, 0,
+        "ROUND", 0, sBuiltin, 0, bRound, 0,
+        "INT", 0, sBuiltin, 0, bInt, 0,
+        "FRAC", 0, sBuiltin, 0, bFrac, 0,
+        "SQRT", 0, sBuiltin, 0, bSqrt, 0,
         "RANDOM", 0, sBuiltin, 0, bRandom, 0,
         "SIZEOF", 0, sBuiltin, 0, bSizeOf, 0,
         "INSERT", 0, sBuiltin, 0, bInsert, 0,
