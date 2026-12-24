@@ -1116,6 +1116,69 @@ public class PasTests
     }
 
     /// <summary>
+    /// tests/TestData/Pascal/locals.pas: a routine's own strings, strings by value and string results:
+    /// recursive (each call has its own), forward, through Exit, an outer routine's from the one inside
+    /// it, by var, on both sides of + and a comparison; and the heap whole again after 1,000 calls.
+    /// </summary>
+    [Fact]
+    public void StringsInRoutines()
+    {
+        Assert.Equal("hello abc|abc|7|9\nJeJello abc\n  eXXllo abc|\n   |\neq\n0 a**** a***\n1 a*** a**\n2 a** a*\n3 a* a\n" +
+                     "fedcba\nfedcbax321-abcdef\n<q....>q..<q>\nsame\nless\nab..dcegf\nabxc92\noZtinpar!9 Zar4o\ngt\noZtinpar!! Zar!\n" +
+                     "fwd Fw1\nfwd FqFqw1\nfwd FqFqqFqFqqw1\nother FqFqqFqFqqqFqFqq\nother FqFqqFqFqq\nother FqFq\n0 c* c\n" +
+                     "0 c** c*\n1 c* c\nlcoloc\n<ba..> given back\n",
+                     RunTestData("locals", out _));
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/strfuncs.pas: functions of a string and of a char joined and compared, in
+    /// every order, the left side waiting more than one deep.
+    /// </summary>
+    [Fact]
+    public void StringFunctionsInExpressions()
+    {
+        Assert.Equal("ABABzAzBCBzBzCABC\n1\n2\n3\n4\n5\nABCzq2zF1\n6\n   Az\n",
+                     RunTestData("strfuncs", out _));
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/strplaces.pas: a routine's strings written to and read from a file, in
+    /// Insert, Delete, Str, Val and SizeOf, two routines out, beside typed constants, and 255 long.
+    /// </summary>
+    [Fact]
+    public void StringsInRoutinesEverywhere()
+    {
+        Assert.Equal("line one|places.txt   typedww\nlaces.txt   typedww<places.txtplaces.txt   typedww5770212121\nalotyped1920\n" +
+                     "ge\naces.txt   typedww<<places.txtplaces.txt   typedww77770212121\nclotyped1820\nge\nplaces.txt   typedwwclotyped\n" +
+                     "<<places.txtaces.txt   typedww77\n1234560\n2552556\np.l.a.c.e.s...t.x.t.\n|TRUE\n",
+                     RunTestData("strplaces", out _));
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/strovl.pas: overlays with strings of their own, by value and as a result.
+    /// </summary>
+    [Fact]
+    public void StringsInOverlays()
+    {
+        Assert.Equal("[ABCDEFABCDEF.]\n[ABCDEF.ABCDEF.]\nABCDEF.\n[::.]\n[:.:.]\nONETWO\n",
+                     RunTestData("strovl", out _));
+    }
+
+    /// <summary>A routine's strings when the heap is full: the program says so and stops, and gives the shell back.</summary>
+    [Fact]
+    public void StringsOutOfMemory()
+    {
+        var m = Board(("usr/src/pas/deep.pas", "program Deep;\nprocedure More(n : integer);\nvar a, b, c, d, e, f : string;\n" +
+                                               "begin a := 'x'; if n = 100 then WriteLn('all'); More(n + 1); end;\nbegin More(1); end.\n"));
+        string built = Compile(m, "deep");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/deep"), built);
+        string text = m.Command("deep", 400_000_000);
+        Assert.Contains("out of memory", text);
+        Assert.DoesNotContain("all", text);
+        Assert.Contains("out of memory", m.Command("deep", 400_000_000));   // the shell runs it again
+    }
+
+    /// <summary>
     /// tests/TestData/Pascal/builtins.pas: Hi, Lo, Swap (of constants and variables), UpCase,
     /// SizeOf of types and variables, FillChar, Move (past 256 bytes, overlapping both ways), Random
     /// in its ranges, Delay, the screen's escape sequences and Halt(3), which fails.
@@ -1201,6 +1264,10 @@ public class PasTests
     [InlineData("var r : real; e : integer;\nbegin Val('1', r, e) end.", "line 3: not taken yet")]
     [InlineData("var s : string[3];\nbegin s := Insert('a', s, 1) end.", "line 3: ")]
     [InlineData("begin Hi(3) end.", "line 2: ")]
+    [InlineData("type s = string[4];\nprocedure f(a : s); begin end;\nbegin f(5) end.", "line 4: type mismatch")]
+    [InlineData("type s = string[4];\nfunction f : s; begin f := 5 end;\nbegin end.", "line 3: type mismatch")]
+    [InlineData("type s = string[4];\nprocedure f(var a : s); begin end;\nfunction g : s; begin g := '' end;\nbegin f(g) end.", "line 5: wrong arguments")]
+    [InlineData("type s = string[4];\nprocedure f; var a : array[1..3] of s; begin end;\nbegin end.", "line 3: not taken yet")]
     public void BuiltinErrors(string source, string message)
     {
         var m = Board(("usr/src/pas/bad.pas", "program Bad;\n" + source + "\n"));

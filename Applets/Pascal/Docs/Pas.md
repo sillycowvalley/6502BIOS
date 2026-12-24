@@ -106,8 +106,8 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
   bit), `shl` and `shr` (integers; `shr` brings in 0s), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
-- Strings: `string[n]` and `string` (`string[255]`) for the program's own variables and `var`
-  parameters; `:=` (a value too long keeps its first n characters), `+` (strings and chars),
+- Strings: `string[n]` and `string` (`string[255]`) for the program's variables and a routine's,
+  parameters (by value and `var`) and a function's result, each call with its own (recursion too); `:=` (a value too long keeps its first n characters), `+` (strings and chars),
   `= <> < <= > >=`, `s[i]` (a char, read and written; `s[0]` is the length), `Length`, `Copy`,
   `Pos`, `Concat`, `Insert(t, s, i)`, `Delete(s, i, n)`, `Write` with a width. `Str(x:w, s)` writes an
   integer or longint into a string, and `Val(s, x, e)` reads one from it (`$` for hexadecimal): `e` is 0,
@@ -147,8 +147,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   (`Mem`, `Exit`) may be declared again in the program. Any other directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): strings in routines (locals,
-value parameters, a string function), arrays of strings, strings in records, `file of`, typed constants of reals, records, sets and
+Not taken yet (pas says `not taken yet` or `syntax error`): arrays of strings, strings in records, `file of`, typed constants of reals, records, sets and
 pointers, `Str` and `Val` of a real, `byte`, type casts (`integer(c)`), `absolute`, `var` parameters without a type,
 `^G` characters, `GetMem`, `MemAvail`, a `goto` to an outer routine's label, real literals (`1.5`; an integer becomes
 a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
@@ -298,7 +297,20 @@ program starts (as an array's), and its address is in zero page; a typed constan
 (t), `PStr.AppendLit`, `PStr.Store` (s). A left side that is already in `Sb` waits in `PStr.Sb2`
 while the right side is worked out there. A literal is a C string (in a `const string sNNNN`), so it
 cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
-equal), and a char constant compared with a string is a string of one character.
+equal), and a char compared with a string is a string of one character.
+
+A routine's strings are blocks of the heap of their own for each call: the frame holds the string's
+address, as it does a `var` parameter's, so both are read and written by the same code. The
+routine takes its variables' (and a function its result's) when it starts (`PLocal.New`), the caller
+makes a value parameter's (`PLocal.Value`, from `Sb`), and the routine gives them all back at its end,
+`Exit` or not (`PLocal.Free`; a function's result goes to `Sb` first, `PLocal.Result`). A string
+variable costs a call about 1,000 cycles (65 microseconds), a value parameter of 10 characters about 1,700; a
+`var` parameter costs no string. When the heap is full the program says `out of memory` and stops.
+A `goto` out of a routine does not give its strings back.
+
+`Sb2` holds one left side. When another has to wait (`a + (b + (c + d))`, or a function that works on
+strings called on the right), `PStr.Push` keeps the one there in the heap (`PRuntime.Spill`), and it is
+back in `Sb2` once the newer one is used (`PRuntime.Unspill`).
 
 ## Sets
 
@@ -327,19 +339,20 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`, `PadOne`; `PushTop`, `PullTop` keep a value while its width is worked out), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an element's address when its size is not a power of two (`ElemAt`), an array's memory (`Alloc`), typed constants' values (`Init`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, the way out on Ctrl+C (`Break`) | Always |
+| `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`, `PadOne`; `PushTop`, `PullTop` keep a value while its width is worked out), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an element's address when its size is not a power of two (`ElemAt`), an array's memory (`Alloc`), typed constants' values (`Init`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, `PStr`'s left sides that wait (`Spill`, `Unspill`), a block or the end of the program (`Take`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first), `Random`'s fraction | It has a real |
 | `PRead` | `Read` of a real (`ReadReal`: digits as a longint, then times or divided by 10) | It reads a real |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PFile` | Text files and the console's input: `IoCheck` and `IOResult` ({$I-}), `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int`, `BoolText` ..., `From`, `ReadChar`, `ReadInt`, `ReadLong`, `ReadStr`, `ReadLn`, `Eof`, `Eoln`, `Erase`, `Rename` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
+| `PLocal` | A routine's strings: `New`, `Value`, `Free`, `Result` | A routine has a string variable, value parameter or result |
 | `PEdit` | `Insert`, `Delete`, `Str`, `Val` | It calls one of them |
 | `PSys` | `Randomize`, `Random` (16-bit xorshift), `Fill`, `MoveBytes`, `UpCase`, `Delay`, `ClrScr`, `ClrEol`, `GotoXY` | It calls one of them |
 | `PFrame` | Under `{$S+}`: a word in a frame or through `IDY` (`FrameTop`, `TopFrame`, `FrameIdy`, `IdyTop`, `TopIdy`), `IDY += A` (`AddIdy`), a frame made and dropped (`Enter`, `Leave`) | It has small code that needs them |
 | `POvl` | Overlays: the areas (`Start`), a call (`Call`), a goto out of them (`Unwind`) | It has an overlay |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
-`PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
+`PRuntime`, `System/Float` and `0x6D`; `PStr` uses `PRuntime` and `M0`-`M7` (no `Float` call is under
 way while a string is worked on); `PSet` uses no unit and `M0`-`M1`; `PFile` uses no unit and
 `0x6E`-`0x6F`; `PFrame` uses no unit and only `CRuntime`'s `FP` (`0x5A`-`0x5B`). `PStr` and `PEdit` are kept under 10,000 bytes, so Install /usr
 gives them no pre-built image.
@@ -367,9 +380,9 @@ pas is in five parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,847 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm, what an earlier compile left deleted); `Deferred` | 8,342 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,318 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,190 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm, what an earlier compile left deleted); `Deferred` | 8,734 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,342 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,465 |
 | `pas.004` | The builtins used seldom: `More.Statement` (every builtin statement but `Write`, `Mem`, `Exit` and `Break`: the files', `New`, `Halt`, `Insert` ...) and `More.Function` (`Hi` to `SizeOf`), through pas's stubs `Expr.MoreStatement` and `MoreFunction` | 2,998 |
 
@@ -384,9 +397,9 @@ the data they change, so that `pas` has them: changing data that `Keep()` misses
 that names it, and lost when another is loaded. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,165 bytes (0x0B00-0x9074, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 34,532 bytes (0x0B00-0x91E3, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
-about 450 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
+about 435 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -505,8 +518,8 @@ Compiling (pas alone, from Enter to `Wrote`, asm not counted; 14.7456 MHz):
 
 | Source | Cycles | Time | Where the time goes |
 |---|---:|---:|---|
-| 13 test programs, `alpha.pas` to `varcase.pas` | 115.4M | 7.8 s | Loading the overlays, the BIOS (files), AsmOut |
-| giblp (42 KB, 200 routines, 9 files) | 150.0M | 10.2 s | Loading the overlays, finding names |
+| 13 test programs, `alpha.pas` to `varcase.pas` | 116.3M | 7.9 s | Loading the overlays, the BIOS (files), AsmOut |
+| giblp (42 KB, 200 routines, 9 files) | 151.4M | 10.3 s | Loading the overlays, finding names |
 
 A keyword is looked up among those with its first letter (`kwStart`, `kwToken`), a name from
 the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop; a template's
@@ -526,12 +539,11 @@ need: P4 is the planned overlay showcase.
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 13 | Strings in routines (locals, value parameters, a string function) | high | medium | no |
 | 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln`; `Str` and `Val` of a real, typed real constants | medium | medium | no |
 | 23 | `byte`, type casts, `absolute`, `var` parameters without a type, `^G` characters, `GetMem`, `MemAvail` | medium | medium | no |
 | 24 | Typed constants of records, sets and pointers | low | small | no |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 440 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 435 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 
 ### Code

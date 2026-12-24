@@ -3,7 +3,7 @@ unit PStr
     // Strings for pas's programs (Applets/Pascal/Docs/Pas.md#strings). A string variable is
     // its length, then its characters, with its n (string[n]) in the byte before it. A literal is
     // a C string. Expressions are worked out in Sb (its length, then up to 255 characters); a
-    // left side waits in Sb2. Uses no unit (ZP is CZP's). Scratch: M0-M7.
+    // left side waits in Sb2. Uses PRuntime (ZP is CZP's). Scratch: M0-M7.
 
     const byte sysPrintChar = 0x24;
 
@@ -18,15 +18,15 @@ unit PStr
     const byte Count  = 0x37; // ZP.M7: and how many
 
     const string Sb = "                                                            " +
-                       "                                                            " +
-                       "                                                            " +
-                       "                                                            " +
-                       "               ";
+        "                                                            " +
+        "                                                            " +
+        "                                                            " +
+        "               ";
     const string Sb2 = "                                                            " +
-                       "                                                            " +
-                       "                                                            " +
-                       "                                                            " +
-                       "               ";
+        "                                                            " +
+        "                                                            " +
+        "                                                            " +
+        "               ";
 
     // Sb = the string at A (low), Y (high)
     Load()
@@ -108,7 +108,6 @@ unit PStr
     {
         STA srcL
         STY srcH
-        // n: the byte before it
         LDA srcL
         if (Z) { DEC srcH }
         DEC srcL
@@ -144,7 +143,7 @@ unit PStr
             CPY Sb
             if (Z)
             {
-                // Sb ends: equal if it ends too, else before
+                // equal if it ends too, else before
                 CPY n
                 if (Z) { SEC return; } // Z set, C set
                 CLC // Z clear
@@ -153,7 +152,6 @@ unit PStr
             CPY n
             if (Z)
             {
-                // it ends first: Sb is after it
                 LDA #1 // Z clear
                 SEC
                 return;
@@ -258,7 +256,6 @@ unit PStr
     {
         LDA Index
         if (Z) { LDA #1 STA Index }
-        // from Index: Sb[Index ..] down to Sb[1 ..]
         LDA Sb
         CMP Index
         if (NC) { STZ Sb return; } // Index past the end
@@ -280,7 +277,6 @@ unit PStr
             INY
             INX
         }
-        // the last one
         LDA n
         if (NZ)
         {
@@ -306,8 +302,7 @@ unit PStr
     {
         STA srcL
         STY srcH
-        // its length; then as a string: src - 1 would be its length byte, so the C string
-        // is compared from src, the index shifted by one
+        // its length; then from src - 1, as if its length were there
         LDY #0
         loop
         {
@@ -318,7 +313,7 @@ unit PStr
         STY n
         LDA srcL
         if (Z) { DEC srcH }
-        DEC srcL // src[1 ..] are its characters, as for a string
+        DEC srcL
         posFind();
     }
 
@@ -384,9 +379,12 @@ unit PStr
         STZ ZP.TOP1
     }
 
-    // Sb2 = Sb: the left side waits while the right side is worked out in Sb
+    // Sb2 = Sb: the left side waits for the right side. One there already goes to the heap
     Push()
     {
+        LDA #(Sb2 % 256)
+        LDY #(Sb2 / 256)
+        PRuntime.Spill();
         LDX Sb
         loop
         {
@@ -396,6 +394,16 @@ unit PStr
             CPX #0xFF
             if (Z) { break; }
         }
+    }
+
+    // Sb2 is done with: the left side before it is there again. Preserves: flags
+    pulled()
+    {
+        PHP
+        LDA #(Sb2 % 256)
+        LDY #(Sb2 / 256)
+        PRuntime.Unspill();
+        PLP
     }
 
     // Sb = Sb2 + Sb
@@ -428,6 +436,7 @@ unit PStr
             CPX #0xFF
             if (Z) { break; }
         }
+        pulled();
     }
 
     // Sb = Sb + Sb2
@@ -436,6 +445,7 @@ unit PStr
         LDA #(Sb2 % 256)
         LDY #(Sb2 / 256)
         Append();
+        pulled();
     }
 
     // Sb2 (the left side) against Sb: as Compare. Sb is Sb2 after it.
@@ -456,6 +466,7 @@ unit PStr
         LDA #(Sb2 % 256)
         LDY #(Sb2 / 256)
         Compare();
+        pulled();
     }
 
     // the BIOS call X
