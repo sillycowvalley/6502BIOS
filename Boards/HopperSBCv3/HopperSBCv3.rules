@@ -1,0 +1,72 @@
+
+(rules PCB HopperSBCv3.dsn
+  (snapAngle 
+    fortyfive_degree
+  )
+  (rule
+    (width 254.0)
+    (clearance 152.0)
+    (clearance 127.0 (type smd_to_turn_gap))
+    (clearance 152.0 (type sig))
+    (clearance 250.0 (type "board_edge"))
+  )
+  (padstack Via610
+    (shape
+      (circle F.Cu 610.0 0.0 0.0)
+    )
+    (shape
+      (circle B.Cu 610.0 0.0 0.0)
+    )
+    (attach off)
+  )
+  (via 
+    Via610 Via610 default
+  )
+  (via 
+    "Via610-sig" Via610 sig
+  )
+  (viaRule
+    default Via610
+  )
+  (viaRule
+    sig "Via610-sig"
+  )
+  (class default
+    (clearance_class default)
+    (via_rule default)
+    (rule
+      (width 254.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+  (class sig
+    "D3_2" "U8_16" "U8_17" "U8_9" "D2_1" "H6_34" "J3_2" "U12_18"
+    "U13_18" "U13_17" "U13_16" "U10_1" "U13_15" "U13_14" "U13_13" "U13_12"
+    "U13_11" "U14_2" "U14_3" "U14_4" "U14_5" "U14_6" "J3_1" "U14_7"
+    "U14_8" "U14_9" "U15_19" "U15_18" "U15_17" "U15_16" "U15_15" "U15_14"
+    "U15_13" "U10_4" "U15_12" "H6_27" "D1_1" "D3_1" "U10_2" "U6_8"
+    /BUSEN /CIRQ /CRD /CTS /CWR /HROE /HWCK /HWOE
+    /IOBLK /IORD /IOWR /IRQ /MRD /MWR /NMI /RAM
+    /RES /ROMCE /ROMOE /RTS /SLOW /SRD /SWR /VIACS
+    /VIAIRQ /WIN A0 A1 A10 A11 A12 A13
+    A14 A15 A2 A3 A4 A5 A6 A7
+    A8 A9 CA1 CA2 CA3 CA4 CA5 CB1
+    CB2 D0 D1 D2 D3 D4 D5 D6
+    D7 HB PA0 PA1 PA2 PA3 PA4 PA5
+    PA6 PA7 PB2 PB3 PB4 PB5 PB6 PHI2
+    RDY ROMOFF RWB SA0 SA1 SA2 SA3 SA4
+    SA5 SCL SD0 SD1 SD10 SD11 SD12 SD13
+    SD14 SD15 SD2 SD3 SD4 SD5 SD6 SD7
+    SD8 SD9 SDA SIN SOUT SRST SYNC UARTINT
+    (clearance_class sig)
+    (via_rule sig)
+    (rule
+      (width 254.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+)
