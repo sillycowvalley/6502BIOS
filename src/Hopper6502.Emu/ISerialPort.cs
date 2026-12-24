@@ -2,7 +2,7 @@ namespace Hopper6502.Emu;
 
 /// <summary>
 /// A board's serial port as the board and the host terminal see it: the CPU's registers on one
-/// side, the host's bytes on the other. <see cref="Uart16C550"/> (v2) and <see cref="Ft245Fifo"/> (v3).
+/// side, the host's bytes on the other. <see cref="Uart16C550"/> is v2's.
 /// </summary>
 public interface ISerialPort
 {
@@ -51,7 +51,7 @@ public interface ISerialPort
     /// <summary>
     /// A serial BREAK from the host (the Reggie terminal's Ctrl+C under `CSI ? 83 h`): the line held at
     /// space, at once, ahead of anything queued and whatever flow control says. False for a port that
-    /// has no line to break (the v3 board's USB FIFO), whose host sends 0x03 instead.
+    /// has no line to break, whose host sends 0x03 instead.
     /// </summary>
     bool SendBreak() => false;
 }

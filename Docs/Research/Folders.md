@@ -13,7 +13,7 @@ Ken is the V6-style Unix in the TTLSim repository. His manual pages are in
 
 | Topic | Decision |
 |-------|----------|
-| Boards | v2 only. v3 is for later |
+| Boards | v2 |
 | Old disks | Not kept. A new format, `FORMAT` once |
 | Layout | One flat directory table with 1024 entries. Each entry names its folder |
 | Names | Lower case and case-sensitive, as Ken's: `ls` and `LS` are different files |
@@ -159,7 +159,6 @@ floats out of the ROM and `DIR` and `DEL` gone the v2 BIOS is 7,242 bytes, **944
 | Docs | `BIOS.md`, `FileSystem.md`, `Shell.md`, `API.md`, `MemoryMap.md` describe HF4 |
 | Benchmarks | Measured again on v2: one extra folder search when a program is not in the current folder |
 
-v3 shares `Shell.asm` and `File.asm`. Until v3 work starts it keeps today's shell and HF3 under `HOPPER_V3`, and its tests stay green.
 
 ## Setting up a new card
 
@@ -185,4 +184,3 @@ raw card needs administrator rights. The console is the way.
 | Messages | Lower case, as Ken's: `file not found`, `system ready` |
 | Clear screen | `clear` (today's `CLS`) |
 | Folders for programs | `/bin` only, no `/usr/bin` for now |
-| v3 | Keeps today's shell and HF3 under `HOPPER_V3`, tests green, until its work starts |

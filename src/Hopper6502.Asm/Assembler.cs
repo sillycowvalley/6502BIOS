@@ -7,19 +7,12 @@ public sealed class AssemblerOptions
     public static readonly string[] HopperSbcV2Defines = { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" };
 
     /// <summary>
-    /// The symbols for the Hopper 6502 SBC v3: 3.3 V, 6 MHz, 512K RAM banked, 512K flash, the
-    /// FT245R USB FIFO (Archive/HopperSBC_3V3/Board3V3.md). <c>HOPPER_V3</c> marks what differs from v2.
+    /// The symbols for the v2 board at a clock: <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c>
+    /// instead of <c>CPU_14MHZ</c> at the 8 MHz bring-up clock, and <c>CPU_10MHZ</c> at 10 MHz (slower
+    /// GALs or SRAMs).
     /// </summary>
-    public static readonly string[] HopperSbcV3Defines = { "CPU_6MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" };
-
-    /// <summary>
-    /// The symbols for a board: version 3 gives <see cref="HopperSbcV3Defines"/> (its clock is 6 MHz);
-    /// any other version gives v2's <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of
-    /// <c>CPU_14MHZ</c> at the 8 MHz bring-up clock, and <c>CPU_10MHZ</c> at 10 MHz (slower GALs or SRAMs).
-    /// </summary>
-    public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_745_600)
+    public static string[] HopperSbcV2DefinesFor(long clockHz)
     {
-        if (boardVersion == 3) return (string[])HopperSbcV3Defines.Clone();
         var defines = (string[])HopperSbcV2Defines.Clone();
         if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
         else if (clockHz <= 10_000_000) defines[0] = "CPU_10MHZ";

@@ -4,7 +4,7 @@ using System.IO.Ports;
 namespace Hopper6502;
 
 /// <summary>
-/// The real board's serial line through a COM port (the v2 / v3 board's USB serial adapter):
+/// The real board's serial line through a COM port (the board's USB serial adapter):
 /// 115200 baud, 8-N-1, RTS/CTS. Bytes that arrive are raised on a background thread. UI-free.
 /// Writes are queued and sent by a background thread in small pieces: a file for the board can be
 /// 60,000 hex characters (over 5 s at 115200 baud), longer than one write may take, and the

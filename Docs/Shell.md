@@ -17,9 +17,6 @@ disk 33389568 bytes free
 Without a card the last line reads `disk not found`; with an unformatted one, `disk not formatted`
 and the prompt is a bare ` $ `: use `format`. A path too long for the prompt shows as `? $ `.
 
-The v3 board's BIOS (`BIOS/V3/`) keeps the earlier shell: upper case, programs as `NAME.COM`, the
-prompt `> `, `DIR` and `DEL` built in, plus `FLASH`, `RX` and `TX` ([below](#flash-v3)).
-
 ## Line editing
 
 - Letters (either case, kept as typed), digits, `.`, `-`, `/` and space are accepted.
@@ -243,43 +240,3 @@ Other programs report their own BIOS errors as before; the `/bin` commands that 
   `bad hex` is printed and the rest of the upload is discarded.
 - Ctrl-C abandons the upload.
 - A `.` is printed as each data record arrives. Pasting at full speed is fine: RTS/CTS holds the terminal when the BIOS falls behind.
-
-## FLASH (v3)
-
-`FLASH` replaces the BIOS in the v3 board's flash, over the serial line:
-
-1. Type `FLASH`. The shell prints `SEND HEX:`.
-2. Paste the BIOS's Intel HEX (the IDE and the assembler write it: records for the banked part
-   from `0xC000`, for the fixed part from `0xE000`, then the vectors at `0xFFFA`). Records may be
-   anywhere in `0xC000`-`0xFFFF` and in any order; bytes no record gives are written as `0xFF`. A `.`
-   is printed per record.
-3. After the end record the shell erases the flash's `0x0C000`-`0x0FFFF` (four 4K sectors) and
-   writes the 16K image there, reading every byte back. It prints `FLASHED: PRESS RESET`. The files
-   are not touched.
-4. Press reset: the new BIOS boots. The BIOS running until then is the RAM copy, so it is not
-   disturbed while the flash is written.
-
-A record outside `0xC000`-`0xFFFF`, a bad checksum or a bad digit gives `BAD HEX` before anything is
-erased. Ctrl-C abandons the upload, also before anything is erased. A byte that does not read back
-gives `FLASH ERROR`; the flash then holds a broken BIOS, so program it again with `FLASH` before
-pressing reset, or in a TL866 (the flash is in a PLCC-32 socket). The image is staged in RAM at
-`0x2000`-`0x5FFF`, which is free while the shell runs.
-
-## RX and TX (v3)
-
-Files go to and from the v3 board by **XMODEM-CRC**, in 128-byte (SOH) and 1K (STX) blocks. Tera
-Term does it (File → Transfer → XMODEM → Send or Receive, with CRC and 1K), and so does the IDE's
-Tools → Real Board Console (Send File to SBC, Receive File from SBC).
-
-- `RX name` prints `RECEIVING: SEND THE FILE BY XMODEM`, then asks for blocks with `C` every 3
-  seconds for a minute. Start the send. Each good block is answered with ACK; a bad one (CRC,
-  block number) with NAK, and the sender sends it again. The last block's trailing `0x1A` padding
-  is removed, so the file is exactly as sent unless it ended in `0x1A` bytes itself. A name
-  ending in `.COM` is saved as executable. The file replaces one of that name only when the
-  transfer completes.
-- `TX name` prints `SENDING: RECEIVE THE FILE BY XMODEM`, then waits up to a minute for the
-  receiver's `C`. It sends 1K blocks, and a last block of at most 128 bytes as a 128-byte block,
-  padded with `0x1A`.
-- During a transfer Ctrl-C is data, not a break. Cancel from the other end (CAN). A cancelled or
-  failed transfer prints `TRANSFER FAILED` and saves nothing.
-- Blocks pass through user memory (`0x0B00`-`0x12FF`), which is free while the shell runs.

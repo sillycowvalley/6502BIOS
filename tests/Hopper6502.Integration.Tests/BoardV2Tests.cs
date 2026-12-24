@@ -15,7 +15,7 @@ public class BoardV2Tests
 
     private static (HopperSbcV2 Sbc, StringBuilder Output) Boot(long clockHz)
     {
-        var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(2, clockHz)) };
+        var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcV2DefinesFor(clockHz)) };
         var rom = Assembler.Assemble(Path.Combine(TestPaths.Root, Program), options);
         Assert.True(rom.Success, string.Join(Environment.NewLine, rom.Messages.Take(20)));
         Assert.Equal(0xE000, rom.Origin);

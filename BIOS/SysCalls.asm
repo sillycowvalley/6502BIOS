@@ -26,7 +26,7 @@ unit SysCalls
         SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,                       // Applets/System/Float.asm
         CFile.Open, CFile.Close, CFile.GetC, CFile.Read, CFile.PutC, CFile.Write,   // 0x60
         Args.Count, Args.Get,                                                       // 0x6C
-        File.Load, File.Size, SysCalls.invalid, SysCalls.invalid,                   // 0x70 (0x74, 0x76: v3's flash calls)
+        File.Load, File.Size, SysCalls.invalid, SysCalls.invalid,                   // 0x70 (0x74, 0x76: no call)
         File.DirChange, File.DirName, File.Rename, File.Entry,                      // 0x78
         File.FreeSpace, Heap.AllocateRaw, Args.Chain, File.ReadAt                   // 0x80
     };

@@ -59,7 +59,7 @@ public static class BinPrograms
                 continue;
             }
             string declared = BuildService.DeclaredName(textOf(source) ?? "") ?? Path.GetFileNameWithoutExtension(source);
-            programs.Add(new BinProgram(BiosShell.Unix.ProgramName(declared), source, result));
+            programs.Add(new BinProgram(BiosShell.ProgramName(declared), source, result));
         }
         return (programs, errors);
     }

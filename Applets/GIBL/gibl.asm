@@ -359,8 +359,8 @@ program GIBL
         CLD                         // Paranoia
         LDX #0x59                   // an applet's zero page (0x59-0xDE) cleared: the last program's
         loop                        // bytes stay there (RND's state among them, so the sequence
-        {                           // is the same each run, as the Hopper port's); 0xDF, the v3
-            STZ 0x00, X             // bank register, is left alone
+        {                           // is the same each run, as the Hopper port's); 0xDF is
+            STZ 0x00, X             // left alone
             INX
             CPX #0xDF
             if (Z) { break; }

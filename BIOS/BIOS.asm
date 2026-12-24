@@ -4,7 +4,7 @@ program BIOS
     // Needs a 65C02S (WDC W65C02S or Rockwell R65C02: RMB/SMB/BBR/BBS, no WAI/STP)
     // and runs from an 8K ROM at 0xE000.
     // For the v2 board (UART_16C550): a TL16C550C UART, a CompactFlash file system, and the ROM
-    // copied into the RAM under it at reset. The v3 board's BIOS is BIOS/V3.
+    // copied into the RAM under it at reset.
 
     #define CPU_65C02S
     #define ROM_8K

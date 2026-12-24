@@ -2,8 +2,7 @@
 
 A Windows program for writing, building and debugging Hopper Assembly for the
 [Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
-its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14.7456 MHz) and
-the 3.3 V **Hopper 6502 SBC v3**. Its menus and keys follow Visual Studio.
+its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14.7456 MHz). Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
 
@@ -45,7 +44,7 @@ the site's `Hopper/`, it starts that way. Build (F7), Run (Ctrl+F5) and Debug (F
 for a Hopper program, on the emulated v2 board. Its menus are its own: File → New Hopper Program…
 writes a Hello World in the folder you pick, File → Open shows `.hs` files, and Help → Hopper (F1)
 opens [Hopper.md](Hopper.md). What only Hopper Assembly needs (New Applet, Listing, Save .hex, Run
-Mode, Applet Arguments, Board, Profile, the BIOS for applets, Install /bin and /usr, the v3 flash,
+Mode, Applet Arguments, Profile, the BIOS for applets, Install /bin and /usr,
 Quick Reference, Help's Hopper Assembly and BIOS API) is hidden. Each mode builds only its own
 programs, and keeps its own list of open files; with none open, Hopper mode opens
 `Applets/Hopper/Samples/Hello.hs`. The choice is kept.
@@ -72,7 +71,7 @@ brings Messages forward. Click either tab at any time.
 
 The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14.7456 MHz`; at 10 and 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
-board too (`(SBC v2)` or `(SBC v3)`).
+board too (`(SBC v2)`).
 Drag the bar between Source and the tabs below it to give either more room.
 
 ## Files (File menu)
@@ -161,12 +160,11 @@ middle-click closes it.
   board is reset and it runs from the reset vector.
 - **BIOS applet**: the program is an applet (`#define HOPPER_BIOS_APPLET`). The IDE boots the
   BIOS, types `hex name` at its prompt, sends the applet's Intel HEX, then types the name to run
-  it, as you would at a real terminal. An unformatted card (v2) or flash (v3) is
+  it, as you would at a real terminal. An unformatted card is
   formatted first. You see it all in the Console. The applet stays on the emulated disk, in the
   current folder, so after it ends you can run it again by name.
   Its name on the board is the program's name in lower case, letters and digits, at most 15 of
   them (`NRLBenchmark` becomes `nrlbenchmark`); Messages says so when a longer name is shortened.
-  On v3 it is upper case and at most 9, as `NAME.COM` (13 characters), with `HEX NAME`.
 
 A **Hopper program** runs the same way whatever the Run Mode, on the v2 board: the IDE writes
 `hvm` and `hvmf` (built from `Applets/Hopper/VM`) into `/bin` on the emulated card and the program
@@ -177,20 +175,14 @@ typing its name runs it again.
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
 each program: `hello` makes the IDE type `vm hello`, `hello.c` makes it type `cc hello.c`.
 
-Applets run on the repository's BIOS for the board unless **Tools → BIOS for Applets…** chooses
+Applets run on the repository's BIOS (`BIOS/BIOS.asm`, 8K at 0xE000) unless **Tools → BIOS for Applets…** chooses
 another: a BIOS `.asm` (assembled by the IDE, so you can debug into the BIOS too) or a `.hex`.
-**Use the Repository BIOS** goes back to the repository's own:
-
-| Board | Repository BIOS |
-|-------|-----------------|
-| v2 (the default) | `BIOS/BIOS.asm` (8K at 0xE000) |
-| v3 | Its own BIOS, `BIOS/V3/BIOS.asm` |
-
-Every applet, sample and tool is tested on the v2 BIOS.
+**Use the Repository BIOS** goes back to the repository's own.
+Every applet, sample and tool is tested on it.
 
 ### The board
 
-**Debug → Board** chooses the board the next start runs on (kept in the settings; v2 at first):
+The IDE runs the Hopper 6502 SBC v2:
 
 | | Hopper 6502 SBC v2 |
 |---|---|
@@ -202,22 +194,14 @@ Every applet, sample and tool is tested on the v2 BIOS.
 | Assembler symbols | `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 
-Builds use the chosen board's symbols, so one source can serve both boards with `#ifdef HOPPER_V3`.
-The BIOS for applets is built with them too, so **BIOS applet** mode boots the BIOS for the chosen
-board and clock. ROM programs are built with `#define ROM_8K`, as the ROM is 8K at 0xE000.
+Builds use the board's symbols for the chosen clock, and the BIOS for applets is built with them too. ROM programs are built with `#define ROM_8K`, as the ROM is 8K at 0xE000.
 `tests/TestData/BoardV2/CfTest.asm` is a v2 ROM program to try: it copies
 itself to RAM, switches the ROM off, prints over the UART and writes and reads a card sector.
-
-**Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the archived 3.3 V board, not the v3 with card slots ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md)):
-6 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
-and the files (a ROM program is programmed into it at its own address, `0xC000` up) and the FT245R
-USB FIFO for its console. It has no card. Its builds use `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`; the clock
-menu does not apply.
 
 The board runs at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
 at full speed). The status bar shows the board's RAM and ROM while it runs. **Press Reset** and
 **Press NMI** are the board's buttons (the BIOS takes NMI as a break, like Ctrl+C); **Power Cycle**
-switches it off and on (RAM cleared, ROM and the card or flash kept).
+switches it off and on (RAM cleared, ROM and the card kept).
 
 ### Profiling
 
@@ -235,25 +219,24 @@ the cycle counts are exact.
 
 ### Files on the board
 
-**Tools → Copy File to Board…** saves a file from the PC on the emulated card (v2) or flash (v3), so applets have
+**Tools → Copy File to Board…** saves a file from the PC on the emulated card, so applets have
 input: a C source for CC, a source for VASM, a program for VM. Start the board first and let the
 BIOS reach its prompt (`/ $ `); the IDE checks, and while a program is running or a command is
 half typed it says so and copies nothing. The IDE then uploads the small `receive` applet
 (`Applets/Tools/receive.asm`), types `receive name` and sends the file, all of which you see in the
 Console. Both go in the current folder. The name on the board is the file's own: letters, digits,
 `.` and `-`, case kept, at most 15 characters (`my_notes.txt` becomes `mynotes.txt`; a longer name
-keeps its extension). On v3 it is upper case with at most 13 characters (`HELLO.C`). `ls` at the
+keeps its extension). `ls` at the
 prompt lists it.
 
 A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead: the IDE types
-`hex name` and sends it, so the board gets the program `name` (`CC.hex` becomes `cc`; v3:
-`CC.COM`). The program is installed, not run.
+`hex name` and sends it, so the board gets the program `name` (`CC.hex` becomes `cc`). The program is installed, not run.
 
-**Tools → Board Files…** lists the files on the card (v2) or flash (v3) without typing `ls`: the running board's,
+**Tools → Board Files…** lists the files on the card without typing `ls`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
-CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF4` on the v2 card, listing files in folders by their
-path, `bin/ls`; `HF3` in the v3 flash).
+CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF4`), listing files in folders by their
+path (`bin/ls`).
 
 ### /bin
 
@@ -380,8 +363,7 @@ With Copy File to Board, the applet toolchains run on the emulated board as on t
 | Assemble and run a VM program | `Applets\VM\Samples\Hello.vma` (stays `Hello.vma`) | `vasm Hello`, then `vm Hello` (or just `Hello`) |
 | Edit a file | any text file | `edit notes.txt` (Ctrl+K D saves and exits) |
 
-`cc`, `vasm` and `vm` are in `/bin` ([above](#bin)). On v3 they must be on the flash first: open
-`Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and press Ctrl+F5 once. Each sample and tool in
+`cc`, `vasm` and `vm` are in `/bin` ([above](#bin)). Each sample and tool in
 `Applets\C` and `Applets\VM` is checked this way by the tests.
 
 ### The CompactFlash card (v2)
@@ -393,50 +375,36 @@ written, so files saved by the BIOS or by applets are there next time. **Erase C
 Card…** sets every sector to zero; the next BIOS applet gives it a file system with `/bin` again. Board Files and Copy File
 to Board work on the card's file system ([FileSystem.md](FileSystem.md)).
 
-### The flash (v3)
-
-The v3 board's flash, BIOS and files together, is kept in a file between runs
-(`%AppData%\Hopper6502\Flash.bin` unless **Tools → v3 Flash Image File…** chooses another). Each
-start programs the BIOS being run over its part (`0xC000`-`0xFFFF`) and leaves the files. The
-flash is saved when the program stops, if it was written. **Erase v3 Flash Disk…** removes the file:
-the next BIOS applet formats the flash again. Board Files and Copy File to Board work on it as on
-the card.
-
 ### The real board (COM port)
 
 **Tools → Real Board Console** turns the console area over to a real board, through its USB
-serial port (115200 baud, RTS/CTS; the v3 board's FIFO ignores the baud rate). It is offered while
+serial port (115200 baud, RTS/CTS). It is offered while
 nothing is emulated. While it is ticked, Registers, Call Stack and Memory are greyed and Debug's
-run and step commands are off (Board, Clock and Run Mode stay: they set what F7 builds); untick it
+run and step commands are off (Clock and Run Mode stay: they set what F7 builds); untick it
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.12`):
+   The bar also shows the version the repository's BIOS would build (`Repository BIOS 1.12`):
    compare it with the board's `system ready` line, or what `ver` prints, to see whether its EEPROM is up to date.
-2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
+2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `).
 3. With the board at its prompt:
-   - **Send File to SBC…** picks a file on this PC and a name for the board. On v2 it sends the
+   - **Send File to SBC…** picks a file on this PC and a name for the board. It sends the
      small `receive` applet with `hex`, types `receive name` and sends the file, as Copy File to
-     Board does in the emulator. On v3 it types `RX NAME` and sends the file by XMODEM.
-   - **Receive File from SBC…** (v3) asks for the board's file and where to save it, types `TX NAME`
-     and receives it by XMODEM. The v2 BIOS cannot send a file back yet; `cat name` shows a text file.
+     Board does in the emulator. The BIOS cannot send a
+     file back; `cat name` shows a text file.
    - **Send Program to SBC…** picks a program's `.hex`, types `hex name` and sends it: the board gets
      the program `name`.
-   - **Install /bin** builds the programs for `/bin` and installs them as Tools → Install /bin does
-     on v2: `receive` with `hex`, then the rest packed through it ([/bin](#bin)); on v3 each with
-     `hex`. The status line counts them.
-   - **Install /usr** (v2) puts the C, VM assembly, asm and Integer BASIC sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
-   - **The BIOS check** (v2): before Install /bin and Install /usr start, the console installs
+   - **Install /bin** builds the programs for `/bin` and installs them as Tools → Install /bin does:
+     `receive` with `hex`, then the rest packed through it ([/bin](#bin)). The status line counts them.
+   - **Install /usr** puts the C, VM assembly, asm and Integer BASIC sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
+   - **The BIOS check**: before Install /bin and Install /usr start, the console installs
      `/bin/ver` with `hex`, runs it and reads the board's BIOS version. The programs are built for
      the repository's BIOS, and an older one can run them wrongly with no message, so an older
      board stops the install there: the status line says, for example, *The board has BIOS 1.7;
      these programs need 1.12. Burn hopper-bios-14mhz.bin (board page) first.* The emulator's
      installs are not checked (it runs the repository's BIOS).
-   - **Flash SBC BIOS…** (v3) picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it;
-     press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
-     an EEPROM, burnt off the board.
 
-**A Hopper program on the board** (Hopper mode, v2): with the board at its prompt, F5, Ctrl+F5,
+**A Hopper program on the board** (Hopper mode): with the board at its prompt, F5, Ctrl+F5,
 F10, F11 and Ctrl+F10 work as they do in the emulator, on the real board.
 - **Sending:** the IDE sends `receive` with `hex`, then through it the VM to `/bin` and the program
   to the card's root (`/name`). The VM is `hvmd` and a debug build for F5; `hvm` (and `hvmf` for a
@@ -547,8 +515,8 @@ has them:
 - **Send File…** sends a text file as typed, each line ended by CR alone whether the file has CR LF
   or LF, every other byte as it is, at the line's pace (`cat > name`, or the BIOS's hex upload). The
   status line counts what is left; **Stop Sending** drops the rest.
-- **Send XMODEM…** and **Receive XMODEM…**: type the board's command first (on v3 `RX name` or
-  `TX name`), then choose the file. XMODEM-CRC, as the v3 BIOS speaks it; while it runs the board's bytes are the
+- **Send XMODEM…** and **Receive XMODEM…**: for a program on the board that speaks XMODEM-CRC (the BIOS
+  does not): start it first, then choose the file; while it runs the board's bytes are the
   protocol's and keys are not sent; **Cancel XMODEM** ends it with two CANs. A file received ends at
   the first Ctrl+Z of the padding.
 - **Log to File…** writes every byte the board sends from then on, escapes and all (offered as
@@ -622,7 +590,7 @@ Ctrl+Backspace DEL. The IDE's own keys (Shift+F5, Ctrl+Shift+F5, Ctrl+Alt+Break)
 in either mode. Ctrl+C as a BREAK (under `CSI ? 83 h`) goes at once, ahead of anything queued and
 whatever flow control says: into the emulated 16550 as a 0 byte with LSR bit 4 (BI) set, on the
 Real Board Console as the COM port's BREAK held 5 ms (in the browser, Web Serial's break signal).
-The v3 board's USB FIFO has no line to break, so there Ctrl+C goes as 0x03. The BIOS reads Ctrl+C as
+The BIOS reads Ctrl+C as
 0x03 and does not ask for the BREAK.
 
 Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
@@ -679,7 +647,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 6. **Dark Mode**: a first start is dark. View → Dark Mode switches every pane, the editor and the
    menus to light and back; the choice stays after a restart.
 7. **Board Files**: Save to PC writes the file where the dialog says.
-8. **A ROM program**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
+8. **A ROM program**: open `tests\TestData\BoardV2\CfTest.asm`,
    choose Run Mode → ROM program and press Ctrl+F5: the Console says `CF sector 1 write and read: OK`,
    the status bar `Hopper 6502 SBC v2, 14.7456 MHz` and about 14.75 MHz. Tools → CompactFlash Card Image
    File… with a new name creates the file.
@@ -697,8 +665,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 - In the browser, at 200% screen scaling the layout came out cramped in headless Chromium
   (125% was right); not yet checked on a real high-resolution screen.
 - In the browser, the Real Board Console's Connect, typing and Send File to SBC work on the real
-  board; Receive File from SBC, Send Program to SBC, Install /bin and Flash SBC BIOS are not yet
-  tried on real hardware.
+  board; Send Program to SBC and Install /bin are not yet tried on real hardware.
 - In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
   All My Files (zip) is the backup.
 - The Reggie terminal's BREAK on a real board (the COM port's and Web Serial's) is not yet tried on

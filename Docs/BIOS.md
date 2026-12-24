@@ -5,16 +5,12 @@ The BIOS in `BIOS/` is written in Hopper Assembly for the 65C02S instruction set
 WDC-only `WAI`/`STP`), so it needs a WDC W65C02S or a Rockwell R65C02.
 It is built for the **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2)) with this
 repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")` with
-`AssemblerOptions.HopperSbcDefinesFor(2)`) into an **8K ROM at `0xE000`** (`ROM_8K`); a test fails
+`AssemblerOptions.HopperSbcV2Defines`) into an **8K ROM at `0xE000`** (`ROM_8K`); a test fails
 if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
 | **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,144 bytes | 42 bytes |
-
-The archived 3.3 V board, called v3 in this document ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md)) has its
-own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is;
-it is described below under [v3](#v3).
 
 **Version.** The v2 BIOS is version **1.12**, shown at boot as `system ready 1.12`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
@@ -22,7 +18,7 @@ number, or the major one for a change that breaks applets) when a BIOS change la
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
 (0xE000-0xFFFF) and prints what follows it (`BIOS 1.12`). The IDE's Real Board Console shows the
 version the repository would build (`Repository BIOS 1.12`), and before Install /bin or Install
-/usr it runs `ver` on the board and stops if the board's BIOS is older. The v3 BIOS has no version.
+/usr it runs `ver` on the board and stops if the board's BIOS is older.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -97,7 +93,7 @@ shell; the BIOS then disables interrupts and stops (`STP`).
 ## System calls
 
 `SystemCallDispatcher` checks the ID (`0x00`-`0x3F`; anything else returns C clear and
-`InvalidSystemCall`; so do the float IDs `0x29`-`0x2F` and v3's `0x3A`-`0x3B`, whose table entries
+`InvalidSystemCall`; so do the float IDs `0x29`-`0x2F`, whose table entries
 point at the same handler), saves Y, doubles the ID and calls the handler through a table of
 addresses (`JMP [handlers, X]`). Afterwards it restores Y and does `TAX`, so for every call:
 
@@ -303,7 +299,6 @@ It differs in these ways:
   an entry: every entry's bits are set and FileExists finds it after boot, after saves, renames
   in and across folders, new folders and deletes, after a reset and after `format`.
 - `FastForwardTests` checks that the emulator's idle fast-forward changes nothing but speed.
-- `V3/` runs the v3 BIOS (`BIOS/V3/BIOS.asm`, `HOPPER_V3`) on `HopperSbcV3` ([v3](#v3)).
 
 ## Speed
 
@@ -361,21 +356,6 @@ Where the time goes, and what keeps it down:
   EDIT's screen drawing stay bound by it. `hex` sends 128-byte records (the characters alone take
   20.6 million of its cycles) and ends at the last line's LF.
 
-## v3
-
-The v3 BIOS (`BIOS/V3/`, built with `HopperSbcDefinesFor(3)`) is today's BIOS for the 3.3 V board,
-kept as it is until the v3 work starts. It is 16K in the flash. Its fixed 8K (`0xE000`, copied to
-RAM page 7 at reset) holds everything but the file system and XMODEM; those are banked units
-(`unit Disk bank`, `unit Xmodem bank`, [Assembler.md](Assembler.md#banked-units)), assembled for
-`0xC000` and copied at reset from flash `0x0C000` into RAM page 9. Its console is an FT245R USB
-FIFO, its file system the flash's HF3 ([FileSystem.md](FileSystem.md#v3-flash)), and its shell has
-`FLASH`, `RX` and `TX` ([Shell.md](Shell.md#flash-v3)). Fixed part 6,203 bytes, bank 2,605.
-
-`tests/Hopper6502.Bios.Tests/V3` checks that its fixed part fits 8K and its bank fits below the
-file system's metadata; that it boots and runs the shell and SYSTEST; FlashErase and FlashWrite;
-`FLASH`; the HF3 file system (limits, a full disk, a broken newest slot, a save cut off by reset,
-wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
-
 ## Open issues
 
 - One real board and card run the shell, Install /bin, edit, cc and the benchmarks. The
@@ -387,6 +367,3 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
   other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
-- v3: a reset at some moments of `SYSTEST FILL` (which moments moves as SYSTEST changes) does not
-  boot, or shows the prompt and then does not answer. `FileSystemTestsV3` cuts its save at seven
-  moments and checks each one whose shell answers (at least one must). The v3 BIOS is kept as it is until the v3 work starts.

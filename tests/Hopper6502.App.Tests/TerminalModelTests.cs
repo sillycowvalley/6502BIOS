@@ -28,9 +28,9 @@ public class TerminalModelTests
     public void KnowsWhenTheBiosWaitsAtItsPrompt()
     {
         var t = new TerminalModel();
-        t.Feed("SYSTEM READY\n> ");
+        t.Feed("system ready\n/ $ ");
         Assert.True(t.AtPrompt());
-        t.Feed("DI");                       // a command half typed
+        t.Feed("ls");                       // a command half typed
         Assert.False(t.AtPrompt());
         t.Feed("\b \b\b \b");             // rubbed out again, as the BIOS echoes backspace
         Assert.True(t.AtPrompt());

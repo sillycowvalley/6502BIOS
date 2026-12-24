@@ -1,7 +1,7 @@
 namespace Hopper6502;
 
 /// <summary>
-/// A disk image (the card, the v3 flash) packed to keep: only its 512-byte blocks that are not
+/// A disk image (the card) packed to keep: only its 512-byte blocks that are not
 /// blank, so a 32 MB card with a few programs on it takes a few hundred KB. The browser keeps
 /// images this way (ImageStore). UI-free.
 /// </summary>

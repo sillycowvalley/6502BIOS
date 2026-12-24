@@ -5,8 +5,7 @@ Reggie-16's expansion cards (video, GPIO, real-time clock, sound, keyboard and m
 It is a 5 V DIP board, as v2 is.
 
 It is not the 3.3 V SMD board that once had this name: that one was never built and is in
-[Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md). The code still calls the 3.3 V board v3
-(`BIOS/V3`, `HOPPER_V3`, `HopperSbcV3`, Debug → Board).
+[Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
 **Status:** a plan. Nothing is captured, simulated or laid out. Next step: the capture in TTLSim.
 
@@ -26,21 +25,21 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 
 ## Decisions
 
-| Item | Choice | Standing |
-|------|--------|----------|
-| Slots on the SBC, no separate adapter board | yes | decided |
-| Shape | wide, not tall | decided |
-| North edge | the bus connectors | decided |
-| East edge | the cards' own sockets, with FTDI at the bottom | decided |
-| South edge | the I/O headers | decided |
-| West edge | the 5 V terminal to the north, CompactFlash to the south | decided |
-| Slots | north-east corner, running west to east, the cards lying over the board | decided |
-| Slot spacing | 17.78 mm, as on Altoid-86 | proposed |
-| Layers | four, with GND and VCC inside | proposed |
-| RAM | one W24512-15 | proposed |
-| Cards' addresses | 32 bytes, `0xE000`-`0xE01F` | proposed |
-| Series resistors | 47 ohm on the card bus, as on Altoid-86 | proposed |
-| FTDI | signals only, its 5 V pin open: the terminal is the one supply | proposed |
+| Item | Choice |
+|------|--------|
+| Slots on the SBC, no separate adapter board | yes |
+| Shape | wide, not tall |
+| North edge | the bus connectors |
+| East edge | the cards' own sockets, with FTDI at the bottom |
+| South edge | the I/O headers |
+| West edge | the 5 V terminal to the north, CompactFlash to the south |
+| Slots | north-east corner, running west to east, the cards lying over the board |
+| Slot spacing | 17.78 mm, as on Altoid-86 |
+| Layers | four, with GND and VCC inside |
+| RAM | one W24512-15 |
+| Cards' addresses | 32 bytes, `0xE000`-`0xE01F` |
+| Series resistors | 47 ohm on the card bus, as on Altoid-86 |
+| FTDI | signals only, its 5 V pin open: the terminal is the one supply |
 
 ## Block diagram
 
@@ -148,14 +147,12 @@ What has to change, none of it done yet:
 
 ## Open issues
 
-1. **The proposed choices** under [Decisions](#decisions). Closes when the maintainer has
-   settled each.
-2. **Timing at 14.7456 MHz.** v2 runs there with margins of -2.2 ns by the datasheets, and the
+1. **Timing at 14.7456 MHz.** v2 runs there with margins of -2.2 ns by the datasheets, and the
    card '541, '245 and GALs load the CPU's bus further. Closes when the capture runs in TTLSim, with
    the 10 MHz can as the fallback.
-3. **The cards' own timing.** The strobes' widths are designed on paper from the cards' documents.
+2. **The cards' own timing.** The strobes' widths are designed on paper from the cards' documents.
    Closes when each card's circuit runs against the board's capture in TTLSim.
-4. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
+3. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
    cause is known, or the card runs from this board's strobes.
-5. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
-6. **The supply.** The 0.65 A for the cards is an estimate. Closes when each card's current is measured.
+4. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
+5. **The supply.** The 0.65 A for the cards is an estimate. Closes when each card's current is measured.

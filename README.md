@@ -45,7 +45,7 @@ root, https://sillycowvalley.github.io/6502BIOS/, is the board page: [Docs/Board
 - **File → Open from This Computer…** takes `.asm` files, or a zip of them; **Download This
   File…** and **Download All My Files (zip)…** save to the computer. Clearing the browser's site
   data clears your files, so download a zip to keep them.
-- The emulated CompactFlash card (and the v3 flash) is kept in the browser's IndexedDB between
+- The emulated CompactFlash card is kept in the browser's IndexedDB between
   visits, packed to the sectors in use: a new card gets `/bin` filled when an applet runs, as on
   Windows, and what you put on it is there next time. It is kept when the board stops and every
   few seconds while it runs. Tools → Erase CompactFlash Card starts it again.
@@ -94,7 +94,7 @@ The tests run headless in Test Explorer (**Test → Run All Tests**).
 | `src/Hopper6502.Browser` | The IDE in the browser (WebAssembly; its own solution, `Hopper6502.Browser.sln`) |
 | `src/Hopper6502.Ui` | The IDE's screens (Avalonia, Windows 7 look) and their UI-free core; what differs by platform is behind `IHopperPlatform` |
 | `src/Hopper6502.Asm` | The Hopper Assembly assembler |
-| `src/Hopper6502.Emu` | The emulator: 65C02, 65C22 VIA, 16550 UART, CompactFlash, the v2 and v3 boards |
+| `src/Hopper6502.Emu` | The emulator: 65C02, 65C22 VIA, 16550 UART, CompactFlash, the v2 board |
 | `tests/` | xUnit tests for each project; `tests/TestData` holds a test applet and the v2 CompactFlash test ROM |
 | `BIOS/`, `Applets/`, `Interface/` | The BIOS, the applets, and the contract between them |
 | `Docs/` | The [BIOS](Docs/README.md): API, memory map, shell, hardware, and the [assembler language](Docs/Assembler.md) |

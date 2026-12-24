@@ -44,8 +44,8 @@ public sealed class ConsoleTools
         timestamps.ToggleType = MenuItemToggleType.CheckBox;
         timestamps.IsChecked = SavedSettings.Current.ConsoleLogTimestamps;
         ToolTip.SetTip(sendFile, "Sends a text file as typed, each line ended by CR alone (for cat > name, or the BIOS's hex upload)");
-        ToolTip.SetTip(sendX, "Type the board's receive command first (v3: RX name), then choose the file");
-        ToolTip.SetTip(receiveX, "Type the board's send command first (v3: TX name), then choose where to save");
+        ToolTip.SetTip(sendX, "Type the board's receive command first, then choose the file");
+        ToolTip.SetTip(receiveX, "Type the board's send command first, then choose where to save");
         view.ContextMenu ??= new ContextMenu();
         foreach (var item in new object[] { new Separator(), sendFile, stopSending, new Separator(), sendX, receiveX, cancelXmodem, new Separator(), logTo, clearLog, stopLog, timestamps })
             view.ContextMenu.Items.Add(item);

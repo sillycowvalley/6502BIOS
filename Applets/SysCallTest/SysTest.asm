@@ -1517,7 +1517,7 @@ program SysTest
         LDA #(nameEmptyPath % 256) LDY #(nameEmptyPath / 256) setName();
         STZ ZP.ACCL
         STZ ZP.ACCH
-        File.Entry();               // the current folder's first entry (v3: an invalid call)
+        File.Entry();               // the current folder's first entry
         STZ ZP.LastError
         mixChunk();
         LDA #0

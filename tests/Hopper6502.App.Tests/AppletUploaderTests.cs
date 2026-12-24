@@ -14,7 +14,6 @@ public class AppletUploaderTests
         Assert.True(AppletUploader.IsShortened("VeryLongProgramName"));
         Assert.False(AppletUploader.IsShortened("IdeHello"));
         Assert.False(AppletUploader.IsShortened("my_prog"));
-        Assert.Equal("VERYLONGP", AppletUploader.FileNameFor("VeryLongProgramName", BiosShell.Classic)); // NAME.COM fits 13 on v3
     }
 
     [Fact]
@@ -49,18 +48,6 @@ public class AppletUploaderTests
         Assert.Equal(":00000001FF\r\n", u.OnOutput("hex hello\n"));
         Assert.Equal("hello\r", u.OnOutput(".\n/ $ "));
         Assert.Equal(UploadStage.Running, u.Stage);
-    }
-
-    [Fact]
-    public void TheV3ShellDeletesTheOldCopyFirst()
-    {
-        var u = new AppletUploader("HELLO", ":00000001FF\r\n", shell: BiosShell.Classic);
-        Assert.Equal("DEL HELLO.COM\r", u.OnOutput("SYSTEM READY\n> "));
-        Assert.Equal("HEX HELLO\r", u.OnOutput("DEL HELLO.COM\nERROR FILE NOT FOUND\n> "));
-        Assert.Equal(":00000001FF\r\n", u.OnOutput("HEX HELLO\n"));
-        Assert.Equal("HELLO\r", u.OnOutput(".\n> "));
-        Assert.Equal(UploadStage.Running, u.Stage);
-        Assert.Equal("HELLO.COM", u.FileName);
     }
 
     [Fact]
@@ -101,6 +88,17 @@ public class AppletUploaderTests
         Assert.True(hex.Length > 0x7FFF);                            // the text is over 32K ...
         Assert.Equal(cc.Size, AppletUploader.HexProgramSize(hex));   // ... the program is not
         Assert.Equal(3, AppletUploader.HexProgramSize(":030B0000A900EA5F\r\n:00000001FF\r\n"));
+    }
+
+    [Fact]
+    public void HexSendWaitsForTheBoardToAsk()
+    {
+        var h = new HexSend("hex hello\r", ":00000001FF\r\n");
+        foreach (char c in "hex hello\n") Assert.Empty(h.OnReceived((byte)c));
+        byte[] sent = Array.Empty<byte>();
+        foreach (char c in "send hex:\n") sent = h.OnReceived((byte)c);
+        Assert.Equal(":00000001FF\r\n", System.Text.Encoding.ASCII.GetString(sent));
+        Assert.True(h.Sent);
     }
 
     [Fact]

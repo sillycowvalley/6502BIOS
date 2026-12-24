@@ -24,7 +24,7 @@ public class ManualPagesTests
 
     /// <summary>The programs Install /bin puts in /bin: (name, source).</summary>
     private static List<(string Name, string Source)> Programs() =>
-        BinPrograms.Sources().Select(s => (BiosShell.Unix.ProgramName(BuildService.DeclaredName(File.ReadAllText(s)) ?? Path.GetFileNameWithoutExtension(s)), s)).ToList();
+        BinPrograms.Sources().Select(s => (BiosShell.ProgramName(BuildService.DeclaredName(File.ReadAllText(s)) ?? Path.GetFileNameWithoutExtension(s)), s)).ToList();
 
     private static readonly HashSet<string> Macros = new(StringComparer.Ordinal)
     {

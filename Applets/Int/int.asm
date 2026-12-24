@@ -36,7 +36,7 @@ program Int
     {
         LDX #0x59                           // an applet's zero page (0x59-0xDE) cleared: the last
         loop                                // program's bytes stay there (RND's state among them);
-        {                                   // 0xDF, the v3 bank register, is left alone
+        {                                   // 0xDF is left alone
             STZ 0x00, X
             INX
             CPX #0xDF

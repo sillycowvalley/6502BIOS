@@ -55,7 +55,7 @@ public sealed class BiosCheck
         }
         seen.Append((char)b);                                   // ver is running: its line, then the prompt
         string text = seen.ToString().Replace("\r", "");
-        if (!BiosShell.Unix.EndsWithPrompt(text) || !text.Contains('\n')) return Array.Empty<byte>();
+        if (!BiosShell.EndsWithPrompt(text) || !text.Contains('\n')) return Array.Empty<byte>();
         var match = answer.Match(text);
         if (match.Success)
         {

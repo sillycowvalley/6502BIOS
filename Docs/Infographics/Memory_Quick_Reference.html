@@ -246,7 +246,7 @@ td:first-child code { white-space: nowrap; }
       <tr><td><code>0x53-0x56</code></td><td class="n">FSOURCE / FDEST</td><td>C file mode, type, read position</td><td>no</td></tr>
       <tr><td><code>0x57-0x58</code></td><td class="n">FLENGTH</td><td>directory scan sector, file type</td><td>no</td></tr>
       <tr><td><code>0x59-0xDE</code></td><td class="n">-</td><td><b>free for applets</b> (134 bytes)</td><td>yours</td></tr>
-      <tr><td><code>0xDF</code></td><td class="n">BANK</td><td>v3: bank register; leave it alone</td><td>no</td></tr>
+      <tr><td><code>0xDF</code></td><td class="n"></td><td>free (asm and mku use it)</td><td>yours</td></tr>
       <tr><td><code>0xE0-0xFF</code></td><td class="n">-</td><td>CompactFlash, UART and VIA registers</td><td>hardware</td></tr>
     </table>
   </section>
@@ -280,7 +280,7 @@ td:first-child code { white-space: nowrap; }
 <tr><th>A0</th><td class="free" colspan="16">free for applets</td></tr>
 <tr><th>B0</th><td class="free" colspan="16">free for applets</td></tr>
 <tr><th>C0</th><td class="free" colspan="16">free for applets</td></tr>
-<tr><th>D0</th><td class="free" colspan="15">free for applets</td><td class="sys">Bank<br>v3</td></tr>
+<tr><th>D0</th><td class="free" colspan="16">free for applets</td></tr>
 <tr><th>E0</th><td class="io" colspan="8">CompactFlash</td><td class="io" colspan="8">UART</td></tr>
 <tr><th>F0</th><td class="io" colspan="16">VIA</td></tr>
 </table>

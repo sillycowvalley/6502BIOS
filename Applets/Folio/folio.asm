@@ -236,8 +236,8 @@ program Folio
     Hopper()
     {
         LDX #0x59                     // an applet's zero page (0x59-0xDE) cleared: the last program's
-        loop                          // bytes stay there (Batch set would skip every save); 0xDF,
-        {                             // the v3 bank register, is left alone
+        loop                          // bytes stay there (Batch set would skip every save); 0xDF
+        {                             // is left alone
             STZ 0x00, X
             INX
             CPX #0xDF

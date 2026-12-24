@@ -3,13 +3,11 @@ using System.Text;
 namespace Hopper6502;
 
 /// <summary>Where an applet upload has got to.</summary>
-public enum UploadStage { WaitingForPrompt, Formatting, Deleting, SentHexCommand, SendingHex, WaitingForReady, SendingPayload, Running, Failed }
+public enum UploadStage { WaitingForPrompt, Formatting, SentHexCommand, SendingHex, WaitingForReady, SendingPayload, Running, Failed }
 
 /// <summary>
-/// Types an applet into the BIOS the way a person would at a terminal (Docs/Shell.md), in the
-/// board's shell (<see cref="BiosShell"/>): waits for the prompt, on v3 deletes any old
-/// <c>NAME.COM</c> (on v2 answers hex's "overwrite?" question instead), sends <c>hex name</c>,
-/// sends the Intel HEX once the BIOS has taken the command, waits for the prompt again (an error
+/// Types an applet into the BIOS the way a person would at a terminal (Docs/Shell.md):
+/// waits for the prompt, sends <c>hex name</c> (answering its "overwrite?" question), sends the Intel HEX once the BIOS has taken the command, waits for the prompt again (an error
 /// message there means it failed) and then runs the applet by typing its name (and any
 /// arguments). An unformatted disk is first prepared with <c>format</c> (and y). With a payload, it then waits for the applet to print <c>READY</c>, sends
 /// the payload and waits for the prompt (Copy File to Board, with the RECEIVE applet). Without
@@ -23,29 +21,21 @@ public sealed class AppletUploader
     private readonly string hex;
 
     /// <summary>An upload of an applet's Intel HEX under a file name.</summary>
-    /// <param name="name">The applet's name (on v2 its file name; on v3 NAME.COM on the disk).</param>
+    /// <param name="name">The applet's name: its file name on the disk.</param>
     /// <param name="hex">Its Intel HEX.</param>
     /// <param name="formatFirst">Format the disk first (it holds no file system).</param>
-    /// <param name="arguments">Typed after the name to run it, such as HELLO for <c>VM HELLO</c>.</param>
+    /// <param name="arguments">Typed after the name to run it, such as hello for <c>vm hello</c>.</param>
     /// <param name="payload">Sent when the applet prints READY; the upload ends at the next prompt.</param>
     /// <param name="run">Run the applet after the upload (false: only install it).</param>
-    /// <param name="shell">The board's shell: v2's Unix-style shell (the default) or v3's.</param>
-    public AppletUploader(string name, string hex, bool formatFirst = false, string? arguments = null, string? payload = null, bool run = true, BiosShell? shell = null)
+    public AppletUploader(string name, string hex, bool formatFirst = false, string? arguments = null, string? payload = null, bool run = true)
     {
         Run = run;
         Name = name;
         this.hex = hex;
-        Shell = shell ?? BiosShell.Unix;
         FormatFirst = formatFirst;
-        Arguments = Shell.Arguments(arguments);
+        Arguments = arguments?.Trim() ?? "";
         Payload = payload;
     }
-
-    /// <summary>The shell typed into.</summary>
-    public BiosShell Shell { get; }
-
-    /// <summary>The program's file name on the disk (v2: the name; v3: NAME.COM).</summary>
-    public string FileName => Shell.ProgramFile(Name);
 
     /// <summary>True if the applet is run after the upload; false installs it only.</summary>
     public bool Run { get; }
@@ -65,7 +55,7 @@ public sealed class AppletUploader
     /// <summary>True when the disk holds no file system and is formatted before the upload.</summary>
     public bool FormatFirst { get; }
 
-    /// <summary>The applet's name, as typed at the prompt.</summary>
+    /// <summary>The applet's name, as typed at the prompt, and its file name on the disk.</summary>
     public string Name { get; }
 
     public UploadStage Stage { get; private set; } = UploadStage.WaitingForPrompt;
@@ -76,14 +66,14 @@ public sealed class AppletUploader
     /// <summary>True once the upload is over, run or failed.</summary>
     public bool Finished => Stage is UploadStage.Running or UploadStage.Failed;
 
-    /// <summary>A program's name on the board, from its own (<see cref="BiosShell.ProgramName"/>; v2 unless a shell is given).</summary>
-    public static string FileNameFor(string programName, BiosShell? shell = null) => (shell ?? BiosShell.Unix).ProgramName(programName);
+    /// <summary>A program's name on the board, from its own (<see cref="BiosShell.ProgramName"/>).</summary>
+    public static string FileNameFor(string programName) => BiosShell.ProgramName(programName);
 
     /// <summary>True if <see cref="FileNameFor"/> had to drop letters or digits from the name.</summary>
-    public static bool IsShortened(string programName, BiosShell? shell = null) => (shell ?? BiosShell.Unix).IsShortened(programName);
+    public static bool IsShortened(string programName) => BiosShell.IsShortened(programName);
 
-    /// <summary>A data file's name on the board, from a host file's (<see cref="BiosShell.DataFileName"/>; v2 unless a shell is given).</summary>
-    public static string BoardFileName(string hostFileName, BiosShell? shell = null) => (shell ?? BiosShell.Unix).DataFileName(hostFileName);
+    /// <summary>A data file's name on the board, from a host file's (<see cref="BiosShell.DataFileName"/>).</summary>
+    public static string BoardFileName(string hostFileName) => BiosShell.DataFileName(hostFileName);
 
     /// <summary>
     /// True for an Intel HEX file (a .hex name and text that starts with ':'): Copy File to Board
@@ -136,7 +126,7 @@ public sealed class AppletUploader
         if (Finished || text.Length == 0) return null;
         seen.Append(text);
         string all = seen.ToString();
-        bool atPrompt = Shell.EndsWithPrompt(all);
+        bool atPrompt = BiosShell.EndsWithPrompt(all);
         switch (Stage)
         {
             case UploadStage.WaitingForPrompt:
@@ -145,7 +135,7 @@ public sealed class AppletUploader
                 if (FormatFirst)
                 {
                     Stage = UploadStage.Formatting;
-                    return Shell.Format + "\r";
+                    return BiosShell.Format + "\r";
                 }
                 return AfterFormat();
 
@@ -153,26 +143,20 @@ public sealed class AppletUploader
                 if (all.Contains("Y/N", StringComparison.OrdinalIgnoreCase))
                 {
                     seen.Clear();
-                    return Shell.Yes;
+                    return BiosShell.Yes;
                 }
                 if (!atPrompt) return null;
                 seen.Clear();
                 return AfterFormat();
 
-            case UploadStage.Deleting:
-                if (!atPrompt || !all.Contains('\n')) return null;  // "FILE NOT FOUND" is fine
-                seen.Clear();
-                Stage = UploadStage.SentHexCommand;
-                return Shell.Hex(Name) + "\r";
-
             case UploadStage.SentHexCommand:
                 if (all.Contains("Y/N", StringComparison.OrdinalIgnoreCase))
                 {
                     seen.Clear();
-                    return Shell.Yes;
+                    return BiosShell.Yes;
                 }
                 // the BIOS took the command: its echo, or (after "overwrite?") "send hex:"
-                bool taken = all.Replace("\r", "").Contains(Shell.Hex(Name) + "\n", StringComparison.Ordinal)
+                bool taken = all.Replace("\r", "").Contains(BiosShell.Hex(Name) + "\n", StringComparison.Ordinal)
                     || all.Contains("SEND HEX:", StringComparison.OrdinalIgnoreCase);
                 if (taken && !atPrompt && !HasError(all))
                 {
@@ -209,7 +193,7 @@ public sealed class AppletUploader
 
             case UploadStage.SendingPayload:
                 if (!atPrompt) return null;
-                ResultText = PromptRemoved(all.Replace("\r", "")).Trim('\n', ' ', '>').Trim();
+                ResultText = PromptRemoved(all.Replace("\r", "")).Trim('\n', ' ').Trim();
                 if (ResultText.Contains("fail", StringComparison.OrdinalIgnoreCase) || ResultText.Contains("error", StringComparison.OrdinalIgnoreCase))
                     return Fail(all);
                 Stage = UploadStage.Running;
@@ -221,7 +205,7 @@ public sealed class AppletUploader
     /// <summary>True when the program is on the card already (no Intel HEX): it is only run.</summary>
     public bool OnCard => hex.Length == 0;
 
-    /// <summary>After the format (or without one): v3 deletes the old copy first; v2 goes straight to hex.</summary>
+    /// <summary>After the format (or without one): hex, or the program run when it is on the card.</summary>
     private string AfterFormat()
     {
         if (OnCard)
@@ -229,30 +213,23 @@ public sealed class AppletUploader
             Stage = UploadStage.Running;
             return $"{RunCommand}\r";
         }
-        string? delete = Shell.Delete(Name);
-        if (delete != null)
-        {
-            Stage = UploadStage.Deleting;
-            return delete + "\r";
-        }
         Stage = UploadStage.SentHexCommand;
-        return Shell.Hex(Name) + "\r";
+        return BiosShell.Hex(Name) + "\r";
     }
 
-    /// <summary>The BIOSes' failure messages (ERROR …, BAD HEX, DISK FULL, DIRECTORY FULL, … NOT FOUND), either case.</summary>
+    /// <summary>The BIOS's failure messages (ERROR …, BAD HEX, DISK FULL, DIRECTORY FULL, … NOT FOUND), either case.</summary>
     private static bool HasError(string text) => BiosShell.HasError(text);
 
     /// <summary>Text without the prompt's line at its end.</summary>
-    private string PromptRemoved(string text)
+    private static string PromptRemoved(string text)
     {
-        if (!Shell.IsUnix) return text;
         int line = text.TrimEnd().LastIndexOf('\n');
-        return line >= 0 ? text[..line] : (Shell.EndsWithPrompt(text) ? "" : text);
+        return line >= 0 ? text[..line] : (BiosShell.EndsWithPrompt(text) ? "" : text);
     }
 
     private string? Fail(string text)
     {
-        FailureText = PromptRemoved(text.Replace("\r", "")).Trim('\n', ' ', '>');
+        FailureText = PromptRemoved(text.Replace("\r", "")).Trim('\n', ' ');
         Stage = UploadStage.Failed;
         return null;
     }

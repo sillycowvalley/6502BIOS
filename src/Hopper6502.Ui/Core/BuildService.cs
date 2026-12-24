@@ -65,7 +65,7 @@ public static partial class BuildService
 
     /// <summary>
     /// Assembles a program, reading files through <paramref name="textOf"/> (the editor's text, else the disk),
-    /// with a board's symbols (<see cref="AssemblerOptions.HopperSbcDefinesFor"/>; v2's when null).
+    /// with a board's symbols (<see cref="AssemblerOptions.HopperSbcV2DefinesFor"/>; v2's when null).
     /// </summary>
     public static AssemblyResult Build(string programPath, Func<string, string?> textOf, IEnumerable<string>? defines = null) =>
         Assembler.Assemble(programPath, new AssemblerOptions

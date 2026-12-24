@@ -18,7 +18,7 @@ public class BringUpRomTests
 
     private static AssemblyResult Build(string name, long clockHz)
     {
-        var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(2, clockHz)) };
+        var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcV2DefinesFor(clockHz)) };
         var rom = Assembler.Assemble(Path.Combine(TestPaths.Root, "Boards", "HopperSBCv2", "BringUp", name + ".asm"), options);
         Assert.True(rom.Success, string.Join(Environment.NewLine, rom.Messages.Take(20)));
         Assert.Equal(0xE000, rom.Origin);

@@ -86,7 +86,7 @@ unit Names
     // Keyword numbers: Names.Is(k) compares the name entry in AZ.name with keyword k.
     enum Kw
     {
-        Program = 0, Unit, Const, Enum, Flags, Friend, Uses, Reserve, Bank, Inline, NoOpt,
+        Program = 0, Unit, Const, Enum, Flags, Friend, Uses, Reserve, Inline, NoOpt,
         If, Else, Loop, Switch, Case, Default, Return, Break, Continue,
         A, X, Y, Z, NZ, C, NC, MI, PL, V, NV,
         String, Uint, Int, Word, Hopper, Defined, True, False,
@@ -97,7 +97,7 @@ unit Names
     // the keywords, in Kw order: length, characters
     const byte[] keywordText = {
         7, "program", 4, "unit", 5, "const", 4, "enum", 5, "flags", 6, "friend", 4, "uses",
-        7, "reserve", 4, "bank", 6, "inline", 5, "noopt",
+        7, "reserve", 6, "inline", 5, "noopt",
         2, "if", 4, "else", 4, "loop", 6, "switch", 4, "case", 7, "default", 6, "return",
         5, "break", 8, "continue",
         1, "A", 1, "X", 1, "Y", 1, "Z", 2, "NZ", 1, "C", 2, "NC", 2, "MI", 2, "PL", 1, "V", 2, "NV",

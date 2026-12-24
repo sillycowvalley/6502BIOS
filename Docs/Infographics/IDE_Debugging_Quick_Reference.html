@@ -132,9 +132,9 @@ ul.rules li::marker { color: var(--accent); }
         </table>
         <div class="flow">
           <div>boot the BIOS<br><span class="note">blank card: formatted</span></div><i>→</i>
-          <div>types<br><code>HEX NAME</code></div><i>→</i>
+          <div>types<br><code>hex name</code></div><i>→</i>
           <div>sends the Intel HEX</div><i>→</i>
-          <div>types<br><code>NAME args</code></div>
+          <div>types<br><code>name args</code></div>
         </div>
         <div class="note">All of it shows in the Console. The applet stays on the card: type its name to run it again.</div>
       </section>
@@ -156,8 +156,8 @@ ul.rules li::marker { color: var(--accent); }
         <p>What the IDE types after the applet's name. Kept for each program.</p>
         <table class="tight">
           <tr><th>Program</th><th>Arguments</th><th>IDE types</th></tr>
-          <tr><td><code>VM.asm</code></td><td><code>HELLO</code></td><td><code>VM HELLO</code></td></tr>
-          <tr><td><code>CC.asm</code></td><td><code>HELLO.C</code></td><td><code>CC HELLO.C</code></td></tr>
+          <tr><td><code>VM.asm</code></td><td><code>hello</code></td><td><code>vm hello</code></td></tr>
+          <tr><td><code>CC.asm</code></td><td><code>hello.c</code></td><td><code>cc hello.c</code></td></tr>
         </table>
       </section>
 
@@ -176,7 +176,7 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Which BIOS runs applets <small>Tools</small></h2>
         <table class="tight">
-          <tr><td class="k"><b>Default</b></td><td><code>BIOS/BIOS.asm</code>: 8K at 0xE000, built for the chosen board</td></tr>
+          <tr><td class="k"><b>Default</b></td><td><code>BIOS/BIOS.asm</code>: 8K at 0xE000</td></tr>
           <tr><td class="k"><b>BIOS for Applets…</b></td><td>a <code>.asm</code> (assembled: you can debug into the BIOS) or a <code>.hex</code></td></tr>
           <tr><td class="k"><b>Use the Repository BIOS</b></td><td>back to <code>BIOS/BIOS.asm</code></td></tr>
         </table>
@@ -185,7 +185,7 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>Status bar says</h2>
         <table class="tight">
-          <tr><td class="k"><b>Uploading</b></td><td><span class="mono">Uploading NAME.COM to the BIOS…</span></td></tr>
+          <tr><td class="k"><b>Uploading</b></td><td><span class="mono">Uploading name to the BIOS…</span></td></tr>
           <tr><td class="k"><b>F5</b></td><td><span class="mono">Running. Ctrl+Alt+Break breaks, Shift+F5 stops.</span></td></tr>
           <tr><td class="k"><b>Ctrl+F5</b></td><td><span class="mono">Running (without debugging). Shift+F5 stops.</span></td></tr>
           <tr><td class="k"><b>Stopped</b></td><td><span class="mono">Breakpoint: edit.asm line 42 in Edit.Hopper. F5 continues, F10/F11 step, Shift+F5 stops.</span></td></tr>
@@ -264,8 +264,8 @@ ul.rules li::marker { color: var(--accent); }
         <h2>When the program ends</h2>
         <ul class="rules">
           <li>A ROM program that runs <span class="mono">STP</span> stops the CPU: Messages says so; <span class="kbd">Shift+F5</span> stops, <span class="kbd">Ctrl+Shift+F5</span> restarts.</li>
-          <li>An applet returns to the BIOS <span class="mono">&gt;</span> prompt: type its name to run it again.</li>
-          <li><span class="mono">EXIT</span> at the prompt stops the CPU (<span class="mono">STP</span>).</li>
+          <li>An applet returns to the BIOS <span class="mono">/ $</span> prompt: type its name to run it again.</li>
+          <li><span class="mono">exit</span> at the prompt stops the CPU (<span class="mono">STP</span>).</li>
         </ul>
       </section>
     </div>
@@ -299,12 +299,12 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>The board <small>Debug menu</small></h2>
         <table class="tight">
-          <tr><td class="k"><b>Board</b></td><td><b>SBC v2</b> (default): 14.7456, 10 or 8 MHz (<b>Clock (v2)</b>), 16550, CF card, 64K RAM · <b>SBC v3</b>: 6 MHz, USB FIFO, flash; ROM programs and BIOS applets</td></tr>
+          <tr><td class="k"><b>Board</b></td><td><b>SBC v2</b>: 14.7456, 10 or 8 MHz (<b>Clock (v2)</b>), 16550, CF card, 64K RAM; ROM programs and BIOS applets</td></tr>
         </table>
         <table class="tight" style="margin-top:5px">
-          <tr><td class="k"><b>Press Reset</b></td><td>reset button: RAM, ROM, card or flash kept</td></tr>
+          <tr><td class="k"><b>Press Reset</b></td><td>reset button: RAM, ROM, card kept</td></tr>
           <tr><td class="k"><b>Press NMI</b></td><td>BIOS takes it as a break, like Ctrl+C</td></tr>
-          <tr><td class="k"><b>Power Cycle</b></td><td>off and on: RAM cleared; ROM, card or flash kept</td></tr>
+          <tr><td class="k"><b>Power Cycle</b></td><td>off and on: RAM cleared; ROM, card kept</td></tr>
           <tr><td class="k"><b>Full Speed</b></td><td>as fast as the PC can; off = the board's real clock (uploads always full speed)</td></tr>
           <tr><td class="k"><b>Status bar</b></td><td>board and clock, RAM and ROM, MHz</td></tr>
         </table>
@@ -327,7 +327,7 @@ ul.rules li::marker { color: var(--accent); }
         <ul class="rules">
           <li>Kept between runs in <span class="mono">%AppData%\Hopper6502\CF.img</span> (Tools → CompactFlash Card Image File…).</li>
           <li><b>Erase CompactFlash Card…</b> wipes it. A blank one is formatted before an applet upload.</li>
-          <li>Never formatted: the BIOS says <span class="mono">DISK NOT FORMATTED</span>; <span class="mono">FORMAT</span> it.</li>
+          <li>Never formatted: the BIOS says <span class="mono">disk not formatted</span>; <span class="mono">format</span> it.</li>
           <li>Tools → <b>Board Files…</b> lists it, running or stopped.</li>
         </ul>
       </section>

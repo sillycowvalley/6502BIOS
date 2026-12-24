@@ -28,12 +28,10 @@ public class HopperWindowTests
         SavedSettings.Current = new AppSettings
         {
             RunMode = RunMode.BiosApplet,
-            Board = Hopper6502.Emu.BoardModel.V2,
             HopperMode = true,
             FullSpeed = true,
             SaveHex = false,
             CardPath = card,
-            FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
             BiosPath = null,
         };
         var host = new MainWindow(files);

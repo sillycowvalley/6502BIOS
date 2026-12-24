@@ -36,7 +36,7 @@ unit Parse
     const byte DirType   = 0x5A;          // and its type (0: none)
 
     const byte globFirst = 0x70;          // the program's globals: 0x70 ..
-    const byte globEnd   = 0xDF;          // .. 0xDE (0xDF is v3's bank register)
+    const byte globEnd   = 0xDF;          // .. 0xDE
     const byte globKeep  = 16;            // zero page kept for hidden variables (for limits ...)
     const byte ptrCount  = 0xDC;          // the variables with a pointer in zero page
     const byte dataNext  = 0xDA;          // the data area's lowest address so far (2 bytes): it grows down

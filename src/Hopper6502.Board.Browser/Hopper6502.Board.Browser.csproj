@@ -49,7 +49,7 @@
 
   <!-- The infosheets, served beside the page and fetched when picked (BoardView.Sheets lists them). -->
   <ItemGroup>
-    <Content Include="..\..\Docs\Infographics\*.png" Exclude="..\..\Docs\Infographics\Board_V3_Quick_Reference.png;..\..\Docs\Infographics\IDE_*.png" Link="wwwroot\sheets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\Docs\Infographics\*.png" Exclude="..\..\Docs\Infographics\IDE_*.png" Link="wwwroot\sheets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The "Build your own" section's files, served beside the page in files/: the board's own

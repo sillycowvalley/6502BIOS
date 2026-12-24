@@ -10,8 +10,8 @@ public enum StopReason { None, Breakpoint, Step, BreakAll, RunToCursor, Halted }
 public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushort PC, byte P, long Cycles, bool Stopped, bool Waiting);
 
 /// <summary>
-/// The IDE's handle on the emulated Hopper 6502 SBC (v2 or v3): the one place the app touches
-/// the board (<see cref="HopperSbcV2"/>, <see cref="HopperSbcV3"/>), so changes to the emulator's API
+/// The IDE's handle on the emulated Hopper 6502 SBC v2: the one place the app touches
+/// the board (<see cref="HopperSbcV2"/>), so changes to the emulator's API
 /// stay here. Runs the board at its clock (throttled to real time) or at full speed, on its own thread or (in the browser) from the UI's timer through <see cref="Advance"/>; stops at breakpoints and at the end
 /// of source-level steps, passes serial bytes both ways, and lets the UI read registers and
 /// memory. UI-free: the app polls <see cref="Running"/>, <see cref="StopCount"/> and
@@ -19,7 +19,7 @@ public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushor
 /// </summary>
 public sealed class EmulatorSession : IDisposable
 {
-    private readonly HopperBoard board;
+    private readonly HopperSbcV2 board;
     private int cardSectorsWrittenAtLoad;
     private readonly object gate = new();
     private readonly Thread? thread;
@@ -39,16 +39,13 @@ public sealed class EmulatorSession : IDisposable
     private bool fullSpeed;
 
     /// <summary>
-    /// A new machine, held in reset until loaded and started: v2 at <paramref name="clockHz"/>
-    /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open; or v3 (3.3 V,
-    /// 6 MHz) with an erased flash.
+    /// A new machine, held in reset until loaded and started, at <paramref name="clockHz"/>
+    /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open.
     /// </summary>
     /// <param name="ownThread">True: it runs on a thread of its own; false: the caller drives it with <see cref="Advance"/>.</param>
-    public EmulatorSession(BoardModel model = BoardModel.V2, long clockHz = 0, bool fastJumper = true, bool ownThread = true)
+    public EmulatorSession(long clockHz = 0, bool fastJumper = true, bool ownThread = true)
     {
-        board = model == BoardModel.V3
-            ? new HopperSbcV3(clockHz > 0 ? clockHz : HopperSbcV3.ClockHzRated)
-            : new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper);
+        board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper);
         board.BufferOutput = true;
         if (ownThread)
         {
@@ -58,25 +55,19 @@ public sealed class EmulatorSession : IDisposable
         clock.Start();
     }
 
-    /// <summary>The CPU clock the board runs at in real time (14 or 8 MHz on v2; 6 MHz on v3).</summary>
+    /// <summary>The CPU clock the board runs at in real time (14, 10 or 8 MHz).</summary>
     public long ClockHz => board.ClockHz;
 
-    /// <summary>Which board this is.</summary>
-    public BoardModel Model => board.Model;
-
-    /// <summary>True on v2 with the FAST jumper fitted (the 14 MHz wait counts).</summary>
-    public bool FastJumper => board is HopperSbcV2 { FastJumper: true };
+    /// <summary>True with the FAST jumper fitted (the 14 MHz wait counts).</summary>
+    public bool FastJumper => board.FastJumper;
 
     /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
     public string BoardName => board.Name;
 
-    /// <summary>True on v2: the disk is a CompactFlash card.</summary>
-    public bool HasCard => board is HopperSbcV2;
-
     /// <summary>The serial line speed the board's firmware runs (115200).</summary>
     public int BaudRate => HopperSbcV2.BaudRate;
 
-    /// <summary>Wait cycles the board has added (v2's slow devices).</summary>
+    /// <summary>Wait cycles the board has added (its slow devices).</summary>
     public long WaitCycles
     {
         get
@@ -129,181 +120,125 @@ public sealed class EmulatorSession : IDisposable
     }
 
     /// <summary>
-    /// True when the board's disk holds no BIOS file system yet, so an upload formats it first: on v2
-    /// a card without the 'HF4' signature, on v3 an unformatted flash.
+    /// True when the board's disk holds no BIOS file system yet, so an upload formats it first:
+    /// a card without the 'HF4' signature.
     /// </summary>
     public bool DiskNeedsFormat
     {
         get
         {
             lock (gate)
-            {
-                if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '4');
-                return board is HopperSbcV3 v3 && !new Hf3Volume(v3.Flash.Data).IsFormatted;
-            }
+                return !(board.Card.Image[0] == 'H' && board.Card.Image[1] == 'F' && board.Card.Image[2] == '4');
         }
     }
 
-    /// <summary>A copy of the card's first sectors (all of it by default); v2 only.</summary>
+    /// <summary>A copy of the card's first sectors (all of it by default).</summary>
     public byte[] CardSnapshot(int sectors = int.MaxValue)
     {
         lock (gate)
         {
-            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v3 board has no CompactFlash card.");
-            int bytes = (int)Math.Min((long)sectors * CompactFlash.SectorSize, v2.Card.Image.Length);
-            return v2.Card.Image.AsSpan(0, bytes).ToArray();
+            int bytes = (int)Math.Min((long)sectors * CompactFlash.SectorSize, board.Card.Image.Length);
+            return board.Card.Image.AsSpan(0, bytes).ToArray();
         }
     }
 
-    /// <summary>True for the v3 board: its files are in its flash.</summary>
-    public bool HasFlash => board is HopperSbcV3;
-
-    /// <summary>
-    /// Loads the v3 flash from an image file (a missing file leaves it erased). Load the BIOS
-    /// (<see cref="LoadRom"/>) after it: the BIOS's part of the flash is then the one built. Nothing on v2.
-    /// </summary>
-    public void LoadFlash(string path)
-    {
-        lock (gate)
-        {
-            if (board is not HopperSbcV3 v3) return;
-            if (HostFiles.Current.FileExists(path)) v3.Flash.Load(HostFiles.Current.ReadBytes(path));
-            flashChangesAtLoad = v3.Flash.Changes;
-        }
-    }
-
-    /// <summary>
-    /// Writes the v3 flash to its image file when it changed since it was loaded or the file is
-    /// missing. Nothing on v2. Returns true when it wrote the file.
-    /// </summary>
-    public bool SaveFlash(string path)
-    {
-        lock (gate)
-        {
-            if (board is not HopperSbcV3 v3) return false;
-            if (v3.Flash.Changes == flashChangesAtLoad && HostFiles.Current.FileExists(path)) return false;
-            MakeFolderFor(path);
-            HostFiles.Current.WriteBytes(path, v3.Flash.Data);
-            flashChangesAtLoad = v3.Flash.Changes;
-            return true;
-        }
-    }
-
-    /// <summary>A copy of the v3 flash (512K).</summary>
-    public byte[] FlashSnapshot()
-    {
-        lock (gate)
-        {
-            var v3 = board as HopperSbcV3 ?? throw new InvalidOperationException("Only the v3 board has a flash disk.");
-            return (byte[])v3.Flash.Data.Clone();
-        }
-    }
-
-    private long flashChangesAtLoad;
-
-    /// <summary>Loads the CompactFlash card from an image file (a missing file leaves the blank 32 MB card). Nothing on v3.</summary>
+    /// <summary>Loads the CompactFlash card from an image file (a missing file leaves the blank 32 MB card).</summary>
     public void LoadCard(string path)
     {
         lock (gate)
         {
-            if (board is not HopperSbcV2 v2) return;
-            if (HostFiles.Current.FileExists(path)) v2.Card.Load(HostFiles.Current.ReadBytes(path));
-            cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
+            if (HostFiles.Current.FileExists(path)) board.Card.Load(HostFiles.Current.ReadBytes(path));
+            cardSectorsWrittenAtLoad = board.Card.SectorsWritten;
         }
     }
 
-    /// <summary>Puts a card image in the socket (v2 only): the board page's card, kept in the browser.</summary>
+    /// <summary>Puts a card image in the socket: the board page's card, kept in the browser.</summary>
     public void LoadCardImage(byte[] image)
     {
         lock (gate)
         {
-            if (board is not HopperSbcV2 v2) return;
-            v2.Card.Load(image);
-            cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
+            board.Card.Load(image);
+            cardSectorsWrittenAtLoad = board.Card.SectorsWritten;
         }
     }
 
-    /// <summary>Sectors the board has written to its card so far (v2; 0 on v3): a change means the card needs keeping.</summary>
+    /// <summary>Sectors the board has written to its card so far: a change means the card needs keeping.</summary>
     public int CardSectorsWritten
     {
         get
         {
-            lock (gate) return board is HopperSbcV2 v2 ? v2.Card.SectorsWritten : 0;
+            lock (gate) return board.Card.SectorsWritten;
         }
     }
 
     /// <summary>
     /// Writes the card to its image file, making its folder if needed, when the card was written
-    /// or the file is missing. Nothing on v3. Returns true when it wrote the file.
+    /// or the file is missing. Returns true when it wrote the file.
     /// </summary>
     public bool SaveCard(string path)
     {
         lock (gate)
         {
-            if (board is not HopperSbcV2 v2) return false;
-            if (v2.Card.SectorsWritten == cardSectorsWrittenAtLoad && HostFiles.Current.FileExists(path)) return false;
+            if (board.Card.SectorsWritten == cardSectorsWrittenAtLoad && HostFiles.Current.FileExists(path)) return false;
             MakeFolderFor(path);
-            HostFiles.Current.WriteBytes(path, v2.Card.Image);
-            cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
+            HostFiles.Current.WriteBytes(path, board.Card.Image);
+            cardSectorsWrittenAtLoad = board.Card.SectorsWritten;
             return true;
         }
     }
 
     /// <summary>
-    /// Gives the v2 card a new file system with the programs in /bin and the C runtime, if given, in
+    /// Gives the card a new file system with the programs in /bin and the C runtime, if given, in
     /// /usr/include/c (<see cref="BinPrograms.FillCard"/>),
-    /// before the board is started; the card is saved when the program stops. Nothing on v3.
+    /// before the board is started; the card is saved when the program stops.
     /// </summary>
     public void FillCard(IEnumerable<BinProgram> programs, IEnumerable<UsrFile>? cRuntime = null)
     {
         lock (gate)
         {
-            if (board is not HopperSbcV2 v2) return;
-            BinPrograms.FillCard(v2.Card.Image, programs, cRuntime);
+            BinPrograms.FillCard(board.Card.Image, programs, cRuntime);
             cardSectorsWrittenAtLoad = -1;                              // written: save it
         }
     }
 
     /// <summary>
-    /// Writes a file straight into the v2 card's file system, in place of any old one (its folder
+    /// Writes a file straight into the card's file system, in place of any old one (its folder
     /// must exist), before the board is started; the card is saved when the program stops.
     /// </summary>
     public void WriteCardFile(string path, byte[] contents, byte flags)
     {
         lock (gate)
         {
-            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v3 board has no CompactFlash card.");
-            new CardWriter(v2.Card.Image).Replace(path, contents, flags);
+            new CardWriter(board.Card.Image).Replace(path, contents, flags);
             cardSectorsWrittenAtLoad = -1;
         }
     }
 
-    /// <summary>The card's size in sectors of 512 bytes (0 on v3).</summary>
+    /// <summary>The card's size in sectors of 512 bytes.</summary>
     public int CardSectors
     {
         get
         {
-            lock (gate) return board is HopperSbcV2 v2 ? v2.Card.Sectors : 0;
+            lock (gate) return board.Card.Sectors;
         }
     }
 
     /// <summary>
-    /// v2: the host sends whether or not the board's RTS asks it to wait (a USB serial adapter that
+    /// The host sends whether or not the board's RTS asks it to wait (a USB serial adapter that
     /// ignores CTS); bytes that reach a full receive FIFO are lost. False (the default): it waits.
     /// </summary>
     public bool HostIgnoresCts
     {
-        get { lock (gate) return board is HopperSbcV2 v2 && !v2.Uart.HardwareFlowControl; }
-        set { lock (gate) if (board is HopperSbcV2 v2) v2.Uart.HardwareFlowControl = !value; }
+        get { lock (gate) return !board.Uart.HardwareFlowControl; }
+        set { lock (gate) board.Uart.HardwareFlowControl = !value; }
     }
 
-    /// <summary>A copy of a card sector (v2 only).</summary>
+    /// <summary>A copy of a card sector.</summary>
     public byte[] ReadCardSector(int sector)
     {
         lock (gate)
         {
-            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v3 board has no CompactFlash card.");
-            return v2.Card.Image.AsSpan(sector * CompactFlash.SectorSize, CompactFlash.SectorSize).ToArray();
+            return board.Card.Image.AsSpan(sector * CompactFlash.SectorSize, CompactFlash.SectorSize).ToArray();
         }
     }
 
@@ -362,8 +297,8 @@ public sealed class EmulatorSession : IDisposable
     // ---- Serial ----
 
     /// <summary>
-    /// Sends bytes to the board's serial port, as typed or pasted: the 16550 (v2) takes them at its line rate,
-    /// honouring RTS; the USB FIFO (v3) as fast as it has room.
+    /// Sends bytes to the board's serial port, as typed or pasted: the 16550 takes them at its line rate,
+    /// honouring RTS.
     /// </summary>
     public void Send(IEnumerable<byte> bytes) => board.Receive(bytes);
 
@@ -381,7 +316,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Bytes the host has sent that the firmware has not read yet.</summary>
     public int PendingInput => board.Serial.PendingCount;
 
-    /// <summary>True while the firmware has asked the host to wait (RTS off on v2).</summary>
+    /// <summary>True while the firmware has asked the host to wait (RTS off).</summary>
     public bool InputPaused => board.Serial.InputPaused;
 
     /// <summary>Takes the bytes the firmware has sent since the last call.</summary>

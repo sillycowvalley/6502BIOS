@@ -130,16 +130,9 @@ public static class Templates
         {
             // A ROM program for the Hopper 6502 SBC, without the BIOS: it sets up the serial port
             // itself and prints a greeting. Debug -> Run Mode -> ROM program runs it (F5).
-            // It builds for the board chosen in Debug -> Board: the 16550 UART on v2, the FT245R USB
-            // FIFO on v3.
             #define CPU_65C02
             #define ROM_8K
 
-        #ifdef USB_FT245
-            const byte serialData   = 0xE8; // FT245R: transmit / receive
-            const byte serialStatus = 0xE9; // bit 6 = room to send, bit 7 = a byte waiting
-            const byte readyToSend  = 0x40;
-        #else
             const byte serialData   = 0xE8; // 16550: transmit / receive (divisor latch low while LCR bit 7 is set)
             const byte uartDlm      = 0xE9; // divisor latch high (LCR bit 7 set)
             const byte uartFcr      = 0xEA;
@@ -147,15 +140,11 @@ public static class Templates
             const byte uartMcr      = 0xEC;
             const byte serialStatus = 0xED; // line status: bit 5 = ready to send, bit 6 = all sent
             const byte readyToSend  = 0x20;
-        #endif
 
             const string greeting = "Hello from {{name}}!\n";
 
             Hopper()
             {
-        #ifdef USB_FT245
-                // v3: the FIFO needs no set-up (USB sets the pace)
-        #else
                 LDA #0x80
                 STA uartLcr                 // the divisor latch
                 LDA #1
@@ -167,7 +156,6 @@ public static class Templates
                 STA uartFcr                 // FIFOs on
                 LDA #0x22
                 STA uartMcr                 // RTS on, automatic RTS/CTS
-        #endif
                 LDX #0
                 loop
                 {
@@ -183,14 +171,12 @@ public static class Templates
                     STY serialData
                     INX
                 }
-        #ifdef UART_16C550
                 loop
                 {
                     LDA serialStatus
                     AND #0x40
                     if (NZ) { break; }      // the last byte has left the UART's FIFO
                 }
-        #endif
                 // falling off the end of Hopper() in a ROM program stops the CPU (STP)
             }
         }

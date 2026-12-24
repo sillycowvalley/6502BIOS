@@ -75,11 +75,9 @@ public class HopperBoardTests
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings
         {
-            Board = Hopper6502.Emu.BoardModel.V2,
             HopperMode = true,
             FullSpeed = true,
             CardPath = Path.Combine(TestPaths.TempFolder(), "CF.img"),
-            FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
         };
         var host = new MainWindow(new[] { program });
         host.Show();
@@ -88,7 +86,7 @@ public class HopperBoardTests
         // the "real" board: the BIOS on an emulated v2 board, a blank card formatted
         var bios = BuildService.Build(RomImage.FindDefaultBios()!, HostFiles.TryReadText);
         Assert.True(bios.Success);
-        var board = new EmulatorSession(Hopper6502.Emu.BoardModel.V2, ownThread: true);
+        var board = new EmulatorSession(ownThread: true);
         string card = Path.Combine(TestPaths.TempFolder(), "Board.img");
         EmulatorSession.CreateCardImage(card, sectors: 4096);
         board.LoadRom(bios.Image, bios.Origin);

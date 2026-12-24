@@ -784,7 +784,7 @@ Paste back, for each card: its make, size and model, and its log file.
 
 1. **Not covered here:** the Reggie terminal's BREAK on the real board ([IDE.md](../../Docs/IDE.md#open-issues)).
    No program for the v2 board asks for it (`CSI ? 83 h`), and the v2 BIOS reads a BREAK as a 0
-   byte, not a Ctrl+C, so there is nothing on the board to show it working. XMODEM is the v3
-   board's.
+   byte, not a Ctrl+C, so there is nothing on the board to show it working. The BIOS has no
+   XMODEM.
 2. **The predictions for the builds** (`asm`, `cc`, `pas`, `vasm`, `folio`'s load) assume a card
    that answers at once. Closes when Part 3's results show how far a real card is behind.

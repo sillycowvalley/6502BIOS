@@ -73,7 +73,6 @@ public class BoardFileSystemTests
         var card = new byte[500 * 512];
         void Word(int at, int value) { card[at] = (byte)value; card[at + 1] = (byte)(value >> 8); }
         Assert.Equal(FileSystemLayout.None, new BoardFileSystem(card).Layout);
-        Assert.True(new BoardFileSystem(card).IsCard);
         "HF4"u8.ToArray().CopyTo(card, 0);
         Word(3, 500);
         Word(5, 500 - 321 - 2);

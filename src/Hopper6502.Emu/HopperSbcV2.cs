@@ -48,6 +48,9 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The ROM's address.</summary>
     public const ushort RomBase = 0xE000;
 
+    /// <summary>The board's name.</summary>
+    public const string BoardName = "Hopper 6502 SBC v2";
+
     /// <summary>The ROM's size (an AT28C64B).</summary>
     public const int RomSize = 0x2000;
 
@@ -98,7 +101,7 @@ public sealed class HopperSbcV2 : HopperBoard
     }
 
     /// <inheritdoc/>
-    public override BoardModel Model => BoardModel.V2;
+    public override string Name => BoardName;
 
     /// <summary>The serial port.</summary>
     public Uart16C550 Uart => (Uart16C550)Serial;

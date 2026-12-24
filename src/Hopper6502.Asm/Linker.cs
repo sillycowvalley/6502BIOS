@@ -3,11 +3,8 @@ namespace Hopper6502.Asm;
 /// <summary>Places methods and data in memory, resolves addresses and writes the bytes.</summary>
 internal static class Linker
 {
-    /// <summary>Where banked units are placed: the v3 banking window.</summary>
-    public const int BankOrigin = 0xC000;
-
-    /// <summary>One past the banking window.</summary>
-    public const int BankEnd = 0xE000;
+    /// <summary>One past the RAM a program may use: the BIOS starts here.</summary>
+    private const int RamEnd = 0xE000;
 
     public static void Link(CompileContext context, AssemblyResult result, Model model)
     {
@@ -24,15 +21,10 @@ internal static class Linker
 
         int limit = context.IsApplet ? 0x10000 : 0xFFFA;
         int address = origin;
-        int bankAddress = BankOrigin;
-        bool anyBanked = false;
         foreach (var method in context.Used.Where(m => m.Overlay == 0))
         {
             int size = method.Code!.Sum(n => n.Size);
-            bool banked = method.Unit.IsBanked;
-            anyBanked |= banked;
-            int at = banked ? bankAddress : address;
-            at = SkipReserved(model, at, size);
+            int at = SkipReserved(model, address, size);
             method.Address = at;
             method.Size = size;
             int a = at;
@@ -41,7 +33,7 @@ internal static class Linker
                 n.Address = a;
                 a += n.Size;
             }
-            if (banked) bankAddress = at + size; else address = at + size;
+            address = at + size;
         }
 
         // data may refer to other data (a table of string addresses): find it all first
@@ -58,42 +50,11 @@ internal static class Linker
         }
         foreach (var data in context.DataUsedList.Where(d => d.Overlay == 0))
         {
-            bool banked = data.Unit.IsBanked;
-            anyBanked |= banked;
-            int at = SkipReserved(model, banked ? bankAddress : address, data.DataSize);
+            int at = SkipReserved(model, address, data.DataSize);
             context.DataAddresses[data] = at;
-            if (banked) bankAddress = at + data.DataSize; else address = at + data.DataSize;
+            address = at + data.DataSize;
         }
         result.End = address;
-        if (anyBanked)
-        {
-            if (context.IsApplet || origin < BankEnd)
-                throw new AsmException(null, "banked units need a ROM program at 0xE000 or above (ROM_8K or smaller)");
-            result.FixedOrigin = origin;
-            result.Origin = BankOrigin;
-            result.BankEnd = bankAddress;
-            if (bankAddress > BankEnd)
-                throw new AsmException(null, $"the banked units do not fit: they run from 0x{BankOrigin:X4} to 0x{bankAddress - 1:X4}, past 0x{BankEnd - 1:X4}");
-            foreach (var method in context.Used.Where(m => !m.Unit.IsBanked))
-            {
-                foreach (var n in method.Code!)
-                {
-                    MethodInfo? callee = n switch
-                    {
-                        CallNode c => c.Method,
-                        SwitchTableNode t => t.Methods.FirstOrDefault(m => m.Unit.IsBanked),
-                        _ => null,
-                    };
-                    if (callee != null && callee.Unit.IsBanked)
-                        throw new AsmException(n.Source,
-                            $"'{method.FullName}' calls '{callee.FullName}', which is banked: code outside the bank reaches it only through a bank switch (a jump table)");
-                }
-            }
-        }
-        else
-        {
-            result.FixedOrigin = origin;
-        }
         if (address > limit)
         {
             throw new AsmException(null,
@@ -217,7 +178,7 @@ internal static class Linker
         {
             if (model.OverlayGroups.Contains(n)) area = largest;
             int address = area;
-            var part = new AssemblyResult { Origin = area, FixedOrigin = area, IsAt = true, IsApplet = true, Cpu = result.Cpu };
+            var part = new AssemblyResult { Origin = area, IsAt = true, IsApplet = true, Cpu = result.Cpu };
             part.Files.AddRange(result.Files);
             foreach (var (path, text) in result.Sources) part.Sources[path] = text;
             bool called = false;
@@ -237,7 +198,7 @@ internal static class Linker
                 context.DataAddresses[data] = address;
                 address += data.DataSize;
             }
-            if (address > BankEnd) throw new AsmException(null, $"the program is too big: overlay {n} ends at 0x{address:X4}");
+            if (address > RamEnd) throw new AsmException(null, $"the program is too big: overlay {n} ends at 0x{address:X4}");
             part.End = called ? address : area;
             largest = Math.Max(largest, address);
             result.Overlays.Add(part);

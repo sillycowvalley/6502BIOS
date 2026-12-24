@@ -4,7 +4,7 @@ using Hopper6502.Emu;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// A Hopper 6502 SBC (v2 or v3) running the BIOS, driven through its serial console.
+/// A Hopper 6502 SBC running the BIOS, driven through its serial console.
 /// Output is collected as text; <see cref="Mark"/> and <see cref="WaitFor"/> read it in order.
 /// </summary>
 public abstract class BoardConsole
@@ -27,16 +27,15 @@ public abstract class BoardConsole
     public HopperBoard Board { get; }
 
     /// <summary>
-    /// The end of the shell's prompt: "$ " for the v2 BIOS (after the current folder's path, as
-    /// Ken's "/bin $ "), "> " for the v3 BIOS.
+    /// The end of the shell's prompt: "$ " (after the current folder's path, as Ken's "/bin $ ").
     /// </summary>
-    public virtual string Prompt => "> ";
+    public string Prompt => "$ ";
 
-    /// <summary>The shell's HEX command and its answer: "hex NAME" and "send hex:" on v2.</summary>
-    protected virtual string HexCommand(string name) => $"HEX {name}";
+    /// <summary>The shell's hex command.</summary>
+    private static string HexCommand(string name) => $"hex {name}";
 
     /// <summary>What the shell prints when it is ready for the Intel HEX.</summary>
-    protected virtual string SendHex => "SEND HEX:\n";
+    private const string SendHex = "send hex:\n";
 
     /// <summary>The cycle count at which each character of <see cref="Output"/> was sent.</summary>
     public IReadOnlyList<long> Stamps => stamps;
@@ -103,7 +102,7 @@ public abstract class BoardConsole
 
     /// <summary>
     /// Types a command line and returns what it printed before the next prompt (without the echo
-    /// and without the prompt's line, which on v2 starts with the current folder).
+    /// and without the prompt's line, which starts with the current folder).
     /// </summary>
     public string Command(string line, long maxCycles = 200_000_000)
     {
@@ -116,7 +115,7 @@ public abstract class BoardConsole
     /// <summary>Text that ends with the prompt, without the prompt's line.</summary>
     public static string BeforePrompt(string text) => text[..(text.LastIndexOf('\n') + 1)];
 
-    /// <summary>Uploads an assembled applet with the HEX command (v2: as the program NAME, v3: as NAME.COM).</summary>
+    /// <summary>Uploads an assembled applet with the hex command.</summary>
     public string UploadHex(string name, string hex)
     {
         Mark();

@@ -41,8 +41,8 @@ unit Definitions
     // =====================================================
     // HARDWARE I/O (0xE0-0xFF) - PLATFORM DEPENDENT
     // -------------------------------------------------------
-    // 0xE0-0xE7: CompactFlash (v2), expansion select (v3)
-    // 0xE8-0xEF: 16C550 UART (v2), USB FIFO (v3)
+    // 0xE0-0xE7: CompactFlash
+    // 0xE8-0xEF: 16C550 UART
     // 0xF0-0xFF: VIA 65C22 registers
     //   - PORTB/A, DDRB/A, timers, shift register
     //   - ACR, PCR, IFR, IER, ORA
