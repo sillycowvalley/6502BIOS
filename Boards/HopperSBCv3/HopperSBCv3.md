@@ -189,7 +189,7 @@ drawn from the same places.
 | **Series networks** | RN3, RN2, RN1 from the west, under the slot pins they feed, 25.4 mm apart |
 | **Pull-downs** | RN4 between H16 and H17, RN5 between H15 and H16, each pin in line with the slots' pin it holds; about 5 mm high, under the cards' 8.5 mm |
 | **ICs** | every one at rotation 0, notch west, each with its decoupler at its supply pin |
-| **Video card's hole** | 102.8 mm west of the slots' middle, and 3.5 mm south of it: level with the hole at the card's west end, on its component side, for a right-angle bracket |
+| **Spare hole** | one M3 hole near slot 1's west end, 102.8 mm west of the slots' middle and 3.5 mm south of it; nothing uses it |
 | **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
 | **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.05 m) |
 | **Route** | Freerouting, from `HopperSBCv3.dsn`, its session `HopperSBCv3.ses` written into the board: 144 signal nets on Top and Bottom at 0.254 mm (three short segments necked to 0.15-0.19 mm); GND and VCC on the planes; 2,395 segments, 17.9 m of track, 102 vias; the crystal's two tracks 11.6 mm each, no via |
@@ -201,7 +201,7 @@ drawn from the same places.
 | Card | Length | Past its slot, over the board | Held by |
 |------|-------:|------------------------------:|---------|
 | GPIO | 175.3 mm | 64 mm | Its slot |
-| Video v2 | 167 mm | 56 mm | Its slot, and a bracket at its west end |
+| Video v2 | 167 mm | 56 mm | Its slot, as in both existing CPU boards |
 | Real-time clock, sound, keyboard and mouse | 111 mm | none | Their slots |
 
 - The cards' east edges line up with the board's.
@@ -304,7 +304,7 @@ strobe is low, when A0 has been steady for over 100 ns.
 
 3. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
    cause is known, or the card runs from this board's strobes.
-4. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
+4. **The GPIO card is not built.** Closes when the card's board is final.
 5. **The supply.** The 2 A is an estimate. Closes when the current is measured with every card in.
 
 <!-- 6 retired -->
