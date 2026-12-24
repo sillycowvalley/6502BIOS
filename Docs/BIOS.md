@@ -12,9 +12,9 @@ if it stops fitting.
 |-------|---------|------|---------|------:|------:|
 | **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,144 bytes | 42 bytes |
 
-The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
-own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
-work starts; it is described below under [v3](#v3).
+The archived 3.3 V board, called v3 in this document ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md)) has its
+own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is;
+it is described below under [v3](#v3).
 
 **Version.** The v2 BIOS is version **1.12**, shown at boot as `system ready 1.12`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor

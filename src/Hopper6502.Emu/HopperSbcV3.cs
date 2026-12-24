@@ -1,7 +1,7 @@
 namespace Hopper6502.Emu;
 
 /// <summary>
-/// The Hopper 6502 SBC v3, 3.3 V (Docs/Research/Board3V3.md, Boards/HopperSBCv3): a W65C02S at 6 MHz, a 512K RAM, a
+/// The Hopper 6502 SBC v3, 3.3 V (Archive/HopperSBC_3V3/Board3V3.md): a W65C02S at 6 MHz, a 512K RAM, a
 /// 512K flash (SST39VF040) that holds the BIOS and the file system, and in zero page the expansion
 /// select (0xE0-0xE7, /EXP to the 2x8 expansion header), an FT245R USB FIFO (0xE8 data, 0xE9
 /// status and control, mirrored to 0xEF; <see cref="Ft245Fifo"/>), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF).

@@ -42,7 +42,7 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 - **v2:** 64K of RAM. At reset the ROM (a 28C64) is read at `0xE000`-`0xFFFF`; the BIOS's
   first instructions copy it into the RAM underneath and drive VIA PB7 high, which switches the
   ROM off and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`.
-- **v3** (its own BIOS, `BIOS/V3/`): as v2, but the BIOS is read from a 512K flash (its `0x0E000`-`0x0FFFF`) at reset, and the
+- **v3** (here the archived 3.3 V board, with its own BIOS, `BIOS/V3/`): as v2, but the BIOS is read from a 512K flash (its `0x0E000`-`0x0FFFF`) at reset, and the
   BIOS sets the bank register to 6 before the copy. Its banked part (flash `0x0C000`-`0x0DFFF`:
   the file system and XMODEM) is copied into **RAM page 9**, which the BIOS keeps for itself
   (code, then the file system's metadata at `0xD6F0`-`0xDF8F` in the window). The file buffers
@@ -96,7 +96,7 @@ while the window is moved must not be in `0xC000`-`0xDFFF`.
 | `0x46`-`0x52` | `FS4`-`FS16` | File system and CompactFlash state | do not touch |
 | `0x53`-`0x58` | | C file state, directory scan, file type | do not touch |
 | `0x59`-`0xDE` | | **Free for applets**: they hold what the last program left there (or power-on noise), so an applet sets what it reads, or clears the range first | yours |
-| `0xDF` | `BANK` | v3: the bank register. Applets leave it alone on every board. Open issue: asm and mku still keep `AZ.ownerH` there (`Applets/Asm/AZ.asm`), harmless on v2; it must move before any v3 work | v3: read, write |
+| `0xDF` | `BANK` | The archived 3.3 V board's bank register. asm and mku keep `AZ.ownerH` there (`Applets/Asm/AZ.asm`), which v2 allows; other applets leave it alone | v3: read, write |
 | `0xE0`-`0xEB` | | CompactFlash and UART | hardware |
 | `0xEC`-`0xFF` | | UART and VIA | hardware |
 
