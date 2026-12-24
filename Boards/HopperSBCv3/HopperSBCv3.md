@@ -8,7 +8,8 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 [Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
 **Status:** captured (`HopperSBCv3.ttlproj`) and simulated with all five cards in its slots
-([Simulation](#simulation)). Placed, not routed ([Layout](#layout)). Next step: the route, on Freerouting.
+([Simulation](#simulation)). Laid out and routed ([Layout](#layout)). Next step: EasyEDA's copper
+rebuild, DRC and Gerbers.
 
 ![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
@@ -177,7 +178,7 @@ typical figures (a GAL22V10-7 draws 90 mA, 140 at most):
 ## Layout
 
 `HopperSBCv3.epro2` is the board, placed by TTLSim's `reggie16-layout pass` from its description,
-`HopperSBCv3.board.json`, to TTLSim's `PCB_LAYOUT_GUIDELINES.md`. It has no tracks yet. The plan at the top is
+`HopperSBCv3.board.json`, to TTLSim's `PCB_LAYOUT_GUIDELINES.md`. It is routed on Freerouting. The plan at the top is
 drawn from the same places.
 
 | | |
@@ -191,7 +192,8 @@ drawn from the same places.
 | **Video card's hole** | 102.8 mm west of the slots' middle, and 3.5 mm south of it: level with the hole at the card's west end, on its component side, for a right-angle bracket |
 | **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
 | **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.05 m) |
-| **Route** | not yet made. Freerouting 2.5, from `HopperSBCv3.dsn`: 144 signal nets, 452 connections, Top and Bottom, 0.254 mm tracks on 0.61 mm vias; GND and VCC left to the planes. Its session, `HopperSBCv3.ses`, is written back by `reggie16-layout session` |
+| **Route** | Freerouting, from `HopperSBCv3.dsn`, its session `HopperSBCv3.ses` written into the board: 144 signal nets on Top and Bottom at 0.254 mm (three short segments necked to 0.15-0.19 mm); GND and VCC on the planes; 2,395 segments, 17.9 m of track, 102 vias; the crystal's two tracks 11.6 mm each, no via |
+| **Routed checks** | all 144 signal nets joined; nothing under 0.152 mm; each plane one piece with every pin on it (GND 286, VCC 121); copper 4.4 mm or more from every M3 hole's centre; the pads' nets the capture's on all 1,067. EasyEDA's DRC not yet run |
 | **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,067 pins |
 
 | Card | Length | Past its slot, over the board | Held by |
@@ -288,8 +290,9 @@ strobe is low, when A0 has been steady for over 100 ns.
 ## Open issues
 
 1. **The load on the CPU's bus.** The card circuit adds inputs to a bus that runs at 14.7456 MHz with
-   negative margins, and TTLSim does not model load. D0-D7 are the ones that grow: ten pins and about
-   450 mm each, against v2's eight and 330 mm. A5-A14 shrink, from about 245 mm to 165. An estimate for the
+   negative margins, and TTLSim does not model load. D0-D7 are the ones that grow: ten pins and
+   376 to 454 mm of track each, against v2's eight and 245 to 325 mm. A5-A14 shrink,
+   from 210-244 mm to 133-173. An estimate for the
    data lines is 2 ns later than v2's, so the opcode fetch's -2.2 ns (above) is nearer -4 ns with every part at
    its slowest. Moving U15's inputs and U16's outputs behind U14 would take two pins and 30 mm off each
    line, about 1 ns, for a change to U11's equations. Closes when the board runs at 14.7456 MHz, with the 10 MHz can as
@@ -312,8 +315,9 @@ strobe is low, when A0 has been steady for over 100 ns.
 | File | What |
 |------|------|
 | `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
-| `HopperSBCv3.epro2` | The board, for EasyEDA Pro: placed, not routed |
+| `HopperSBCv3.epro2` | The board, laid out and routed, for EasyEDA Pro |
 | `HopperSBCv3.dsn` | The board for Freerouting, written from the placed board by `reggie16-layout dsn` |
+| `HopperSBCv3.ses`, `.rules` | Freerouting's route, and the rules it saved with it |
 | `HopperSBCv3.board.json` | Every part's place and the silk's marks, for `reggie16-layout pass` |
 | `CardTest.hex` | The test ROM of [Simulation](#simulation) |
 | `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4` or `STB_CF7`, U11 `CARD`, U12 `CADR` |
