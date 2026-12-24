@@ -8,8 +8,8 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 [Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
 **Status:** captured (`HopperSBCv3.ttlproj`) and simulated with all five cards in its slots
-([Simulation](#simulation)). Laid out and routed ([Layout](#layout)). Next step: EasyEDA's copper
-rebuild, DRC and Gerbers.
+([Simulation](#simulation)). Laid out and routed ([Layout](#layout)). Its Gerbers are
+checked and ready to order.
 
 ![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
@@ -193,7 +193,9 @@ drawn from the same places.
 | **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
 | **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.05 m) |
 | **Route** | Freerouting, from `HopperSBCv3.dsn`, its session `HopperSBCv3.ses` written into the board: 144 signal nets on Top and Bottom at 0.254 mm (three short segments necked to 0.15-0.19 mm); GND and VCC on the planes; 2,395 segments, 17.9 m of track, 102 vias; the crystal's two tracks 11.6 mm each, no via |
-| **Routed checks** | all 144 signal nets joined; nothing under 0.152 mm; each plane one piece with every pin on it (GND 286, VCC 121); copper 4.4 mm or more from every M3 hole's centre; the pads' nets the capture's on all 1,067. EasyEDA's DRC not yet run |
+| **Routed checks** | all 144 signal nets joined; nothing under 0.152 mm; each plane one piece with every pin on it (GND 286, VCC 121); copper 4.4 mm or more from every M3 hole's centre; the pads' nets the capture's on all 1,067. EasyEDA's DRC lists only its own renumbered Channel IDs and two net classes |
+| **Gerbers checked** | the netlist rebuilt from the four copper layers and the drill files is the board's, no open and no short; 1,171 plated holes (1,069 pads, 102 vias) and 7 unplated; both planes filled; least gap 0.154 mm; least ring 0.10 mm (U9's oval pads, as on v2), 0.15 mm on the vias; every pad open in both masks, every via covered; copper 1.0 mm or more from the edge |
+| **ROM's ZIF socket** | its body clears C4 by 1.9 mm and the RAM by 8.8 mm; the lever lies west along pin 1's row, clear of every part |
 | **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,067 pins |
 
 | Card | Length | Past its slot, over the board | Held by |
@@ -317,6 +319,7 @@ strobe is low, when A0 has been steady for over 100 ns.
 | `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
 | `HopperSBCv3.epro2` | The board, laid out and routed, for EasyEDA Pro |
 | `HopperSBCv3.dsn` | The board for Freerouting, written from the placed board by `reggie16-layout dsn` |
+| `HopperSBCv3.zip` | The Gerbers, from the board as DRC passed it: four layers, Inner1 GND and Inner2 VCC |
 | `HopperSBCv3.ses`, `.rules` | Freerouting's route, and the rules it saved with it |
 | `HopperSBCv3.board.json` | Every part's place and the silk's marks, for `reggie16-layout pass` |
 | `CardTest.hex` | The test ROM of [Simulation](#simulation) |
