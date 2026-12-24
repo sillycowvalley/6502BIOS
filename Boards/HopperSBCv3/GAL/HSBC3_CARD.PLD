@@ -64,11 +64,11 @@ PIN 16 = PHI2D;
 PIN 15 = !HWCK;
 
 card = WIN & !HB;
-hb   = WIN & HB;
+high = WIN & HB;
 z    = !Q2 & !Q1 & !Q0;
 
 Q0.d = WIN & Q2 & Q1
-     # z & hb;
+     # z & high;
 Q1.d = WIN & Q1 & !Q0
      # z & card;
 Q2.d = WIN & Q1 & !Q0
@@ -93,8 +93,8 @@ BUSEN = card & RWB & Q2 & Q0
       # card & !RWB & Q2 & Q0
       # card & !RWB & Q2 & PHI2;
 
-HROE = hb & RWB & Q2 & !Q1 & Q0
-     # hb & RWB & Q2 & !Q1 & PHI2D
-     # hb & RWB & Q2 & !Q1 & PHI2;
+HROE = high & RWB & Q2 & !Q1 & Q0
+     # high & RWB & Q2 & !Q1 & PHI2D
+     # high & RWB & Q2 & !Q1 & PHI2;
 
-HWCK = hb & !RWB & Q2 & !Q1 & Q0;
+HWCK = high & !RWB & Q2 & !Q1 & Q0;
