@@ -154,21 +154,17 @@ unit File
                 }
                 STX fill
                 LDA ZP.M4               // length += bytes this time
-                if (Z)
-                {
-                    INC length1
-                    if (Z) { INC length2 }
-                }
-                else
+                SEC                     // 256: length0 stays, one more in length1
+                if (NZ)
                 {
                     CLC
                     ADC length0
                     STA length0
-                    if (C)
-                    {
-                        INC length1
-                        if (Z) { INC length2 }
-                    }
+                }
+                if (C)
+                {
+                    INC length1
+                    if (Z) { INC length2 }
                 }
                 LDA fill
                 if (Z)
@@ -184,15 +180,17 @@ unit File
             ADC ZP.M2
             STA ZP.M2
             if (C) { INC ZP.M3 }
-            LDA ZP.M4
-            if (Z) { INC ZP.M3 }
             SEC
             LDA ZP.M0
             SBC ZP.M4
             STA ZP.M0
             if (NC) { DEC ZP.M1 }
             LDA ZP.M4
-            if (Z) { DEC ZP.M1 }
+            if (Z)
+            {
+                INC ZP.M3
+                DEC ZP.M1
+            }
         }
         SEC
     }
@@ -895,7 +893,13 @@ unit File
             notFound();
             return;
         }
-        // folder = entry + 1
+        asFolder();
+        SEC
+    }
+
+    // folder = entry + 1: the number of the folder at entry. Out: A = folderH.
+    asFolder()
+    {
         CLC
         LDA entry
         ADC #1
@@ -903,7 +907,6 @@ unit File
         LDA entryH
         ADC #0
         STA folderH
-        SEC
     }
 
     // folderL/folderH (not the root) becomes its own parent. Out: C clear on a disk error.
@@ -1009,16 +1012,19 @@ unit File
         SEC
     }
 
-    // lookUp; FileNotFound if the file is not there. Out: C set, sector and length from its entry.
-    open()
+    // lookUp; FileNotFound if the file is not there. Out: C set, entry and ptr = its entry.
+    find()
     {
         lookUp();
         if (NC) { return; }
-        if (Z)
-        {
-            notFound();
-            return;
-        }
+        if (Z) { notFound(); }
+    }
+
+    // find. Out: C set, sector and length from its entry.
+    open()
+    {
+        find();
+        if (NC) { return; }
         LDY # firstAt
         LDX #0
         loop
@@ -1538,13 +1544,8 @@ unit File
     Size()
     {
         STA type
-        lookUp();
+        find();
         if (NC) { return; }
-        if (Z)
-        {
-            notFound();
-            return;
-        }
         LDY # lengthAt
         copyLength();
         SEC
@@ -2028,24 +2029,12 @@ unit File
     {
         STZ mode
         STZ type
-        lookUp();
+        find();
         if (NC) { return; }
-        if (Z)
-        {
-            notFound();
-            return;
-        }
         isFolder();
         if (C)
         {
-            // the folder's number as a parent: entry + 1
-            CLC
-            LDA entry
-            ADC #1
-            STA folderL
-            LDA entryH
-            ADC #0
-            STA folderH
+            asFolder();
             CMP cwdH
             if (Z)
             {
@@ -2220,13 +2209,8 @@ unit File
     {
         STZ mode
         STZ type
-        lookUp();
+        find();
         if (NC) { return; }
-        if (Z)
-        {
-            notFound();
-            return;
-        }
         isFolder();
         if (C)
         {

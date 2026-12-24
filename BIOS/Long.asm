@@ -64,19 +64,11 @@ unit Long
             {
                 ASL ZP.M0, X
                 ROL A
+                if (NC) { CMP ZP.M4 }   // C set: a 9-bit remainder, always >= the divisor
                 if (C)
                 {
-                    SBC ZP.M4           // 9-bit remainder: always >= the divisor (C is set)
+                    SBC ZP.M4
                     INC ZP.M0, X
-                }
-                else
-                {
-                    CMP ZP.M4
-                    if (C)
-                    {
-                        SBC ZP.M4
-                        INC ZP.M0, X
-                    }
                 }
                 DEY
                 if (Z) { break; }

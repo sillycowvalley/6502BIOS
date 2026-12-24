@@ -29,12 +29,7 @@ unit Heap
         STA ZP.HEAPSIZE
         STZ ZP.FREELISTL
         STZ ZP.FREELISTH
-        if (Z) { return; }              // no room at all
-        if (NC)
-        {
-            STZ ZP.HEAPSIZE
-            return;
-        }
+        if (Z) { return; }              // no room at all (a program ends at RamTop at the most)
         LDA ZP.HEAPSTART
         STA ZP.FREELISTH
         STA qH

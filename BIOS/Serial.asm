@@ -141,9 +141,8 @@ unit Serial
             return;
         }
         LDA ZP.SerialInReadPointer
-        CMP ZP.SerialInWritePointer
-        CLC
-        if (NZ) { SEC }
+        EOR ZP.SerialInWritePointer
+        CMP #1                      // C set if they differ
     }
 
     // Out: C set if Ctrl-C or NMI was seen since the last test. Clears the break (the program's
