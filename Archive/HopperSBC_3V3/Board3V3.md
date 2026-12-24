@@ -1,8 +1,10 @@
-# Hopper SBC v3 (3.3 V)
+# The 3.3 V board's design, archived
+
+Retired: never built ([the board's page](HopperSBCv3.md)). v3 here is the 3.3 V board.
 
 The **Hopper 6502 SBC v3**: a 3.3 V board, SMD assembled by JLCPCB, the CPU and VIA pressed into through-hole PLCC-44 sockets. It is a new board beside
 v2 (the 5 V DIP board, ordered, [HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md)), which
-stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD idea
+stays as it is. Its glue is in `Archive/HopperSBC_3V3`. Set against the 5 V SMD idea
 ([SmdBoard.md](SmdBoard.md), Option A, superseded by this).
 
 **Decided (the maintainer):** the 3.3 V board, 6 MHz (under the 8 MHz rating, for margin). Banking with an 8K window over the 512K RAM, the
@@ -110,7 +112,7 @@ buffers, runs from 3.3 V alone).
 
 ### No CF: the flash is the disk
 
-- **HF3** ([FileSystem.md](../FileSystem.md#v3-flash)): 120 clusters of 4K at flash
+- **HF3** ([FileSystem.md](../../Docs/FileSystem.md#v3-flash)): 120 clusters of 4K at flash
   `0x00000`-`0x07FFF` and `0x10000`-`0x7FFFF` (480K), 64 files. Four 4K metadata slots at
   `0x08000`-`0x0BFFF` take turns; a save commits once, header last, so a power cut leaves the
   file system as it was before the save.
@@ -269,7 +271,7 @@ That gives the waits: expansion 4, FIFO 1, VIA 1, flash reads 1, and one more fo
 ## TTLSim capture
 
 The board is captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in the flash
-(`Boards/HopperSBCv3/HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
+(`Archive/HopperSBC_3V3/HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
 delay at its maximum. Run headless: reset, the banner, then `MEM` typed at the prompt. The
 layout is the maintainer's; design changes go into it in place (labels and parts), not by redrawing.
 
@@ -361,13 +363,13 @@ v3 is its own board everywhere; v2 is unchanged.
 |------|----|
 | Assembler | `HopperSbcDefinesFor(3)`: `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` |
 | BIOS | 16K in the flash: the fixed 8K (`0xE000`, copied to RAM page 7) and a bank (`0xC000`, copied to RAM page 9) holding the HF3 file system and XMODEM (`unit Disk bank`, `unit Xmodem bank`). The FT245R's serial driver (`USB_FT245`); bank register 6; FlashErase (`0x3A`), FlashWrite (`0x3B`); errors `FlashError` (`0x17`), `TransferFailed` (`0x18`) |
-| Assembler | `unit Name bank`: a unit placed at `0xC000`-`0xDFFF`; fixed code may not call it directly ([Assembler.md](../Assembler.md#banked-units)) |
+| Assembler | `unit Name bank`: a unit placed at `0xC000`-`0xDFFF`; fixed code may not call it directly ([Assembler.md](../../Docs/Assembler.md#banked-units)) |
 | Interface | `ZP.BANK` = `0xDF` (v3 only); applets leave `0xDF` alone on every board; the two flash call IDs |
 | Emulator | `HopperSbcV3` (`BoardModel.V3`): 6 MHz, 512K RAM, `Sst39Flash` (512K, saved as an image), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, the expansion select (`IExpansionDevice`), the FT245R (`Ft245Fifo`), waits expansion 4, FIFO 1, VIA 1, flash reads 1. `Hf3Volume` reads and writes HF3 images; `XmodemSender` / `XmodemReceiver` |
 | IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File to SBC, Receive File from SBC, Send Program to SBC, Flash SBC BIOS) |
 | Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, FLASH, HF3 file system, XMODEM), `V3FlashTests` in the IDE's tests |
-| Shell | `FLASH` (16K, [Shell.md](../Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../Shell.md#rx-and-tx-v3)) |
-| Capture | `Boards/HopperSBCv3/HopperSBCv3_74LVC.ttlproj` (TTLSim, 3.3 V); results in [TTLSim capture](#ttlsim-capture) |
+| Shell | `FLASH` (16K, [Shell.md](../../Docs/Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../../Docs/Shell.md#rx-and-tx-v3)) |
+| Capture | `Archive/HopperSBC_3V3/HopperSBCv3_74LVC.ttlproj` (TTLSim, 3.3 V); results in [TTLSim capture](#ttlsim-capture) |
 
 ## Open issues
 

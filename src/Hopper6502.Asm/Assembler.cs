@@ -8,7 +8,7 @@ public sealed class AssemblerOptions
 
     /// <summary>
     /// The symbols for the Hopper 6502 SBC v3: 3.3 V, 6 MHz, 512K RAM banked, 512K flash, the
-    /// FT245R USB FIFO (Docs/Research/Board3V3.md). <c>HOPPER_V3</c> marks what differs from v2.
+    /// FT245R USB FIFO (Archive/HopperSBC_3V3/Board3V3.md). <c>HOPPER_V3</c> marks what differs from v2.
     /// </summary>
     public static readonly string[] HopperSbcV3Defines = { "CPU_6MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" };
 

@@ -1,9 +1,10 @@
 # Hopper 6502 SBC Hardware
 
 The BIOS targets the **Hopper 6502 SBC v2**: a single-board 65C02 computer with its CompactFlash
-card, UART and VIA mapped into zero page. The **Hopper 6502 SBC v3** is the next board
-([below](#hopper-6502-sbc-v3)): designed and emulated, not yet built; the BIOS builds for it too
-([BIOS.md](BIOS.md)). The IDE emulates both (Debug → Board).
+card, UART and VIA mapped into zero page. The next board, **v3**, is v2 with five
+card slots, and is a plan only ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). An earlier **3.3 V
+board** ([below](#hopper-6502-sbc-v3)) was designed and never built; its design is archived. The code and these
+documents call that one v3: its BIOS (`BIOS/V3`) and its emulation (Debug → Board) are still here.
 
 # Hopper 6502 SBC v2
 
@@ -121,11 +122,11 @@ data pins are not connected. There is no fuse on the socket's input.
 
 # Hopper 6502 SBC v3
 
-The board after v2: **3.3 V, 6 MHz, SMD assembled by JLCPCB (the CPU and VIA in through-hole sockets)**, decided in
-[Board3V3.md](Research/Board3V3.md) (the parts, the timing at 3.3 V, the banking and the two glue
+This is the archived 3.3 V board, not the v3 with card slots: **3.3 V, 6 MHz, SMD assembled by JLCPCB (the CPU and VIA in through-hole sockets)**, decided in
+[Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md) (the parts, the timing at 3.3 V, the banking and the two glue
 designs). It keeps v2's BIOS copy; its serial port is an **FT245RL USB FIFO** (no UART), and it has **no CompactFlash**: the files live in the
 flash (HF3), and `0xE0`-`0xE7` is an expansion select on a 2 x 8 header. v2 itself is unchanged.
-Captured in TTLSim and laid out, not yet built; the emulator's `HopperSbcV3` models it, wait states, banking and flash
+Captured in TTLSim and laid out, never built; the emulator's `HopperSbcV3` models it, wait states, banking and flash
 included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 
 ## Chips
@@ -135,11 +136,11 @@ included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 | W65C02S6TPLG-14 (PLCC-44, in a through-hole socket) | CPU | Run at 6 MHz (WDC rates it 8 MHz at 3.3 V). |
 | IS61WV5128EDBLL-10 (512K, 10 ns, TSOP-II-44) | SRAM | 64K at a time; an 8K window at `0xC000` banks the rest. No wait states. |
 | SST39VF040-70 (512K flash, PLCC-32 in a socket) | ROM and disk | The BIOS at its `0x0C000`-`0x0FFFF` (the fixed 8K read at `0xE000` at reset and copied to RAM, the bank copied to RAM page 9); the files everywhere else (480K, [FileSystem.md](FileSystem.md#v3-flash)). The BIOS can rewrite it. The socket is for the first program (a TL866) and for recovery. |
-| 28 74LVC chips (SOIC; a 74LV21, a CD74AC161, a 74AHC273) | Glue | Decode, bank register, strobes, wait states (RDY) and the combined IRQ ([Board3V3.md](Research/Board3V3.md#the-glue-74lvc)). |
+| 28 74LVC chips (SOIC; a 74LV21, a CD74AC161, a 74AHC273) | Glue | Decode, bank register, strobes, wait states (RDY) and the combined IRQ ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md#the-glue-74lvc)). |
 | W65C22S6TPLG-14 (PLCC-44, in a through-hole socket) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
 | FT245RL (SSOP-28; FT240XS the alternate) | USB serial | A parallel FIFO on the bus: one USB cable for power and serial. VCC from USB 5 V, VCCIO 3.3 V. |
-| 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-expansion-header-2-x-8)). |
-| 2 x 10 header | VIA ports | PA0, PA2-PA7, PB2-PB6, CA2, CB1, CB2, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-via-port-header-2-x-10)). |
+| 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md#the-expansion-header-2-x-8)). |
+| 2 x 10 header | VIA ports | PA0, PA2-PA7, PB2-PB6, CA2, CB1, CB2, 3.3 V, GND ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md#the-via-port-header-2-x-10)). |
 | DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the bank register. |
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
 | YXC OT32256MJBA4SL, 6 MHz 3.3 V oscillator (3225, LCSC C2831399) | Clock | Soldered. |

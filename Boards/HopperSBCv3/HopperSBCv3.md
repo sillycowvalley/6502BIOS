@@ -1,75 +1,161 @@
 # Hopper SBC v3
 
-The 3.3 V board: 6 MHz, SMD assembled by JLCPCB (the CPU and VIA in through-hole PLCC-44 sockets), 512K RAM banked through an 8K window at
-`0xC000`, a 512K flash holding the BIOS and 480K of files (HF3), an expansion select on a 2 x 8
-header, and USB (an FT245RL FIFO, no UART) for power and serial. No CompactFlash: files move by XMODEM (`RX`, `TX`). It is a new board beside v2 (the 5 V DIP board in
-[Boards/HopperSBCv2](../HopperSBCv2/HopperSBCv2.md), which is ordered and unchanged).
+The [v2 board](../HopperSBCv2/HopperSBCv2.md) with five card slots on it, so that it takes the
+Reggie-16's expansion cards (video, GPIO, real-time clock, sound, keyboard and mouse) unchanged.
+It is a 5 V DIP board, as v2 is.
 
-**Status:** designed, captured in TTLSim at 3.3 V, 6 MHz, laid out and routed; DRC clean bar the Channel ID rows of Import Changes (apply them: EasyEDA renumbers ids on open); not ordered (the open items for an order are under [Before an order](#before-an-order)). It boots, prints the banner
-and answers `MEM` with no timing violations (the
-[TTLSim results](../../Docs/Research/Board3V3.md#ttlsim-capture) and open issues are there).
-The emulator (`HopperSbcV3`), the BIOS (`HOPPER_V3`) and the IDE (Debug → Board → Hopper 6502 SBC
-v3) already run it.
+It is not the 3.3 V SMD board that once had this name: that one was never built and is in
+[Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md). The code still calls the 3.3 V board v3
+(`BIOS/V3`, `HOPPER_V3`, `HopperSbcV3`, Debug → Board).
 
-**Wait counter in a fast cycle.** U123's `/CLR` (U112 NAND of `/IOBLK`, `/FRDP`) is released during PHI1 of every cycle, so at each PHI2 rise of a fast cycle the counter can step to 1 for about a gate delay before the clear returns. It is harmless: every use of CNT0-CNT2 is gated by a select (`VIAH`, `EXH` or `FDATH`), and TTLSim reports no violations.
+**Status:** a plan. Nothing is captured, simulated or laid out. Next step: the capture in TTLSim.
 
-| Document | What it holds |
-|----------|---------------|
-| [Board3V3.md](../../Docs/Research/Board3V3.md) | The design: parts, timing at 3.3 V, banking, the 74LVC glue |
-| [SmdBoard.md](../../Docs/Research/SmdBoard.md) | The research that led to it (the 5 V SMD options, superseded) |
-| [Hardware.md](../../Docs/Hardware.md#hopper-6502-sbc-v3) | The board as the BIOS and programs see it |
-| [HopperSBCv3_Decode.png](Infographics/HopperSBCv3_Decode.png) | The address decode as a block diagram, traced from the capture ([source](Infographics/HopperSBCv3_Decode.html)) |
+![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
-## Files
-
-| File | |
-|------|---|
-| `HopperSBCv3_74LVC.ttlproj` | The board in TTLSim (Supply 3.3 V): 28 74LVC chips of glue (a CD74AC161 counter), the v3 BIOS in the flash |
-| `HopperSBCv3_74LVC.epro2` | The board, laid out and routed, EasyEDA Pro 4.1 |
-| `HopperSBCv3_74LVC.dsn`, `.ses`, `.rules` | Freerouting's input (TTLSim's `reggie16-layout dsn`), its session (the route) and its rules |
-| `HopperSBCv3_74LVC.zip`, `_BOM.csv`, `_CPL.csv` | The Gerbers and drill files (EasyEDA), the BOM and the pick-and-place file for JLCPCB; order with Add Edge Rails |
-| `HopperSBCv3_74LVC.board.json` | Its description: what TTLSim's `reggie16-layout pass` lays the export out from |
-
-## Layout
-
-Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`, to TTLSim's
-`PCB_LAYOUT_GUIDELINES.md`; routed on Freerouting 2.5 from `HopperSBCv3_74LVC.dsn`, its session
-`HopperSBCv3_74LVC.ses` written into the board by TTLSim's `reggie16-layout session`.
+## At a glance
 
 | | |
 |---|---|
-| **Size** | 128.5 x 142 mm, four layers (JLC04161H-7628): GND plane on Inner1, VCC plane on Inner2; M3 holes 4.5 mm in from each corner |
-| **Order** | **With JLCPCB's edge rails** (Add Edge Rails: yes): the USB-C socket's face is at the board's edge. The board's Document layer says so too |
-| **West** | the bus header H2 (2 x 20, pin 1 south), the VIA port header H6 + H7 (one 2 x 10, [Board3V3.md](../../Docs/Research/Board3V3.md#the-via-port-header-2-x-10)), the expansion header H3 + H4 (one 2 x 8), I2C H5, north to south; each two-strip header's odd pins outboard, pin 1 south; every pin named on the silk |
-| **East** | USB-C H1 (face flush with the edge), its CC resistors R9, R10, the AMS1117 U8 with C2 (input) and C8 (output), the FT245 U6 |
-| **North** | CPU U1 and VIA U4 in their through-hole PLCC-44 sockets (23.2 mm) by the bus header, their pull-ups R1, R3, R5, R8 in the band between them and R6, R7 east of the VIA; RAM U2 and flash U3 east of them, the bank register U116, U117, the address muxes U121, U122, the FIFO's U119, U120 |
-| **Middle and south** | the glue in three rows of up to seven SOICs, 22 mm apart; the buttons RESET (SW3), NMI (SW1), USER (SW2) on the south edge, labels below them |
-| **ICs** | every one at rotation 0, its decoupler at its supply pin, silk 1.6 mm from the IC's; every supply pad within 10 mm of a decoupler but the CPU socket's west VDD pad (below) |
-| **Checks** | `check` clean (labels, parts, holes, JLCPCB's SMD spacing, 2.5 mm from the edge but H1); the pass's records only (nets untouched, every other document byte for byte) |
-| **Routing load** | 7.96 m/dm2, signal only (the planes carry VCC and GND): spanning trees 14.5 m. Two layers would be 11.0 every net, over the guidelines' 6.5, so four layers; routed on Freerouting |
-| **Route** | 3,922 track segments, 624 vias, 15.0 m of track: signal at 0.254 mm on Top and Bottom; every SMD supply pin through a via, or a through-hole pad, to its plane |
-| **Routed checks** | TTLSim's `routed`: clean. Every signal net joined by its own copper (146 of 146); nothing under 0.152 mm; no stacked via; copper 6.00 mm or more from an M3 hole's centre; nothing within 0.3 mm of the USB-C's two peg holes; the GND plane (Inner1) and the VCC plane (Inner2) each one piece, 95 % of the board, every GND pin (128) and VCC pin (99) on its plane |
+| **Kept from v2** | W65C02S, AT28C64B-15, W65C22S, TL16C550CN, DS1813, the 14.7456 MHz can, both GALs, the 74AHCT14, CompactFlash, the bus monitor (H8) |
+| **Changed** | One 64K RAM for the two 32K ones; U5 and U6 reburned |
+| **New** | Five slots, seven chips to drive them, 47 ohm series resistors, a 5 V terminal |
+| **Gone** | The USB-B socket and the power jumper J2 |
+| **Chips** | 17: v2's 11, less one RAM, plus seven |
+| **Board** | About 295 x 135 mm, four layers (v2: 160 x 155 mm, two layers) |
+| **BIOS** | v2's, moved to start at `0xE020`: one BIOS for both boards |
 
-**Decoupling at the CPU.** The CPU socket carries VDD on two pads, 17.8 mm apart. Both share C11,
-at the east one: the maintainer's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
-north one and C3, 4.6 mm from the south one.
+## Decisions
 
-## Before an order
+| Item | Choice | Standing |
+|------|--------|----------|
+| Slots on the SBC, no separate adapter board | yes | decided |
+| Shape | wide, not tall | decided |
+| North edge | the bus connectors | decided |
+| East edge | the cards' own sockets, with FTDI at the bottom | decided |
+| South edge | the I/O headers | decided |
+| West edge | the 5 V terminal to the north, CompactFlash to the south | decided |
+| Slots | north-east corner, running west to east, the cards lying over the board | decided |
+| Slot spacing | 17.78 mm, as on Altoid-86 | proposed |
+| Layers | four, with GND and VCC inside | proposed |
+| RAM | one W24512-15 | proposed |
+| Cards' addresses | 32 bytes, `0xE000`-`0xE01F` | proposed |
+| Series resistors | 47 ohm on the card bus, as on Altoid-86 | proposed |
+| FTDI | signals only, its 5 V pin open: the terminal is the one supply | proposed |
 
-Checked on JLCPCB on 2026-12-07, for five boards.
+## Block diagram
 
-- **74LVC10 (U111, U114, U127).** C2878730 (SN74LVC10ADR, 40 in stock) has no JLC assembly data:
-  JLC's order page says it "will be completed after the order paid", one more day. EasyEDA's
-  library has its footprint and 3D model, so nothing on the board changes. The candidate
-  replacement is C2878718 (SN74ALVC10DR, TI, SOIC-14, same pinout, 250 in stock). It is faster, but
-  its inputs are not 5 V tolerant. Every input of the three gates is a 3.3 V signal here, and RWB
-  and PHI2 also reach H2, so an expansion card must not drive those at 5 V. The swap is the maintainer's
-  decision, and it may show the same note: JLC's assembly-data flag cannot be seen before the BOM
-  page. Swap it on JLC's BOM page; the footprint is the same, so there is no re-route and the CPL
-  stands. The source of C2878730 is TTLSim's `EasyEdaSmdParts.cs`.
-- **H6/H7 in the BOM.** Their line carries C32713274, an 8-pin header, which TTLSim uses as a
-  placeholder for 1 x 10 headers. Leave H6/H7 out of JLC's assembly, or change the line to a
-  1 x 10 such as C57369.
-- **Thin stock**: enough for five boards, but check on the day. C7664 74LVC157 (133, need 10),
-  C1523332 CD74AC161M (131, need 5), C1349067 IS61WV5128 (85, need 5), C72255 PLCC-44 socket
-  (351, need 10), C143297 DS1818R-10 (705, need 5).
+```mermaid
+flowchart LR
+    CPU["U1 W65C02S"] --- BUS(("A, D, R/W"))
+    BUS --- RAM["W24512-15<br/>64K"]
+    BUS --- ROM["AT28C64B<br/>ROM"]
+    BUS --- IO["VIA, UART,<br/>CompactFlash"]
+    BUS --- H8["H8<br/>bus monitor"]
+    BUS --> U5["U5 GAL<br/>decode"]
+    U5 --> U6["U6 GAL<br/>v2's waits, /IRQ"]
+    BUS --> CG["two card GALs<br/>window, waits, strobes"]
+    CG -- "RDY" --> CPU
+    BUS --> A["'541<br/>address"] --> RA["47R"] --> SLOTS["five slots<br/>2 x 40"]
+    CG --> S["'541<br/>strobes, RST"] --> RS["47R"] --> SLOTS
+    BUS <--> L["'245<br/>low byte"] <--> RL["47R"] <--> SLOTS
+    L <--> H["2 x '574<br/>high byte"] <--> RH["47R"] <--> SLOTS
+    SLOTS -- "/IRQ" --> U6
+```
+
+## The cards' addresses
+
+The card bus is TTLSim's `Reggie16_Proposed_v2.md` §7: 16 address lines, 16 data lines, `/MEMRD`,
+`/MEMWR`, RST, `/IRQ`, `/WAIT` and 5 V on 2 x 40 pins. A card answers at 16-bit words from
+`0x3FC0` to `0x3FFF`. The CPU sees one byte address for each word it needs:
+
+| CPU | Card words | Card |
+|-----|-----------|------|
+| `0xE000`-`0xE007` | `0x3FE8`-`0x3FEF` | Keyboard and mouse |
+| `0xE008` | none | The high byte, shared by every card |
+| `0xE009`, `0xE00D` | `0x3FC9`, `0x3FCD` | GPIO: direction, data |
+| `0xE00A`, `0xE00B` | `0x3FCA`, `0x3FCB` | Real-time clock: index, data |
+| `0xE00C` | `0x3FCC` | Unused |
+| `0xE00E`, `0xE00F` | `0x3FCE`, `0x3FCF` | Sound |
+| `0xE010`-`0xE017` | `0x3FE0`-`0x3FE7` | Video |
+| `0xE018`-`0xE01F` | `0x3FD8`-`0x3FDF` | Free |
+
+- **To write a word:** store the high byte at `0xE008`, then the low byte at the word's address. The
+  low byte starts the access.
+- **To read a word:** load the low byte from the word's address, then the high byte from `0xE008`.
+- **Low-byte cards** (clock, sound, keyboard and mouse) take one access.
+- **Card address lines:** A0-A2 are the CPU's. Card A5 = not A3, A4 = A3 and A4, A3 = not (A4 and not
+  A3), where the right-hand sides are the CPU's lines. A6-A13 are tied high, A14 and A15 low.
+
+**Why here.** The window is in the BIOS's 8K, which no program uses. `0xDF80` clashes with
+asm, mku, the Hopper VM and the Pascal runtime. Zero page `0xC0`-`0xDF` would save a clock an
+access, but the applets use it.
+
+## Hardware
+
+**RAM.** One W24512-15 (64K x 8, 15 ns, DIP-32, 0.3") for v2's two CY7C199-15. Its access time is the
+same, and the RAM is not what limits v2's clock. It must be the -15 grade. The part is old and sold only by
+brokers and surplus sellers; the maintainer has stock.
+
+**U5 (decode).** One RAM select in place of two: low except for the I/O block, a ROM read and the
+cards' window. The W24512's CS2 is tied high. One output pin comes free. The window must not
+assert `/SLOW`: U6 has no count for it and would hold RDY low for ever.
+
+**Card GALs.** They decode the window, hold RDY low for 3 or 4 clocks, and make the cards' strobes.
+RDY is three-state, driven high before it is let go, as U6 drives it. The cards need strobes of
+their own: the CompactFlash answers any `/IORD` or `/IOWR` with A3 low.
+
+**Interrupt.** The cards' open-drain `/IRQ`, with a pull-up, goes to U6 pin 11 or 13 (spare, tied to
+GND on v2), and U6 adds it to the CPU's `/IRQ`. Only the keyboard and mouse card interrupts.
+
+**Series resistors.** An 8-way 47 ohm network each on card A0-A5, D0-D7 and D8-D15, and single
+47 ohm resistors on `/MEMRD`, `/MEMWR` and RST, all beside their drivers. The networks stand 25.4 mm
+apart: Altoid-86's, at 20.32 mm, cannot all be seated. There are none on the CPU's own bus, which
+has no time to spare. PHI2 gets a footprint for 33 ohm, its value chosen on the scope.
+
+**Power.** 5 V in on the 3-way 5.08 mm terminal Reggie-16 and Altoid-86 use (GND, VCC, GND), with
+the 1N5822 across it and 100 uF. The cards draw about 0.65 A together (an estimate).
+
+## Floor plan
+
+The plan above is to scale from the cards' documented sizes. The small parts (the DS1813, the capacitors,
+the single resistors) are not drawn. The board's size is an estimate until the layout.
+
+| Card | Length | Past its slot, over the board | Held by |
+|------|-------:|------------------------------:|---------|
+| GPIO | 175.3 mm | 64 mm | Its slot |
+| Video v2 | 167 mm | 56 mm | Its slot, and a bracket at its west end |
+| Real-time clock, sound, keyboard and mouse | 111 mm | none | Their slots |
+
+- The cards' east edges line up with the board's.
+- The long cards clear the board by about 18.5 mm, so only low chips go under them. The ROM's
+  ZIF socket and the headers with cables stay clear.
+- At 17.78 mm the video card's VGA connector clears the next card by about 3.5 mm. At Reggie-16's
+  15.24 mm it is about 1 mm, and that card needs insulating tape.
+- The first video card (293 mm long) would lie over almost the whole width.
+
+## BIOS
+
+What has to change, none of it done yet:
+
+- **Origin.** The BIOS starts at `0xE020`; the assembler's `reserve 0xE000, 32` keeps the window clear.
+- **`copyRom`** starts at offset `0x20`. From 0 it would write the ROM's first 32 bytes to the cards.
+- **`ver`** looks for its text from `0xE020`.
+- **Size.** BIOS 1.12 leaves 42 bytes free, 10 after the window. A trial build passes the boot,
+  file, folder and shell tests; `TheRamCopyIsWriteProtected` reads `0xE000`, which is the window, and
+  needs another address.
+- **Emulator.** It needs the window, the cards and a v3 board to choose.
+- **Card drivers** wait between accesses: video 0.84 us, sound 1.25 us, the clock 2.5 us.
+
+## Open issues
+
+1. **The proposed choices** under [Decisions](#decisions). Closes when the maintainer has
+   settled each.
+2. **Timing at 14.7456 MHz.** v2 runs there with margins of -2.2 ns by the datasheets, and the
+   card '541, '245 and GALs load the CPU's bus further. Closes when the capture runs in TTLSim, with
+   the 10 MHz can as the fallback.
+3. **The cards' own timing.** The strobes' widths are designed on paper from the cards' documents.
+   Closes when each card's circuit runs against the board's capture in TTLSim.
+4. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
+   cause is known, or the card runs from this board's strobes.
+5. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
+6. **The supply.** The 0.65 A for the cards is an estimate. Closes when each card's current is measured.

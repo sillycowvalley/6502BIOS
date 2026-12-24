@@ -208,7 +208,7 @@ board and clock. ROM programs are built with `#define ROM_8K`, as the ROM is 8K 
 `tests/TestData/BoardV2/CfTest.asm` is a v2 ROM program to try: it copies
 itself to RAM, switches the ROM off, prints over the UART and writes and reads a card sector.
 
-**Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the 3.3 V board ([Board3V3.md](Research/Board3V3.md)):
+**Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the archived 3.3 V board, not the v3 with card slots ([Board3V3.md](../Archive/HopperSBC_3V3/Board3V3.md)):
 6 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
 and the files (a ROM program is programmed into it at its own address, `0xC000` up) and the FT245R
 USB FIFO for its console. It has no card. Its builds use `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`; the clock
