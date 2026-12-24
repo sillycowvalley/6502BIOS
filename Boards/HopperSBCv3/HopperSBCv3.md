@@ -8,7 +8,7 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 [Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
 **Status:** captured (`HopperSBCv3.ttlproj`) and simulated with all five cards in its slots
-([Simulation](#simulation)). Not laid out. Next step: the layout.
+([Simulation](#simulation)). Placed, not routed ([Layout](#layout)). Next step: the route.
 
 ![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
@@ -21,7 +21,7 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 | **New** | Five slots, six chips to drive them, 47 ohm series resistors, a 5 V terminal |
 | **Gone** | The USB-B socket and the power jumper J2 |
 | **Chips** | 16: v2's 11, less one RAM, plus six |
-| **Board** | About 295 x 135 mm, four layers (v2: 160 x 155 mm, two layers) |
+| **Board** | 295 x 140 mm, four layers (v2: 160 x 155 mm, two layers) |
 | **BIOS** | v2's: one BIOS for both boards |
 
 ## Decisions
@@ -151,16 +151,40 @@ drives `/WAIT`.
 **Series resistors.** The networks stand 25.4 mm apart: Altoid-86's, at 20.32 mm, cannot all be
 seated. There are none on the CPU's own bus, which has no time to spare.
 
-**GALs.** The `.jed` files beside the `.PLD` files in `GAL/` were not made by GalForge. The compiler
-that made them gives the same logic as v2's three checked-in fuse maps when it is run on v2's sources.
+**GALs.** GalForge compiles the `.PLD` files in `GAL/` to the `.jed` files beside them, and the capture
+carries the same ones.
 
 **Power.** 5 V in on the 3-way 5.08 mm terminal Reggie-16 and Altoid-86 use (GND, VCC, GND), with
-the 1N5822 across it and 100 uF. The cards draw about 0.65 A together (an estimate).
+the 1N5822 across it and 100 uF. **Use a supply of 3 A or more.** The estimate, from the data sheets'
+typical figures (a GAL22V10-7 draws 90 mA, 140 at most):
 
-## Floor plan
+| | GALs | Total |
+|---|---:|---:|
+| The board, with a CompactFlash card | 4 | 0.6 A |
+| Video v2 | 5 | 0.7 A |
+| GPIO, with its displays | 1 | 0.15 A |
+| Real-time clock | 2 | 0.2 A |
+| Sound | 1 | 0.15 A |
+| Keyboard and mouse | 1 | 0.15 A |
+| **All of it** | **14** | **about 2 A** |
 
-The plan above is to scale from the cards' documented sizes. The small parts (the DS1813, the capacitors,
-the single resistors) are not drawn. The board's size is an estimate until the layout.
+## Layout
+
+`HopperSBCv3.epro2` is the board, placed by TTLSim's `reggie16-layout pass` from its description,
+`HopperSBCv3.board.json`, to TTLSim's `PCB_LAYOUT_GUIDELINES.md`. It has no tracks yet. The plan at the top is
+drawn from the same places.
+
+| | |
+|---|---|
+| **Size** | 295 x 140 mm, M3 holes 4.5 mm in from each corner and two inside |
+| **Layers** | four: signals on Top and Bottom, GND on Inner1, VCC on Inner2 |
+| **Slots** | H13-H17, pin 1 to the east, the first 13.5 mm from the north edge; a card's east edge is the board's |
+| **Series networks** | RN3, RN2, RN1 from the west, under the slot pins they feed, 25.4 mm apart |
+| **ICs** | every one at rotation 0, notch west, each with its decoupler at its supply pin |
+| **Video card's hole** | 102.8 mm west of the slots' middle, and 3.5 mm south of it: level with the hole at the card's west end, on its component side, for a right-angle bracket |
+| **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
+| **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.1 m) |
+| **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,049 pins |
 
 | Card | Length | Past its slot, over the board | Held by |
 |------|-------:|------------------------------:|---------|
@@ -246,22 +270,30 @@ At 10 and 8 MHz only th7 is negative.
 slow a chip for the load on its pins, so the four or five more inputs on the CPU's bus are not in these
 figures.
 
+**The clock and sound cards only latch from the bus.** Each times its chip from its own 4 MHz can, so the
+strobes above need only suit their 74HC574s and GALs, which run on Reggie-16 from a 62.5 ns `/MEMWR`. The
+waits between accesses (BIOS, above) give the chips their time.
+
 The video card's arbiter (its U2) warns of A0 changing at its clock's edge. It reads A0 only while a
 strobe is low, when A0 has been steady for over 100 ns.
 
 ## Open issues
 
-1. **The load on the CPU's bus.** The card GALs, the '541, the '245 and the '574s add inputs to a bus that
-   runs at 14.7456 MHz with negative margins, and TTLSim does not model load. Closes when the board
-   runs at 14.7456 MHz, with the 10 MHz can as the fallback.
-2. **The clock and sound cards.** Their DS12885 and YM2149F have no TTLSim model, so only their
-   strobes are checked. Closes when the strobes above are checked against both data sheets, or the
-   cards run on the board.
+1. **The load on the CPU's bus.** The card circuit adds inputs to a bus that runs at 14.7456 MHz with
+   negative margins, and TTLSim does not model load. D0-D7 are the ones that grow: ten pins and about
+   450 mm each, against v2's eight and 330 mm. A5-A14 shrink, from about 245 mm to 165. An estimate for the
+   data lines is 2 ns later than v2's. Closes when the board runs at 14.7456 MHz, with the 10 MHz can as
+   the fallback.
+
+<!-- 2 retired -->
+
 3. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
    cause is known, or the card runs from this board's strobes.
 4. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
-5. **The supply.** The 0.65 A for the cards is an estimate. Closes when each card's current is measured.
-6. **The GAL files.** GalForge has not compiled them. Closes when it has, with the same logic.
+5. **The supply.** The 2 A is an estimate. Closes when the current is measured with every card in.
+
+<!-- 6 retired -->
+
 7. **No card in the emulator.** The IDE cannot run a program that drives a card. Closes when the emulator
    has the cards and the IDE a v3 board to choose.
 
@@ -270,6 +302,8 @@ strobe is low, when A0 has been steady for over 100 ns.
 | File | What |
 |------|------|
 | `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
+| `HopperSBCv3.epro2` | The board, for EasyEDA Pro: placed, not routed |
+| `HopperSBCv3.board.json` | Every part's place and the silk's marks, for `reggie16-layout pass` |
 | `CardTest.hex` | The test ROM of [Simulation](#simulation) |
 | `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4` or `STB_CF7`, U11 `CARD`, U12 `CADR` |
 | `Infographics/` | The floor plan and its source |
