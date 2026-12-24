@@ -8,7 +8,7 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 [Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
 **Status:** captured (`HopperSBCv3.ttlproj`) and simulated with all five cards in its slots
-([Simulation](#simulation)). Placed, not routed ([Layout](#layout)). Next step: the route.
+([Simulation](#simulation)). Placed, not routed ([Layout](#layout)). Next step: the route, on Freerouting.
 
 ![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
@@ -186,11 +186,12 @@ drawn from the same places.
 | **Layers** | four: signals on Top and Bottom, GND on Inner1, VCC on Inner2 |
 | **Slots** | H13-H17, pin 1 to the east, the first 13.5 mm from the north edge; a card's east edge is the board's |
 | **Series networks** | RN3, RN2, RN1 from the west, under the slot pins they feed, 25.4 mm apart |
-| **Pull-downs** | RN5 and RN4, between those and the UART |
+| **Pull-downs** | RN4 between H16 and H17, RN5 between H15 and H16, each pin in line with the slots' pin it holds; about 5 mm high, under the cards' 8.5 mm |
 | **ICs** | every one at rotation 0, notch west, each with its decoupler at its supply pin |
 | **Video card's hole** | 102.8 mm west of the slots' middle, and 3.5 mm south of it: level with the hole at the card's west end, on its component side, for a right-angle bracket |
 | **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
-| **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.2 m) |
+| **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.05 m) |
+| **Route** | not yet made. Freerouting 2.5, from `HopperSBCv3.dsn`: 144 signal nets, 452 connections, Top and Bottom, 0.254 mm tracks on 0.61 mm vias; GND and VCC left to the planes. Its session, `HopperSBCv3.ses`, is written back by `reggie16-layout session` |
 | **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,067 pins |
 
 | Card | Length | Past its slot, over the board | Held by |
@@ -312,6 +313,7 @@ strobe is low, when A0 has been steady for over 100 ns.
 |------|------|
 | `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
 | `HopperSBCv3.epro2` | The board, for EasyEDA Pro: placed, not routed |
+| `HopperSBCv3.dsn` | The board for Freerouting, written from the placed board by `reggie16-layout dsn` |
 | `HopperSBCv3.board.json` | Every part's place and the silk's marks, for `reggie16-layout pass` |
 | `CardTest.hex` | The test ROM of [Simulation](#simulation) |
 | `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4` or `STB_CF7`, U11 `CARD`, U12 `CADR` |
