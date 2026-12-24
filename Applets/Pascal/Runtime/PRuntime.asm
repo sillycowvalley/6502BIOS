@@ -697,6 +697,105 @@ unit PRuntime
         CLC
     }
 
+    // IDX = ACC bytes of the heap. No room: the program ends
+    Take()
+    {
+        LDX #sysMemAllocateRaw
+        bios();
+        if (NC)
+        {
+            noRoom();
+            LDX BreakSP
+            TXS
+        }
+    }
+
+    const byte[] spilled = { 0, 0, 0 };     // the last string Spill kept: the one before it (2), the string
+                                            // [2] how many wait: the last is not in the heap
+    // Another left side is to wait in the string at A (low), Y (high) (PStr's Sb2): the one
+    // there, if one is, is kept in the heap until Unspill. No room: the program ends
+    Spill()
+    {
+        LDX spilled+2
+        INC spilled+2
+        CPX #0
+        if (Z) { return; }
+        STA ZP.IDYL
+        STY ZP.IDYH
+        LDA [ZP.IDYL]
+        CLC
+        ADC #3
+        STA ZP.ACCL
+        LDA #0
+        ADC #0
+        STA ZP.ACCH
+        Take();
+        LDA spilled
+        STA [ZP.IDXL]
+        LDY #1
+        LDA spilled+1
+        STA [ZP.IDXL], Y
+        LDA ZP.IDXL
+        STA spilled
+        LDA ZP.IDXH
+        STA spilled+1
+        CLC                                 // after the link
+        LDA ZP.IDXL
+        ADC #2
+        STA ZP.IDXL
+        if (C) { INC ZP.IDXH }
+        copyString();
+    }
+
+    // The left side in the string at A, Y is done with: the one Spill kept is back there
+    Unspill()
+    {
+        DEC spilled+2
+        if (Z) { return; }
+        STA ZP.IDXL
+        STY ZP.IDXH
+        LDA spilled
+        STA ZP.IDYL
+        LDA spilled+1
+        STA ZP.IDYH
+        LDA [ZP.IDYL]
+        PHA
+        LDY #1
+        LDA [ZP.IDYL], Y
+        PHA
+        CLC
+        LDA ZP.IDYL
+        ADC #2
+        STA ZP.IDYL
+        if (C) { INC ZP.IDYH }
+        copyString();
+        LDA spilled
+        STA ZP.IDXL
+        LDA spilled+1
+        STA ZP.IDXH
+        PLA
+        STA spilled+1
+        PLA
+        STA spilled
+        LDX #sysMemFree
+        bios();
+    }
+
+    // The string at [ZP.IDY] to [ZP.IDX]: its length and its characters
+    copyString()
+    {
+        LDA [ZP.IDYL]
+        TAY
+        loop
+        {
+            LDA [ZP.IDYL], Y
+            STA [ZP.IDXL], Y
+            DEY
+            CPY #0xFF
+            if (Z) { break; }
+        }
+    }
+
     // A bytes from [ZP.IDY] to [ZP.IDX] (a record's copy)
     Move()
     {

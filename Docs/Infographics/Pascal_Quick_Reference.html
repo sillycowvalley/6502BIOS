@@ -263,7 +263,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
           <li><code>procedure Move(var a : Node; dx, dy : integer);</code> · <code>function F : char;</code></li>
           <li>Value and <code>var</code> parameters · nested, reaching outer variables · recursive.</li>
           <li><code>forward;</code> after a heading: the body comes later, without parameters.</li>
-          <li>Arrays, records and sets by value or <code>var</code>; strings only as <code>var</code>.</li>
+          <li>Arrays, records, sets and strings by value or <code>var</code>; a function may return a string.</li>
           <li>Declare a routine's variables before its inner routines.</li>
         </ul>
       </section>
@@ -329,7 +329,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
       <section class="panel">
         <h2>Not taken yet <small>an error, often <code>not taken yet</code></small></h2>
         <table class="grp no tight">
-          <tr><td class="k"><b>Strings</b></td><td>in routines: locals, value parameters, results · in arrays, records</td></tr>
+          <tr><td class="k"><b>Strings</b></td><td>in arrays and in records</td></tr>
           <tr><td class="k"><b>Reals</b></td><td>literals <code>1.5</code> · <code>Round</code> <code>Int</code> <code>Sqrt</code> <code>Sin</code> <code>Exp</code> …</td></tr>
           <tr><td class="k"><b>Other</b></td><td><code>file of</code> · <code>byte</code> · <code>absolute</code> · <code>{$R+}</code> · typed records, reals</td></tr>
         </table>
@@ -339,7 +339,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
       <section class="panel">
         <h2>Limits</h2>
         <table class="tight">
-          <tr><td class="k"><b>Names</b></td><td>about 450 beside a 6 KB source · 15 letters count</td></tr>
+          <tr><td class="k"><b>Names</b></td><td>about 435 beside a 6 KB source · 15 letters count</td></tr>
           <tr><td class="k"><b>Sizes</b></td><td>a string 255 characters · a file 32,767 bytes (use <code>{$I name}</code>)</td></tr>
           <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method; pas splits a long one itself</td></tr>
         </table>

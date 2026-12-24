@@ -88,7 +88,8 @@ unit Gen
     const byte kStr      = 7;             // a string: value: its number (2 bytes), its length
     const byte kStack    = 8;             // on the 6502 stack (low byte on top); a string: in PStr.Sb2
     const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its entry: a global's),
-                                          // smImage (val1, val2: its entry), smRef (val1: its frame offset)
+                                          // smImage (val1, val2: its entry), smRef (val1: its frame offset;
+                                          // val2: 0, or the display of the outer routine it is in)
     const byte kSb       = 10;            // a string in PStr.Sb
     const byte kSet      = 11;            // a set in PSet.Sa (on the stack: in PSet's)
 
@@ -476,6 +477,17 @@ unit Gen
         Fmt();
     }
 
+    // A, Y: a template that calls PLocal
+    LocalFmt()
+    {
+        PHA
+        LDA #mLocal
+        TSB moreUsed
+        PLA
+        LDX #uStr
+        Call();
+    }
+
     // ---- operands -------------------------------------------------
 
     // Copies the descriptor D to L
@@ -593,6 +605,7 @@ unit Gen
     const byte[] moreUsed = { 0 };        // and PEdit, PSys (mEdit, mSys)
     const byte mEdit      = 1;
     const byte mSys       = 2;
+    const byte mLocal     = 4;            // PLocal
 
     const byte[] small = { 0 };           // 1 under {$S+}: small code (calls into PFrame)
     const byte[] alt = { 0, 0 };          // Either's small template
@@ -1292,6 +1305,7 @@ unit Gen
     const string tAddrZp     = "LDA %d|LDY ";
     const string tAddrZp2    = "%d|";
     const string tAddrImage  = "LDA #((%g + 1) %% 256)|LDY #((%g + 1) / 256)|";
+    const string tAddrOuter  = "LDA [%n], Y|TAX|INY|LDA [%n], Y|TAY|TXA|";
     const string tAddrRef    = "LDY #%n|LDA [CRuntime.FP], Y|TAX|INY|LDA [CRuntime.FP], Y|TAY|TXA|";
     const string tStrLit     = "PStr.Lit();|";
     const string tStrLoad    = "PStr.Load();|";
@@ -1371,7 +1385,23 @@ unit Gen
             Fmt();
             return;
         }
-        LDA 3, X                            // smRef
+        LDA 4, X                            // smRef
+        if (NZ)
+        {
+            PHA                             // an outer routine's: through its display
+            LDA 3, X
+            STA FmtNumL
+            LDA #(Desig.tDisplayY % 256)
+            LDY #(Desig.tDisplayY / 256)
+            Fmt();
+            PLA
+            STA FmtNumL
+            LDA #(tAddrOuter % 256)
+            LDY #(tAddrOuter / 256)
+            Fmt();
+            return;
+        }
+        LDA 3, X
         CLC
         ADC FpShift
         STA FmtNumL

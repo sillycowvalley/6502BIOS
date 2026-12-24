@@ -83,6 +83,7 @@ unit Parse
     const string tUsesRead = "uses \"/usr/include/pas/pread\"|";
     const string tUsesFrame = "uses \"/usr/include/pas/pframe\"|";
     const string tUsesEdit = "uses \"/usr/include/pas/pedit\"|";
+    const string tUsesLocal = "uses \"/usr/include/pas/plocal\"|";
     const string tUsesSys  = "uses \"/usr/include/pas/psys\"|";
 
     // program name; block.
@@ -227,6 +228,14 @@ unit Parse
         {
             LDA #(tUsesEdit % 256)
             LDY #(tUsesEdit / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.moreUsed
+        AND #Gen.mLocal
+        if (NZ)
+        {
+            LDA #(tUsesLocal % 256)
+            LDY #(tUsesLocal / 256)
             Gen.Fmt();
         }
         LDA Gen.moreUsed
@@ -1425,16 +1434,36 @@ unit Parse
         {
             // a string: its memory in the heap (n, then its length and n characters), taken
             // when the program starts, like an array's
-            LDA Level
-            if (NZ) { Fail.ErrorUnsupported(); }  // a routine's string: not yet
+            // (a routine's: each call takes its own; its frame has the address, as a var
+            // parameter's)
             LDA #Gen.tStr
             LDY #Symbols.eType
             STA [Symbols.SymPtr], Y
-            LDA #Symbols.stString
-            INY
-            STA [Symbols.SymPtr], Y
             LDY #Symbols.eCount
             LDA tyCount
+            STA [Symbols.SymPtr], Y
+            LDA Level
+            if (NZ)
+            {
+                LDY #Symbols.eLevel
+                STA [Symbols.SymPtr], Y
+                LDA #strLocal
+                LDY #Symbols.eRec
+                STA [Symbols.SymPtr], Y
+                LDA FrameNext
+                LDY #Symbols.eAddr
+                STA [Symbols.SymPtr], Y
+                CLC
+                ADC #2
+                if (C) { Fail.ErrorTooMany(); }
+                STA FrameNext
+                LDA #Symbols.stRef
+                LDY #Symbols.eStore
+                STA [Symbols.SymPtr], Y
+                return;
+            }
+            LDA #Symbols.stString
+            LDY #Symbols.eStore
             STA [Symbols.SymPtr], Y
             pointerRoom();
             if (C) { listed(); return; }
@@ -2644,6 +2673,142 @@ unit Parse
         Symbols.At();
     }
 
+    // a routine's strings (stRef with one of these in eRec; 0: a var parameter, not its own)
+    const byte strValue = 1;                // by value: the call made it
+    const byte strLocal = 2;                // its variable: made at its start
+    const string tStrSlot   = "LDY #%n|";
+    const string tStrNew    = "LDA #%n|PLocal.New();|";
+    const string tStrFree   = "PLocal.Free();|";
+    const string tStrResult = "PLocal.Result();|";
+
+    // CurFunc's strings, its result among them: A = strLocal: made; 0: the result into Sb, all
+    // given back (the parameters too)
+    strings()
+    {
+        STA argOff
+        curFunc();
+        LDY #Symbols.eParams
+        LDA [Symbols.SymPtr], Y
+        STA pCount
+        LDY #Symbols.eKind
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.sFunc
+        if (Z)
+        {
+            LDY #Symbols.eType
+            LDA [Symbols.SymPtr], Y
+            CMP #Gen.tStr
+            if (Z)
+            {
+                LDA argOff
+                if (Z)
+                {
+                    LDA #(tStrResult % 256)
+                    LDY #(tStrResult / 256)
+                    Gen.LocalFmt();
+                }
+                else
+                {
+                    LDA #0
+                    stringNew();
+                }
+            }
+        }
+        LDA argOff
+        if (Z)
+        {
+            // the parameters: after the routine (a forward one's are not in the scope)
+            curFunc();
+            loop
+            {
+                LDA pCount
+                if (Z) { break; }
+                DEC pCount
+                nextEntry();
+                LDA #strValue
+                string();
+            }
+        }
+        LDA Symbols.ScopeStart
+        LDX Symbols.ScopeStartH
+        loop
+        {
+            CPX Symbols.SymCountH
+            if (Z) { CMP Symbols.SymCount }
+            if (Z) { break; }
+            Symbols.At();
+            LDA #strLocal
+            string();
+            LDA Symbols.SymIndex
+            LDX Symbols.SymIndexH
+            INC A
+            if (Z) { INX }
+        }
+    }
+
+    curFunc() { LDA CurFunc LDX CurFuncH Symbols.At(); }
+
+    nextEntry()
+    {
+        LDA Symbols.SymIndex
+        LDX Symbols.SymIndexH
+        INC A
+        if (Z) { INX }
+        Symbols.At();
+    }
+
+    // the entry at SymPtr, if it is this routine's string of the kind A: made or given back
+    string()
+    {
+        LDY #Symbols.eRec
+        CMP [Symbols.SymPtr], Y
+        if (NZ) { return; }
+        LDY #Symbols.eKind
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.sVar
+        if (NZ) { return; }
+        INY
+        LDA [Symbols.SymPtr], Y
+        CMP #Gen.tStr
+        if (NZ) { return; }
+        INY
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stRef
+        if (NZ) { return; }
+        LDY #Symbols.eLevel
+        LDA [Symbols.SymPtr], Y
+        CMP Level
+        if (NZ) { return; }                 // (a routine's inside it)
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        LDX argOff
+        if (NZ) { stringNew(); return; }
+        stringSlot();
+        LDA #(tStrFree % 256)
+        LDY #(tStrFree / 256)
+        Gen.LocalFmt();
+    }
+
+    // the string of the entry at SymPtr made, its address at A in the frame
+    stringNew()
+    {
+        stringSlot();
+        LDY #Symbols.eCount
+        LDA [Symbols.SymPtr], Y
+        STA Gen.FmtNumL
+        LDA #(tStrNew % 256)
+        LDY #(tStrNew / 256)
+        Gen.LocalFmt();
+    }
+
+    stringSlot()
+    {
+        STA Gen.FmtNumL
+        LDA #(tStrSlot % 256)
+        LDY #(tStrSlot / 256)
+        Gen.Fmt();
+    }
+
     // procedure name [(parameters)]; block;   function name [(parameters)] : type; block;
     routine()
     {
@@ -2774,8 +2939,10 @@ unit Parse
                 CMP #Gen.tStr
                 if (Z)
                 {
-                    LDA pRef
-                    if (Z) { Fail.ErrorUnsupported(); }  // a string by value: not yet
+                    // by value: its own copy's address, as a var one's but the routine's
+                    LDX pRef
+                    STZ tyRec
+                    if (Z) { LDA #strValue STA tyRec STA pRef }
                 }
                 LDA pFirst
                 LDX pFirstH
@@ -2815,9 +2982,12 @@ unit Parse
                     LDA argOff
                     LDY #Symbols.eLo
                     STA [Symbols.SymPtr], Y
+                    LDY #Symbols.eCount
+                    LDA tyCount
+                    STA [Symbols.SymPtr], Y     // a string's n
                     LDY #Symbols.eRec
                     LDA tyRec
-                    STA [Symbols.SymPtr], Y     // a var record's type
+                    STA [Symbols.SymPtr], Y     // a var record's type; a string's strValue, or 0
                     INY
                     LDA tyRec+1
                     STA [Symbols.SymPtr], Y
@@ -2872,9 +3042,10 @@ unit Parse
             Symbols.Push();
             typeName();
             Symbols.Pop();
+            LDY #Symbols.eCount
+            LDA tyCount                     // a string's n
+            STA [Symbols.SymPtr], Y
             LDA tyType
-            CMP #Gen.tStr
-            if (Z) { Fail.ErrorUnsupported(); }  // a string function: not yet
             LDY #Symbols.eType
             STA [Symbols.SymPtr], Y
         }
@@ -2929,6 +3100,8 @@ unit Parse
             LDY #Symbols.eType              // its result: offset 0
             LDA [Symbols.SymPtr], Y
             Gen.Width();
+            CMP #0
+            if (Z) { LDA #2 }               // a string's: its address
             STA FrameNext
         }
         LDA ov+3
@@ -2986,6 +3159,8 @@ unit Parse
             LDY #(tDisplayIn / 256)
             Gen.Fmt();
         }
+        LDA #strLocal
+        strings();
         exitStart();
 #ifdef PAS_OVERLAY
         JSR PasSym.Pas_Compound            // the statements: pas.002, through pas's stub
@@ -2993,6 +3168,8 @@ unit Parse
         Compound();
 #endif
         exitEnd();
+        LDA #0
+        strings();
         LDA CurFunc
         LDX CurFuncH
         Symbols.At();
@@ -3004,13 +3181,17 @@ unit Parse
             // its value into TOP
             LDY #Symbols.eType
             LDA [Symbols.SymPtr], Y
-            STA Gen.dType
-            LDA #Gen.kFrame
-            STA Gen.dKind
-            STZ Gen.dVal0
-            LDX #Gen.D
-            LDA Gen.dType
-            Gen.LoadTop();
+            CMP #Gen.tStr
+            if (NZ)                         // (a string's is in Sb)
+            {
+                STA Gen.dType
+                LDA #Gen.kFrame
+                STA Gen.dKind
+                STZ Gen.dVal0
+                LDX #Gen.D
+                LDA Gen.dType
+                Gen.LoadTop();
+            }
             LDA CurFunc
             LDX CurFuncH
             Symbols.At();
@@ -3923,6 +4104,18 @@ unit Parse
         LDA [Symbols.SymPtr], Y
         PHA
         Scanner.Next();
+        PLA
+        PHA
+        CMP #Gen.tStr
+        if (Z)
+        {
+            PLA
+            LDA #0
+            LDY #0
+            LDX #Gen.smRef
+            stringAssign();
+            return;
+        }
         LDA #Scanner.tAssign
         Expect();
         Expr.Expression();
@@ -3936,14 +4129,13 @@ unit Parse
 
     const string tStrStore = "PStr.Store();|";
 
-    // string := expression: the string variable (X = its mode, A = its value) gets the
+    // string := expression: the string variable (X = its mode, A, Y = its value) gets the
     // value through Sb. Tok is ':='.
     stringAssign()
     {
         PHX
         PHA
-        LDA Symbols.SymIndexH
-        PHA
+        PHY
         LDA #Scanner.tAssign
         Expect();
         Expr.Expression();
@@ -4050,19 +4242,19 @@ unit Parse
         storeD();
     }
 
-    // a var string parameter (SymPtr): whole (s := ...) or an element (s[i] := ...)
+    // a routine's string (SymPtr): whole (s := ...) or an element (s[i] := ...)
     refString()
     {
-        Expr.CheckLevel();
-        LDY #Symbols.eAddr
-        LDA [Symbols.SymPtr], Y
+        Expr.RefPlace();
         PHA
+        PHY
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLBrack
         if (Z)
         {
             // its element's address now, kept while the value is worked out
+            PLY
             PLA
             Expr.RefElement();
             LDA #(tPushIdy % 256)
@@ -4085,6 +4277,7 @@ unit Parse
             storeD();
             return;
         }
+        PLY
         PLA
         LDX #Gen.smRef
         stringAssign();
@@ -4237,6 +4430,7 @@ unit Parse
                 LDA Symbols.SymIndex        // a typed string constant
                 LDX #Gen.smImage
             }
+            LDY Symbols.SymIndexH           // its entry
             stringAssign();
             return;
         }
@@ -5879,6 +6073,8 @@ unit Parse
             fText();
             return;
         }
+        CMP #Gen.kSb
+        if (Z) { LDA #Gen.kStrVar }         // (a string worked out: from Sb)
         CMP #Gen.kStrVar
         if (Z)
         {

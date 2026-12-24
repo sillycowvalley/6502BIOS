@@ -244,6 +244,14 @@ unit Expr
                     }
                     CMP #Symbols.stString
                     if (Z) { INC exTemp }   // (a string variable whole: its address, no code yet)
+                    CMP #Symbols.stRef
+                    if (Z)
+                    {
+                        LDY #Symbols.eType
+                        LDA [Symbols.SymPtr], Y
+                        CMP #Gen.tStr
+                        if (Z) { INC exTemp }   // (a routine's: the same)
+                    }
                 }
             }
         }
@@ -513,12 +521,12 @@ unit Expr
             CMP #Gen.tStr
             if (Z)
             {
-                // a var string: whole, or an element
-                CheckLevel();
-                LDY #Symbols.eAddr
-                LDA [Symbols.SymPtr], Y
+                // a routine's string: whole, or an element
+                RefPlace();
                 PHA
+                PHY
                 Scanner.Next();
+                PLY
                 PLA
                 LDX Scanner.Tok
                 CPX #Scanner.tLBrack
@@ -550,6 +558,7 @@ unit Expr
         if (Z)
         {
             LDA Symbols.SymIndex            // its entry
+            LDY Symbols.SymIndexH
             LDX #Gen.smZp
             strVarD();
             return;
@@ -558,6 +567,7 @@ unit Expr
         if (Z)
         {
             LDA Symbols.SymIndex            // its entry
+            LDY Symbols.SymIndexH
             LDX #Gen.smImage
             strVarD();
             return;
@@ -575,12 +585,26 @@ unit Expr
         idyValue();
     }
 
-    // D = a string variable: X = its mode (Gen.smZp ...), A = its value (an entry's low byte:
-    // its high byte is SymIndexH)
+    // SymPtr, a routine's string (its frame holds its address): A = its frame offset, Y = 0, or
+    // the display if it is an outer routine's
+    RefPlace()
+    {
+        LDY #Symbols.eLevel
+        LDA [Symbols.SymPtr], Y
+        CMP Parse.Level
+        if (Z) { LDA #0 }
+        else { Parse.Display(); }
+        PHA
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        PLY
+    }
+
+    // D = a string variable: X = its mode (Gen.smZp ...), A, Y = its value (an entry's low and
+    // high byte, or RefPlace's)
     strVarD()
     {
         STA Gen.dVal1
-        LDY Symbols.SymIndexH
         STY Gen.dVal2
         STX Gen.dVal0
         LDA #Gen.kStrVar
@@ -592,10 +616,14 @@ unit Expr
     const string tRefElem0 = "LDY #%n|LDA [CRuntime.FP], Y|CLC|ADC %b|STA ZP.IDYL|";
     const string tRefElem1 = "INY|LDA [CRuntime.FP], Y|ADC %b|STA ZP.IDYH|";
 
-    // Tok is '[' after a var string parameter whose frame offset is A: ZP.IDY = its element's
+    const string tOutElem0 = "LDA [%n], Y|CLC|ADC %b|STA ZP.IDYL|";
+    const string tOutElem1 = "INY|LDA [%n], Y|ADC %b|STA ZP.IDYH|";
+
+    // Tok is '[' after a routine's string, A, Y its place (RefPlace): ZP.IDY = its element's
     // address, D = the element (a char at [ZP.IDYL])
     RefElement()
     {
+        PHY
         PHA
         Scanner.Next();
         Inner();
@@ -613,16 +641,36 @@ unit Expr
         CMP #Gen.kStack
         if (Z) { indexTop(); }
         PLA
-        CLC
-        ADC Gen.FpShift
         STA Gen.FmtNumL
         STZ Gen.fmtK
-        LDA #(tRefElem0 % 256)
-        LDY #(tRefElem0 / 256)
-        Gen.Fmt();
+        PLA
+        if (Z)
+        {
+            CLC
+            LDA Gen.FmtNumL
+            ADC Gen.FpShift
+            STA Gen.FmtNumL
+            LDA #(tRefElem0 % 256)
+            LDY #(tRefElem0 / 256)
+            Gen.Fmt();
+            LDA #(tRefElem1 % 256)
+            LDY #(tRefElem1 / 256)
+        }
+        else
+        {
+            PHA
+            LDA #(Desig.tDisplayY % 256)
+            LDY #(Desig.tDisplayY / 256)
+            Gen.Fmt();
+            PLA
+            STA Gen.FmtNumL
+            LDA #(tOutElem0 % 256)
+            LDY #(tOutElem0 / 256)
+            Gen.Fmt();
+            LDA #(tOutElem1 % 256)
+            LDY #(tOutElem1 / 256)
+        }
         INC Gen.fmtK
-        LDA #(tRefElem1 % 256)
-        LDY #(tRefElem1 / 256)
         Gen.Fmt();
         LDA #Gen.kInd
         STA Gen.dKind
@@ -795,7 +843,15 @@ unit Expr
             CMP #Gen.tRec
             if (Z) { CheckLevel(); recordAddress(); return; }
             // the address it holds
-            CheckLevel();
+            LDY #Symbols.eLevel
+            LDA [Symbols.SymPtr], Y
+            CMP Parse.Level
+            if (NZ)                         // (an outer routine's string)
+            {
+                RefPlace();
+                LDX #Gen.smRef
+                BRA through
+            }
             LDA #Gen.kFrame
             STA Gen.dKind
             LDA #Gen.tInt
@@ -844,12 +900,11 @@ unit Expr
         CMP #Symbols.stImage
         if (Z)
         {
-            LDA #Gen.smImage
-            STA Gen.dVal0
             LDA Symbols.SymIndex
-            STA Gen.dVal1
-            LDA Symbols.SymIndexH
-            STA Gen.dVal2
+            LDY Symbols.SymIndexH
+            LDX #Gen.smImage
+        through:
+            strVarD();
             LDX #Gen.D
             Gen.StrAddr();
             LDA #(tAYTop % 256)
@@ -1307,6 +1362,7 @@ unit Expr
     const string tEnter = "SEC|LDA CRuntime.FPL|SBC #%n|STA CRuntime.FPL|BCS +2|DEC CRuntime.FPH|";
     const string tEnterS = "LDA #%n|PFrame.Enter();|";
     const string tCall  = "%m();|";
+    const string tStrValue = "LDA #%n|PLocal.Value();|";
 
     // A call of the routine at SymPtr (Tok is its name): its arguments go in the frame below
     // the caller's; a function's value is then in TOP (D).
@@ -1381,10 +1437,33 @@ unit Expr
                     LDY #Symbols.eType
                     LDA [Symbols.SymPtr], Y
                     PHA
-                    Address();
-                    PLA
-                    CMP exType
-                    if (NZ) { sameType(); }
+                    LDY #Symbols.eRec
+                    CMP #Gen.tStr
+                    if (Z) { LDA [Symbols.SymPtr], Y }
+                    else { LDA #0 }
+                    if (NZ)
+                    {
+                        // a string by value: its own copy
+                        PLA
+                        Inner();
+                        LDX #Gen.D
+                        Gen.StrToSb();
+                        paramAt();
+                        LDY #Symbols.eCount
+                        LDA [Symbols.SymPtr], Y
+                        STA Gen.FmtNumL
+                        LDA #(tStrValue % 256)
+                        LDY #(tStrValue / 256)
+                        Gen.LocalFmt();
+                        topInt();
+                    }
+                    else
+                    {
+                        Address();
+                        PLA
+                        CMP exType
+                        if (NZ) { sameType(); }
+                    }
                 }
                 else
                 {
@@ -1440,8 +1519,10 @@ unit Expr
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA Gen.dType
-        LDA #Gen.kTop
-        STA Gen.dKind
+        LDX #Gen.kTop
+        CMP #Gen.tStr
+        if (Z) { LDX #Gen.kSb }             // a string function's
+        STX Gen.dKind
     }
 
     // A var argument of type exType for a parameter of type A: the same, or a type error. A
@@ -2641,11 +2722,25 @@ unit Expr
     const string tPopAppend = "PStr.PopAppend();|";
     const string tAppendSb2 = "PStr.AppendSb2();|";
 
-    // D = L + D, strings (or chars): in Sb
-    concat()
+    // Z set if L is a string that waits in Sb2. A char that waits is on the 6502 stack: D goes
+    // to Sb, and L comes off after it
+    leftWaits()
     {
         LDA Gen.lKind
         CMP #Gen.kStack
+        if (NZ) { return; }
+        LDA Gen.lType
+        CMP #Gen.tChar
+        if (NZ) { LDA #0 return; }
+        LDX #Gen.D
+        Gen.StrToSb();
+        LDA #1
+    }
+
+    // D = L + D, strings (or chars): in Sb
+    concat()
+    {
+        leftWaits();
         if (Z)
         {
             // the left in Sb2, the right into Sb: Sb2 + Sb
@@ -3368,8 +3463,7 @@ unit Expr
         LDX #Gen.D
         charString();
         Gen.PushLabel();
-        LDA Gen.lKind
-        CMP #Gen.kStack
+        leftWaits();
         if (Z)
         {
             // the left in Sb2, the right into Sb
@@ -3552,7 +3646,19 @@ unit Expr
         if (NZ) { return; }
         LDA 0, X
         CMP #Gen.kConst
-        if (NZ) { Fail.ErrorType(); }
+        if (NZ)
+        {
+            // any other char: the right one goes to Sb (the left out of its way), the left one
+            // when it is its turn
+            CPX #Gen.D
+            if (NZ) { return; }
+            LDA Gen.lKind
+            CMP #Gen.kSb
+            if (Z) { LDX #Gen.L Gen.Push(); }
+            LDX #Gen.D
+            Gen.StrToSb();
+            return;
+        }
         STX exTemp
         LDA 2, X
         STA Fail.StrBuf
