@@ -156,7 +156,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
           <tr><td class="k">routines' frames</td><td>a 1 KB heap block, not the 6502 stack</td></tr>
           <tr><td class="k"><code>uses</code></td><td>only the runtime units the program calls:</td></tr>
           <tr><td class="k"><code>CRuntime</code> · <code>CMath</code></td><td>frames · <code>* div mod</code> (<code>CMath32</code>: longint)</td></tr>
-          <tr><td class="k"><code>CPrint</code> · <code>CFloat</code></td><td>writing · <code>real</code>, with <code>PReal</code> and <code>PRead</code></td></tr>
+          <tr><td class="k"><code>CPrint</code> · <code>CFloat</code></td><td>writing · <code>real</code>, with <code>PReal</code> <code>PRead</code> <code>PMath</code> <code>PNum</code></td></tr>
           <tr><td class="k"><code>PRuntime</code></td><td>always: memory, <code>New</code>, keys, field widths</td></tr>
           <tr><td class="k"><code>PStr</code> <code>PEdit</code> <code>PSet</code> <code>PFile</code></td><td>strings · sets · files and <code>Read</code></td></tr>
           <tr><td class="k"><code>POvl</code> <code>PFrame</code> <code>PSys</code></td><td>overlays · small code, <code>{$S+}</code> · the screen, <code>Random</code></td></tr>
@@ -172,7 +172,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
           <tr><td class="k"><code>[ expected</code> · <code>) expected</code></td><td class="k"><code>wrong arguments</code></td></tr>
           <tr><td class="k"><code>comment not closed</code></td><td class="k"><code>string not closed</code></td></tr>
           <tr><td class="k"><code>unexpected character</code></td><td class="k"><code>division by zero</code> (constants)</td></tr>
-          <tr><td class="k"><code>real numbers are not taken yet</code></td><td class="k"><code>internal error</code></td></tr>
+          <tr><td class="k"><code>internal error</code></td><td class="k"></td></tr>
           <tr><td class="k"><code>too many names or too much data</code></td><td class="k">running: <code>overlay not found: x.002</code></td></tr>
           <tr><td class="k" colspan="2"><code>cannot read include X</code> · in an include: <code>x.inc line 4: …</code></td></tr>
           <tr><td class="k" colspan="2"><code>a for variable must be a global integer, char or boolean</code>*</td></tr>
@@ -233,7 +233,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
       <section class="panel">
         <h2>Constants and comments</h2>
         <table class="grp tight">
-          <tr><td class="k"><b>Numbers</b></td><td><code>42</code> · <code>$1F</code> hex · past 32767: a longint · no <code>1.5</code></td></tr>
+          <tr><td class="k"><b>Numbers</b></td><td><code>42</code> · <code>$1F</code> hex · <code>1.5</code> <code>2E3</code> · past 32767: a longint</td></tr>
           <tr><td class="k"><b>Chars</b></td><td><code>'A'</code> · <code>#13</code> · <code>'a'#10'b'</code></td></tr>
           <tr><td class="k"><b>Strings</b></td><td><code>'it''s'</code> (no <code>#0</code> inside)</td></tr>
           <tr><td class="k"><b>const</b></td><td><code>SIZE = 8190;</code> · <code>N = SIZE + 1;</code> worked out when compiling</td></tr>
@@ -302,11 +302,11 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
           <tr><td class="k"><b>Read</b></td><td><code>Read</code> <code>ReadLn</code> chars, numbers, strings · <code>Eof</code> <code>Eoln</code></td></tr>
           <tr><td class="k"><b>Files</b></td><td><code>Assign</code> <code>Reset</code> <code>Rewrite</code> <code>Close</code> · <code>Erase</code> <code>Rename</code> · <code>f^</code> <code>Get</code> <code>Put</code> · <code>IOResult</code></td></tr>
           <tr><td class="k"><b>Keys</b></td><td><code>KeyPressed</code> · <code>Read(Kbd, c)</code> unseen · <code>IsBreak</code></td></tr>
-          <tr><td class="k"><b>Numbers</b></td><td><code>Abs</code> <code>Sqr</code> <code>Odd</code> <code>Trunc</code> · <code>Ord</code> <code>Chr</code> <code>Succ</code> <code>Pred</code> · <code>Hi</code> <code>Lo</code> <code>Swap</code> · <code>Random</code></td></tr>
+          <tr><td class="k"><b>Numbers</b></td><td><code>Abs</code> <code>Sqr</code> <code>Odd</code> · <code>Trunc</code> <code>Round</code> <code>Int</code> <code>Frac</code> <code>Sqrt</code> · <code>Ord</code> <code>Chr</code> <code>Succ</code> <code>Pred</code> · <code>Random</code></td></tr>
           <tr><td class="k"><b>Strings</b></td><td><code>Length</code> · <code>Copy(s, i, n)</code> · <code>Pos(t, s)</code> · <code>Concat(a, b)</code> · <code>UpCase(c)</code></td></tr>
           <tr><td class="k"></td><td><code>Insert(t, s, i)</code> · <code>Delete(s, i, n)</code> · <code>Str(x, s)</code> · <code>Val(s, x, e)</code></td></tr>
           <tr><td class="k"><b>Screen</b></td><td><code>ClrScr</code> <code>ClrEol</code> <code>GotoXY(x, y)</code> · <code>Delay(ms)</code></td></tr>
-          <tr><td class="k"><b>Memory</b></td><td><code>FillChar(v, n, c)</code> · <code>Move(a, b, n)</code> · <code>SizeOf(v)</code></td></tr>
+          <tr><td class="k"><b>Memory</b></td><td><code>FillChar(v, n, c)</code> · <code>Move(a, b, n)</code> · <code>SizeOf(v)</code> · <code>Hi</code> <code>Lo</code> <code>Swap</code></td></tr>
           <tr><td class="k"><b>Board</b></td><td><code>Mem[$C000]</code> · <code>Millis</code> · <code>ParamCount</code> <code>ParamStr(i)</code> · <code>Chain(line)</code></td></tr>
           <tr><td class="k"><b>Disk</b></td><td><code>DirEntry(folder, n)</code> · <code>ReadAt(name, block, v, n)</code></td></tr>
         </table>
@@ -330,8 +330,8 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
         <h2>Not taken yet <small>an error, often <code>not taken yet</code></small></h2>
         <table class="grp no tight">
           <tr><td class="k"><b>Strings</b></td><td>in arrays and in records</td></tr>
-          <tr><td class="k"><b>Reals</b></td><td>literals <code>1.5</code> · <code>Round</code> <code>Int</code> <code>Sqrt</code> <code>Sin</code> <code>Exp</code> …</td></tr>
-          <tr><td class="k"><b>Other</b></td><td><code>file of</code> · <code>byte</code> · <code>absolute</code> · <code>{$R+}</code> · typed records, reals</td></tr>
+          <tr><td class="k"><b>Reals</b></td><td><code>Sin</code> <code>Cos</code> <code>ArcTan</code> <code>Exp</code> <code>Ln</code></td></tr>
+          <tr><td class="k"><b>Other</b></td><td><code>file of</code> · <code>byte</code> · <code>absolute</code> · <code>{$R+}</code> · typed records</td></tr>
         </table>
         <div class="note" style="margin-top:3px">Nothing checks an index or a division by zero when the program runs.</div>
       </section>
@@ -339,7 +339,7 @@ sieve: 488 bytes                 <u>// asm, from @asm -d sieve.asm</u>
       <section class="panel">
         <h2>Limits</h2>
         <table class="tight">
-          <tr><td class="k"><b>Names</b></td><td>about 435 beside a 6 KB source · 15 letters count</td></tr>
+          <tr><td class="k"><b>Names</b></td><td>about 445 beside a 6 KB source · 15 letters count</td></tr>
           <tr><td class="k"><b>Sizes</b></td><td>a string 255 characters · a file 32,767 bytes (use <code>{$I name}</code>)</td></tr>
           <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method; pas splits a long one itself</td></tr>
         </table>

@@ -1,10 +1,56 @@
 unit More
 {
     // Turbo Pascal 3's other builtins (Applets/Pascal/Docs/Pas.md), in pas.004: what pas writes for
-    // Hi, Lo, Swap, UpCase, Random, SizeOf, Insert, Delete, Str, Val, Randomize, FillChar, Move,
+    // Hi, Lo, Swap, UpCase, Random, SizeOf, Round, Int, Frac, Sqrt, Insert, Delete, Str, Val, Randomize, FillChar, Move,
     // Delay, ClrScr, ClrEol, GotoXY and Halt(n), and (Parse.fileStatement) for the files' statements
-    // and Read. Its work is done by PEdit, PSys and PFile when the program runs. It keeps no data
-    // of its own: it may be loaded again in the middle of a statement (SizeOf inside a constant's list ...).
+    // and Read, and the functions Expr.Seldom has; and a constant made a real (RealConst). Its work is
+    // done by PEdit, PNum, PMath, PSys and PFile when the program runs. It keeps no data of its own past
+    // a statement's part: it may be loaded again in the middle of one (SizeOf inside a constant's list ...).
+
+    // Gen.RealConst: the constant at X becomes a real (PScale's, as the program's own numbers): an
+    // integer, or (its type tReal) digits * 10^A. Keeps X; A = tReal
+    RealConst()
+    {
+        STA PScale.Ten
+        LDA 1, X
+        EOR #Gen.tReal
+        if (NZ) { LDA 5, X }                // an integer's sign (digits have none)
+        PHX
+        ASL A                               // C: negative: its bits turned round, + 1
+        PHP
+        LDA #0
+        SBC #0
+        EOR #0xFF
+        STA ZP.TOP0
+        LDY #0
+        loop
+        {
+            LDA 2, X
+            EOR ZP.TOP0
+            ADC #0
+            STA ZP.NEXT0, Y
+            INX
+            INY
+            TYA
+            EOR #4
+            if (Z) { break; }
+        }
+        PScale.Make();
+        LDA ZP.NEXT3
+        ASL A
+        PLP
+        ROR A                               // (0 is never negative)
+        PLX
+        STA 5, X
+        LDA ZP.NEXT0
+        STA 2, X
+        LDA ZP.NEXT1
+        STA 3, X
+        LDA ZP.NEXT2
+        STA 4, X
+        LDA #Gen.tReal
+        STA 1, X
+    }
 
     // ---- the statements ----------------------------------------------------
 
@@ -19,6 +65,10 @@ unit More
     const string tVal       = "PEdit.Val();|";
     const string tValTo     = "LDA #%n|PEdit.ValTo();|";
     const string tValCode   = "PEdit.ValCode();|";
+    const string tStrReal   = "LDA ZP.TOP0|STA ZP.IDXL|LDA ZP.TOP1|STA ZP.IDXH|PLA|STA PRuntime.Width|PRuntime.PullTop();|LDX #%n|PNum.Str();|";
+    const string tValReal   = "PNum.Val();|";
+    const string tValToReal = "PNum.ValTo();|";
+    const string tValCodeReal = "PNum.ValCode();|";
     const string tRandomize = "PSys.Randomize();|";
     const string tFill      = "PSys.Fill();|";
     const string tMove      = "PSys.MoveBytes();|";
@@ -228,14 +278,17 @@ unit More
         editCall();
     }
 
-    // Str(x[:width], s): x an integer or a longint
+    // Str(x[:width[:decimals]], s): x an integer, a longint or a real (decimals: a constant)
     str()
     {
         lParen();
         Expr.Inner();
         number();
+        LDA Gen.dType
+        CMP #Gen.tReal
+        if (NZ) { LDA #Gen.tLong }
+        PHA
         LDX #Gen.D
-        LDA #Gen.tLong
         Gen.LoadTop();
         LDA #(tPushLong % 256)
         LDY #(tPushLong / 256)
@@ -261,6 +314,37 @@ unit More
         LDA #(Expr.tPushTop0 % 256)
         LDY #(Expr.tPushTop0 / 256)
         Gen.Fmt();
+        PLA
+        CMP #Gen.tReal
+        if (Z)
+        {
+            LDX #0xFF
+            LDA Scanner.Tok
+            CMP #Scanner.tColon
+            if (Z)
+            {
+                Scanner.Next();
+                Expr.Inner();
+                LDA Gen.dKind
+                CMP #Gen.kConst
+                if (NZ) { Fail.ErrorConstant(); }
+                intConst();
+                LDA Gen.dType
+                CMP #Gen.tInt
+                if (NZ) { Fail.ErrorType(); }
+                LDX Gen.dVal0
+            }
+            PHX
+            comma();
+            stringVar();
+            Fail.ExpectRParen();
+            PLA
+            STA Gen.FmtNumL
+            LDA #(tStrReal % 256)
+            LDY #(tStrReal / 256)
+            Gen.NumCall();
+            return;
+        }
         comma();
         stringVar();
         Fail.ExpectRParen();
@@ -269,21 +353,48 @@ unit More
         editCall();
     }
 
-    // Val(s, v, code): v an integer or a longint
+    const byte[] valMark = { 0, 0, 0, 0, 0, 0, 0 };
+
+    // Val(s, v, code): v an integer, a longint or a real
     val()
     {
         lParen();
         Expr.Inner();
         LDX #Gen.D
         Gen.StrToSb();
-        LDA #(tVal % 256)
-        LDY #(tVal / 256)
-        editCall();
         comma();
-        address();
+        // v's type first, read ahead with nothing written
+        Scanner.Mark();
+        valPlace();
+        Scanner.SaveMark();
+        muted();
         LDA Expr.exType
         STA Gen.dType
         number();
+        PHA
+        valPlace();
+        Scanner.BackTo();
+        PLA
+        CMP #Gen.tReal
+        if (Z)
+        {
+            LDA #(tValReal % 256)
+            LDY #(tValReal / 256)
+            Gen.NumCall();
+            address();
+            LDA #(tValToReal % 256)
+            LDY #(tValToReal / 256)
+            Gen.NumCall();
+            valCode();
+            LDA #(tValCodeReal % 256)
+            LDY #(tValCodeReal / 256)
+            Gen.NumCall();
+            return;
+        }
+        LDA #(tVal % 256)
+        LDY #(tVal / 256)
+        editCall();
+        address();
         LDA Expr.exType
         SEC
         SBC #Gen.tInt
@@ -291,18 +402,52 @@ unit More
         LDA #(tValTo % 256)
         LDY #(tValTo / 256)
         editCall();
+        valCode();
+        LDA #(tValCode % 256)
+        LDY #(tValCode / 256)
+        editCall();
+    }
+
+    // , code): its address into TOP
+    valCode()
+    {
         comma();
         address();
         LDA Expr.exType
         CMP #Gen.tInt
         if (NZ) { Fail.ErrorType(); }
         Fail.ExpectRParen();
-        LDA #(tValCode % 256)
-        LDY #(tValCode / 256)
-        editCall();
     }
 
-    // dType must be an integer or a longint (a real: not yet)
+    valPlace()
+    {
+        LDA #(valMark % 256)
+        STA ZP.IDXL
+        LDA #(valMark / 256)
+        STA ZP.IDXH
+    }
+
+    // a variable's address, for its type (Expr.exType): nothing is written
+    muted()
+    {
+        LDA Gen.mute
+        PHA
+        LDA Gen.lines
+        PHA
+        LDA Gen.lines+1
+        PHA
+        LDA #1
+        STA Gen.mute
+        address();
+        PLA
+        STA Gen.lines+1
+        PLA
+        STA Gen.lines
+        PLA
+        STA Gen.mute
+    }
+
+    // dType must be an integer, a longint or a real. Out: A = it
     number()
     {
         LDA Gen.dType
@@ -311,7 +456,7 @@ unit More
         CMP #Gen.tLong
         if (Z) { return; }
         CMP #Gen.tReal
-        if (Z) { Fail.ErrorUnsupported(); }
+        if (Z) { return; }
         Fail.ErrorType();
     }
 
@@ -321,6 +466,12 @@ unit More
     const string tLo        = "STZ ZP.TOP1|";
     const string tSwap      = "LDA ZP.TOP0|LDX ZP.TOP1|STA ZP.TOP1|STX ZP.TOP0|";
     const string tUpCase    = "PSys.UpCase();|";
+    const string tRound     = "PMath.Round();|";
+    const string tInt       = "PMath.Int();|";
+    const string tFrac      = "PMath.Frac();|";
+    const string tSqrt      = "PMath.Sqrt();|";
+    const byte[] realCalls  = { (tRound % 256), (tRound / 256), (tInt % 256), (tInt / 256),
+                                (tFrac % 256), (tFrac / 256), (tSqrt % 256), (tSqrt / 256) };
     const string tRandom    = "PSys.Random();|";
     const string tRandom15  = "PSys.Random15();|PReal.TopFromLong();|PReal.Fraction();|";
 
@@ -329,6 +480,8 @@ unit More
     {
         LDY #Symbols.eAddr
         LDA [Symbols.SymPtr], Y
+        CMP #Symbols.bMore
+        if (NC) { Expr.Seldom(); return; }
         PHA
         Scanner.Next();
         PLA
@@ -354,6 +507,32 @@ unit More
             LDA #(tUpCase % 256)
             LDY #(tUpCase / 256)
             sysCall();
+            return;
+        }
+        CMP #Symbols.bRound
+        if (C)
+        {
+            // Round, Int, Frac, Sqrt: of a real (or a number that becomes one)
+            PHA
+            number();
+            LDX #Gen.D
+            LDA #Gen.tReal
+            Gen.LoadTop();
+            LDA #Gen.mMath
+            TSB Gen.moreUsed
+            PLA
+            SEC
+            SBC #Symbols.bRound
+            PHA
+            ASL A
+            TAX
+            LDA realCalls+1, X
+            TAY
+            LDA realCalls, X
+            LDX #(Gen.uFloat | Gen.uReal)
+            Gen.Call();
+            PLA
+            if (Z) { Expr.topInt(); }       // Round's is an integer
             return;
         }
         // Hi, Lo, Swap

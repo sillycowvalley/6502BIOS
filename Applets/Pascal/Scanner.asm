@@ -61,6 +61,7 @@ unit Scanner
     const byte tStar     = 22;
     const byte tSlash    = 23;
     const byte tCaret    = 24;
+    const byte tReal     = 25;            // a real: digits in TokNum, a power of ten in realVars+TokExp
     // the keywords: kFirst + their place in keywords
     const byte kFirst    = 32;
     const byte kAnd      = 32;
@@ -900,15 +901,109 @@ unit Scanner
         ROL TokNum3
     }
 
-    // A decimal number (a real is not taken yet)
+    const byte[] realVars = { 0, 0, 0 };
+    const byte TokExp = 0;                // (realVars+) tReal's power of ten, for its digits in TokNum
+    const byte rAdd   = 1;                // what each digit adds to it: 0, or 0xFF after the point
+    const byte rSign  = 2;                // its E's sign
+
+    // A decimal number: digits (tNumber), or with [. digits] [E [+|-] digits] a real (tReal). Digits
+    // past what TokNum holds only count: a whole number that long is a real too
     number()
     {
         clearNum();
+        STZ realVars+TokExp
+        LDA #0
+        digits();
+        LDA realVars+TokExp
+        PHA                                 // not 0: a real
+        peek();
+        CMP #'.'
+        if (Z)
+        {
+            peek2();
+            Char.IsDigit();
+            if (C)
+            {
+                PLA
+                LDA #1
+                PHA
+                advance();
+                LDA #0xFF
+                digits();
+            }
+        }
+        peek();
+        AND #0xDF
+        CMP #'E'
+        if (Z)
+        {
+            peek2();
+            CMP #'+'
+            if (NZ) { CMP #'-' }
+            if (Z) { SEC }
+            else   { Char.IsDigit(); }
+            if (C)
+            {
+                PLA
+                LDA #1
+                PHA
+                advance();
+                peek();
+                STA realVars+rSign
+                Char.IsDigit();
+                if (NC) { advance(); }
+                LDA #0
+                loop
+                {
+                    STA sTemp
+                    peek();
+                    Char.IsDigit();
+                    if (NC) { break; }
+                    AND #0x0F
+                    PHA
+                    advance();
+                    LDA sTemp               // sTemp * 10 + the digit
+                    ASL A
+                    ASL A
+                    ADC sTemp
+                    ASL A
+                    STA sTemp
+                    PLA
+                    ADC sTemp
+                }
+                LDX realVars+rSign
+                LDA sTemp
+                CPX #'-'
+                if (Z) { EOR #0xFF INC A }
+                CLC
+                ADC realVars+TokExp
+                STA realVars+TokExp
+            }
+        }
+        LDX #tNumber
+        PLA
+        if (NZ) { LDX #tReal }
+        STX Tok
+    }
+
+    // TokNum = TokNum * 10 + each digit; TokExp + A for each
+    digits()
+    {
+        STA realVars+rAdd
         loop
         {
             peek();
             Char.IsDigit();
             if (NC) { break; }
+            LDX TokNum3
+            CPX #0x19
+            if (C)
+            {
+                LDA realVars+rAdd           // no room for it
+                if (Z) { INC realVars+TokExp }
+                advance();
+                continue;
+            }
             SEC
             SBC #'0'
             PHA
@@ -925,18 +1020,17 @@ unit Scanner
             double();
             double();
             CLC
-            PLA
-            ADC TokNum0
-            STA TokNum0
-            PLA
-            ADC TokNum1
-            STA TokNum1
-            PLA
-            ADC TokNum2
-            STA TokNum2
-            PLA
-            ADC TokNum3
-            STA TokNum3
+            LDX #0
+            loop
+            {
+                PLA
+                ADC TokNum0, X
+                STA TokNum0, X
+                INX
+                TXA
+                EOR #4
+                if (Z) { break; }
+            }
             PLA
             CLC
             ADC TokNum0
@@ -950,22 +1044,12 @@ unit Scanner
                     if (Z) { INC TokNum3 }
                 }
             }
+            CLC
+            LDA realVars+TokExp
+            ADC realVars+rAdd
+            STA realVars+TokExp
             advance();
         }
-        peek();
-        CMP #'.'
-        if (Z)
-        {
-            peek2();
-            Char.IsDigit();
-            if (C) { Fail.ErrorReal(); }
-        }
-        CMP #'E'
-        if (Z) { Fail.ErrorReal(); }
-        CMP #'e'
-        if (Z) { Fail.ErrorReal(); }
-        LDA #tNumber
-        STA Tok
     }
 
     // A hexadecimal number: $1F

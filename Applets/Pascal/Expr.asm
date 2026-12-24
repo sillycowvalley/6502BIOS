@@ -213,6 +213,8 @@ unit Expr
         LDA Scanner.Tok
         CMP #Scanner.tNumber
         if (Z) { INC exTemp }
+        CMP #Scanner.tReal
+        if (Z) { INC exTemp }
         CMP #Scanner.tString
         if (Z) { INC exTemp }
         LDA Scanner.Tok
@@ -323,6 +325,15 @@ unit Expr
         switch (A)
         {
             case Scanner.tNumber: { number(); }
+            case Scanner.tReal:
+            {
+                number();
+                LDA #Gen.tReal
+                STA Gen.dType
+                LDX #Gen.D
+                LDA Scanner.realVars+Scanner.TokExp
+                Gen.RealConst();
+            }
             case Scanner.tString:
             {
                 LDA Scanner.StrLen
@@ -1924,8 +1935,9 @@ unit Expr
         CMP #Gen.kConst
         if (Z)
         {
-            LDA #Gen.tInt                   // a constant: its low 16 bits ($C000, a longint, too)
-            STA Gen.dType
+            LDA Gen.dType                   // a constant: its low 16 bits ($C000, a longint, too)
+            CMP #Gen.tLong
+            if (Z) { LDA #Gen.tInt STA Gen.dType }
         }
         LDA Gen.dType
         CMP #Gen.tInt
@@ -1939,15 +1951,9 @@ unit Expr
     MoreStatement() noopt { JSR Overlay.Call  BIT 0x8004 }
     MoreFunction() noopt  { JSR Overlay.Call  BIT 0x8104 }
 
-    // a builtin function at SymPtr
-    builtin()
+    // The functions used seldom (pas.004's: More.Function calls it; A: which, Tok its name): D = its value
+    Seldom()
     {
-        LDY #Symbols.eAddr
-        LDA [Symbols.SymPtr], Y
-        CMP #Symbols.bMore
-        if (C) { MoreFunction(); return; }
-        CMP #Symbols.bMem
-        if (Z) { memRead(); return; }
         CMP #Symbols.bMillis
         if (Z)
         {
@@ -2053,6 +2059,18 @@ unit Expr
             STA Gen.dType
             return;
         }
+        Fail.ErrorExpression();
+    }
+
+    // a builtin function at SymPtr
+    builtin()
+    {
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.bMore
+        if (C) { MoreFunction(); return; }
+        CMP #Symbols.bMem
+        if (Z) { memRead(); return; }
         CMP #Symbols.bCopy
         if (Z) { copy(); return; }
         CMP #Symbols.bPos
@@ -2063,9 +2081,23 @@ unit Expr
         if (Z) { fileFunction(); return; }
         CMP #Symbols.bEoln
         if (Z) { fileFunction(); return; }
+        CMP #Symbols.bTrunc
+        if (NZ)
+        {
+            CMP #Symbols.bInput
+            if (C) { MoreFunction(); return; }  // (Seldom's)
+        }
         PHA
         argument();
         PLA
+        LDX Gen.dType
+        CPX #Gen.tReal
+        if (Z)
+        {
+            CMP #Symbols.bAbs               // not Chr, Ord (before Abs) nor Odd of a real
+            if (C) { EOR #Symbols.bOdd CMP #1 EOR #Symbols.bOdd }
+            if (NC) { Fail.ErrorType(); }
+        }
         switch (A)
         {
             case Symbols.bLength: { length(); }
@@ -2469,6 +2501,14 @@ unit Expr
         CMP #Gen.tReal
         if (Z)
         {
+            LDA Gen.dKind
+            CMP #Gen.kConst
+            if (Z)
+            {
+                LDA Gen.dVal3
+                if (NZ) { EOR #0x80 STA Gen.dVal3 }
+                return;
+            }
             LDX #Gen.D
             LDA #Gen.tReal
             Gen.LoadTop();

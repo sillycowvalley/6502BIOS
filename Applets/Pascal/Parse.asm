@@ -84,6 +84,9 @@ unit Parse
     const string tUsesFrame = "uses \"/usr/include/pas/pframe\"|";
     const string tUsesEdit = "uses \"/usr/include/pas/pedit\"|";
     const string tUsesLocal = "uses \"/usr/include/pas/plocal\"|";
+    const string tUsesMathR = "uses \"/usr/include/pas/pmath\"|";
+    const string tUsesNum  = "uses \"/usr/include/pas/pnum\"|";
+    const string tUsesScale = "uses \"/usr/include/pas/pscale\"|";
     const string tUsesSys  = "uses \"/usr/include/pas/psys\"|";
 
     // program name; block.
@@ -244,6 +247,34 @@ unit Parse
         {
             LDA #(tUsesSys % 256)
             LDY #(tUsesSys / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.moreUsed
+        AND #Gen.mMath
+        if (NZ)
+        {
+            LDA #(tUsesMathR % 256)
+            LDY #(tUsesMathR / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.fileUsed
+        AND #2                              // (Read of a real, and Str and Val)
+        STA pTemp
+        LDA Gen.moreUsed
+        AND #Gen.mNum
+        ORA pTemp
+        if (NZ)
+        {
+            LDA #(tUsesScale % 256)
+            LDY #(tUsesScale / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.moreUsed
+        AND #Gen.mNum
+        if (NZ)
+        {
+            LDA #(tUsesNum % 256)
+            LDY #(tUsesNum / 256)
             Gen.Fmt();
         }
         LDA Gen.fileUsed
@@ -1122,14 +1153,32 @@ unit Parse
             Expect();
             return;
         }
-        CMP #Gen.tReal
-        if (C) { Fail.ErrorUnsupported(); }  // a real, a record, a set, a pointer: not yet
+        CMP #Gen.tStr
+        if (C) { Fail.ErrorUnsupported(); }  // a record, a set, a pointer: not yet
         Expr.Expression();
         LDA Gen.dKind
         CMP #Gen.kConst
         if (NZ) { Fail.ErrorConstant(); }
         PLA
         Types.Kind();
+        CMP #Gen.tReal
+        if (Z)
+        {
+            LDX Gen.dType
+            CPX #Gen.tInt
+            if (NZ) { CPX #Gen.tLong }
+            if (Z)
+            {
+                LDX #Gen.D
+                LDA 1, X
+                CMP #Gen.tReal
+                if (NZ)
+                {
+                    LDA #0
+                    Gen.RealConst();
+                }
+            }
+        }
         CMP Gen.dType
         if (NZ)
         {
@@ -4837,9 +4886,7 @@ unit Parse
     {
         STZ cRange
         Expr.Simple();
-        LDA Gen.dKind
-        CMP #Gen.kConst
-        if (NZ) { Fail.ErrorConstant(); }
+        ordConst();
         LDA Gen.dVal0
         STA cLo
         LDA Gen.dVal1
@@ -4849,14 +4896,26 @@ unit Parse
         if (NZ) { return; }
         Scanner.Next();
         Expr.Simple();
-        LDA Gen.dKind
-        CMP #Gen.kConst
-        if (NZ) { Fail.ErrorConstant(); }
+        ordConst();
         LDA Gen.dVal0
         STA cHi
         LDA Gen.dVal1
         STA cHi+1
         INC cRange
+    }
+
+    // D is a constant, not a real
+    ordConst()
+    {
+        LDA Gen.dType
+        CMP #Gen.tReal
+        if (NZ)
+        {
+            LDA Gen.dKind
+            CMP #Gen.kConst
+            if (Z) { return; }
+        }
+        Fail.ErrorConstant();
     }
 
     // D = the label cLo, of the selector's type (L's)
@@ -5753,6 +5812,7 @@ unit Parse
     const string tWriteReal  = "LDX #";
     const string tWriteReal2 = "%n|LDA ";
     const string tWriteReal3 = "%v|PReal.Write();|";
+    const string tFReal      = "%v|PNum.ToSb();|";
     const string tPadOne     = "LDA %v|PRuntime.PadOne();|";
     const string tNewLine    = "LDA #0x0A|CPrint.Char();|";
 
@@ -6113,8 +6173,28 @@ unit Parse
             fText();
             return;
         }
+        CMP #Gen.tReal
+        if (Z)
+        {
+            LDA #Gen.mNum
+            TSB Gen.moreUsed
+            LDA #Gen.uStr
+            TSB Gen.Uses
+            LDA #(tFReal % 256)
+            LDY #(tFReal / 256)
+            realValue();
+            LDA #(Gen.tAddrSb % 256)
+            LDY #(Gen.tAddrSb / 256)
+            Gen.Fmt();
+            STZ Gen.FmtNumL
+            STZ Gen.widthAt
+            LDA #(tFStr % 256)
+            LDY #(tFStr / 256)
+            Gen.FileCall();
+            return;
+        }
         CMP #Gen.tLong
-        if (C) { Fail.ErrorType(); }         // (a longint or a real to a file: not yet)
+        if (C) { Fail.ErrorType(); }         // (a longint to a file: not yet)
         LDX #Gen.D
         LDA #Gen.tInt
         Gen.LoadTop();
@@ -6408,9 +6488,7 @@ unit Parse
     // A = D, a constant 0..255 (a field width)
     constByte()
     {
-        LDA Gen.dKind
-        CMP #Gen.kConst
-        if (NZ) { Fail.ErrorConstant(); }
+        ordConst();
         LDA Gen.dVal1
         if (NZ) { Fail.ErrorConstant(); }
         LDA Gen.dVal0
@@ -6582,25 +6660,35 @@ unit Parse
             }
             case Gen.tReal:
             {
-                LDX #Gen.D
-                LDA #Gen.tReal
-                Gen.LoadTop();
-                LDA #(tWriteReal % 256)
-                LDY #(tWriteReal / 256)
-                LDX #(Gen.uReal | Gen.uFloat)
-                Gen.Call();
-                LDA pDecimals
-                STA Gen.FmtNumL
-                LDA #(tWriteReal2 % 256)
-                LDY #(tWriteReal2 / 256)
-                Gen.Fmt();
-                LDA pWidth
-                STA Gen.FmtNumL
                 LDA #(tWriteReal3 % 256)
                 LDY #(tWriteReal3 / 256)
-                Gen.Fmt();
+                realValue();
             }
             default: { Fail.ErrorType(); }
         }
+    }
+
+    // D, a real, written with pWidth and pDecimals by the call A, Y
+    realValue()
+    {
+        PHA
+        PHY
+        LDX #Gen.D
+        LDA #Gen.tReal
+        Gen.LoadTop();
+        LDA #(tWriteReal % 256)
+        LDY #(tWriteReal / 256)
+        LDX #(Gen.uReal | Gen.uFloat)
+        Gen.Call();
+        LDA pDecimals
+        STA Gen.FmtNumL
+        LDA #(tWriteReal2 % 256)
+        LDY #(tWriteReal2 / 256)
+        Gen.Fmt();
+        LDA pWidth
+        STA Gen.FmtNumL
+        PLY
+        PLA
+        Gen.Fmt();
     }
 }

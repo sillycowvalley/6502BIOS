@@ -55,7 +55,6 @@ unit Fail
     const string eComment   = "comment not closed";
     const string eChar      = "unexpected character";
     const string eString    = "string not closed";
-    const string eReal      = "real numbers are not taken yet";
     const string eDuplicate = "name declared twice: ";
     const string eTooMany   = "too many names or too much data";
     const string eInternal  = "internal error";
@@ -75,7 +74,6 @@ unit Fail
     ErrorComment()   { LDA #(eComment % 256)     LDY #(eComment / 256)     fail(); }
     ErrorChar()      { LDA #(eChar % 256)        LDY #(eChar / 256)        fail(); }
     ErrorString()    { LDA #(eString % 256)      LDY #(eString / 256)      fail(); }
-    ErrorReal()      { LDA #(eReal % 256)        LDY #(eReal / 256)        fail(); }
     ErrorTooMany()   { LDA #(eTooMany % 256)     LDY #(eTooMany / 256)     fail(); }
     ErrorInternal()  { LDA #(eInternal % 256)    LDY #(eInternal / 256)    fail(); }
     ErrorExpression() { LDA #(eExpression % 256) LDY #(eExpression / 256)  fail(); }

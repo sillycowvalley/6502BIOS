@@ -63,7 +63,7 @@ unit PReal
         CPX #0xFF
         if (Z) { LDX #6 }
         STX prDecimals
-        // the integer part's digits: |TOP| truncated, in prMag
+        STZ PRuntime.prLength
         LDX #3
         loop
         {
@@ -72,7 +72,6 @@ unit PReal
             DEX
             if (MI) { break; }
         }
-        STZ PRuntime.prLength
         LDA ZP.NEXT3
         if (MI)
         {
@@ -80,16 +79,13 @@ unit PReal
             AND #0x7F
             STA ZP.NEXT3
         }
-        Float.ToLong();
-        LDX #3
-        loop
-        {
-            LDA ZP.NEXT0, X
-            STA PRuntime.prMag0, X
-            DEX
-            if (MI) { break; }
-        }
-        PRuntime.Digits();
+        LDA ZP.TOP2
+        ASL A
+        LDA ZP.NEXT3
+        ROL A
+        CMP #0xFF
+        if (Z) { LDA #3 STZ prDecimals }    // inf, nan
+        else   { whole(); }
         CLC
         ADC PRuntime.prLength
         LDX prDecimals
@@ -102,4 +98,61 @@ unit PReal
         LDA prDecimals
         Float.Print();
     }
+
+    // A = the digits of NEXT's integer part (NEXT is not negative). One past a longint is divided
+    // by ten until it is not; that leaves no error. Keeps TOP
+    whole()
+    {
+        LDA ZP.LastError
+        PHA
+        loop
+        {
+            LDX #3
+            loop
+            {
+                LDA ZP.NEXT0, X
+                STA PRuntime.prMag0, X
+                DEX
+                if (MI) { break; }
+            }
+            Float.ToLong();
+            if (C) { break; }
+            INC PRuntime.prLength
+            LDX #3
+            loop
+            {
+                LDA PRuntime.prMag0, X
+                STA ZP.NEXT0, X
+                LDA ZP.TOP0, X
+                PHA
+                LDA ten, X
+                STA ZP.TOP0, X
+                DEX
+                if (MI) { break; }
+            }
+            Float.Div();
+            LDX #0
+            loop
+            {
+                PLA
+                STA ZP.TOP0, X
+                INX
+                CPX #4
+                if (Z) { break; }
+            }
+        }
+        PLA
+        STA ZP.LastError
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA PRuntime.prMag0, X
+            DEX
+            if (MI) { break; }
+        }
+        PRuntime.Digits();
+    }
+
+    const byte[] ten = { 0x00, 0x00, 0x20, 0x41 };   // 10.0
 }

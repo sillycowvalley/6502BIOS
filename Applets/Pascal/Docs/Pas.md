@@ -105,16 +105,20 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   `repeat ... until`, `for ... := ... to | downto ... do`, `case ... of ... else ... end` (labels
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
-  bit), `shl` and `shr` (integers; `shr` brings in 0s), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
+  bit), `shl` and `shr` (integers; `shr` brings in 0s), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted; a real becomes an integer only through `Round` or `Trunc`.
+- Real constants `1.5`, `2E3`, `2.5e-3` (a digit on both sides of the point), in a `const` too, and a whole number too long for a
+  longint. They are rounded to the nearest real, to the bit unless the power of ten is large (then one unit in the last place), and are the same
+  bits as `Read`, `Val` and an integer that becomes a real give (`PScale` does them all, in pas and in its programs).
+  Too large is infinity (`inf`), too small 0.
 - Strings: `string[n]` and `string` (`string[255]`) for the program's variables and a routine's,
   parameters (by value and `var`) and a function's result, each call with its own (recursion too); `:=` (a value too long keeps its first n characters), `+` (strings and chars),
   `= <> < <= > >=`, `s[i]` (a char, read and written; `s[0]` is the length), `Length`, `Copy`,
   `Pos`, `Concat`, `Insert(t, s, i)`, `Delete(s, i, n)`, `Write` with a width. `Str(x:w, s)` writes an
-  integer or longint into a string, and `Val(s, x, e)` reads one from it (`$` for hexadecimal): `e` is 0,
+  integer, a longint or a real (`r:w:d`) into a string, and `Val(s, x, e)` reads one from it (`$` for hexadecimal): `e` is 0,
   or the place of the first character that is wrong (spaces are). A typed constant `string[n]` is a string variable too.
 - Builtins: `Write`, `WriteLn` (strings, chars, integers, longints, booleans as `TRUE`/`FALSE`,
   reals; a field width `x:w`, worked out when the program runs if it is not a constant, and
-  decimals `r:w:d`, a constant), `Trunc`, `Chr`, `Ord`, `Odd`, `Abs`, `Sqr`, `Succ`,
+  decimals `r:w:d`, a constant), `Trunc`, `Round` (a half away from 0), `Int`, `Frac` and `Sqrt` (reals; of a negative number: `nan`), `Chr`, `Ord`, `Odd`, `Abs`, `Sqr`, `Succ`,
   `Pred`, `Hi`, `Lo`, `Swap`, `UpCase`, `SizeOf` (of a type or a variable, a constant), `Random(n)` (0 to
   n - 1) and `Random` (a real from 0 up to 1), `Randomize`, `FillChar(v, n, c)`, `Move(a, b, n)` (the two
   may overlap), `Delay(ms)`, `ClrScr`, `ClrEol`, `GotoXY(x, y)` (the terminal's escape sequences), and
@@ -147,10 +151,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   (`Mem`, `Exit`) may be declared again in the program. Any other directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): arrays of strings, strings in records, `file of`, typed constants of reals, records, sets and
-pointers, `Str` and `Val` of a real, `byte`, type casts (`integer(c)`), `absolute`, `var` parameters without a type,
-`^G` characters, `GetMem`, `MemAvail`, a `goto` to an outer routine's label, real literals (`1.5`; an integer becomes
-a real), a `for` variable of an outer routine, a routine's variables declared after its routines.
+Not taken yet (pas says `not taken yet` or `syntax error`): arrays of strings, strings in records, `file of`, typed constants of records, sets and
+pointers, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln`, `byte`, type casts (`integer(c)`), `absolute`, `var` parameters without a type,
+`^G` characters, `GetMem`, `MemAvail`, a `goto` to an outer routine's label, a `for` variable of an outer routine, a routine's variables declared after its routines.
 
 ## What it writes
 
@@ -341,7 +344,10 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 |---|---|---|
 | `PRuntime` | Widening an integer to a longint, the clock (`Millis`), keys (`KeyPressed`, `ReadKey`), the command line (`ParamCount`, `ParamPtr`), comparing arrays of char (`CompareN`), writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`, `PadOne`; `PushTop`, `PullTop` keep a value while its width is worked out), `AbsInt`, `AbsLong`, `Shl`, `Shr`, an element's address when its size is not a power of two (`ElemAt`), an array's memory (`Alloc`), typed constants' values (`Init`), the data area (`Claim`), a copy (`Move`, `MoveN`), `New`, `Dispose`, `Mark`, `Release`, `PStr`'s left sides that wait (`Spill`, `Unspill`), a block or the end of the program (`Take`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first), `Random`'s fraction | It has a real |
-| `PRead` | `Read` of a real (`ReadReal`: digits as a longint, then times or divided by 10) | It reads a real |
+| `PRead` | `Read` of a real (`ReadReal`) | It reads a real |
+| `PScale` | Digits and a power of ten made a real (`Make`), as pas itself makes a constant | It has `PRead` or `PNum` |
+| `PMath` | `Round`, `Int`, `Frac`, `Sqrt` | It calls one of them |
+| `PNum` | `Str` and `Val` of a real, and a real written to a file | It does one of them |
 | `PSet` | Sets: `Sa` (32 bytes) and a stack of 4 for left sides, `Clear`, `Add`, `AddRange`, `Load`, `Store`, `Push`, `Union`, `Diff`, `Inter`, `In`, `Equal`, `Sub`, `Sup` | It has a set |
 | `PFile` | Text files and the console's input: `IoCheck` and `IOResult` ({$I-}), `Assign`, `Reset`, `Rewrite`, `Close`, `To`, `Char`, `Text`, `Chars`, `Int`, `BoolText` ..., `From`, `ReadChar`, `ReadInt`, `ReadLong`, `ReadStr`, `ReadLn`, `Eof`, `Eoln`, `Erase`, `Rename` | It has a file, `Read`, or writes an array of char |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
@@ -352,7 +358,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 | `POvl` | Overlays: the areas (`Start`), a call (`Call`), a goto out of them (`Unwind`) | It has an overlay |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
-`PRuntime`, `System/Float` and `0x6D`; `PStr` uses `PRuntime` and `M0`-`M7` (no `Float` call is under
+`PRuntime`, `System/Float` and `0x6D`; `PScale` uses no unit and `M0`-`M12`; `PStr` uses `PRuntime` and `M0`-`M7` (no `Float` call is under
 way while a string is worked on); `PSet` uses no unit and `M0`-`M1`; `PFile` uses no unit and
 `0x6E`-`0x6F`; `PFrame` uses no unit and only `CRuntime`'s `FP` (`0x5A`-`0x5B`). `PStr` and `PEdit` are kept under 10,000 bytes, so Install /usr
 gives them no pre-built image.
@@ -380,26 +386,26 @@ pas is in five parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 25,190 |
-| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm, what an earlier compile left deleted); `Deferred` | 8,734 |
-| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,342 |
-| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,465 |
-| `pas.004` | The builtins used seldom: `More.Statement` (every builtin statement but `Write`, `Mem`, `Exit` and `Break`: the files', `New`, `Halt`, `Insert` ...) and `More.Function` (`Hi` to `SizeOf`), through pas's stubs `Expr.MoreStatement` and `MoreFunction` | 2,998 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,754 |
+| `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm, what an earlier compile left deleted); `Deferred` | 8,905 |
+| `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,409 |
+| `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,501 |
+| `pas.004` | The builtins used seldom: `More.Statement` (every builtin statement but `Write`, `Mem`, `Exit` and `Break`: the files', `New`, `Halt`, `Insert` ...) and `More.Function` (`Hi` to `SizeOf`, and `Expr.Seldom`: `ParamStr`, `KeyPressed`, `Millis`, `ReadAt` ...), through pas's stubs `Expr.MoreStatement` and `MoreFunction`; a constant made a real (`More.RealConst`, through `Gen.RealConst`) | 4,565 |
 
 The overlays take turns in one area after `pas` (`System/Overlay`, [Assembler.md](../../../Docs/Assembler.md#overlays-built-on-their-own-exports-and-at-ide-only)),
 loaded from beside `pas` as typed or from `/bin`. pas's `Hopper()` calls `pas.003` (`Begin`), then
 `pas.001` (`ParseProgram`, then `Finish`); the declarations call `pas.002` (through pas's stub
 `Compound`) for the statements of each routine and of the program, so each routine loads both
-`pas.001` and `pas.002` once more (about 170K cycles a load). A builtin of `pas.004` loads it and
+`pas.001` and `pas.002` once more (about 170K cycles a load). A builtin of `pas.004`, or a real constant, loads it and
 then `pas.002` again: about 0.4M cycles (27 ms) each. `Overlay.Done` after `Begin` says
 `pas.003` is not wanted back. `pas.asm`'s `Keep()`, never run, names what the overlays call and
 the data they change, so that `pas` has them: changing data that `Keep()` misses is in each overlay
 that names it, and lost when another is loaded. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,532 bytes (0x0B00-0x91E3, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 34,163 bytes (0x0B00-0x9072, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
-about 435 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
+about 445 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -518,8 +524,8 @@ Compiling (pas alone, from Enter to `Wrote`, asm not counted; 14.7456 MHz):
 
 | Source | Cycles | Time | Where the time goes |
 |---|---:|---:|---|
-| 13 test programs, `alpha.pas` to `varcase.pas` | 116.3M | 7.9 s | Loading the overlays, the BIOS (files), AsmOut |
-| giblp (42 KB, 200 routines, 9 files) | 151.4M | 10.3 s | Loading the overlays, finding names |
+| 13 test programs, `alpha.pas` to `varcase.pas` | 121.4M | 8.2 s | Loading the overlays, the BIOS (files), AsmOut |
+| giblp (42 KB, 200 routines, 9 files) | 156.5M | 10.6 s | Loading the overlays, finding names |
 
 A keyword is looked up among those with its first letter (`kwStart`, `kwToken`), a name from
 the newest entry back with a pointer that steps 20 bytes, and a name is read in one loop; a template's
@@ -539,11 +545,11 @@ need: P4 is the planned overlay showcase.
 | # | Gap | Value | Cost | P4 |
 |---:|---|---|---|---|
 | 6 | Arrays of strings, strings in records | medium | medium | no |
-| 15 | Real literals (`1.5`, `2E3`), `Write(r)` in E notation, `Round`, `Int`, `Frac`, `Sqrt`, `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln`; `Str` and `Val` of a real, typed real constants | medium | medium | no |
+| 15 | `Sin`, `Cos`, `ArcTan`, `Exp`, `Ln`; `Write(r)` in E notation | medium | medium | no |
 | 23 | `byte`, type casts, `absolute`, `var` parameters without a type, `^G` characters, `GetMem`, `MemAvail` | medium | medium | no |
 | 24 | Typed constants of records, sets and pointers | low | small | no |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 435 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 445 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 
 ### Code
@@ -560,8 +566,10 @@ need: P4 is the planned overlay showcase.
   and adds); Mandelbrot is 1.04 times C.
 - A `for` over a variable other than a global in zero page is not the fast loop: each pass
   compares and steps it as an assignment does.
-- Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
+- `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
+- Real constants are worked out one at a time by the program: `1.5 * 2` is a multiply when it runs, and cannot be a `const`.
+  Each costs pas about 27 ms (`pas.004` loaded).
 - Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255
   branches in a method (a long method is split, [Long methods](#long-methods), which helps).
 - A `case` is a chain of compares, about 8 lines a label.

@@ -1254,14 +1254,110 @@ public class PasTests
             Assert.Contains(expected, text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/reals.pas: real constants (1.5, 1E10, 2.5e-3), typed constants of reals,
+    /// integers that become reals, comparisons, Round, Int, Frac, Sqrt, Str and Val of a real, reals
+    /// in a text file, and reals past a longint, infinite and not a number.
+    /// </summary>
+    [Fact]
+    public void Reals()
+    {
+        string[] lines =
+        {
+            "1.500 3.141593 2.71828   -1.5|10000000000 0.0025",
+            "1.25  0.1  -2.0 300.0",
+            "-3.00",
+            "2.50   3.75   2.75  1.50 -1.5708",
+            "7.0",
+            "-3.0",
+            "100000",
+            "3.50",
+            "eq",
+            "gt",
+            "lt",
+            "3-30201235327677",
+            "3.00  -3.00  0.0 123456.0  1000000000 -1.0 65536.0 256.0",
+            "0.75  -0.75  0.5  0.0",
+            "1.4142135  2.0 0.50 0.0 100000.0 1.7320508   nan  5.0",
+            "[   3.142]",
+            "[3.500000]",
+            "-0.5",
+            "3.250 0",
+            "-1200.0 0",
+            "-1200.0 4",
+            "1",
+            "3",
+            "1500.00",
+            "1",
+            "120",
+            "700000",
+            "   3.1416|-1200.0000",
+            "1.000000",
+            "two",
+            "12345678848",
+            "4294967296",
+            "1.5 2.25-4294967296",
+            "[    10000000000] -4000000000.0| 100000002004087734272.0|   inf     nan    inf1000000015047466219876688855040",
+            "0.1 -3.0 1500.0 3.75 3.5",
+        };
+        Assert.Equal(string.Join("\n", lines) + "\n", RunTestData("reals", out var m));
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));
+    }
+
+    /// <summary>
+    /// Real constants, and Int, Frac, Sqrt and Round of them, are C#'s to the bit (a constant's scaling
+    /// may be one unit in the last place out when its power of ten is large).
+    /// </summary>
+    [Fact]
+    public void RealsToTheBit()
+    {
+        var random = new Random(1);
+        var texts = new List<string> { "0.1", "16777217.0", "33554435.0", "0.5", "8388607.5", "4294967295", "1E38", "1E-37", "123456789.0", "32767.49" };
+        while (texts.Count < 120)
+            texts.Add($"{random.Next(0, 100000)}.{random.Next(0, 10000):D4}" + (random.Next(4) == 0 ? $"E{random.Next(-8, 9)}" : ""));
+        string source = "program Bits;\ntype u = record case boolean of false : (r : real); true : (l : longint) end;\n" +
+                        $"const a : array[1..{texts.Count}] of real = ({string.Join(",\n", texts)});\n" +
+                        "var i : integer; x : u;\nbegin\n" +
+                        $"  for i := 1 to {texts.Count} do\n  begin\n    x.r := a[i]; Write(x.l);\n    x.r := Int(a[i]); Write(' ', x.l);\n" +
+                        "    x.r := Frac(a[i]); Write(' ', x.l);\n    x.r := Sqrt(a[i]); Write(' ', x.l);\n" +
+                        "    if a[i] < 32767 then Write(' ', Round(a[i])); WriteLn\n  end\nend.\n";
+        var m = Board(("usr/src/pas/bits.pas", source));
+        string built = Compile(m, "bits");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/bits"), built);
+        string[] got = m.Command("bits", 2_000_000_000).Replace("\r", "").TrimEnd('\n').Split('\n');
+        Assert.Equal(texts.Count, got.Length);
+        for (int i = 0; i < texts.Count; i++)
+        {
+            float exact = float.Parse(texts[i], System.Globalization.CultureInfo.InvariantCulture);
+            string[] n = got[i].Split(' ');
+            int bits = int.Parse(n[0]);
+            int power = texts[i].Contains('E') ? 1 : 0;
+            Assert.InRange(bits - BitConverter.SingleToInt32Bits(exact), -power, power);
+            float v = BitConverter.Int32BitsToSingle(bits);
+            Assert.Equal(BitConverter.SingleToInt32Bits(MathF.Truncate(v)), int.Parse(n[1]));
+            Assert.Equal(BitConverter.SingleToInt32Bits(v - MathF.Truncate(v)), int.Parse(n[2]));
+            Assert.Equal(BitConverter.SingleToInt32Bits(MathF.Sqrt(v)), int.Parse(n[3]));
+            if (v < 32767) Assert.Equal((int)Math.Round((double)v, MidpointRounding.AwayFromZero), int.Parse(n[4]));
+        }
+    }
+
     /// <summary>What the builtins and typed constants do not take is said so, with its line.</summary>
     [Theory]
     [InlineData("const a : array[1..3] of integer = (1, 2);\nbegin end.", "line 2: ")]
     [InlineData("const a : array[1..2] of integer = (1, 2, 3);\nbegin end.", "line 2: ")]
     [InlineData("const a : integer = 'x';\nbegin end.", "line 2: ")]
-    [InlineData("const a : real = 1;\nbegin end.", "line 2: not taken yet")]
+    [InlineData("const a : integer = 1.5;\nbegin end.", "line 2: type mismatch")]
+    [InlineData("var i : integer;\nbegin i := 1.5 end.", "line 3: type mismatch")]
+    [InlineData("var i : integer; r : real;\nbegin r := 1; i := r end.", "line 3: type mismatch")]
+    [InlineData("var a : array[1..3] of integer;\nbegin a[1.5] := 1 end.", "line 3: type mismatch")]
+    [InlineData("type t = 1.5..3;\nbegin end.", "line 2: type mismatch")]
+    [InlineData("var i : integer;\nbegin i := 1; case i of 1.5 : end end.", "line 3: constant expected")]
+    [InlineData("var r : real;\nbegin r := 1; r := Chr(r) end.", "line 3: type mismatch")]
+    [InlineData("begin Mem[1.5] := 1 end.", "line 2: type mismatch")]
+    [InlineData("var r : real;\nbegin r := Round('a') end.", "line 3: type mismatch")]
+    [InlineData("var r : real;\nbegin r := 5 div 1.5 end.", "line 3: type mismatch")]
+    [InlineData("var r : real;\nbegin r := 1. end.", "line 3: ")]
     [InlineData("type r = record a : integer end;\nconst a : r = (a : 1);\nbegin end.", "line 3: not taken yet")]
-    [InlineData("var r : real; e : integer;\nbegin Val('1', r, e) end.", "line 3: not taken yet")]
     [InlineData("var s : string[3];\nbegin s := Insert('a', s, 1) end.", "line 3: ")]
     [InlineData("begin Hi(3) end.", "line 2: ")]
     [InlineData("type s = string[4];\nprocedure f(a : s); begin end;\nbegin f(5) end.", "line 4: type mismatch")]

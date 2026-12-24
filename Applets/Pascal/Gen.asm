@@ -488,6 +488,17 @@ unit Gen
         Call();
     }
 
+    // A, Y: a template that calls PNum
+    NumCall()
+    {
+        PHA
+        LDA #mNum
+        TSB moreUsed
+        PLA
+        LDX #(uStr | uReal | uFloat | uPas)
+        Call();
+    }
+
     // ---- operands -------------------------------------------------
 
     // Copies the descriptor D to L
@@ -606,6 +617,8 @@ unit Gen
     const byte mEdit      = 1;
     const byte mSys       = 2;
     const byte mLocal     = 4;            // PLocal
+    const byte mMath      = 8;            // PMath
+    const byte mNum       = 16;           // PNum
 
     const byte[] small = { 0 };           // 1 under {$S+}: small code (calls into PFrame)
     const byte[] alt = { 0, 0 };          // Either's small template
@@ -701,11 +714,37 @@ unit Gen
     const string tFromLong   = "PReal.TopFromLong();|";
     const string tToReal     = "PRuntime.WidenTop();|PReal.TopFromLong();|";
 
+    // pas.004's (More): the constant at X becomes a real: an integer, or (its type tReal) digits
+    // * 10^A (A 0 for an integer). Keeps X; A = tReal
+    RealConst() noopt { JSR Overlay.Call  BIT 0x8204 }
+
+    // The operand at X is wanted as type A: a constant as a real becomes one now, and a real as
+    // anything else is an error. Keeps A, X
+    wanted()
+    {
+        LDY 1, X
+        CPY #tReal
+        if (Z)
+        {
+            CMP #tReal
+            if (Z) { return; }
+            Fail.ErrorType();
+        }
+        CMP #tReal
+        if (NZ) { return; }
+        LDY 0, X
+        CPY #kConst
+        if (NZ) { return; }
+        LDA #0
+        RealConst();
+    }
+
     // The operand at X goes into TOP as type A (an int becomes a long or a real, a long a
     // real); its descriptor then says kTop, type A.
     LoadTop()
     {
         STX fmtX
+        wanted();
         PHA
         Width();
         PHA                                 // the width wanted
@@ -806,7 +845,7 @@ unit Gen
                     Fmt();
                     INC fmtK
                 }
-                // a constant is loaded as wide as wanted: as a long, if a long or real is
+                // a constant is loaded as wide as wanted
                 LDX fmtX
                 LDA 0, X
                 CMP #kConst
@@ -816,7 +855,12 @@ unit Gen
                     PHA
                     STA genWidth
                     CMP #4
-                    if (Z) { LDA #tLong STA 1, X }
+                    if (Z)
+                    {
+                        LDA 1, X
+                        CMP #tReal
+                        if (NZ) { LDA #tLong STA 1, X }
+                    }
                 }
             }
         }
@@ -917,6 +961,7 @@ unit Gen
     LoadNext()
     {
         STX fmtX
+        wanted();
         PHA
         LDA 1, X
         Width();
@@ -964,20 +1009,15 @@ unit Gen
             }
             case kConst:
             {
-                // as wide as wanted (as a long for a real), its bytes as they are
+                // as wide as wanted, its bytes as they are
                 PLA
                 PHA
                 Width();
                 STA genWidth
                 LDX fmtX
-                CMP #4
-                if (Z) { LDA #tLong STA 1, X }
-                else
-                {
-                    PLA
-                    PHA
-                    STA 1, X
-                }
+                PLA
+                PHA
+                STA 1, X
                 LDA #(tLoadNext % 256)
                 LDY #(tLoadNext / 256)
                 bytes();
@@ -1144,8 +1184,8 @@ unit Gen
         if (Z)
         {
             LDA tType
-            CMP #tReal
-            if (NZ) { STA 1, X }
+            wanted();
+            STA 1, X
         }
         LDA tType
         CMP 1, X
