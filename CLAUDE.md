@@ -58,7 +58,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   over. Its card is `BoardRelease` (Core), written at build time by `src/Hopper6502.BoardImage`.
 - `BIOS/`: the BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board, described
   in `Docs/BIOS.md`.
-- `Boards/`: the boards: v2 (built) and v3 (captured, not laid out: v2 with five Reggie-16 card slots). `Archive/`: retired work, not
+- `Boards/`: the boards: v2 (built) and v3 (placed, not routed: v2 with five Reggie-16 card slots). `Archive/`: retired work, not
   to be designed from; the 3.3 V board never built, with its BIOS and emulator (`Archive/HopperSBC_3V3`).
 - `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless, plus
   `Hopper6502.Bios.Tests` (the BIOS on the emulated board, driven through its console) and

@@ -2,7 +2,7 @@
 
 The BIOS targets the **Hopper 6502 SBC v2**: a single-board 65C02 computer with its CompactFlash
 card, UART and VIA mapped into zero page. The next board, **v3**, is v2 with five
-card slots, and is captured but not laid out ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). An earlier **3.3 V
+card slots, and is placed but not routed ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). An earlier **3.3 V
 board** was designed and never built; its design and its software are archived
 ([Archive/HopperSBC_3V3](../Archive/HopperSBC_3V3/HopperSBCv3.md)).
 

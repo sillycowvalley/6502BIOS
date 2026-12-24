@@ -8,7 +8,7 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 [Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
 **Status:** captured (`HopperSBCv3.ttlproj`) and simulated with all five cards in its slots
-([Simulation](#simulation)). Not laid out. Next step: the layout.
+([Simulation](#simulation)). Placed, not routed ([Layout](#layout)). Next step: the route.
 
 ![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
@@ -21,7 +21,7 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 | **New** | Five slots, six chips to drive them, 47 ohm series resistors, a 5 V terminal |
 | **Gone** | The USB-B socket and the power jumper J2 |
 | **Chips** | 16: v2's 11, less one RAM, plus six |
-| **Board** | About 295 x 135 mm, four layers (v2: 160 x 155 mm, two layers) |
+| **Board** | 295 x 140 mm, four layers (v2: 160 x 155 mm, two layers) |
 | **BIOS** | v2's: one BIOS for both boards |
 
 ## Decisions
@@ -157,15 +157,28 @@ that made them gives the same logic as v2's three checked-in fuse maps when it i
 **Power.** 5 V in on the 3-way 5.08 mm terminal Reggie-16 and Altoid-86 use (GND, VCC, GND), with
 the 1N5822 across it and 100 uF. The cards draw about 0.65 A together (an estimate).
 
-## Floor plan
+## Layout
 
-The plan above is to scale from the cards' documented sizes. The small parts (the DS1813, the capacitors,
-the single resistors) are not drawn. The board's size is an estimate until the layout.
+`HopperSBCv3.epro2` is the board, placed by TTLSim's `reggie16-layout pass` from its description,
+`HopperSBCv3.board.json`, to TTLSim's `PCB_LAYOUT_GUIDELINES.md`. It has no tracks yet. The plan at the top is
+drawn from the same places.
+
+| | |
+|---|---|
+| **Size** | 295 x 140 mm, M3 holes 4.5 mm in from each corner and two inside |
+| **Layers** | four: signals on Top and Bottom, GND on Inner1, VCC on Inner2 |
+| **Slots** | H13-H17, pin 1 to the east, the first 13.5 mm from the north edge; a card's east edge is the board's |
+| **Series networks** | RN3, RN2, RN1 from the west, under the slot pins they feed, 25.4 mm apart |
+| **ICs** | every one at rotation 0, notch west, each with its decoupler at its supply pin |
+| **Video card's hole** | 102.8 mm west of the slots' middle, under the hole at the card's west end, for a standoff |
+| **Crystal** | Y1 centred on U8's pins 16 and 17, C12 and C13 in line with it |
+| **Routing load** | 4.6 m/dm2, signals only (spanning trees 19.1 m) |
+| **Checks** | layout check clean; the nets of the schematic inside the board file are the capture's, on all 1,049 pins |
 
 | Card | Length | Past its slot, over the board | Held by |
 |------|-------:|------------------------------:|---------|
 | GPIO | 175.3 mm | 64 mm | Its slot |
-| Video v2 | 167 mm | 56 mm | Its slot, and a bracket at its west end |
+| Video v2 | 167 mm | 56 mm | Its slot, and a standoff at its west end |
 | Real-time clock, sound, keyboard and mouse | 111 mm | none | Their slots |
 
 - The cards' east edges line up with the board's.
@@ -270,6 +283,8 @@ strobe is low, when A0 has been steady for over 100 ns.
 | File | What |
 |------|------|
 | `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
+| `HopperSBCv3.epro2` | The board, for EasyEDA Pro: placed, not routed |
+| `HopperSBCv3.board.json` | Every part's place and the silk's marks, for `reggie16-layout pass` |
 | `CardTest.hex` | The test ROM of [Simulation](#simulation) |
 | `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4` or `STB_CF7`, U11 `CARD`, U12 `CADR` |
 | `Infographics/` | The floor plan and its source |
