@@ -42,7 +42,7 @@ public class RomImageTests
     [Fact]
     public void ReadsTheRepositoryBiosVersion()
     {
-        Assert.Equal("1.12", BiosVersion.Of(TestPaths.Bios));
+        Assert.Equal("1.13", BiosVersion.Of(TestPaths.Bios));
         Assert.Equal("2.13", BiosVersion.FromMessages("    const string SystemReady  = \"system ready 2.13\\n\";"));
         Assert.Null(BiosVersion.FromMessages("const string SystemReady = \"system ready\\n\";"));
     }
