@@ -255,11 +255,6 @@ public partial class MainView
     /// </summary>
     private bool StartHopper(string program, bool debugging, bool stopAtEntry = false)
     {
-        if (Settings.Board == BoardModel.V3)
-        {
-            Report("A Hopper program runs on the v2 board (its CompactFlash card): choose Debug → Board → Hopper SBC v2.", MessageLevel.Error);
-            return false;
-        }
         Build();
         var result = lastHopper;
         if (result == null || !SamePath(lastProgram ?? "", program)) return false;
@@ -282,10 +277,9 @@ public partial class MainView
             Report("hvm, hvmf and hvmd (Applets/Hopper/VM) were not found or do not build: a Hopper program needs them.", MessageLevel.Error);
             return false;
         }
-        var board = new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
-        var shell = BoardShell;
+        var board = new EmulatorSession(clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
         string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
-        string name = shell.ProgramName(declared);
+        string name = BiosShell.ProgramName(declared);
         try
         {
             board.LoadRom(bios.Image, bios.Origin);
@@ -302,7 +296,7 @@ public partial class MainView
         }
         board.Reset();
         session = board;
-        BoardText.Text = BoardConfig.DescribeV2();
+        BoardText.Text = BoardConfig.Describe();
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = new DebugMap(bios.Build);
@@ -315,7 +309,7 @@ public partial class MainView
         frozenProfile = new List<ProfileRow>();
         if (Profiling) StartProfiler();
         Settings.AppletArguments.TryGetValue(program, out string? arguments);
-        uploader = new AppletUploader(debug ? "hvmd" : "hvm", "", arguments: string.IsNullOrWhiteSpace(arguments) ? name : name + " " + arguments.Trim(), shell: shell);
+        uploader = new AppletUploader(debug ? "hvmd" : "hvm", "", arguments: string.IsNullOrWhiteSpace(arguments) ? name : name + " " + arguments.Trim());
         copyDescription = null;
         board.FullSpeed = true;     // the boot goes at the host's pace; the program then runs at the chosen speed
         bool usesFloat = (result.Program!.Flags & 1) != 0;
@@ -358,7 +352,7 @@ public partial class MainView
             return false;
         }
         string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
-        string name = BiosShell.Unix.ProgramName(declared);
+        string name = BiosShell.ProgramName(declared);
         bool usesFloat = (result.Program!.Flags & 1) != 0;
         var files = vms.Where(v => debug ? v.Name == "hvmd" : v.Name == "hvm" || (usesFloat && v.Name == "hvmf"))
             .Select(v => new PackedFile("/bin/" + v.Name, CardWriter.Executable, v.Result.Image)).ToList();
@@ -486,14 +480,9 @@ public partial class MainView
             return false;
         }
 
-        bool v3 = Settings.Board == BoardModel.V3;                          // its files in the flash, its BIOS 0xC000-0xFFFF
-        string boardName = HopperBoard.NameOf(Settings.Board);
-        int lowestRom = v3 ? HopperSbcV3.WindowBase : HopperSbcV2.RomBase;
-        if (mode == RunMode.RomProgram && result.Origin < lowestRom)
+        if (mode == RunMode.RomProgram && result.Origin < HopperSbcV2.RomBase)
         {
-            Report(v3
-                ? $"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the {boardName}'s flash holds 0xC000-0xFFFF: build it with #define ROM_8K (and banked units for 0xC000)."
-                : $"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the {boardName}'s ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
+            Report($"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the {HopperSbcV2.BoardName}'s ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
             return false;
         }
 
@@ -506,22 +495,20 @@ public partial class MainView
         {
             var bios = LoadBios();
             if (bios == null) return false;
-            if (bios.Origin < lowestRom)
+            if (bios.Origin < HopperSbcV2.RomBase)
             {
-                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the {boardName}'s ROM is 8K at 0xE000-0xFFFF: " +
+                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the {HopperSbcV2.BoardName}'s ROM is 8K at 0xE000-0xFFFF: " +
                     "use the repository's BIOS (BIOS/BIOS.asm, Tools → BIOS for Applets).", MessageLevel.Error);
                 return false;
             }
             rom = bios;
         }
 
-        var board = v3 ? new EmulatorSession(BoardModel.V3, ownThread: Platform.EmulatorThread) { RandomRam = true }
-            : new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
+        var board = new EmulatorSession(clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
         try
         {
-            if (v3) board.LoadFlash(Settings.FlashFile);                    // first: the BIOS goes over its part
             board.LoadRom(rom.Image, rom.Origin);
-            if (!v3) board.LoadCard(Settings.CardFile);
+            board.LoadCard(Settings.CardFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -529,17 +516,17 @@ public partial class MainView
             Report($"Could not set up the board: {ex.Message}", MessageLevel.Error);
             return false;
         }
-        if (!v3 && mode == RunMode.BiosApplet && board.DiskNeedsFormat) FillBlankCard(board);
+        if (mode == RunMode.BiosApplet && board.DiskNeedsFormat) FillBlankCard(board);
         if (mode == RunMode.BiosApplet && result.Overlays.Count > 0)
         {
             // its overlays (name.001 ...) beside it, where Overlay.Start looks first
-            string stem = BoardShell.ProgramFile(BoardShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program)));
+            string stem = BiosShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program));
             for (int i = 0; i < result.Overlays.Count; i++)
                 if (result.Overlays[i].Size > 0) board.WriteCardFile($"/{stem}.{i + 1:D3}", result.Overlays[i].Image, 0);
         }
         board.Reset();
         session = board;
-        BoardText.Text = v3 ? BoardConfig.DescribeV3() : BoardConfig.DescribeV2();
+        BoardText.Text = BoardConfig.Describe();
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
@@ -557,27 +544,23 @@ public partial class MainView
         if (mode == RunMode.BiosApplet)
         {
             string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
-            var shell = BoardShell;
-            string name = shell.ProgramName(declared);
-            if (shell.IsShortened(declared))
-                Report($"The program {declared} goes on the board as {shell.ProgramFile(name)}: a program name keeps {shell.MaxProgramName} characters.", MessageLevel.Warning);
+                string name = BiosShell.ProgramName(declared);
+            if (BiosShell.IsShortened(declared))
+                Report($"The program {declared} goes on the board as {name}: a program name keeps {BiosShell.MaxName} characters.", MessageLevel.Warning);
             Settings.AppletArguments.TryGetValue(program, out string? arguments);
-            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.DiskNeedsFormat, arguments: arguments, shell: shell);
+            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.DiskNeedsFormat, arguments: arguments);
             copyDescription = null;
-            if (uploader.FormatFirst) Report(v3 ? "The emulated flash holds no file system: it is formatted first." : "The emulated CompactFlash card is not formatted: it is formatted first.");
+            if (uploader.FormatFirst) Report("The emulated CompactFlash card is not formatted: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
-            string where = v3 ? $"the {board.BoardName}, flash {Path.GetFileName(Settings.FlashFile)}"
-                : $"the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz, card {Path.GetFileName(Settings.CardFile)}";
-            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {shell.ProgramFile(name)} ({result.Size} bytes) with {shell.Hex(name)}…");
+            string where = $"the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz, card {Path.GetFileName(Settings.CardFile)}";
+            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {name} ({result.Size} bytes) with {BiosShell.Hex(name)}…");
         }
         else
         {
             uploader = null;
             StopInstall();
             board.FullSpeed = Settings.FullSpeed;
-            Report(v3
-                ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} (flash {Path.GetFileName(Settings.FlashFile)}){(debugging ? " under the debugger" : "")}."
-                : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}.");
+            Report($"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}.");
         }
         if (stopAt is ushort target) board.RunTo(target);
         else board.Run();
@@ -589,7 +572,7 @@ public partial class MainView
     /// <summary>The BIOS for applets (Tools → BIOS for Applets), assembled or read again only when its files change.</summary>
     private RomImage? LoadBios()
     {
-        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios(null, Settings.Board) : Settings.BiosPath;
+        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios() : Settings.BiosPath;
         if (path == null)
         {
             Report("No BIOS is set for applets: choose one with Tools → BIOS for Applets (a BIOS .asm or .hex).", MessageLevel.Error);
@@ -632,7 +615,7 @@ public partial class MainView
         biosCache?.Build?.Files.Any(f => FindDocument(f) is { Changed: true }) ?? false;
 
     /// <summary>
-    /// Keeps the running board's card or flash in its image file if it changed (the browser calls
+    /// Keeps the running board's card in its image file if it changed (the browser calls
     /// this every few seconds: a tab closes without the board being stopped).
     /// </summary>
     internal void KeepDiskImage()
@@ -640,16 +623,15 @@ public partial class MainView
         if (session == null) return;
         try
         {
-            if (session.HasFlash) session.SaveFlash(Settings.FlashFile);
-            else session.SaveCard(Settings.CardFile);
+            session.SaveCard(Settings.CardFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Report($"Could not save the {(session.HasFlash ? "flash" : "CompactFlash card")} image: {ex.Message}", MessageLevel.Warning);
+            Report($"Could not save the CompactFlash card image: {ex.Message}", MessageLevel.Warning);
         }
     }
 
-    /// <summary>Stops the board, keeps its card or flash in the image file, and leaves debugging.</summary>
+    /// <summary>Stops the board, keeps its card in the image file, and leaves debugging.</summary>
     internal void StopSession()
     {
         if (session != null)
@@ -658,12 +640,11 @@ public partial class MainView
             if (session.Profiler != null) frozenProfile = session.ProfileRows();   // the Profile window keeps the last run's
             try
             {
-                if (session.HasFlash) session.SaveFlash(Settings.FlashFile);
-                else session.SaveCard(Settings.CardFile);
+                session.SaveCard(Settings.CardFile);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Report($"Could not save the {(session.HasFlash ? "flash" : "CompactFlash card")} image: {ex.Message}", MessageLevel.Warning);
+                Report($"Could not save the CompactFlash card image: {ex.Message}", MessageLevel.Warning);
             }
             session.Dispose();
             session = null;
@@ -845,13 +826,13 @@ public partial class MainView
                 else if (uploader.Stage == UploadStage.Running)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"Uploaded {uploader.FileName} to the emulated {(session.HasCard ? "card" : "flash")} and started it ({uploader.RunCommand}).");
+                    Report($"Uploaded {uploader.Name} to the emulated card and started it ({uploader.RunCommand}).");
                     UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Failed)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"The upload of {uploader.FileName} failed: {uploader.FailureText}", MessageLevel.Error);
+                    Report($"The upload of {uploader.Name} failed: {uploader.FailureText}", MessageLevel.Error);
                     UpdateView();
                 }
             }
@@ -1187,20 +1168,6 @@ public partial class MainView
         AppletModeMenu.IsChecked = Settings.RunMode == RunMode.BiosApplet;
     }
 
-    private void OnBoardChanged(object? sender, RoutedEventArgs e) =>
-        ChooseBoard(ReferenceEquals(sender, BoardV3Menu) ? BoardModel.V3 : BoardModel.V2);
-
-    /// <summary>Debug → Board: the board the next start runs on.</summary>
-    internal void ChooseBoard(BoardModel board)
-    {
-        bool changed = board != Settings.Board;
-        Settings.Board = board;
-        ShowBoardChoice();
-        if (!changed) return;
-        if (session != null && session.Model != board) Report("The board takes effect the next time the program starts.");
-        else Report($"The board is the {HopperBoard.NameOf(board)}.");
-    }
-
     private void OnClockChanged(object? sender, RoutedEventArgs e) =>
         ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : ReferenceEquals(sender, Clock10Menu) ? 10 : 14);
 
@@ -1209,7 +1176,7 @@ public partial class MainView
     {
         Settings.V2ClockMHz = megahertz is 8 or 10 ? megahertz : 14;
         ShowBoardChoice();
-        if (session != null && session.HasCard && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
+        if (session != null && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
             Report("The clock takes effect the next time the program starts.");
     }
 
@@ -1220,28 +1187,23 @@ public partial class MainView
     {
         Settings.V2FastJumper = fitted;
         ShowBoardChoice();
-        if (session != null && session.HasCard && session.FastJumper != Settings.V2FastJumperFitted)
+        if (session != null && session.FastJumper != Settings.V2FastJumperFitted)
             Report("The FAST jumper takes effect the next time the program starts.");
     }
 
     /// <summary>Shows the board and the v2 clock in the menus, the status bar, the console heading and the title.</summary>
     private void ShowBoardChoice()
     {
-        bool v2 = Settings.Board == BoardModel.V2;
-        BoardV2Menu.IsChecked = v2;
-        BoardV3Menu.IsChecked = Settings.Board == BoardModel.V3;
         Clock14Menu.IsChecked = Settings.V2ClockMHz is not (8 or 10);
         Clock10Menu.IsChecked = Settings.V2ClockMHz == 10;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
         FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
         FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
-        ClockMenu.IsEnabled = v2;
         // what runs now, else what will run next
-        var model = session?.Model ?? Settings.Board;
-        long clock = session?.ClockHz ?? (model == BoardModel.V3 ? HopperSbcV3.ClockHzRated : Settings.V2ClockHz);
-        bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
-        string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
-        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {HopperSbcV2.Megahertz(clock)} MHz{jumper}";
+        long clock = session?.ClockHz ?? Settings.V2ClockHz;
+        bool fast = session?.FastJumper ?? Settings.V2FastJumperFitted;
+        string jumper = clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
+        BoardModelText.Text = $"{HopperSbcV2.BoardName}, {HopperSbcV2.Megahertz(clock)} MHz{jumper}";
         if (!RealBoard.IsVisible) ConsoleGroup.Header = $"Console (the board's serial port, {HopperSbcV2.BaudRate} baud)";
         SetTitle(TitleFor(ActiveDocument));
     }
@@ -1293,9 +1255,9 @@ public partial class MainView
     {
         Settings.BiosPath = null;
         biosCache = null;
-        Report(RomImage.FindDefaultBios(null, Settings.Board) is { } path
+        Report(RomImage.FindDefaultBios() is { } path
             ? $"Applets will run on the repository's BIOS ({path})."
-            : "No repository BIOS for this board (BIOS/BIOS.asm, or BIOS/V3/BIOS.asm for v3) was found above the IDE's folder.", MessageLevel.Info);
+            : "No repository BIOS (BIOS/BIOS.asm) was found above the IDE's folder.", MessageLevel.Info);
     }
 
     // ---- Applet arguments and copying files to the board ----
@@ -1317,17 +1279,15 @@ public partial class MainView
         else Settings.AppletArguments[program] = answer.Trim();
         Report(string.IsNullOrWhiteSpace(answer)
             ? $"{Path.GetFileName(program)} runs with no arguments."
-            : $"{Path.GetFileName(program)} runs as: {BoardShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {BoardShell.Arguments(answer)}");
+            : $"{Path.GetFileName(program)} runs as: {BiosShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim()}");
     }
 
     private void OnBoardFiles(object? sender, RoutedEventArgs e) => OpenBoardFiles();
 
-    /// <summary>Tools → Board Files: the v2 board's CompactFlash card, or the v3 board's flash.</summary>
+    /// <summary>Tools → Board Files: the files on the CompactFlash card.</summary>
     internal BoardFilesView OpenBoardFiles()
     {
-        var window = Settings.Board == BoardModel.V3
-            ? new BoardFilesView(CurrentFlash, path => CopyFileToBoard(path), CurrentFlash, "flash")
-            : new BoardFilesView(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue), "card");
+        var window = new BoardFilesView(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue));
         Platform.Windows.Show(window);
         return window;
     }
@@ -1338,27 +1298,11 @@ public partial class MainView
     /// </summary>
     internal byte[]? CurrentCard(int sectors)
     {
-        if (session != null && session.HasCard) return session.CardSnapshot(sectors);
+        if (session != null) return session.CardSnapshot(sectors);
         try
         {
             if (!HostFiles.Current.FileExists(Settings.CardFile)) return null;
             return HostFiles.Current.ReadBytes(Settings.CardFile, (int)Math.Min(int.MaxValue, (long)sectors * CompactFlash.SectorSize));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>The v3 flash now: the running board's, else the image file's, else none.</summary>
-    internal byte[]? CurrentFlash()
-    {
-        if (session != null && session.HasFlash) return session.FlashSnapshot();
-        try
-        {
-            if (!HostFiles.Current.FileExists(Settings.FlashFile)) return null;
-            var bytes = HostFiles.Current.ReadBytes(Settings.FlashFile);
-            return bytes.Length == Sst39Flash.Size ? bytes : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1389,7 +1333,6 @@ public partial class MainView
         UpdateDebugMenus();
         if (show)
         {
-            RealBoard.Board = Settings.Board;
             RealBoard.Open();
             ConsoleGroup.Header = "Real board (its serial port, 115200 baud)";
         }
@@ -1397,27 +1340,6 @@ public partial class MainView
         {
             RealBoard.Shut();
             ShowBoardChoice();
-        }
-    }
-
-    private async void OnEraseFlash(object? sender, RoutedEventArgs e)
-    {
-        if (await SaveChangesDialog.Ask("", discardOnly: true, question:
-                "Erase the emulated v3 flash disk? Every file on it is lost.") != SaveChangesAnswer.DontSave)
-            return;
-        if (session != null && session.HasFlash)
-        {
-            Report("Stop the program first (Shift+F5): the running v3 board holds the flash.", MessageLevel.Warning);
-            return;
-        }
-        try
-        {
-            if (HostFiles.Current.FileExists(Settings.FlashFile)) HostFiles.Current.Delete(Settings.FlashFile);
-            Report($"The v3 flash ({Settings.FlashFile}) was erased: the next run formats it.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Report($"Could not erase {Settings.FlashFile}: {ex.Message}", MessageLevel.Error);
         }
     }
 
@@ -1432,28 +1354,6 @@ public partial class MainView
             Kinds = new[] { ("CompactFlash card image", new[] { "*.img" }) },
         });
         if (chosen != null) UseCardImage(chosen);
-    }
-
-    private async void OnChooseFlash(object? sender, RoutedEventArgs e)
-    {
-        string? chosen = await Platform.PickToSaveAsync(Top, new FilePick("The file the emulated v3 flash (BIOS and files) is kept in")
-        {
-            SuggestedName = Path.GetFileName(Settings.FlashFile),
-            StartFolder = Path.GetDirectoryName(Settings.FlashFile),
-            DefaultExtension = "bin",
-            OverwritePrompt = false,
-            Kinds = new[] { ("Flash image", new[] { "*.bin" }) },
-        });
-        if (chosen != null) UseFlashImage(chosen);
-    }
-
-    /// <summary>Uses a v3 flash image file from the next start (a missing file is an erased flash, formatted when an applet runs).</summary>
-    internal void UseFlashImage(string path)
-    {
-        Settings.FlashPath = path;
-        Report(HostFiles.Current.FileExists(path)
-            ? $"The v3 flash image is {path}; it is used the next time a program starts on the v3 board."
-            : $"The v3 flash image is {path}: a new, erased flash (made when the v3 board first stops).");
     }
 
     /// <summary>Uses a card image file from the next start, creating a blank 32 MB card when it is not there.</summary>
@@ -1479,7 +1379,7 @@ public partial class MainView
         if (await SaveChangesDialog.Ask("", discardOnly: true, question:
                 "Erase the emulated CompactFlash card? Every sector is set to zero.") != SaveChangesAnswer.DontSave)
             return;
-        if (session != null && session.HasCard)
+        if (session != null)
         {
             Report("Stop the program first (Shift+F5): the running v2 board holds the card.", MessageLevel.Warning);
             return;
@@ -1534,11 +1434,6 @@ public partial class MainView
     internal bool InstallUsr()
     {
         if (!ReadyToCopy("install /usr")) return false;
-        if (!session!.HasCard)
-        {
-            Report("Install /usr is for the v2 board: the v3 BIOS keeps the old shell, without folders.", MessageLevel.Warning);
-            return false;
-        }
         var leftOut = new List<string>();
         var files = UsrFiles.Find(null, leftOut);
         if (UsrFiles.LeftOutMessage(leftOut) is { } skipped) Report(skipped, MessageLevel.Warning);
@@ -1568,11 +1463,6 @@ public partial class MainView
     internal bool InstallBin()
     {
         if (!ReadyToCopy("install /bin")) return false;
-        if (!session!.HasCard)
-        {
-            Report("Install /bin is for the v2 board: the v3 BIOS keeps the old shell, without /bin.", MessageLevel.Warning);
-            return false;
-        }
         installing = true;
         Report("Building the programs for /bin (a few seconds)…");
         SetStatus("Building the programs for /bin…");
@@ -1652,8 +1542,7 @@ public partial class MainView
         {
             // a program: install it with the BIOS hex command (its HEX text may be far bigger than
             // the program, and bigger than a file can be)
-            var shell = BoardShell;
-            string program = boardName ?? shell.ProgramName(Path.GetFileNameWithoutExtension(hostPath));
+                string program = boardName ?? BiosShell.ProgramName(Path.GetFileNameWithoutExtension(hostPath));
             string hexText = Encoding.ASCII.GetString(bytes);
             int size = AppletUploader.HexProgramSize(hexText);
             if (size > 0x7FFF)
@@ -1661,11 +1550,11 @@ public partial class MainView
                 Report($"{Path.GetFileName(hostPath)} holds a program of {size} bytes: a BIOS file holds at most 32767.", MessageLevel.Error);
                 return false;
             }
-            uploader = new AppletUploader(program, hexText, formatFirst: session.DiskNeedsFormat, run: false, shell: shell);
-            copyDescription = $"{Path.GetFileName(hostPath)} to the board as the program {shell.ProgramFile(program)}";
+            uploader = new AppletUploader(program, hexText, formatFirst: session.DiskNeedsFormat, run: false);
+            copyDescription = $"{Path.GetFileName(hostPath)} to the board as the program {program}";
             session.FullSpeed = true;
             session.Send("\r");
-            Report($"Installing {Path.GetFileName(hostPath)} ({size} bytes of program) on the board as {shell.ProgramFile(program)} with the BIOS hex command…");
+            Report($"Installing {Path.GetFileName(hostPath)} ({size} bytes of program) on the board as {program} with the BIOS hex command…");
             UpdateView();
             return true;
         }
@@ -1687,9 +1576,9 @@ public partial class MainView
             Report($"Applets/Tools/receive.asm does not build: {tool.Messages.First(m => !m.IsWarning)}", MessageLevel.Error);
             return false;
         }
-        string name = boardName ?? BoardShell.DataFileName(hostPath);
-        uploader = new AppletUploader(BoardShell.ReceiveName, tool.ToIntelHex(), formatFirst: session.DiskNeedsFormat,
-            arguments: name, payload: AppletUploader.ReceivePayload(bytes), shell: BoardShell);
+        string name = boardName ?? BiosShell.DataFileName(hostPath);
+        uploader = new AppletUploader("receive", tool.ToIntelHex(), formatFirst: session.DiskNeedsFormat,
+            arguments: name, payload: AppletUploader.ReceivePayload(bytes));
         copyDescription = $"{Path.GetFileName(hostPath)} to the board as {name}";
         session.FullSpeed = true;
         session.Send("\r"); // a fresh prompt to start from
@@ -1720,9 +1609,6 @@ public partial class MainView
             Report($"Could not fill /bin on the card: {ex.Message}", MessageLevel.Warning);
         }
     }
-
-    /// <summary>The shell of the board in the settings: v3's BIOS keeps the old one.</summary>
-    private BiosShell BoardShell => Settings.Board == BoardModel.V3 ? BiosShell.Classic : BiosShell.Unix;
 
     // ---- The console ----
 
@@ -1950,12 +1836,12 @@ public partial class MainView
         RunToCursorMenu.IsEnabled = (design || paused) && !real;
         ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
         CopyToBoardMenu.IsEnabled = running;
-        InstallBinMenu.IsEnabled = InstallUsrMenu.IsEnabled = running && session!.HasCard;
+        InstallBinMenu.IsEnabled = InstallUsrMenu.IsEnabled = running;
         RealBoardMenu.IsEnabled = design;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(cardInstall != null && cardInstall.Running ? cardInstall.Progress + "…"
             : uploader != null && !uploader.Finished
-            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.FileName} to the BIOS…")
+            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.Name} to the BIOS…")
             : Mode == DebugMode.RunningFree ? "Running (without debugging). Shift+F5 stops." : "Running. Ctrl+Alt+Break breaks, Shift+F5 stops.");
     }
 }

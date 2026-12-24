@@ -1,5 +1,5 @@
-// Why this file exists: the emulated CompactFlash card (32 MB) and the v3 flash are too big for
-// local storage, and only JavaScript can reach the browser's IndexedDB, which holds them. These
+// Why this file exists: the emulated CompactFlash card (32 MB) is too big for
+// local storage, and only JavaScript can reach the browser's IndexedDB, which holds it. These
 // few functions keep bytes under a name and give them back; what the bytes are (only the card's
 // sectors in use) is decided in C# (BrowserFileStore.cs). Nobody needs to edit this file.
 // The IDE keeps its images in the database 'hopper6502'; the board page (src/Hopper6502.Board.Browser,

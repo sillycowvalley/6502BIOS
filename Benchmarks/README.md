@@ -494,7 +494,7 @@ smallest but the Mandelbrot's.
 ## Running one in the IDE
 
 1. File → Open, and pick a file in this folder (for example `Sieve.asm`).
-2. Choose **Debug → Board → Hopper 6502 SBC v2**, **Debug → Clock (v2) → 14.7456 MHz** and
+2. Choose **Debug → Clock (v2) → 14.7456 MHz** and
    **Debug → Run Mode → BIOS applet**.
 3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result shows
    in the Console. To time it, build it on the board and type `time sieve` (above).

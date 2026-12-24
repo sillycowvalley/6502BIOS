@@ -21,20 +21,10 @@ public enum RunResult
     TimedOut,
 }
 
-/// <summary>The Hopper 6502 SBC boards the emulator models.</summary>
-public enum BoardModel
-{
-    /// <summary>The 5 V board: 14 MHz (8 for bring-up), TL16C550C UART, CompactFlash (<see cref="HopperSbcV2"/>).</summary>
-    V2 = 1,
-
-    /// <summary>The 3.3 V board: 6 MHz, 512K RAM banked, 512K flash, USB FIFO (<see cref="HopperSbcV3"/>).</summary>
-    V3,
-}
-
 /// <summary>
 /// What every Hopper 6502 SBC has: a 65C02, a 65C22 VIA at 0xF0-0xFF with an I2C bus on port B
 /// (SCL = PB0, SDA = PB1, with pull-ups), a serial port, a ROM, and the debugger's run and step
-/// controls. <see cref="HopperSbcV2"/> is v2, <see cref="HopperSbcV3"/> v3.
+/// controls. <see cref="HopperSbcV2"/> is v2.
 /// Run it on one thread. <see cref="Receive(byte)"/>, <see cref="Receive(string)"/>, <see cref="PressNmi"/>,
 /// <see cref="RequestPause"/> and <see cref="TakeOutput"/> may be called from any thread; everything else
 /// (including changing <see cref="Breakpoints"/>) belongs on the emulation thread or between runs.
@@ -78,18 +68,8 @@ public abstract class HopperBoard : IBus
         };
     }
 
-    /// <summary>Which board this is.</summary>
-    public abstract BoardModel Model { get; }
-
-    /// <summary>The board's name: "Hopper 6502 SBC v2" or "Hopper 6502 SBC v3".</summary>
-    public string Name => NameOf(Model);
-
-    /// <summary>A board's name.</summary>
-    public static string NameOf(BoardModel model) => model switch
-    {
-        BoardModel.V3 => "Hopper 6502 SBC v3",
-        _ => "Hopper 6502 SBC v2",
-    };
+    /// <summary>The board's name: "Hopper 6502 SBC v2".</summary>
+    public abstract string Name { get; }
 
     /// <summary>The CPU.</summary>
     public Cpu65C02 Cpu { get; }
@@ -100,7 +80,7 @@ public abstract class HopperBoard : IBus
     /// <summary>The I2C bus on VIA port B.</summary>
     public I2cBus I2c { get; }
 
-    /// <summary>The serial port (the 16550 on v2, the USB FIFO on v3).</summary>
+    /// <summary>The serial port (the 16550 on v2).</summary>
     public ISerialPort Serial { get; }
 
     /// <summary>The first address of the ROM (the lowest the ROM image may start at).</summary>

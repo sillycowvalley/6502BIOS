@@ -373,7 +373,7 @@ unit Application  // Not a friend
 
 // FREE FOR APPLETS:
 0x59-0xDE   YOUR SPACE (134 bytes available)
-0xDF        v3 bank register (leave it alone)
+0xDF        Free too (asm and mku use it)
 
 // HARDWARE I/O (immovable):
 0xE0-0xFF   CompactFlash, UART, VIA (v2)

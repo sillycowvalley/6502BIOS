@@ -12,8 +12,7 @@ header, and USB (an FT245RL FIFO, no UART) for power and serial. No CompactFlash
 **Status:** designed, captured in TTLSim at 3.3 V, 6 MHz, laid out and routed; DRC clean bar the Channel ID rows of Import Changes (apply them: EasyEDA renumbers ids on open); not ordered (the open items for an order are under [Before an order](#before-an-order)). It boots, prints the banner
 and answers `MEM` with no timing violations (the
 [TTLSim results](Board3V3.md#ttlsim-capture) and open issues are there).
-The emulator (`HopperSbcV3`), the BIOS (`HOPPER_V3`) and the IDE (Debug → Board → Hopper 6502 SBC
-v3) already run it.
+Its BIOS ran on its emulation (`HopperSbcV3`) in the IDE; both are archived here ([Software.md](Software.md)).
 
 **Wait counter in a fast cycle.** U123's `/CLR` (U112 NAND of `/IOBLK`, `/FRDP`) is released during PHI1 of every cycle, so at each PHI2 rise of a fast cycle the counter can step to 1 for about a gate delay before the clear returns. It is harmless: every use of CNT0-CNT2 is gated by a select (`VIAH`, `EXH` or `FDATH`), and TTLSim reports no violations.
 
@@ -21,7 +20,7 @@ v3) already run it.
 |----------|---------------|
 | [Board3V3.md](Board3V3.md) | The design: parts, timing at 3.3 V, banking, the 74LVC glue |
 | [SmdBoard.md](SmdBoard.md) | The research that led to it (the 5 V SMD options, superseded) |
-| [Hardware.md](../../Docs/Hardware.md#hopper-6502-sbc-v3) | The board as the BIOS and programs see it |
+| [Software.md](Software.md) | The board as the BIOS and programs saw it, its BIOS, file system, shell and emulation |
 | [HopperSBCv3_Decode.png](Infographics/HopperSBCv3_Decode.png) | The address decode as a block diagram, traced from the capture ([source](Infographics/HopperSBCv3_Decode.html)) |
 
 ## Files

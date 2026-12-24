@@ -14,7 +14,7 @@ unit Writer
     // relocation) and what each body uses. Last it numbers the targets and names and writes
     // the image: the header, the symbols looked at, the names, the block and its fixes.
     //
-    // It refuses (writes nothing and says why) what the IDE refuses: a program or bank unit, a
+    // It refuses (writes nothing and says why) what the IDE refuses: a program, a
     // unit that #defines or #undefs, or looks at a symbol that a unit it uses changes, a name of
     // another unit without its unit, a constant that depends on an address, an operand that is
     // not an address plus a constant (or its low or high byte), BIT ZP.EmulatorPCL, a long
@@ -22,7 +22,6 @@ unit Writer
 
     const string msgNo       = ": no image: ";
     const string msgProgram  = "a program\n";
-    const string msgBank     = "a bank unit\n";
     const string msgNoUnit   = "no unit\n";
     const string msgDefines  = "it #defines or #undefs a symbol\n";
     const string msgChanged  = "it looks at a symbol that a unit it uses changes\n";
@@ -544,19 +543,6 @@ unit Writer
         STA declEnd
         LDA AZ.tokWH
         STA declEnd+1
-    }
-
-    // 'bank' after a unit's name
-    Bank()
-    {
-        LDA AZ.file
-        CMP targetFile
-        if (Z)
-        {
-            LDA #(msgBank % 256)
-            LDY #(msgBank / 256)
-            refuse();
-        }
     }
 
     // ---- while the unit's code is compiled (Gen, Expr) ----

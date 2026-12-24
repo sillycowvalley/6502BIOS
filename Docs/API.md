@@ -72,8 +72,6 @@ calls keep.
 | `0x22` | PrintString | `0x48` | (LongLE) | `0x6E` | ArgGet |
 | `0x24` | PrintChar | `0x4A` | (LongGE) | `0x70` | FileLoad |
 | | | | | `0x72` | FileSize |
-| | | | | `0x74` | (FlashErase, v3) |
-| | | | | `0x76` | (FlashWrite, v3) |
 | | | | | `0x78` | DirChange |
 | | | | | `0x7A` | DirName |
 | | | | | `0x7C` | FileRename |
@@ -92,8 +90,7 @@ Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs
   faster `FloatAdd.asm` and `FloatMul.asm`), which an applet that wants floats uses (it carries the
   code it calls). See [Floating point](#floating-point).
 - FileDir (`0x0C`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
-- FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
-- The v3 BIOS has no folder calls (`0x78`-`0x80`) or MemAllocateRaw, and still has FileDir and the float calls.
+- `0x74` and `0x76` are not used.
 
 ---
 
@@ -182,20 +179,6 @@ Stream buffers (from `File.asm`):
 | `0x7C` | **FileRename** | `STR` = path of a file, `IDX` = its new path | C = success: renamed, or moved to another folder. The new path taken: `FileExists`; a folder: `IsADirectory` (folders are not renamed or moved, as in Ken's `mv`). `STR` changed |
 | `0x7E` | **FileEntry** | `STR` = path of a folder (`""` = the current one), `ACC` = entry number to start at | C = found: `ACC` = its entry number (pass `ACC + 1` for the next), `STR` = its name, `TOP` = its length, A = its flags. C clear when there are no more (`LastError` not set) or on an error |
 | `0x80` | **DiskFree** | - | C = success, `TOP` = free bytes on the disk (32-bit) |
-| `0x74` | **FlashErase** (v3) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
-| `0x76` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (anywhere: read through the caller's window), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
-
-### Flash (v3)
-
-The v3 board's 512K flash (SST39VF040) holds the BIOS at `0x0C000`-`0x0FFFF` and the file system
-everywhere else ([FileSystem.md](FileSystem.md#v3-flash)): a program that erases or writes those
-sectors destroys files or the BIOS. Use the flash calls for your own data only after deleting
-nothing you need, or keep to the file calls.
-FlashErase empties a 4K sector (every byte `0xFF`, about 25 ms); FlashWrite programs bytes into
-erased flash (it can only turn 1s into 0s, about 20 us a byte) and checks each one. Both reach the
-flash through the banking window ([MemoryMap.md](MemoryMap.md#banking-v3)), use `IDY`, and put the
-bank register back as they found it. A byte that does not read back gives `FlashError`. The v2 BIOS
-answer both with `InvalidSystemCall`.
 
 ### Saving a file
 1. `FileStartSave`
@@ -345,7 +328,7 @@ A 32-bit millisecond counter (`ZP.TICK0`-`TICK3`, `0x24`-`0x27`) is driven by a 
 ## GPIO
 
 Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the I2C bus
-(see [Hardware.md](Hardware.md#gpio-and-i2c)).
+(see [Hardware.md](Hardware.md#gpio)).
 
 | ID | Call | In | Out |
 |----|------|----|-----|
@@ -396,7 +379,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
   the dividend's leading zero bytes and as many bytes as the divisor has. The source is kept
   short (about 410 lines of code), because `asm` on the board reads all of it for any program
   that uses the unit.
-- The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
+- The IDs in brackets answer `InvalidSystemCall`. In a VM program,
   `SYSCALL` with any of them runs this code inside `vm`
   ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)). A Hopper program does its `long` arithmetic
   with `hvm`'s instructions (`ADDL`, `MULL` ...), which run this code inside `hvm`
@@ -409,7 +392,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
 IEEE 754 single precision in `NEXT` and `TOP`. The v2 BIOS has no float calls (to make room for
 folders in the 8K ROM): `Applets/System/Float.asm` is the code, and an applet that uses it carries
 what it calls (fmandel's floats are about 2.7K, with FloatAdd and FloatMul). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
-not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has them).
+not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall`.
 
 | Method | Result |
 |--------|--------|

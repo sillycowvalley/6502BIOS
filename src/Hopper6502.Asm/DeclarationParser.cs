@@ -39,14 +39,7 @@ public sealed class DeclarationParser
             cursor.Advance();
             Token name = cursor.ExpectIdentifier();
             if (model.Units.ContainsKey(name.Text)) throw new AsmException(name, $"unit '{name.Text}' declared twice");
-            bool banked = false;
-            if (cursor.Current.IsWord("bank"))
-            {
-                if (kind.IsWord("program")) throw new AsmException(cursor.Current, "only a unit can be banked, not the program");
-                banked = true;
-                cursor.Advance();
-            }
-            var unit = new UnitInfo { Name = name.Text, File = file, IsProgram = kind.IsWord("program"), IsBanked = banked };
+            var unit = new UnitInfo { Name = name.Text, File = file, IsProgram = kind.IsWord("program") };
             model.Units[unit.Name] = unit;
             if (unit.IsProgram)
             {

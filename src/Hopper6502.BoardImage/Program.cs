@@ -64,7 +64,7 @@ internal static class Program
         var result = Hopper6502.Asm.Assembler.Assemble(RomImage.FindDefaultBios(root)!, new Hopper6502.Asm.AssemblerOptions
         {
             ReadFile = p => File.Exists(p) ? File.ReadAllText(p) : null,
-            Defines = new List<string>(Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(2, clockHz)),
+            Defines = new List<string>(Hopper6502.Asm.AssemblerOptions.HopperSbcV2DefinesFor(clockHz)),
         });
         if (result.Success) return result.Image;
         Console.Error.WriteLine($"Hopper6502.BoardImage: error: BIOS.asm at {clockHz / 1_000_000} MHz: {result.Messages.FirstOrDefault(m => !m.IsWarning)}");

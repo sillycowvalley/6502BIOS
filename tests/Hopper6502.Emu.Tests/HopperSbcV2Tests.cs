@@ -30,7 +30,6 @@ public class HopperSbcV2Tests
     public void NameModelAndMap()
     {
         var sbc = new HopperSbcV2();
-        Assert.Equal(BoardModel.V2, sbc.Model);
         Assert.Equal("Hopper 6502 SBC v2", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(14_745_600, sbc.ClockHz);                     // the 14.7456 MHz can

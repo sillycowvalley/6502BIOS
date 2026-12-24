@@ -103,16 +103,14 @@ public class BiosCheckTests
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings
         {
-            Board = Hopper6502.Emu.BoardModel.V2,
             FullSpeed = true,
             CardPath = Path.Combine(TestPaths.TempFolder(), "CF.img"),
-            FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
         };
         var host = new MainWindow(Array.Empty<string>());
         host.Show();
         var window = host.View;
         var (image, origin) = Bios(old: true);
-        var board = new EmulatorSession(Hopper6502.Emu.BoardModel.V2, ownThread: true);
+        var board = new EmulatorSession(ownThread: true);
         string card = Path.Combine(TestPaths.TempFolder(), "Board.img");
         EmulatorSession.CreateCardImage(card, sectors: 4096);
         board.LoadRom(image, origin);

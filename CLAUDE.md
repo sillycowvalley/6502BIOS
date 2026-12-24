@@ -31,7 +31,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
 - `src/Hopper6502.Asm`: the Hopper Assembly assembler (UI-free). Entry point `Assembler.Assemble(path, options)`
   returns an `AssemblyResult` (memory image, messages, line map, methods, symbols, Intel HEX).
 - `src/Hopper6502.Emu`: the emulator (UI-free): `Cpu65C02`, `Via65C22`, `I2cBus`, `Uart16C550`,
-  `CompactFlash`, `Sst39Flash`, `Ft245Fifo`, and the whole boards `HopperSbcV2` and `HopperSbcV3`.
+  `CompactFlash`, and the whole board `HopperSbcV2`.
 - `src/Hopper6502.Ui`: the IDE's screens (Avalonia) and `Core/`, its UI-free parts (settings,
   highlighting classifier, terminal model, build service, Go To Definition, applet upload, debug
   map and stepping, and `EmulatorSession`, the only class that touches the board). The main
@@ -56,14 +56,12 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
 - `src/Hopper6502.Board.Browser`: the board page (`Docs/BoardPage.md`), at the site's root: the
   emulated v2 board booted with `/bin` and `/usr` filled, beside the infosheets; Refresh and Pave
   over. Its card is `BoardRelease` (Core), written at build time by `src/Hopper6502.BoardImage`.
-- `BIOS/`: the BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board (the default), described
-  in `Docs/BIOS.md`. `BIOS/V3/` is the archived 3.3 V board's copy (with its own
-  `Interface/`), kept as it is.
+- `BIOS/`: the BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board, described
+  in `Docs/BIOS.md`.
 - `Boards/`: the boards: v2 (built) and v3 (a plan: v2 with five Reggie-16 card slots). `Archive/`: retired work, not
-  to be designed from; the 3.3 V board never built (`Archive/HopperSBC_3V3`), which the code still calls v3.
+  to be designed from; the 3.3 V board never built, with its BIOS and emulator (`Archive/HopperSBC_3V3`).
 - `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless, plus
-  `Hopper6502.Bios.Tests` (the BIOS on the emulated board, driven through its console: the top
-  level runs `BIOS/` on the v2 board, `V3/` runs `BIOS/V3` on the v3 board) and
+  `Hopper6502.Bios.Tests` (the BIOS on the emulated board, driven through its console) and
   `Hopper6502.Integration.Tests` (the v2 bring-up ROMs in `Boards/HopperSBCv2/BringUp` and the
   CompactFlash test ROM on the v2 board).
   `Hopper6502.App.Tests` uses Avalonia.Headless with Skia, so its window tests also save
@@ -97,9 +95,8 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   Commands live in a standard menu bar with Visual Studio's keys (F7 build, F5 debug, Ctrl+F5 run,
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
 - Each library is UI-free and has its own test project, so everything but the window can be tested headless.
-- The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcDefinesFor`): v2
-  CPU_14MHZ (the 14.7456 MHz can; CPU_10MHZ at 10 MHz, CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the default); v3 CPU_6MHZ, W65C22_VIA,
-  USB_FT245, HOPPER_V3. I/O is always in zero page.
+- The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcV2DefinesFor`): v2
+  CPU_14MHZ (the 14.7456 MHz can; CPU_10MHZ at 10 MHz, CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the default). I/O is always in zero page.
 
 ## Building in a cloud session
 - `apt-get install -y dotnet-sdk-8.0` gives the .NET 8 SDK; Avalonia builds with it.

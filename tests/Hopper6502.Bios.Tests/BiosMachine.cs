@@ -19,15 +19,6 @@ public sealed class BiosMachine : BoardConsole
     /// <summary>The emulated board.</summary>
     public HopperSbcV2 Sbc => (HopperSbcV2)Board;
 
-    /// <inheritdoc/>
-    public override string Prompt => "$ ";
-
-    /// <inheritdoc/>
-    protected override string HexCommand(string name) => $"hex {name}";
-
-    /// <inheritdoc/>
-    protected override string SendHex => "send hex:\n";
-
     /// <summary>The commands for /bin (Applets/Commands): ls, pwd, mkdir, rmdir, rm, mv, cp, cat, df.</summary>
     public static readonly string[] CommandNames = { "ls", "pwd", "mkdir", "rmdir", "rm", "mv", "cp", "cat", "df", "time", "more", "head", "tail", "wc", "grep", "cmp", "echo", "touch", "du", "join" };
 

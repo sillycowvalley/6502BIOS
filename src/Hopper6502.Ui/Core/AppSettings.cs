@@ -101,9 +101,6 @@ public sealed class AppSettings
     /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at the board's clock.</summary>
     public bool FullSpeed { get; set; }
 
-    /// <summary>Debug → Board: the Hopper 6502 SBC v2 (CompactFlash, 16550 UART) or v3 (3.3 V, flash).</summary>
-    public BoardModel Board { get; set; } = BoardModel.V2;
-
     /// <summary>Debug → Clock (v2): 14 (the board's clock), 10 (slower GALs or SRAMs) or 8 (the bring-up oscillator) MHz.</summary>
     public int V2ClockMHz { get; set; } = 14;
 
@@ -121,20 +118,13 @@ public sealed class AppSettings
     /// <summary>The file the emulated v2 CompactFlash card is kept in between runs; null for %AppData%\Hopper6502\CF.img.</summary>
     public string? CardPath { get; set; }
 
-    /// <summary>The file the emulated v3 board's flash (BIOS and files) is kept in between runs; null for %AppData%\Hopper6502\Flash.bin.</summary>
-    public string? FlashPath { get; set; }
-
-    /// <summary>The v3 flash image file in use.</summary>
-    [JsonIgnore]
-    public string FlashFile => string.IsNullOrWhiteSpace(FlashPath) ? Path.Combine(Folder, "Flash.bin") : FlashPath;
-
     /// <summary>The CompactFlash card image file in use.</summary>
     [JsonIgnore]
     public string CardFile => string.IsNullOrWhiteSpace(CardPath) ? Path.Combine(Folder, "CF.img") : CardPath;
 
-    /// <summary>The assembler's symbols for the chosen board (and, on v2, its clock).</summary>
+    /// <summary>The assembler's symbols for the board at the chosen clock.</summary>
     [JsonIgnore]
-    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board == BoardModel.V3 ? 3 : 2, V2ClockHz);
+    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcV2DefinesFor(V2ClockHz);
 
     /// <summary>
     /// The BIOS that runs applets: a Hopper Assembly program (.asm, assembled when needed) or an
@@ -181,7 +171,6 @@ public sealed class AppSettings
         {
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
-            if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V2;
             if (settings.V2ClockMHz is not (8 or 10 or 14)) settings.V2ClockMHz = 14;
             settings.EditorFontSize = double.IsFinite(settings.EditorFontSize)
                 ? Math.Clamp(settings.EditorFontSize, MinEditorFontSize, MaxEditorFontSize) : 13;

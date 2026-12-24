@@ -117,7 +117,7 @@ public sealed class ReceiveInstall
         if (formatFirst)
         {
             step = Step.Format;
-            return Type(Step.Format, BiosShell.Unix.Format);
+            return Type(Step.Format, BiosShell.Format);
         }
         return AfterFormat();
     }
@@ -141,12 +141,12 @@ public sealed class ReceiveInstall
         if (removed == oldImages.Count) return AfterRemoving();
         var line = new StringBuilder("rm");
         int first = removed;
-        while (removed < oldImages.Count && (removed == first || line.Length + 1 + oldImages[removed].Length <= BiosShell.Unix.MaxLine))
+        while (removed < oldImages.Count && (removed == first || line.Length + 1 + oldImages[removed].Length <= BiosShell.MaxLine))
             line.Append(' ').Append(oldImages[removed++]);
         return Type(Step.Removing, line.ToString());
     }
 
-    private byte[] AfterRemoving() => receiverHex != null ? Type(Step.ReceiverCommand, BiosShell.Unix.Hex("/bin/receive")) : AfterReceiver();
+    private byte[] AfterRemoving() => receiverHex != null ? Type(Step.ReceiverCommand, BiosShell.Hex("/bin/receive")) : AfterReceiver();
 
     private byte[] AfterReceiver()
     {
@@ -193,14 +193,14 @@ public sealed class ReceiveInstall
             if (at < 0) return Array.Empty<byte>();
             text = text[(at + echo.Length + 1)..];
         }
-        bool atPrompt = BiosShell.Unix.EndsWithPrompt(text);
+        bool atPrompt = BiosShell.EndsWithPrompt(text);
         switch (step)
         {
             case Step.Format:
                 if (text.Contains("y/n", StringComparison.OrdinalIgnoreCase))
                 {
                     Clear();
-                    return Encoding.ASCII.GetBytes(BiosShell.Unix.Yes);
+                    return Encoding.ASCII.GetBytes(BiosShell.Yes);
                 }
                 if (!atPrompt) return Array.Empty<byte>();
                 if (BiosShell.HasError(text)) return Fail($"format: {text.Trim()}");
@@ -236,7 +236,7 @@ public sealed class ReceiveInstall
                 if (text.EndsWith("(y/n)? ", StringComparison.OrdinalIgnoreCase))
                 {
                     Clear();
-                    return Encoding.ASCII.GetBytes(BiosShell.Unix.Yes);
+                    return Encoding.ASCII.GetBytes(BiosShell.Yes);
                 }
                 if (text.EndsWith("send hex:\n", StringComparison.OrdinalIgnoreCase))
                 {
@@ -248,7 +248,7 @@ public sealed class ReceiveInstall
                 return Array.Empty<byte>();
 
             case Step.ReceiverHex:
-                if (!BiosShell.Unix.EndsWithPrompt(text)) return Array.Empty<byte>();
+                if (!BiosShell.EndsWithPrompt(text)) return Array.Empty<byte>();
                 if (BiosShell.HasError(text)) return Fail($"hex /bin/receive: {text.Trim()}");
                 return AfterReceiver();
 

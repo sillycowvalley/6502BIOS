@@ -22,21 +22,17 @@ public class MainWindowTests
         }
     }
 
-    private static MainView Open(RunMode mode, params string[] files) => Open(mode, Hopper6502.Emu.BoardModel.V2, files);
-
-    /// <summary>Opens the window with fresh settings on a board (v2 is the IDE's default).</summary>
-    private static MainView Open(RunMode mode, Hopper6502.Emu.BoardModel board, params string[] files)
+    /// <summary>Opens the window with fresh settings.</summary>
+    private static MainView Open(RunMode mode, params string[] files)
     {
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings
         {
             RunMode = mode,
-            Board = board,
             FullSpeed = true,
             SaveHex = false,
             CardPath = Path.Combine(TestPaths.TempFolder(), "CF.img"),
-            FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
-            BiosPath = null,   // the IDE's default: the repository's BIOS for the board (v2: BIOS/BIOS.asm)
+            BiosPath = null,   // the IDE's default: the repository's BIOS (BIOS/BIOS.asm)
         };
         var host = new MainWindow(files);
         host.Show();
@@ -98,8 +94,6 @@ public class MainWindowTests
         Assert.Contains("(SBC v2)", window.Title);
         window.UseCardImage(card);
         Assert.Equal(32L * 1024 * 1024, new FileInfo(card).Length);
-        window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
-        Assert.Equal(Hopper6502.Emu.BoardModel.V2, SavedSettings.Current.Board);
         Assert.Equal("Hopper 6502 SBC v2, 14.7456 MHz", window.BoardModelDescription);
         Assert.Equal("Console (the board's serial port, 115200 baud)", window.ConsoleHeading);
         Assert.Contains("(SBC v2)", window.Title);
@@ -149,7 +143,6 @@ public class MainWindowTests
         string hello = HelloOnDisk();
         var window = Open(RunMode.BiosApplet, hello);
         window.UseCardImage(card);
-        window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
         Assert.DoesNotContain(window.Messages, m => m.Level != MessageLevel.Info);
 
         // the BIOS built for v2 boots on the blank card, which the IDE gave a file system with /bin
@@ -228,7 +221,6 @@ public class MainWindowTests
         string rom = Path.Combine(folder, "Low.asm");
         File.WriteAllText(rom, "program Low\n{\n    #define CPU_65C02\n    Hopper()\n    {\n        NOP\n    }\n}\n");
         var low = Open(RunMode.RomProgram, rom);
-        low.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
         Assert.False(low.Start(debugging: false));
         Assert.Contains(low.Messages, m => m.Level == MessageLevel.Error && m.Text.Contains("build it with #define ROM_8K"));
         low.Close();
@@ -236,40 +228,14 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void RunsAnAppletOnTheV3BoardAndKeepsItsFilesInTheFlash()
+    public void TheRealBoardConsoleOpens()
     {
-        string flash = Path.Combine(TestPaths.TempFolder(), "Flash.bin");
-        string hello = HelloOnDisk();
-        var window = Open(RunMode.BiosApplet, hello);
-        window.UseFlashImage(flash);
-        window.ChooseBoard(Hopper6502.Emu.BoardModel.V3);
-        Assert.DoesNotContain(window.Messages, m => m.Level != MessageLevel.Info);
-
-        // the BIOS built for v3 (banked part and fixed 8K) boots, the flash is formatted, the applet runs
-        Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
-        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!") && window.Console.AtPrompt(), 120000);
-        Assert.Contains(window.Messages, m => m.Text.Contains("flash holds no file system: it is formatted first"));
-        Assert.Equal("512K RAM (8K window at 0xC000), BIOS and files in flash", window.BoardDescription);
-        Screenshot(window, "applet-v3");
-
-        string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
-        File.WriteAllText(source, "void main() { putc('A'); }\n");
-        Assert.True(window.CopyFileToBoard(source));
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
-        var files = window.OpenBoardFiles();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal) && l.Contains("27 bytes"));
-        Assert.Contains(files.Lines, l => l.StartsWith("IDEHELLO.COM", StringComparison.Ordinal));
-        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
-        files.Close();
-
-        // stopped: the flash image file holds them
-        window.StopSession();
-        Assert.Equal(Hopper6502.Emu.Sst39Flash.Size, new FileInfo(flash).Length);
-        files = window.OpenBoardFiles();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal));
-        files.Close();
+        var panel = new RealBoardPanel();
+        var window = new Avalonia.Controls.Window { Content = panel };
+        window.Show();
+        panel.Open();
+        Assert.False(panel.Connected);
+        panel.Shut();
         window.Close();
     }
 

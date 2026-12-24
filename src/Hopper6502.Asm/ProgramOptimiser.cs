@@ -85,7 +85,7 @@ internal static class ProgramOptimiser
             {
                 if (code[i] is not CallNode call) continue;
                 var callee = call.Method;
-                if (callee.Code == null || callee == caller || callee.Unit.IsBanked != caller.Unit.IsBanked || !Together(callee, caller) || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
+                if (callee.Code == null || callee == caller || !Together(callee, caller) || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
                     || context.AddressTaken.Contains(callee) || !CanCopy(callee.Code!)) continue;
                 var copy = Copy(callee.Code!, call, callee, newLabel);
                 code.RemoveAt(i);
@@ -216,7 +216,7 @@ internal static class ProgramOptimiser
             if (code[i] is not CallNode call) continue;
             var target = Follow(call.Method, jumpOnly);
             if (target == method) continue;
-            if (small.TryGetValue(target, out var body) && target.Unit.IsBanked == method.Unit.IsBanked && Together(target, method) && (!call.Tail || body.Sum(b => b.Size) + 1 <= 3))
+            if (small.TryGetValue(target, out var body) && Together(target, method) && (!call.Tail || body.Sum(b => b.Size) + 1 <= 3))
             {
                 var copies = new List<Node>();
                 foreach (var ins in body)

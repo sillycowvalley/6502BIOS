@@ -295,52 +295,6 @@ public class BinTests
     }
 
     [Fact]
-    public void HexInstallTypesEachCommandInTurn()
-    {
-        var install = new HexInstall(new[] { ("/bin/ls", ":LS\r\n"), ("/bin/pwd", ":PWD\r\n") });
-        byte[] Feed(string text) => text.Select(c => install.OnReceived((byte)c)).Where(r => r.Length > 0).SelectMany(r => r).ToArray();
-        Assert.Equal("hex /bin/ls\r", Encoding.ASCII.GetString(install.Start()));
-        Assert.Equal("y", Encoding.ASCII.GetString(Feed("hex /bin/ls\noverwrite (y/n)? ")));
-        Assert.Equal(":LS\r\n", Encoding.ASCII.GetString(Feed("y\nsend hex:\n")));
-        Assert.Equal("Installing /bin/ls (1 of 2)", install.Progress);
-        Assert.Equal("hex /bin/pwd\r", Encoding.ASCII.GetString(Feed(".\n/ $ ")));
-        Assert.Equal(":PWD\r\n", Encoding.ASCII.GetString(Feed("hex /bin/pwd\nsend hex:\n")));
-        Assert.Empty(Feed(".\n/ $ "));
-        Assert.True(install.Done);
-        Assert.Null(install.Error);
-
-        var refused = new HexInstall(new[] { ("/bin/ls", ":LS\r\n") });
-        refused.Start();
-        foreach (char c in "hex /bin/ls\nfile not found\n/ $ ") refused.OnReceived((byte)c);
-        Assert.False(refused.Running);
-        Assert.Contains("file not found", refused.Error);
-    }
-
-    [Fact]
-    public void HexInstallPutsTheProgramsOnTheEmulatedBoard()
-    {
-        using var board = new Board();
-        board.Session.FillCard(Array.Empty<BinProgram>());                   // formatted, /bin empty
-        board.BootToPrompt();
-        var programs = built.Value.Where(p => p.Name is "ls" or "pwd" or "df").ToList();
-        var install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
-        board.Session.Send(install.Start());
-        for (long ran = 0; install.Running && ran < 2_000_000_000; ran += 80_000)
-        {
-            board.Session.RunForCycles(80_000);
-            foreach (byte b in board.Session.TakeOutput())
-            {
-                byte[] reply = install.OnReceived(b);
-                if (reply.Length > 0) board.Session.Send(reply);
-            }
-        }
-        Assert.True(install.Done, install.Error);
-        var fs = new BoardFileSystem(board.Session.CardSnapshot());
-        Assert.Equal(new[] { "bin/df", "bin/ls", "bin/pwd" }, fs.Files.Select(f => f.Name).Order());
-        Assert.All(programs, p => Assert.Equal(p.Result.Image, fs.Read("bin/" + p.Name)));
-    }
-
-    [Fact]
     public void UsrHasTheBenchmarksInIntegerBasic()
     {
         // Install /usr puts the five regular benchmarks in Integer BASIC in /usr/src/int

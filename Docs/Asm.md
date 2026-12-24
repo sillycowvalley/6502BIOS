@@ -262,7 +262,7 @@ since the shell loads a program of any size that fits below the top of RAM
 
 - Not taken: switches the IDE would make a jump table (more than 8 cases on X or Y that each
   call a method, a default that does, nothing after; asm says so), label tables (an enum-typed
-  array without `= { }`), `bank` units, `reserve` (read and ignored), ROM programs (only applets),
+  array without `= { }`), `reserve` (read and ignored), ROM programs (only applets),
   `IRQ()`/`NMI()`.
 - Not checked: private names used from another unit, names that mean different things in
   different units (the current unit's, else the first declared, is taken), instructions the CPU

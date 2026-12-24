@@ -10,8 +10,8 @@ namespace Hopper6502;
 /// <summary>
 /// Tools → Real Board Console: the real board's console through a COM port, shown in the main
 /// window's console area in place of the emulator's (115200 baud, RTS/CTS),
-/// with Send File to SBC (the v3 BIOS's RX, by XMODEM), Receive File from SBC (TX), Send Program to
-/// SBC (hex), Install /bin (v2: receive with hex, then the rest packed through it; v3: hex for each program), Install /usr (packed through receive) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
+/// with Send File to SBC (the receive applet), Send Program to SBC (hex), Install /bin (receive with
+/// hex, then the rest packed through it) and Install /usr (packed through receive).
 /// </summary>
 public sealed class RealBoardPanel : UserControl
 {
@@ -27,20 +27,14 @@ public sealed class RealBoardPanel : UserControl
     private readonly List<Button> transferButtons = new();
     private readonly DispatcherTimer timer;
     private ISerialLink? link;
-    private SerialTransfer? transfer;
     private HexSend? hexSend;
-    private HexInstall? install;            // Install /bin on v3
-    private ReceiveInstall? usrInstall;     // Install /usr, and Install /bin on v2
+    private ReceiveInstall? usrInstall;     // Install /usr or Install /bin
     private bool usrInstallIsBin;           // usrInstall is Install /bin
     private string? usrLeftOut;             // Install /usr: the files too big to send, or null
-    private Button? installUsr;             // v2: Install /usr
-    private Button? flashBios;              // v3: Flash SBC BIOS
-    private AppletUploader? upload;         // Send File to SBC on v2: the receive applet
+    private AppletUploader? upload;         // Send File to SBC: the receive applet
     private bool building;                  // Install /bin: building the programs
-    private string? saveTo;                 // Receive File from SBC: where the file goes
-    private DateTime lastTick = DateTime.UtcNow;
-    private string? repositoryBios;         // the repository's v2 BIOS version ("" when not found)
-    private BiosCheck? biosCheck;           // v2, before Install /bin and /usr: the board's BIOS version
+    private string? repositoryBios;         // the repository's BIOS version ("" when not found)
+    private BiosCheck? biosCheck;           // before Install /bin and /usr: the board's BIOS version
     private Action? afterCheck;             //   and what starts once it is new enough
     private ReceiveInstall? hopperInstall;  // a Hopper program from the IDE (F5, Ctrl+F5): its VM and itself
     private string? hopperCommand;          // then typed: hvm name, hvmd name
@@ -78,11 +72,9 @@ public sealed class RealBoardPanel : UserControl
             Children =
             {
                 Make("Send File to SBC…", async (_, _) => await SendFile(), true),
-                Make("Receive File from SBC…", async (_, _) => await ReceiveFile(), true),
                 Make("Send Program to SBC…", async (_, _) => await SendProgram(), true),
                 Make("Install /bin", async (_, _) => await InstallBin(), true),
-                (installUsr = Make("Install /usr", (_, _) => InstallUsr(), true)),
-                (flashBios = Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true)),
+                Make("Install /usr", (_, _) => InstallUsr(), true),
             },
         };
         var view = new Border { Child = terminal, HorizontalAlignment = HorizontalAlignment.Left };
@@ -97,15 +89,15 @@ public sealed class RealBoardPanel : UserControl
         panel.Children.Add(view);
         Content = panel;
 
+        tools = new ConsoleTools(terminal, Write, () => 0, () => { });
         terminal.Send += bytes =>
         {
-            if (transfer != null && transfer.Running || tools.Busy) return;      // keys would break the transfer
+            if (tools.Busy) return;      // keys would break the transfer
             WriteKeys(bytes);
         };
-        tools = new ConsoleTools(terminal, Write, () => 0, () => { });
         terminal.BreakRequested += () =>
         {
-            if (transfer == null || !transfer.Running) link?.SendBreak();   // at once, ahead of what is queued
+            link?.SendBreak();   // at once, ahead of what is queued
         };
         terminal.Model.Reply += text => Write(Encoding.ASCII.GetBytes(text));
         terminal.CopyRequested += async () =>
@@ -120,7 +112,6 @@ public sealed class RealBoardPanel : UserControl
             var (text, problem) = await ConsolePaste.ReadAsync(clipboard == null ? null : clipboard.GetTextAsync);
             if (problem != null) status.Text = problem;
             if (string.IsNullOrEmpty(text) || link == null) return;
-            if (transfer != null && transfer.Running) return;      // keys would break the transfer
             var bytes = TerminalModel.PasteBytes(text, terminal.Model.Extended);
             WriteKeys(bytes);                                       // RTS/CTS holds the PC when the board falls behind
             status.Text = $"Pasted {bytes.Length} characters.";
@@ -163,7 +154,7 @@ public sealed class RealBoardPanel : UserControl
     {
         if (link == null) return "Connect to the board first (Port, Connect).";
         if (!terminal.Model.AtPrompt()) return "The board is not at its prompt: press Enter in the console (or end the program running), then try again.";
-        if (transfer != null || hopperInstall != null || usrInstall is { Running: true } || install is { Running: true } || building)
+        if (hopperInstall != null || usrInstall is { Running: true } || building)
             return "The board is busy with a transfer.";
         hopperInstall = new ReceiveInstall(files, receiverHex: receiverHex);
         hopperCommand = command;
@@ -262,10 +253,8 @@ public sealed class RealBoardPanel : UserControl
     private void Disconnect(string? message)
     {
         tools.StopLog();
-        transfer = null;
         hexSend = null;
         upload = null;
-        install = null;
         usrInstall = null;
         biosCheck = null;
         afterCheck = null;
@@ -283,16 +272,12 @@ public sealed class RealBoardPanel : UserControl
 
     private void UpdateButtons()
     {
-        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running)
-            && (usrInstall == null || !usrInstall.Running) && upload == null && hopperInstall == null && biosCheck == null;
+        bool idle = link != null && !building && (usrInstall == null || !usrInstall.Running) && upload == null && hopperInstall == null && biosCheck == null;
         foreach (var b in transferButtons) b.IsEnabled = idle;
-        // the v2 board's BIOS is in an EEPROM (burnt off the board): it gets /usr instead
-        if (installUsr != null) installUsr.IsVisible = !V3;
-        if (flashBios != null) flashBios.IsVisible = V3;
-        // v2: the version the repository's BIOS would build, to compare with the board's "system ready" line
+        // the version the repository's BIOS would build, to compare with the board's "system ready" line
         repositoryBios ??= BiosVersion.OfRepository() ?? "";
         biosVersion.Text = repositoryBios.Length == 0 ? "" : $"Repository BIOS {repositoryBios}";
-        biosVersion.IsVisible = !V3 && repositoryBios.Length != 0;
+        biosVersion.IsVisible = repositoryBios.Length != 0;
     }
 
     private void Write(byte[] bytes)
@@ -341,12 +326,6 @@ public sealed class RealBoardPanel : UserControl
                 if (filter == ending && ending.Ended) ending = null;
                 continue;
             }
-            if (transfer != null && transfer.Running)
-            {
-                Write(transfer.OnReceived(b));                      // board text comes back through transfer.Text
-                if (!transfer.Running) Finish();
-                continue;
-            }
             tools.Received(new[] { b });
             if (biosCheck != null)
             {
@@ -373,17 +352,6 @@ public sealed class RealBoardPanel : UserControl
                         ? $"Sent: {upload.ResultText.Split('\n').LastOrDefault(l => l.Contains("saved", StringComparison.OrdinalIgnoreCase)) ?? upload.ResultText}"
                         : $"The file was not sent: {upload.FailureText}";
                     upload = null;
-                    UpdateButtons();
-                }
-                continue;
-            }
-            if (install != null && install.Running)
-            {
-                Write(install.OnReceived(b));
-                if (install.Running) status.Text = install.Progress + "…";
-                else
-                {
-                    status.Text = install.Error == null ? $"Installed {install.Installed} files in /bin." : $"Install /bin stopped: {install.Error}";
                     UpdateButtons();
                 }
                 continue;
@@ -418,57 +386,10 @@ public sealed class RealBoardPanel : UserControl
 
     private void Tick()
     {
-        var now = DateTime.UtcNow;
-        var elapsed = now - lastTick;
-        lastTick = now;
         if (link is { IsOpen: false })
         {
             Disconnect("The port stopped working (the board's USB cable unplugged?).");
-            return;
         }
-        if (transfer == null || !transfer.Running) return;
-        Write(transfer.OnTick(elapsed));
-        if (!transfer.Running) Finish();
-        else status.Text = transfer.Progress;
-    }
-
-    private void Start(SerialTransfer t)
-    {
-        transfer = t;
-        t.Text += b => terminal.Model.Feed(b);
-        Write(t.Start());
-        status.Text = $"Typed {t.Command.TrimEnd()}; waiting for the board…";
-        UpdateButtons();
-        terminal.Focus();
-    }
-
-    private void Finish()
-    {
-        var t = transfer!;
-        if (t.Done && t.Data is byte[] data && saveTo != null)
-        {
-            try
-            {
-                HostFiles.Current.WriteBytes(saveTo, data);
-                status.Text = $"Received {data.Length} bytes into {saveTo}.";
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                status.Text = $"Received {data.Length} bytes, but could not save {saveTo}: {ex.Message}";
-            }
-        }
-        else if (t.Done)
-        {
-            status.Text = $"Sent. {t.Progress}.";
-        }
-        else
-        {
-            status.Text = $"The transfer stopped: {t.Error}";
-        }
-        saveTo = null;
-        UpdateButtons();
-        terminal.Refresh();
-        terminal.Focus();                                           // ready to type at the board
     }
 
     private bool AtPrompt()
@@ -478,25 +399,10 @@ public sealed class RealBoardPanel : UserControl
         return false;
     }
 
-    /// <summary>The board the IDE is set to (Debug → Board): v2 sends files with the receive applet, v3 by XMODEM.</summary>
-    public Hopper6502.Emu.BoardModel Board
-    {
-        get => board;
-        set
-        {
-            board = value;
-            UpdateButtons();
-        }
-    }
-
-    private Hopper6502.Emu.BoardModel board = Hopper6502.Emu.BoardModel.V2;
-
-    private bool V3 => Board == Hopper6502.Emu.BoardModel.V3;
-
     private async Task SendFile()
     {
         if (link == null || !AtPrompt()) return;
-        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick(V3 ? "Send a file to the board (XMODEM)" : "Send a file to the board"));
+        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick("Send a file to the board"));
         string? path = files.Count > 0 ? files[0] : null;
         if (path == null) return;
         byte[] data;
@@ -508,12 +414,7 @@ public sealed class RealBoardPanel : UserControl
         }
         string? name = await InputDialog.Ask("Send File to SBC", "The name on the board (1-15 of a-z, A-Z, 0-9, '.' and '-'):", AppletUploader.BoardFileName(path));
         if (string.IsNullOrWhiteSpace(name)) return;
-        if (V3)
-        {
-            Start(SerialTransfer.Send(name.Trim(), data));
-            return;
-        }
-        // v2 has no XMODEM: as Copy File to Board does in the emulator, upload the small receive
+        // as Copy File to Board does in the emulator, upload the small receive
         // applet (Applets/Tools/receive.asm) with hex, run "receive name" and send the file as hex
         string? source = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
         if (source == null)
@@ -540,29 +441,13 @@ public sealed class RealBoardPanel : UserControl
         terminal.Focus();
     }
 
-    private async Task ReceiveFile()
-    {
-        if (link == null || !AtPrompt()) return;
-        if (!V3)
-        {
-            status.Text = "Receive File from SBC uses the v3 BIOS's TX (XMODEM); the v2 BIOS has no way to send a file back yet. To look at a text file, type cat name.";
-            return;
-        }
-        string? name = await InputDialog.Ask("Receive File from SBC", "The file on the board:");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        string? path = await Host.Platform.PickToSaveAsync(Top, new FilePick($"Save {name.Trim()} on this PC") { SuggestedName = name.Trim() });
-        if (path == null) return;
-        saveTo = path;
-        Start(SerialTransfer.Receive(name.Trim()));
-    }
-
     private async Task SendProgram()
     {
         if (link == null || !AtPrompt()) return;
         string? path = await PickHex("Send a program to the board (its .hex: hex installs it)");
         if (path == null) return;
         string name = AppletUploader.FileNameFor(Path.GetFileNameWithoutExtension(path));
-        hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", HostFiles.Current.ReadText(path));
+        hexSend = new HexSend(BiosShell.Hex(name) + "\r", HostFiles.Current.ReadText(path));
         Write(hexSend.Start());
         status.Text = $"Typed hex {name}; the HEX follows when the board asks for it.";
         terminal.Focus();
@@ -599,8 +484,8 @@ public sealed class RealBoardPanel : UserControl
     }
 
     /// <summary>
-    /// Builds the programs for /bin and installs them: on v2 receive with hex /bin/receive, then the
-    /// rest packed through it; on v3 each with hex.
+    /// Builds the programs for /bin and installs them: receive with hex /bin/receive, then the
+    /// rest packed through it.
     /// </summary>
     private async Task InstallBin()
     {
@@ -621,36 +506,27 @@ public sealed class RealBoardPanel : UserControl
             return;
         }
         string notBuilt = errors.Count > 0 ? $" Not built: {string.Join("; ", errors)}" : "";
-        if (V3)
+        // receive with hex, then every other program packed through it
+        var bin = ReceiveInstall.Bin(programs);
+        if (bin == null)
         {
-            install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
-            Write(install.Start());
-            status.Text = install.Progress + "…" + notBuilt;
+            status.Text = "Install /bin needs receive (Applets/Tools/receive.asm), which did not build." + notBuilt;
+            return;
         }
-        else
+        CheckBiosThen(programs.FirstOrDefault(p => p.Name == "ver")?.Result.ToIntelHex(), () =>
         {
-            // receive with hex, then every other program packed through it
-            var bin = ReceiveInstall.Bin(programs);
-            if (bin == null)
-            {
-                status.Text = "Install /bin needs receive (Applets/Tools/receive.asm), which did not build." + notBuilt;
-                return;
-            }
-            CheckBiosThen(programs.FirstOrDefault(p => p.Name == "ver")?.Result.ToIntelHex(), () =>
-            {
-                usrInstall = bin;
-                usrInstallIsBin = true;
-                Write(usrInstall.Start());
-                status.Text = usrInstall.Progress + "…" + notBuilt;
-                UpdateButtons();
-            });
-        }
+            usrInstall = bin;
+            usrInstallIsBin = true;
+            Write(usrInstall.Start());
+            status.Text = usrInstall.Progress + "…" + notBuilt;
+            UpdateButtons();
+        });
         UpdateButtons();
         terminal.Focus();
     }
 
     /// <summary>
-    /// v2: installs and runs ver to learn the board's BIOS version, then starts the install only if
+    /// Installs and runs ver to learn the board's BIOS version, then starts the install only if
     /// it is as new as the repository's; an older one stops it with what to burn. Without ver or
     /// the repository's version there is nothing to compare: the install starts at once.
     /// </summary>
@@ -667,17 +543,6 @@ public sealed class RealBoardPanel : UserControl
         status.Text = "Checking the board's BIOS version (installing /bin/ver)…";
         Write(biosCheck.Start());
         UpdateButtons();
-        terminal.Focus();
-    }
-
-    private async Task FlashBios()
-    {
-        if (link == null || !AtPrompt()) return;
-        string? path = await PickHex("Flash a new BIOS (the v3 board's BIOS.hex, built for the v3 board)");
-        if (path == null) return;
-        hexSend = new HexSend("FLASH\r", HostFiles.Current.ReadText(path));
-        Write(hexSend.Start());
-        status.Text = "Typed FLASH; the BIOS follows when the board asks for it. Press the board's reset button when it says FLASHED.";
         terminal.Focus();
     }
 

@@ -276,7 +276,6 @@ public static class UnitImage
             if (messages.Any(m => !m.IsWarning)) throw new Refused(messages.First(m => !m.IsWarning).ToString());
             unit = model.Units.Values.FirstOrDefault(u => u.File == file) ?? throw new Refused("the file declares no unit");
             if (unit.IsProgram) throw new Refused("a program");
-            if (unit.IsBanked) throw new Refused("a bank unit");
             if (model.Units.Values.Count(u => u.File == file) != 1) throw new Refused("more than one unit in the file");
             context = NewContext();
             if (model.Methods.Values.Any(m => m.Unit == unit && m.Tokens.Skip(m.BodyStart).Any(t => t.Text.Contains("EmulatorPCL"))))

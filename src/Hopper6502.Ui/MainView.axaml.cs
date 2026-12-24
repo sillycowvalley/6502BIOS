@@ -86,11 +86,6 @@ public partial class MainView : UserControl
     {
         HopperModeMenu.IsChecked = hopperMode;
         foreach (var item in MainMenu.Items.OfType<MenuItem>()) ApplyMode(item);
-        if (hopperMode && Settings.Board != Hopper6502.Emu.BoardModel.V2)
-        {
-            Settings.Board = Hopper6502.Emu.BoardModel.V2;             // a Hopper program runs on the v2 board, from its card
-            ShowBoardChoice();
-        }
     }
 
     private void ApplyMode(MenuItem menu)

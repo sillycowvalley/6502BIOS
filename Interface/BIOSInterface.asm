@@ -104,10 +104,6 @@ unit BIOSInterface
         FileLoad = 0x70,         // In: ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes, A = DirWalkAction | Out: ZP.ACC = bytes loaded, C = success
         FileSize = 0x72,         // In: ZP.STR = filename, A = DirWalkAction | Out: ZP.TOP = length (32-bit), C = success
 
-        // v3 board (flash) only; v1 and v2 answer InvalidSystemCall
-        FlashErase = 0x74,       // In: ZP.TOP = flash address (19 bits) in a 4K sector | Out: C = success | Erases the sector
-        FlashWrite = 0x76,       // In: ZP.TOP = flash address, ZP.IDX = source (not 0xC000-0xDFFF), ZP.ACC = bytes | Out: C = success, ZP.TOP past the last byte
-
         // v2 board: folders (paths use '/'; Docs/API.md)
         DirChange = 0x78,        // In: ZP.STR = path of a folder | Out: C = success | Makes it the current folder
         DirName = 0x7A,          // In: ZP.IDX = buffer, A = its size | Out: C = success | The current folder's path ("/" for the root)

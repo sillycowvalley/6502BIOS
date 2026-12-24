@@ -8,14 +8,13 @@ using Avalonia.Threading;
 namespace Hopper6502;
 
 /// <summary>
-/// Tools → Board Files: the files on the emulated CompactFlash card (v2) or flash (v3): the
+/// Tools → Board Files: the files on the emulated CompactFlash card: the
 /// running board's, else the image file's, refreshed each second, with Copy to Board and Save to PC.
 /// </summary>
 public sealed class BoardFilesView : HostedView
 {
     private readonly Func<byte[]?> listing;
     private readonly Func<byte[]?>? wholeDisk;
-    private readonly string disk;
     private readonly Func<string, bool> copyToBoard;
     private readonly ListBox list = new() { SelectionMode = SelectionMode.Single };
     private readonly TextBlock summary = new() { Margin = new Thickness(0, 6, 0, 0) };
@@ -26,12 +25,10 @@ public sealed class BoardFilesView : HostedView
     /// <param name="listing">The disk's bytes now, enough to list the files (null if there is none yet).</param>
     /// <param name="copyToBoard">Copies a PC file to the board (the main window's Copy File to Board).</param>
     /// <param name="wholeDisk">All of the disk's bytes, to save a file (null: <paramref name="listing"/> has them all).</param>
-    /// <param name="disk">What the disk is called: "card" or "flash".</param>
-    public BoardFilesView(Func<byte[]?> listing, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null, string disk = "card")
+    public BoardFilesView(Func<byte[]?> listing, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null)
     {
         this.listing = listing;
         this.wholeDisk = wholeDisk;
-        this.disk = disk;
         this.copyToBoard = copyToBoard;
         Title = "Board Files";
         OpenSize = new Size(430, 420);
@@ -58,7 +55,7 @@ public sealed class BoardFilesView : HostedView
                 Make("Close", (_, _) => Close()),
             },
         };
-        var group = new HeaderedContentControl { Header = $"Files on the {disk}", Content = list };
+        var group = new HeaderedContentControl { Header = "Files on the card", Content = list };
         group.Classes.Add("group");
         var panel = new DockPanel { Margin = new Thickness(10) };
         DockPanel.SetDock(buttons, Dock.Bottom);
@@ -92,8 +89,8 @@ public sealed class BoardFilesView : HostedView
         fileSystem = bytes != null ? new BoardFileSystem(bytes) : null;
         var lines = fileSystem?.Files
             .Select(f => $"{f.Name,-20}  {f.Length,6} bytes{(f.IsExecutable ? "  program" : "")}").ToList() ?? new List<string>();
-        string text = fileSystem == null ? $"There is no {disk} image yet: start the board."
-            : !fileSystem.IsFormatted ? $"The {disk} is not formatted: type FORMAT at the BIOS prompt (or run an applet; the IDE formats it first)."
+        string text = fileSystem == null ? "There is no card image yet: start the board."
+            : !fileSystem.IsFormatted ? "The card is not formatted: type format at the BIOS prompt (or run an applet; the IDE formats it first)."
             : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free.";
         string key = string.Join("\n", lines) + text;
         if (!force && key == shown) return;
@@ -108,7 +105,7 @@ public sealed class BoardFilesView : HostedView
     {
         var top = TopLevel.GetTopLevel(this);
         if (top == null) return;
-        var files = await Host.Platform.PickToOpenAsync(top, new FilePick($"Copy a file to the emulated board's {disk}"));
+        var files = await Host.Platform.PickToOpenAsync(top, new FilePick("Copy a file to the emulated board's card"));
         string? chosen = files.Count > 0 ? files[0] : null;
         if (chosen != null) copyToBoard(chosen);
     }

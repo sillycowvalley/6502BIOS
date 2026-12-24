@@ -547,7 +547,6 @@ Every decision is now in the Decided table at the top.
 
 | Item | State |
 |------|-------|
-| One source tree for v2 and v3 (`HOPPER_V3` selects v3) | Done |
 | ROM copy to RAM, PB7 high (write-protected copy) | Done |
 | 16550 driver: 115200, FIFOs, automatic RTS/CTS (the ISR pauses at 240 bytes instead of XOFF) | Done |
 | CompactFlash driver: finds the card without card detect (status `0xFF`, busy timeout, device register), SET FEATURES 8-bit, read / write sector, busy timeout | Done |

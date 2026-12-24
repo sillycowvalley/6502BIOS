@@ -186,30 +186,6 @@ in two bytes (low first), then the bytes. The embedded program must be an applet
 program with a jump table in `Hopper() noopt` so its entries sit at known addresses. An error in
 the embedded program is reported at the `embed`.
 
-### Banked units
-
-```hopper
-unit Disk bank             // placed at 0xC000-0xDFFF, the v3 board's banking window
-{
-    ...
-}
-```
-
-A unit declared with `bank` after its name has its code and data placed from `0xC000` up, apart
-from the rest of the program (from its `ROM_xxK` origin, which must be `0xE000` or above). The v3
-BIOS keeps its file system and XMODEM this way: the boot copies them into RAM page 9, and code
-outside the bank switches the window to page 9 before it jumps in.
-
-- Code outside the bank may not call a banked method (an error names both): it reaches the bank
-  through a jump table (`JMP [Disk.Entries, X]`) after switching the window. Banked code may call
-  anything.
-- Nothing is copied (inlined) across the boundary.
-- The banked units must end before `0xE000` (or before a `reserve` inside the window); a larger
-  bank is an error.
-- The image (`Image`, Intel HEX) then runs from `0xC000` to `0xFFFF`; the HEX skips the gap
-  between the bank's end and the fixed part. `AssemblyResult.FixedOrigin` and `BankEnd` give the
-  two parts.
-
 ### Overlays: `overlay N;`
 
 ```hopper
@@ -516,8 +492,8 @@ before the end of the method it opened in.
 | `SMALLCODE` | Prefer size: no `switch` jump tables |
 
 Other symbols are the programs' own. The assembler predefines the board's symbols
-(`AssemblerOptions.HopperSbcDefinesFor`): v2 `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`,
-`UART_16C550` (the default); v3 `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3`.
+(`AssemblerOptions.HopperSbcV2DefinesFor`): `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz),
+`W65C22_VIA` and `UART_16C550`.
 
 ### Reset code
 

@@ -16,9 +16,7 @@ public class HopperModeTests
         SavedSettings.Current = new AppSettings
         {
             HopperMode = hopperMode,
-            Board = Hopper6502.Emu.BoardModel.V2,
             CardPath = Path.Combine(TestPaths.TempFolder(), "CF.img"),
-            FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
         };
         var host = new MainWindow(files);
         host.Show();
@@ -38,7 +36,7 @@ public class HopperModeTests
         Assert.True(Item(window, "Hopper Mode").IsChecked);
         foreach (string hopper in new[] { "New Hopper Program…", "Hopper" })
             Assert.True(Item(window, hopper).IsVisible, hopper);
-        foreach (string asm in new[] { "New Applet…", "New ROM Program…", "Listing", "Save .hex on Build", "Run Mode", "Board", "Install /bin", "Install /usr", "Quick Reference", "Hopper Assembly", "BIOS API" })
+        foreach (string asm in new[] { "New Applet…", "New ROM Program…", "Listing", "Save .hex on Build", "Run Mode", "Applet Arguments…", "Install /bin", "Install /usr", "Quick Reference", "Hopper Assembly", "BIOS API" })
             Assert.False(Item(window, asm).IsVisible, asm);
         foreach (string both in new[] { "Build", "Start Debugging", "Step Into", "Toggle Breakpoint", "Board Files…", "Copy File to Board…" })
             Assert.True(Item(window, both).IsVisible, both);

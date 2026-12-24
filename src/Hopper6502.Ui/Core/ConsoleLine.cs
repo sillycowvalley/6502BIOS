@@ -5,7 +5,7 @@ namespace Hopper6502;
 
 // What Reggie Terminal does on its line besides keys (TTLSim's `Reggie Terminal/Reggie_Terminal.md` §6,
 // `Reggie16.Core/TerminalSession.cs`): a file sent as text, a log of what the board sends with
-// optional timestamps, and XMODEM both ways for a program the user started (the v3 BIOS's RX and TX).
+// optional timestamps, and XMODEM both ways for a program the user started.
 
 /// <summary>
 /// A file sent as text, as Tera Term's Send file with New-line Transmit CR sends it: each line ended by
@@ -99,7 +99,7 @@ public sealed class ConsoleLog
 }
 
 /// <summary>
-/// An XMODEM transfer the user started by typing the board's command first (`TX name` on v3, then
+/// An XMODEM transfer the user started by typing the board's command first (then
 /// Receive; `RX name`, then Send): while it runs the board's bytes are the protocol's, not the
 /// screen's. Waits are real seconds: <see cref="Tick"/> with the time.
 /// </summary>
