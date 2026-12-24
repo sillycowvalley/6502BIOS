@@ -42,6 +42,9 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 - **v2:** 64K of RAM. At reset the ROM (a 28C64) is read at `0xE000`-`0xFFFF`; the BIOS's
   first instructions copy it into the RAM underneath and drive VIA PB7 high, which switches the
   ROM off and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`.
+- **v3:** the same, with the expansion cards at `0xE000`-`0xE01F`
+  ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md#the-cards-addresses)). The BIOS leaves those bytes
+  empty. On v2 they are RAM the BIOS never fills, read-only once it runs.
 
 ## Zero page
 

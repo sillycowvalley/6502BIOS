@@ -5,6 +5,7 @@
 | Board | Class | What it has |
 |-------|-------|-------------|
 | **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14.7456 MHz (10 MHz for slower parts, 8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header on the VIA's port B (SCL = PB0, SDA = PB1), wait states. |
+| **Hopper SBC v3** ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)) | `HopperSbcV2` with a `CardSlots` | The v2 board with card slots at `0xE000`-`0xE01F`. |
 
 It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
 (`ISerialPort`: `Uart16C550`) and the debugger's run and step controls.
@@ -48,6 +49,11 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
   see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
   TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+- **v3 card slots** (`CardSlots`, given to the constructor): the window's 32 bytes, the shared high byte
+  at `0xE008`, and U11's waits (a card 4 rises, the high byte 2, counted as GAL 2 counts). They match
+  the waits TTLSim measures on the capture. A card is an `ISlotCard` that answers at its word addresses
+  (`0x3FC0`-`0x3FFF`). A dummy cycle in the window is a read, as on the board. An empty slot reads
+  `0xFFFF`. No card is modelled yet, nor the slots' `/IRQ`, and the IDE always runs the v2 board.
 - **v2 empty sockets**, for the bring-up's stages: `LowRamFitted` (U2), `HighRamFitted` (U3) and
   `UartFitted` (U8), all true by default. A read of an empty socket returns the last byte on the
   data bus, as the bus holds it; a write to one is lost.

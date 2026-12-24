@@ -6,18 +6,19 @@ WDC-only `WAI`/`STP`), so it needs a WDC W65C02S or a Rockwell R65C02.
 It is built for the **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2)) with this
 repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")` with
 `AssemblerOptions.HopperSbcV2Defines`) into an **8K ROM at `0xE000`** (`ROM_8K`); a test fails
-if it stops fitting.
+if it stops fitting. Its first 32 bytes, `0xE000`-`0xE01F`, are empty: on the v3 board they are the
+cards' window ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)), so one BIOS serves both boards.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,144 bytes | 42 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,176 bytes | 10 bytes |
 
-**Version.** The v2 BIOS is version **1.12**, shown at boot as `system ready 1.12`. The version is
+**Version.** The v2 BIOS is version **1.13**, shown at boot as `system ready 1.13`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
-(0xE000-0xFFFF) and prints what follows it (`BIOS 1.12`). The IDE's Real Board Console shows the
-version the repository would build (`Repository BIOS 1.12`), and before Install /bin or Install
+(0xE020-0xFFFF) and prints what follows it (`BIOS 1.13`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.13`), and before Install /bin or Install
 /usr it runs `ver` on the board and stops if the board's BIOS is older.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
@@ -40,7 +41,8 @@ What the ROM holds (bytes, code and data):
 | `SysCalls` (with a break's delivery at a call's return) | 190 |
 | `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 705 |
 | `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 110 |
-| **Total** | **8,144** (42 bytes left below the vectors) |
+| The card window, empty | 32 |
+| **Total** | **8,176** (10 bytes left below the vectors) |
 
 ## Source
 
@@ -75,7 +77,7 @@ the timer period; `CPU_10MHZ` also sets the CF time-out's poll count. The board 
 The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the dispatcher.
 `Hopper()` then, with interrupts still disabled:
 
-1. copies the ROM (`0xE000`-`0xFFFF`) onto the RAM underneath (reads come from the ROM, writes go
+1. copies the ROM (`0xE020`-`0xFFFF`) onto the RAM underneath (reads come from the ROM, writes go
    to the RAM) and drives VIA PB7 high: the ROM is switched off, the identical RAM copy carries on
    and the board makes it read-only (about 18 ms at 14.7456 MHz, 25 ms at 8 MHz);
 2. clears `FLAGS`, `LastError` and the command line;
