@@ -1,0 +1,100 @@
+Name     HSBC3_CARD;
+PartNo   HSBC3-3;
+Date     2026-12-24;
+Revision A;
+Designer Hopper SBC v3;
+Company  Hopper 6502;
+Assembly Hopper SBC v3 (Boards/HopperSBCv3/HopperSBCv3.md);
+Location U11;
+Device   g22v10;
+
+/*  GAL 3: the cards' wait counter, RDY and strobes.  Clocked by PHI2 (pin
+ *  1), GAL 2's counter over again for the cards' window (/WIN from GAL 1),
+ *  apart from the I/O block's so the cards' /MEMRD and /MEMWR never reach
+ *  the CompactFlash or the UART.
+ *
+ *  COUNTER.  Q2..Q0 hold L in Gray code (4 110, 5 111, 6 101, 7 100); 0
+ *  between window cycles.  The first PHI2 rise of a window cycle that the
+ *  counter sees loads 4 (a card: W = 4 rises) or 6 (the high byte at
+ *  0xE008: W = 2); 7 is DONE and releases RDY; the rise after DONE clears
+ *  it.  At 14 MHz the first rise may or may not count, so a cycle has W - 1
+ *  or W wait states, and every strobe starts at the second rise counted
+ *  (the high byte's at the first) and is right either way.
+ *
+ *  STROBES.  /CRD and /CWR go to the slots through U13.  A read ends at
+ *  PHI2D's fall in DONE (one GAL delay after PHI2's, for the CPU's 10 ns
+ *  data hold), and its rise clocks the card's high byte into U16.  A write
+ *  ends at the rise into DONE, half a cycle before the '245 (U14) and the
+ *  high byte's '574 (U15) let go of the slots' data.
+ *  /BUSEN turns U14 on: with the strobe in a read; in a write from the
+ *  first rise counted to PHI2's fall in DONE, so it is off before RWB turns
+ *  U14 round for the next cycle.
+ *  /HWCK's rise clocks the CPU's data into U15; /HROE puts U16 on the bus.
+ *
+ *  HB (the address is 0xE008's low five bits) comes from GAL 4 beside
+ *  /WIN's own delay.  Were it late at the first rise the high byte would
+ *  only wait two rises more.
+ *
+ *  RDY is driven only in the window (low until DONE); the 3k3 pull-up and
+ *  GAL 2 have it otherwise.
+ */
+
+PIN  1 = PHI2;
+PIN  2 = RWB;
+PIN  3 = !WIN;
+PIN  4 = HB;
+PIN  5 = NC5;          /* pins 5 to 11 and 13 tied to GND on the board */
+PIN  6 = NC6;
+PIN  7 = NC7;
+PIN  8 = NC8;
+PIN  9 = NC9;
+PIN 10 = NC10;
+PIN 11 = NC11;
+PIN 13 = NC13;
+
+PIN 23 = Q2;
+PIN 22 = Q1;
+PIN 14 = Q0;
+PIN 21 = !BUSEN;
+PIN 20 = RDY;
+PIN 19 = !CRD;
+PIN 18 = !CWR;
+PIN 17 = !HROE;
+PIN 16 = PHI2D;
+PIN 15 = !HWCK;
+
+card = WIN & !HB;
+hb   = WIN & HB;
+z    = !Q2 & !Q1 & !Q0;
+
+Q0.d = WIN & Q2 & Q1
+     # z & hb;
+Q1.d = WIN & Q1 & !Q0
+     # z & card;
+Q2.d = WIN & Q1 & !Q0
+     # WIN & Q2 & Q0
+     # WIN & z;
+
+PHI2D = PHI2;
+
+RDY    = Q2 & !Q1 & !Q0;
+RDY.oe = WIN;
+
+CRD = card & RWB & Q2 & Q0
+    # card & RWB & Q2 & !Q1 & PHI2D
+    # card & RWB & Q2 & !Q1 & PHI2;
+
+CWR = card & !RWB & Q2 & Q0;
+
+BUSEN = card & RWB & Q2 & Q0
+      # card & RWB & Q2 & !Q1 & PHI2D
+      # card & RWB & Q2 & !Q1 & PHI2
+      # card & !RWB & Q2 & Q1
+      # card & !RWB & Q2 & Q0
+      # card & !RWB & Q2 & PHI2;
+
+HROE = hb & RWB & Q2 & !Q1 & Q0
+     # hb & RWB & Q2 & !Q1 & PHI2D
+     # hb & RWB & Q2 & !Q1 & PHI2;
+
+HWCK = hb & !RWB & Q2 & !Q1 & Q0;

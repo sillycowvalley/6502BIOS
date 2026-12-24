@@ -1,0 +1,57 @@
+Name     HSBC3_CADR;
+PartNo   HSBC3-4;
+Date     2026-12-24;
+Revision A;
+Designer Hopper SBC v3;
+Company  Hopper 6502;
+Assembly Hopper SBC v3 (Boards/HopperSBCv3/HopperSBCv3.md);
+Location U12;
+Device   g22v10;
+
+/*  GAL 4: the cards' address, combinational.
+ *  CA3 to CA5 make the cards' word addresses 0x3FC8-0x3FEF of the window's
+ *  bytes, so each card keeps its own decode; A0 to A2 pass straight to U13
+ *  and the slots' other address lines are tied:
+ *
+ *      0xE000-0xE007   0x3FE8-0x3FEF   keyboard and mouse
+ *      0xE008-0xE00F   0x3FC8-0x3FCF   GPIO, clock, sound (0xE008 is HB)
+ *      0xE010-0xE017   0x3FE0-0x3FE7   video
+ *      0xE018-0xE01F   0x3FD8-0x3FDF   free
+ *
+ *  HB is the high byte's address, 0xE008, without the window: GAL 3 has
+ *  /WIN.  /HWOE puts the high byte's '574 (U15) on the slots' D8-D15 for the
+ *  whole of a write to a card.  CRST is the cards' reset, active high.
+ */
+
+PIN  1 = A0;
+PIN  2 = A1;
+PIN  3 = A2;
+PIN  4 = A3;
+PIN  5 = A4;
+PIN  6 = RWB;
+PIN  7 = !WIN;
+PIN  8 = !RES;
+PIN  9 = NC9;          /* pins 9 to 11 and 13 tied to GND on the board */
+PIN 10 = NC10;
+PIN 11 = NC11;
+PIN 13 = NC13;
+
+PIN 23 = CA3;
+PIN 22 = CA4;
+PIN 21 = CA5;
+PIN 20 = HB;
+PIN 19 = !HWOE;
+PIN 18 = CRST;
+
+CA3 = A3 # !A4;
+CA4 = A3 & A4;
+CA5 = !A3;
+
+HB   = !A4 & A3 & !A2 & !A1 & !A0;
+HWOE = WIN & !RWB & A4
+     # WIN & !RWB & !A3
+     # WIN & !RWB & A2
+     # WIN & !RWB & A1
+     # WIN & !RWB & A0;
+
+CRST = RES;
