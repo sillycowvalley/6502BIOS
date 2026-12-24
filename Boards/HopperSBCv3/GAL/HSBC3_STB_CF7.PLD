@@ -1,0 +1,125 @@
+Name     HSBC3_STB_CF7;
+PartNo   HSBC3-2;
+Date     2026-12-24;
+Revision A;
+Designer Hopper SBC v3;
+Company  Hopper 6502;
+Assembly Hopper SBC v3 (Boards/HopperSBCv3/HopperSBCv3.md);
+Location U6;
+Device   g22v10;
+
+/*  GAL 2: the wait counter, RDY, the CF/UART strobes, the ROM's /OE,
+ *  the VIA's select and /IRQ.  Clocked by PHI2 (pin 1).
+ *
+ *  CF7: the CompactFlash counts 7 rises with J1 fitted, PIO mode 0 timing,
+ *  for any card.  HSBC3_STB_CF4.PLD beside it is the same but for the CF
+ *  (4 rises, PIO modes 3 and 4): faster, for a card that keeps up.
+ *
+ *  COUNTER.  Q2..Q0 hold L in Gray code (1 001, 2 011, 3 010, 4 110,
+ *  5 111, 6 101, 7 100), so one bit changes a step and no decoded strobe
+ *  glitches between steps.  L = 0 between slow cycles.  The first PHI2
+ *  rise of a slow cycle that the counter sees loads S = 8 - W; each later
+ *  rise adds one; L = 7 is DONE (RDY released); the rise after DONE
+ *  clears it, so back-to-back slow cycles (ROM fetches) each count afresh.
+ *  At 14 MHz the decoded select reaches this GAL about when PHI2 first
+ *  rises, so that first rise may or may not count: a device gets W - 1
+ *  or W wait states, and every count below is right either way.
+ *
+ *      W (FAST fitted)   CF 7, UART 3, VIA 2, ROM 3
+ *      W (FAST open)     CF 5, UART 3, VIA 2, ROM 2
+ *
+ *  STROBES.  /IORD and /IOWR serve both the CF and the UART: A3 picks
+ *  which answers (the CF's /CS0 and the UART's CS0 are A3).  They start
+ *  at the second rise counted.  Reads end at PHI2D's fall in DONE (one
+ *  GAL delay after PHI2's, for the CPU's 10 ns data hold); writes end at
+ *  the rise into DONE, half a cycle before the end.  /ROMOE ends at
+ *  PHI2's fall in DONE, so the EEPROM's 50 ns float is over before the
+ *  next cycle samples.  /VIACS asserts only in the waited phases (L 6
+ *  and 7): a select never lingers into the next cycle's first rise.
+ *  PHI2 terms cover the step into DONE (Q0 falls one register delay
+ *  after the rise, PHI2D rises one GAL delay later still).
+ *
+ *  RDY is driven only during a slow cycle (low until DONE); between them
+ *  the 3k3 pull-up holds it, so WAI can pull it low.
+ *
+ *  The JEDEC beside this file (HSBC3_STB_CF7.jed) is this logic, run in the
+ *  board's capture at 14.7456 MHz and 8 MHz in TTLSim (HopperSBCv3.md).
+ */
+
+PIN  1 = PHI2;
+PIN  2 = RWB;
+PIN  3 = A3;
+PIN  4 = A4;
+PIN  5 = !IOBLK;
+PIN  6 = !ROMCE;
+PIN  7 = !SLOW;
+PIN  8 = !FAST;        /* jumper J1 fitted = low = the 14 MHz counts */
+PIN  9 = !VIAIRQ;
+PIN 10 = UARTINT;
+PIN 11 = !CARDIRQ;     /* the slots' open-drain /IRQ, pulled up */
+PIN 13 = NC13;         /* tied to GND on the board */
+
+PIN 23 = Q2;
+PIN 22 = Q1;
+PIN 14 = Q0;
+PIN 21 = !IORD;
+PIN 19 = !IOWR;
+PIN 18 = !IRQ;
+PIN 17 = !ROMOE;
+PIN 20 = RDY;
+PIN 16 = PHI2D;
+PIN 15 = !VIACS;
+
+cf  = IOBLK & !A4 & !A3;
+ua  = IOBLK & !A4 &  A3;
+via = IOBLK &  A4;
+rom = ROMCE;
+z   = !Q2 & !Q1 & !Q0;
+
+Q0.d = SLOW & !Q2 & !Q1 & Q0
+     # SLOW & Q2 & Q1
+     # SLOW & z & cf & FAST
+     # SLOW & z & ua
+     # SLOW & z & via
+     # SLOW & z & rom;
+Q1.d = SLOW & !Q2 & Q0
+     # SLOW & Q1 & !Q0
+     # SLOW & z & cf & !FAST
+     # SLOW & z & ua
+     # SLOW & z & rom & FAST;
+Q2.d = SLOW & Q1 & !Q0
+     # SLOW & Q2 & Q0
+     # SLOW & z & ua
+     # SLOW & z & via
+     # SLOW & z & rom;
+
+PHI2D = PHI2;
+
+RDY    = Q2 & !Q1 & !Q0;
+RDY.oe = SLOW;
+
+IORD = cf & FAST & RWB & Q1
+     # cf & FAST & RWB & Q2 & Q0
+     # cf & FAST & RWB & Q2 & PHI2D
+     # cf & FAST & RWB & Q2 & PHI2
+     # cf & !FAST & RWB & Q2 & Q1
+     # cf & !FAST & RWB & Q2 & Q0
+     # cf & !FAST & RWB & Q2 & PHI2D
+     # cf & !FAST & RWB & Q2 & PHI2
+     # ua & RWB & Q2 & !Q1 & Q0
+     # ua & RWB & Q2 & !Q1 & PHI2D
+     # ua & RWB & Q2 & !Q1 & PHI2;
+
+IOWR = cf & FAST & !RWB & Q1
+     # cf & FAST & !RWB & Q2 & Q0
+     # cf & !FAST & !RWB & Q2 & Q1
+     # cf & !FAST & !RWB & Q2 & Q0
+     # ua & !RWB & Q2 & !Q1 & Q0;
+
+ROMOE = rom & !Q2 # rom & Q1 # rom & Q0 # rom & PHI2;
+
+VIACS = via & Q2 & !Q1 & Q0
+      # via & Q2 & !Q1 & PHI2D
+      # via & Q2 & !Q1 & PHI2;
+
+IRQ = VIAIRQ # UARTINT # CARDIRQ;

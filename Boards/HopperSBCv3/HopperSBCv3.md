@@ -7,7 +7,8 @@ It is a 5 V DIP board, as v2 is.
 It is not the 3.3 V SMD board that once had this name: that one was never built and is in
 [Archive/HopperSBC_3V3](../../Archive/HopperSBC_3V3/HopperSBCv3.md).
 
-**Status:** a plan. Nothing is captured, simulated or laid out. Next step: the capture in TTLSim.
+**Status:** captured (`HopperSBCv3.ttlproj`) and simulated with all five cards in its slots
+([Simulation](#simulation)). Not laid out. Next step: the layout.
 
 ![Floor plan](Infographics/HopperSBCv3_Floor_Plan.png)
 
@@ -17,9 +18,9 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 |---|---|
 | **Kept from v2** | W65C02S, AT28C64B-15, W65C22S, TL16C550CN, DS1813, the 14.7456 MHz can, both GALs, the 74AHCT14, CompactFlash, the bus monitor (H8) |
 | **Changed** | One 64K RAM for the two 32K ones; U5 and U6 reburned |
-| **New** | Five slots, seven chips to drive them, 47 ohm series resistors, a 5 V terminal |
+| **New** | Five slots, six chips to drive them, 47 ohm series resistors, a 5 V terminal |
 | **Gone** | The USB-B socket and the power jumper J2 |
-| **Chips** | 17: v2's 11, less one RAM, plus seven |
+| **Chips** | 16: v2's 11, less one RAM, plus six |
 | **Board** | About 295 x 135 mm, four layers (v2: 160 x 155 mm, two layers) |
 | **BIOS** | v2's, moved to start at `0xE020`: one BIOS for both boards |
 
@@ -46,18 +47,23 @@ It is not the 3.3 V SMD board that once had this name: that one was never built 
 ```mermaid
 flowchart LR
     CPU["U1 W65C02S"] --- BUS(("A, D, R/W"))
-    BUS --- RAM["W24512-15<br/>64K"]
-    BUS --- ROM["AT28C64B<br/>ROM"]
+    BUS --- RAM["U2 W24512-15<br/>64K"]
+    BUS --- ROM["U4 AT28C64B<br/>ROM"]
     BUS --- IO["VIA, UART,<br/>CompactFlash"]
     BUS --- H8["H8<br/>bus monitor"]
     BUS --> U5["U5 GAL<br/>decode"]
     U5 --> U6["U6 GAL<br/>v2's waits, /IRQ"]
-    BUS --> CG["two card GALs<br/>window, waits, strobes"]
-    CG -- "RDY" --> CPU
-    BUS --> A["'541<br/>address"] --> RA["47R"] --> SLOTS["five slots<br/>2 x 40"]
-    CG --> S["'541<br/>strobes, RST"] --> RS["47R"] --> SLOTS
-    BUS <--> L["'245<br/>low byte"] <--> RL["47R"] <--> SLOTS
-    L <--> H["2 x '574<br/>high byte"] <--> RH["47R"] <--> SLOTS
+    U5 -- "/WIN" --> U11["U11 GAL<br/>card waits, strobes"]
+    U5 -- "/WIN" --> U12["U12 GAL<br/>card address, RST"]
+    U11 -- "RDY" --> CPU
+    U11 -- "strobes" --> U13["U13 '541"]
+    U12 -- "A3-A5" --> U13
+    BUS -- "A0-A2" --> U13
+    U13 --> RN1["RN1 47R"] --> SLOTS["H13-H17<br/>five slots<br/>2 x 40"]
+    U12 -- "RST" --> R15["R15 47R"] --> SLOTS
+    BUS <--> U14["U14 '245<br/>low byte"] <--> RN2["RN2 47R"] <--> SLOTS
+    BUS --> U15["U15 '574<br/>high byte out"] --> RN3["RN3 47R"] --> SLOTS
+    SLOTS --> U16["U16 '574<br/>high byte in"] --> BUS
     SLOTS -- "/IRQ" --> U6
 ```
 
@@ -85,31 +91,68 @@ The card bus is TTLSim's `Reggie16_Proposed_v2.md` §7: 16 address lines, 16 dat
 - **Card address lines:** A0-A2 are the CPU's. Card A5 = not A3, A4 = A3 and A4, A3 = not (A4 and not
   A3), where the right-hand sides are the CPU's lines. A6-A13 are tied high, A14 and A15 low.
 
+- **Address the window absolutely**, never indexed or through a pointer: those make dummy reads, and
+  a dummy read is an access to a card. The same goes for `INC`, `ASL` and the like.
+
 **Why here.** The window is in the BIOS's 8K, which no program uses. `0xDF80` clashes with
 asm, mku, the Hopper VM and the Pascal runtime. Zero page `0xC0`-`0xDF` would save a clock an
 access, but the applets use it.
 
 ## Hardware
 
+The capture is v2's with these changes. Every other part keeps v2's designator.
+
+| Part | What | Job |
+|------|------|-----|
+| U2 | W24512-15 (v2's U3 is gone) | 64K RAM |
+| U5 | GAL22V10D-7LP `HSBC3_DEC` | v2's decode, one RAM select, and `/WIN`, the cards' window |
+| U6 | GAL22V10D-7LP `HSBC3_STB_CF4` (or `HSBC3_STB_CF7`) | v2's waits and strobes, and the cards' `/IRQ` on pin 11 |
+| U11 | GAL22V10D-7LP `HSBC3_CARD` | The cards' waits, RDY, strobes and buffer enables |
+| U12 | GAL22V10D-7LP `HSBC3_CADR` | The cards' A3-A5, the high byte's address, RST |
+| U13 | 74AHCT541 | Drives A0-A5, `/MEMRD` and `/MEMWR` to the slots |
+| U14 | 74AHCT245 | The low byte, both ways |
+| U15 | 74AHCT574 | The high byte the CPU wrote, to the slots |
+| U16 | 74AHCT574 | The high byte the card gave, held for the CPU |
+| RN1-RN3 | 8 x 47 ohm, DIP-16 | In series with U13, U14 and U15 |
+| R15 | 47 ohm | In series with the slots' RST |
+| R16 | 1k | Pull-up on the slots' `/IRQ` |
+| R17 | 33 ohm, chosen on the scope | In series with PHI2 |
+| H13-H17 | 2 x 40 female | The slots |
+| H7, D4 | 3-way 5.08 mm terminal, 1N5822 | 5 V in |
+| C16-C21 | 100 nF | U11-U16's decouplers |
+
 **RAM.** One W24512-15 (64K x 8, 15 ns, DIP-32, 0.3") for v2's two CY7C199-15. Its access time is the
 same, and the RAM is not what limits v2's clock. It must be the -15 grade. The part is old and sold only by
 brokers and surplus sellers; the maintainer has stock.
 
 **U5 (decode).** One RAM select in place of two: low except for the I/O block, a ROM read and the
-cards' window. The W24512's CS2 is tied high. One output pin comes free. The window must not
+cards' window. The W24512's CS2 is tied high. The output pin that frees is `/WIN`. The window must not
 assert `/SLOW`: U6 has no count for it and would hold RDY low for ever.
 
-**Card GALs.** They decode the window, hold RDY low for 3 or 4 clocks, and make the cards' strobes.
-RDY is three-state, driven high before it is let go, as U6 drives it. The cards need strobes of
-their own: the CompactFlash answers any `/IORD` or `/IOWR` with A3 low.
+**Card GALs.** U11 is U6's wait counter over again, for the window alone. It cannot be shared: the
+CompactFlash answers any `/IORD` or `/IOWR` with A3 low. RDY is three-state, driven high before it
+is let go, as U6 drives it.
 
-**Interrupt.** The cards' open-drain `/IRQ`, with a pull-up, goes to U6 pin 11 or 13 (spare, tied to
-GND on v2), and U6 adds it to the CPU's `/IRQ`. Only the keyboard and mouse card interrupts.
+| Access | Waits at 14.7456 MHz | At 10 and 8 MHz |
+|--------|------:|------:|
+| A card (`0xE000`-`0xE01F` but `0xE008`) | 4 | 3 |
+| The high byte, `0xE008` | 2 | 1 |
 
-**Series resistors.** An 8-way 47 ohm network each on card A0-A5, D0-D7 and D8-D15, and single
-47 ohm resistors on `/MEMRD`, `/MEMWR` and RST, all beside their drivers. The networks stand 25.4 mm
-apart: Altoid-86's, at 20.32 mm, cannot all be seated. There are none on the CPU's own bus, which
-has no time to spare. PHI2 gets a footprint for 33 ohm, its value chosen on the scope.
+**Data.** `/MEMRD`'s rise clocks the card's high byte into U16, so the CPU can fetch it afterwards. U16
+listens on the slots' side of RN3. U14 is on only inside an access, and is off before R/W can turn
+it round.
+
+**Interrupt.** The cards' open-drain `/IRQ` goes to U6 pin 11 (spare on v2), and U6 adds it to the
+CPU's `/IRQ`. Only the keyboard and mouse card interrupts.
+
+**Slots.** A6-A13 are tied to VCC, A14 and A15 to GND. `/WAIT` and the spare pins are open: no card
+drives `/WAIT`.
+
+**Series resistors.** The networks stand 25.4 mm apart: Altoid-86's, at 20.32 mm, cannot all be
+seated. There are none on the CPU's own bus, which has no time to spare.
+
+**GALs.** The `.jed` files beside the `.PLD` files in `GAL/` were not made by GalForge. The compiler
+that made them gives the same logic as v2's three checked-in fuse maps when it is run on v2's sources.
 
 **Power.** 5 V in on the 3-way 5.08 mm terminal Reggie-16 and Altoid-86 use (GND, VCC, GND), with
 the 1N5822 across it and 100 uF. The cards draw about 0.65 A together (an estimate).
@@ -145,14 +188,89 @@ What has to change, none of it done yet:
 - **Emulator.** It needs the window, the cards and a v3 board to choose.
 - **Card drivers** wait between accesses: video 0.84 us, sound 1.25 us, the clock 2.5 us.
 
+## Simulation
+
+The capture runs in TTLSim with `CardTest.hex` in U4 (the capture carries it). That program:
+
+1. copies `0xE020`-`0xFFFF` onto itself and turns the ROM off;
+2. checks the write protection, the UART's scratch register and the VIA;
+3. writes and reads each card in the window, waiting between accesses as the drivers must;
+4. stops (STP).
+
+The cards were TTLSim's own captures, wired into the five slots. The runs shorten the DS1813's 150 ms
+reset to 5 us, and set the video card's registers to 0 at power-up (the simulator leaves them unknown).
+
+| Clock | J1 (FAST) | Cards | Electrical faults | The board's own checks |
+|-------|-----------|-------|------:|---|
+| 14.7456 MHz | fitted | none, and all five in three slot orders | 0 | pass; copy and test 27.3 ms |
+| 10 MHz | fitted | none, and all five | 0 | pass; 37.8 ms |
+| 8 MHz | open | none, and all five | 0 | pass; 36.0 ms |
+
+The runs with cards at 10 and 8 MHz, and one of the slot orders at 14.7456 MHz, copy two pages in place
+of the whole ROM.
+
+`HSBC3_STB_CF7` in U6 ran at 14.7456 MHz and at 8 MHz, without cards: the same results. Neither
+version's CompactFlash timing is exercised.
+
+**What each card did:**
+
+| Card | Result |
+|------|--------|
+| GPIO | Reads back `0xA55A` and `0x5AA5`, and its direction word |
+| Keyboard and mouse | Its UART's scratch register reads back; its interrupt reaches the CPU |
+| Video v2 | Two words written to the text memory read back |
+| Real-time clock, sound | Strobes only: TTLSim has no model of the DS12885 or the YM2149F |
+
+**The slots' strobes**, measured at slot 1:
+
+| | 14.7456 MHz | 10 MHz | 8 MHz |
+|---|------:|------:|------:|
+| `/MEMRD` low | 172 ns | 253 ns | 315 ns |
+| `/MEMWR` low | 136 ns | 200 ns | 250 ns |
+| Address before either strobe | 144 ns | 124 ns | 162 ns |
+| Data before `/MEMWR` rises | 197 ns | 287 ns | 362 ns |
+| Address after `/MEMWR` rises | 52 ns | 68 ns | 80 ns |
+| Data after `/MEMWR` rises | 452 ns | 545 ns | 670 ns |
+
+**The board's margins are v2's**, to the tenth of a nanosecond. The cards' circuit costs the CPU
+nothing:
+
+| Check at 14.7456 MHz | Spare |
+|-------|------:|
+| CPU cycle (tCYC) | **-2.2 ns** |
+| PHI2 high and low (tPWH, tPWL) | **-1.1 ns** |
+| CPU read set-up (tDSR), opcode fetch | **-2.2 ns** |
+| U6's set-up of A3, A4 at PHI2's rise | **-0.6 ns** |
+| UART address hold after a read (th7), at every clock | **-5.0 ns** |
+| CPU RDY set-up (tPCS) | 11.9 ns |
+
+At 10 and 8 MHz only th7 is negative.
+[v2's timing section](../HopperSBCv2/HopperSBCv2.md#timing-at-147456-mhz) explains each one. TTLSim does not
+slow a chip for the load on its pins, so the four or five more inputs on the CPU's bus are not in these
+figures.
+
+The video card's arbiter (its U2) warns of A0 changing at its clock's edge. It reads A0 only while a
+strobe is low, when A0 has been steady for over 100 ns.
+
 ## Open issues
 
-1. **Timing at 14.7456 MHz.** v2 runs there with margins of -2.2 ns by the datasheets, and the
-   card '541, '245 and GALs load the CPU's bus further. Closes when the capture runs in TTLSim, with
-   the 10 MHz can as the fallback.
-2. **The cards' own timing.** The strobes' widths are designed on paper from the cards' documents.
-   Closes when each card's circuit runs against the board's capture in TTLSim.
+1. **The load on the CPU's bus.** The card GALs, the '541, the '245 and the '574s add inputs to a bus that
+   runs at 14.7456 MHz with negative margins, and TTLSim does not model load. Closes when the board
+   runs at 14.7456 MHz, with the 10 MHz can as the fallback.
+2. **The clock and sound cards.** Their DS12885 and YM2149F have no TTLSim model, so only their
+   strobes are checked. Closes when the strobes above are checked against both data sheets, or the
+   cards run on the board.
 3. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
    cause is known, or the card runs from this board's strobes.
 4. **The GPIO card is not built**, and no bracket hole is known on it. Closes when the card's board is final.
 5. **The supply.** The 0.65 A for the cards is an estimate. Closes when each card's current is measured.
+6. **The GAL files.** GalForge has not compiled them. Closes when it has, with the same logic.
+
+## Files
+
+| File | What |
+|------|------|
+| `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
+| `CardTest.hex` | The test ROM of [Simulation](#simulation) |
+| `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4` or `STB_CF7`, U11 `CARD`, U12 `CADR` |
+| `Infographics/` | The floor plan and its source |

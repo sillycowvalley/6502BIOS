@@ -1,0 +1,60 @@
+Name     HSBC3_DEC;
+PartNo   HSBC3-1;
+Date     2026-12-24;
+Revision A;
+Designer Hopper SBC v3;
+Company  Hopper 6502;
+Assembly Hopper SBC v3 (Boards/HopperSBCv3/HopperSBCv3.md);
+Location U5;
+Device   g22v10;
+
+/*  GAL 1: the address decode, combinational: v2's HSBC2_DEC with one RAM
+ *  and the cards' window.
+ *  I/O block 0x00E0-0x00FF; cards' window 0xE000-0xE01F, whatever ROMOFF
+ *  says; ROM reads 0xE020-0xFFFF until the BIOS sets ROMOFF (VIA PB7); RAM
+ *  everywhere else; writes to 0xE000-0xFFFF blocked once ROMOFF is high.
+ *  /SLOW tells GAL 2 that the cycle wants its wait states (the I/O block or
+ *  a ROM read).  The window never asserts it: the card GAL (U11) counts the
+ *  window's own, from /WIN.
+ *  Pins 14 and 15 are inputs (their macrocells combinational, output
+ *  never enabled); pin 16 is spare.
+ */
+
+PIN  1 = PHI2;
+PIN  2 = RWB;
+PIN  3 = A15;
+PIN  4 = A14;
+PIN  5 = A13;
+PIN  6 = A12;
+PIN  7 = A11;
+PIN  8 = A10;
+PIN  9 = A9;
+PIN 10 = A8;
+PIN 11 = A7;
+PIN 13 = A6;
+PIN 14 = A5;
+PIN 15 = ROMOFF;
+
+PIN 23 = !IOBLK;
+PIN 22 = !ROMCE;
+PIN 21 = RAM_N;        /* the /RAM pin, written active high: high = RAM off */
+PIN 20 = !WIN;
+PIN 19 = !MWR;
+PIN 18 = !MRD;
+PIN 17 = !SLOW;
+
+io_t  = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & A5;
+top_t = A15 & A14 & A13 & !ROMOFF & RWB;
+win_t = A15 & A14 & A13 & !A12 & !A11 & !A10 & !A9 & !A8 & !A7 & !A6 & !A5;
+off_t = A12 # A11 # A10 # A9 # A8 # A7 # A6 # A5;
+
+IOBLK   = io_t;
+ROMCE   = top_t & off_t;
+WIN     = win_t;
+RAM_N   = io_t # top_t # win_t;
+MWR     = PHI2 & !RWB & !A15
+        # PHI2 & !RWB & !A14
+        # PHI2 & !RWB & !A13
+        # PHI2 & !RWB & !ROMOFF;
+MRD     = RWB;
+SLOW    = io_t # top_t & off_t;
