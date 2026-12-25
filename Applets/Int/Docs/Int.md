@@ -5,8 +5,9 @@ the rules of Ken's `/usr/bin/int` in TTLSim (`Ida/Documentation/Ken_Int_Project.
 written fresh in Hopper Assembly from Apple's manual and Ken's notes: nothing of the Apple ROM
 or its disassembly is copied.
 
-It is built in stages, and **all six are done**: the whole language, then Ken's two caches for
-speed ([Plan](#plan)).
+The whole language is here but the Apple's graphics (`GR`, `COLOR`, `PLOT`, `HLIN`, `VLIN`, `SCRN`) and
+`PDL`: there is no screen. It is 5,114 bytes, 43 fewer than the original, and runs the
+benchmarks 4.6 to 8 times faster ([Beside the original](#beside-the-original)).
 
 ## Using it
 
@@ -32,7 +33,7 @@ At the `>` prompt:
 - Every statement may be typed at the prompt: `FOR I = 1 TO 3: PRINT I;: NEXT I` runs there. A
   loop or GOSUB a typed line opened is forgotten when the next line is typed.
 
-## Statements so far
+## Statements
 
 | Statement | Action |
 |---|---|
@@ -51,9 +52,9 @@ At the `>` prompt:
 | `CON` | Carries on after Ctrl+C |
 | `TRACE`, `NOTRACE` | Shows `#line ` wherever the run comes to a line |
 | `DIM A(n)`, `DIM A$(n)` | An array of `n` numbers (1 to `n`), or room for a string of `n` characters (1 to 255); several may be separated by `,` |
-| `INPUT ["prompt",] v [, v]...` | Reads numbers (after `?`, or the prompt for the first) and strings (a line each, no `?`); several numbers may be replied on one line, separated by commas. A reply that is not a number: `RETYPE LINE` |
+| `INPUT ["prompt",] v [, ["prompt",] v]...` | Reads numbers (after `?`, or the prompt) and strings (a line each, no `?`); several numbers may be replied on one line, separated by commas. A reply that is not a number: `RETYPE LINE` |
 | `TAB n` | Blanks up to column `n` (1 to 255) |
-| `DSP v`, `NODSP v` | Reports `#line V=value` whenever a running program changes `v` (4 at a time) |
+| `DSP v`, `NODSP v` | Reports `#line V=value` whenever a running program changes `v`, for as many variables as you like; not what `NEXT` adds (Ken's rule) |
 | `POKE a, v` | Writes `v` (0 to 255) to address `a` |
 | `CALL a` | Runs the machine code at `a`, which returns with `RTS` |
 | `PINS mask, bits` | Each GPIO pin (0 to 15) in `mask` is written its bit of `bits` (Ken's addition) |
@@ -63,21 +64,21 @@ At the `>` prompt:
 | `DEL n [, m]` | Deletes line `n`, or lines `n` to `m` |
 | `HIMEM: a` | Moves the program's end to `a`: the program is emptied |
 | `LOMEM: a` | Moves the variables' start to `a`: the variables are forgotten |
+| `LIST [n[,m]]` | Lists the program, line `n`, or lines `n` to `m`: numbers right-aligned in five columns |
+| `RUN [line]` | Forgets the variables and runs the program from its first line (or that line) |
+| `CLR` | Forgets the variables |
+| `NEW` | Empties the program |
+| `SAVE name` | Writes the program to a text file, as LIST shows it |
+| `LOAD name` | Replaces the program with the file's lines; a line it cannot take is shown, in upper case, above the error |
+| `SYSTEM` | Back to the shell (Ken's addition) |
 
 Functions too: `PEEK(a)` (the byte at `a`) and `PINS(n)` (pin `n`, 1 or 0).
 
 **Addresses.** An address above 32767 is written as a negative number, as on the Apple II:
 `-1` is 0xFFFF and `-8192` is 0xE000. `PEEK`, `POKE` and `CALL` reach the whole 64K (the VIA is
 at zero page `0xF0`-`0xFF`; `POKE 241,1` writes port A). `HIMEM:` and `LOMEM:` must stay inside
-the workspace `int` claimed, and the program and the variables may not cross
-(`*** MEM FULL ERR`).
-| `LIST [n[,m]]` | Lists the program, line `n`, or lines `n` to `m`: numbers right-aligned in five columns |
-| `RUN [line]` | Forgets the variables and runs the program from its first line (or that line) |
-| `CLR` | Forgets the variables |
-| `NEW` | Empties the program |
-| `SAVE name` | Writes the program to a text file, as LIST shows it |
-| `LOAD name` | Replaces the program with the file's lines; a line it cannot take is shown above the error |
-| `SYSTEM` | Back to the shell (Ken's addition) |
+the workspace ([Memory](#how-it-is-built)), and the program and the variables may not cross
+(`*** MEM FULL ERR`). Variables start at an even address: an odd `LOMEM:` is the one below.
 
 Statements may be joined with `:`. `REM`, `END` and `LET` are matched as prefixes (`REMARK` is
 `REM ARK`, `LETB=4` is `LET B=4`); the others must be whole words (`PRINTX=3` sets `PRINTX`).
@@ -109,15 +110,17 @@ The priorities are Integer BASIC's, so some answers differ from Microsoft BASIC'
   `*** >32767 ERR` for 0. RND's numbers start again at `RUN` and `CLR`, so a program prints the
   same numbers every run (Ken's xorshift).
 
-**Variables.** A name is a letter, then letters and digits, up to 100, all of them counted.
+**Variables.** A name is a letter, then letters and digits, as many as fit on the line, all of them counted.
 `AND`, `MOD`, `OR`, `STEP` and `THEN` may not appear in a name, and a name may not start with
-`END`, `LET` or `REM`. A variable is made on its first mention, worth 0.
+`END`, `LET` or `REM`. A variable is made on its first mention, worth 0. There is room for 127 names, of 767
+characters together (`A`, `A(` and `A$` are three); a line that has one more is `*** MEM FULL ERR`. A name keeps its
+place until `NEW`, so `SAVE`, `NEW` and `LOAD` get back those no longer used.
 
 ## Arrays and strings
 
 An array is one-dimensional: `DIM A(10)` gives `A(1)` to `A(10)`, all 0; `A` and `A(` are two
 variables. An array must be DIMmed before it is used. DIM of a name made already is
-`*** DIM ERR`, except the last variable made, which DIM makes larger or smaller where it is.
+`*** DIM ERR`, except the last array or string made, which DIM makes larger or smaller where it is.
 
 A string has the room DIM gave it and a current length. `A$(i)` is the string from character
 `i`, `A$(i,j)` characters `i` to `j`. `A$ = "HELLO"` sets it; `A$(i) = ...` puts the copy from
@@ -140,81 +143,80 @@ it follows whatever is on the line already (`#210 *** >32767 ERR` under TRACE).
 | `BAD NEXT` | NEXT with no FOR for its variable |
 | `16 GOSUBS`, `16 FORS` | One too many |
 | `RANGE` | An index outside an array, an array not DIMmed, `TAB 0`, `PINS(n)` past 15, `SLEEP` below 0 |
-| `DIM` | DIM of a name made already (not the last) |
+| `DIM` | DIM of an array or a string made already (not the last) |
 | `STRING` | A string index of 0, or outside the string; `DIM A$(0)` |
 | `STR OVFL` | A string longer than its room |
 | `>255` | A string index or `DIM A$(n)` above 255; `TAB` or a `POKE` value above 255 |
 | `RETYPE LINE` | (printed bare) an INPUT reply that is not a number |
-| `MEM FULL` | A line that does not fit |
-| `TOO LONG` | A line of more than 255 bytes once tokenized; more than 12 parentheses; a name over 100 characters; a path too long |
+| `MEM FULL` | An array, a string or a line that does not fit (entering a line takes 256 free bytes), or too many names |
+| `TOO LONG` | A line of more than 255 bytes once tokenized; parentheses too deep: 20 of `(((1)))`, 7 of `1+2*(1+2*(1))`, fewer with more operators waiting at each |
 | `NO FILE` | LOAD of a file that is not there (Ken's message) |
-| `DISK` | SAVE could not write the file (ours) |
+| `DISK` | SAVE could not write the file, all of it (ours) |
+
+Of two errors in one expression, the first one met is reported.
 
 ## How it is built
 
 | Part | File | What it does |
 |---|---|---|
-| Program | `int.asm` | Start, the command line, the prompt loop |
-| State | `Basic.asm` | Zero page `0x59`-`0xDE`, the tokens, the keyword table, the priorities, the evaluator's stacks, the caches, the messages |
-| Console | `Console.asm` | The line reader, output, numbers, errors and the unwinding |
+| Program | `int.asm` | Start, the command line |
+| State | `Basic.asm` | Zero page `0x59`-`0xA8`, the tables at the top of memory, the tokens, the table of words, the priorities |
+| Console | `Console.asm` | The line reader, output, numbers, errors |
 | Tokenizer | `Tokens.asm` | Typed line to line record, checking the syntax |
 | Store | `Store.asm` | Finding, inserting and deleting lines; LIST |
-| Variables | `Vars.asm` | Finding and making variables |
+| Variables | `Vars.asm` | CLR, DIM |
 | Evaluator | `Eval.asm` | Expressions and the arithmetic |
-| Run loop | `Interp.asm` | RUN and the statements |
-| Flow | `Flow.asm` | GOTO, GOSUB, IF, FOR, NEXT, CON: places in the program and their stacks |
-| Strings | `Strings.asm` | String operands, assignment, comparison, LEN, ASC, PRINT and INPUT of strings |
-| Board | `Board.asm` | POKE, CALL, PINS, PINMODE, SLEEP, AUTO, MAN, DEL, HIMEM:, LOMEM: |
+| Run loop | `Interp.asm` | The prompt, the run loop, the statements that are short |
+| Flow | `Flow.asm` | GOTO, GOSUB, IF, FOR, NEXT, RUN, CON, INPUT: places in the program |
+| Strings | `Strings.asm` | String operands, assignment, comparison, LEN, ASC |
+| Board | `Board.asm` | POKE, CALL, PINS, PINMODE, SLEEP, AUTO, DEL, HIMEM:, LOMEM: |
 | Files | `Disk.asm` | SAVE and LOAD |
 
-**Memory.** Two heap blocks: 1,184 bytes of buffers (the typed line, the tokenized line, SAVE's
-output, a path, the FOR and GOSUB frames, and a copy of a typed line Ctrl+C stopped, for CON),
-then all the rest as the workspace. As on the Apple II, variables grow up from
-LOMEM and the program grows down from HIMEM, its lines in order with no links: entering a line
-is a memory move.
+**Memory.**
 
-**A line record** is `[length][line low][line high][tokens][EOL]`. A byte below `0x80` is a
-token (a keyword, an operator, `:`, the end); a byte with bit 7 set is a character (of a name,
-a string, a remark, a file name). A number is stored once, in binary, when the line is typed:
-the token `Num` and two bytes. The typed line is tokenized into the same form, with line number
-`0xFFFF`.
+| Address | What |
+|---|---|
+| `0x0B00` | `int` |
+| The page after it to `0xD2FF` | The workspace, 46,080 bytes: arrays and strings up from LOMEM, the program down from HIMEM |
+| `0xD300`-`0xDFFF` | Tables: names, variables, places, the line cache, the typed line |
 
-**Variables** are records from LOMEM up: `[name length][name][link][data]`, the link being the
-next record's address, as Woz's records had one. They are found by walking the links, as on the
-Apple II; a record's size is its link less its data's address.
+The tables have fixed addresses, so each is reached with one indexed instruction and no pointer. As on the Apple II the
+program's lines lie in order with no links: entering a line is a memory move.
 
-**Expressions** are evaluated as Integer BASIC evaluated them: in one pass, with a stack of
-values and a stack of operators, an arriving operator reducing what is stacked at or above its
-priority. A `(` and the functions are markers that `)` reduces back to. Each stack holds 32.
+**A line record** is `[length][line low][line high][tokens][EOL]`, the line number's high byte with bit 7 set. After
+the last line is one more record, of length 0, with the number `0xFFFF` and the token `NoEnd`: a search always stops
+there, and a run that gets there reports `NO END`, with no test for either in the loops. The typed line is a record of
+length 0 too.
 
-**Variables of three kinds** share one record shape, told apart by the name's last character:
-`A` (2 bytes), `A(` (an array: 2 bytes an element) and `A$` (a length byte, then the room). In a
-line record the `(` of an array and the `$` of a string are part of the name.
+**Tokens.** A byte below `0x80` is a word's place in one table, `Words`. A byte with bit 7 set is a variable's number,
+from `0x80`, or a character of a text. A number is stored in binary: the token `Num` and two bytes.
 
-**Subscripts** are expressions inside expressions: the evaluator's stacks grow from where the
-outer expression left them, so `A(B(I)+1)` and `A$(LEN(B$))` work.
+**One table for all the words.** `Words` holds each word's letters, the last with bit 7 set, and after them the codes of
+what may follow it: `FOR` is a number variable, `=`, an expression, `TO`, an expression, a STEP. The tokenizer, LIST and
+the syntax check all read it; the error messages are at its end. The words from `(` to `SLEEP` all begin with an
+expression, which is not written in the table: the run loop works it out before it goes to the word's code.
 
-**Places.** A FOR frame is the variable's address, the limit, the step and the place after the
-FOR; a GOSUB frame the place after the GOSUB. A place is a record, a token in it and whether it
-is the program or the typed line, so RETURN and NEXT come back after a `:` too.
+**A variable is a number.** The tokenizer gives each name the next number, and the token is that number, so a
+variable's value is `LDA ValuesL,X`: nothing is looked for when the program runs. An array's or a string's value is
+where DIM put it. The names are kept once, in the order of their numbers, for LIST and DSP.
 
-**The caches** are Ken's (`Ken_Int_Project.md` A78, A21 and A89), and are what Integer BASIC
-did not have:
+**Expressions** are evaluated by precedence climbing on the processor's own stack: an operator that binds tighter than
+the one before it keeps that one and its value on the stack while its right side is worked out. When the right side is
+a variable or a number and nothing after it binds tighter, as nearly always, the stack is not used at all.
 
-| Cache | Key | Holds | Emptied when |
-|---|---|---|---|
-| Variables (64 entries) | Where a name is in a program line (the low 6 bits pick the entry) | The variable's data, size, kind and the name's length | The program changes (a line typed or deleted, NEW, LOAD, DEL, HIMEM:) or the variables do (RUN, CLR, LOMEM:, DIM) |
-| Branches (16 entries) | A line number (its low 4 bits) | Its line's record | The program changes |
+**Places.** Where a loop, a GOSUB or CON goes back to is a record and a token in it, in one table: 1 to 16 are the
+FORs', 17 to 32 the GOSUBs', 33 is CON's.
 
-A name in a line typed at the prompt is never cached (that line is replaced by the next). A miss
-walks the variables or the lines, as Integer BASIC did, and fills the entry. They took the BYTE
-sieve from 2.07 to 1.14 billion cycles (140 s to 77 s at 14.7456 MHz).
+**The line cache** remembers where the line each GOTO, GOSUB and THEN went to is, by the low byte of its number (256
+entries), and is emptied when the program changes. The idea is Ken's (`Ken_Int_Project.md` A21).
 
-**Errors unwind.** The prompt runs each line through `Console.Protect`, which keeps the stack
-pointer; an error or a stop resets it and returns there, as Integer BASIC did.
+**Errors** set the stack pointer back to where it was when `int` started and go to the prompt, from anywhere.
 
 **Files.** A saved program is text: SAVE is LIST sent to the file, and LOAD enters the file's
 lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
+
+**Small code.** `int.asm` defines `SMALLCODE`: the IDE's assembler packs the whole program as one piece
+([Assembler.md](../../../Docs/Assembler.md#small-code)), which saves 418 bytes and no speed.
 
 ## Differences from the Apple II
 
@@ -243,35 +245,35 @@ their times are in [Benchmarks/README.md](../../../Benchmarks/README.md).
 | `nrl.int` | Noel's Retro Lab's loop test: ten dots and `500500` |
 | `crunch.int` | Interface Age's prime number cruncher |
 
+### Beside the original
+
+The Apple II's own Integer BASIC (Steve Wozniak, 1977) and `int` on the same emulated 65C02, running the same five
+listings with the same output. The cycles are those spent in the two interpreters, without the console's and the
+BIOS's:
+
+| Listing | Apple II | `int` | |
+|---|---:|---:|---:|
+| `sieve.int` | 2,634,771,990 | 327,614,385 | 8.0 x faster |
+| `fibo.int` | 39,709,693 | 6,949,481 | 5.7 x |
+| `mandelbrot.int` | 709,307,603 | 124,075,228 | 5.7 x |
+| `nrl.int` | 73,218,270 | 12,465,351 | 5.9 x |
+| `crunch.int` | 642,293,048 | 138,569,309 | 4.6 x |
+| **Size** | 5,157 bytes | 5,114 bytes | 43 bytes smaller |
+
+- **What is counted.** The original's 5,157 bytes are `0xE000`-`0xF424` of its ROMs: the BASIC alone, without the
+  floating point, mini-assembler and Sweet 16 after it. Its graphics, paddle and cassette statements are in them; the
+  Monitor's code that does their work is not, as the BIOS's is not in `int`'s. `int` has not those statements, and has
+  files, `PINS`, `PINMODE`, `SLEEP`, `SYSTEM` and Ctrl+D.
+- **Not the same machine.** `int` uses the 65C02's instructions, which came after 1977, and 3.25K of RAM for its tables;
+  the original ran in an Apple II with as little as 4K for everything.
+- **Size against speed.** Without the two short ways through an expression `int` is some 90 bytes smaller and 7% to 15%
+  slower.
+
 ## Tests
 
 `tests/Hopper6502.Bios.Tests/IntTests.cs` drives `int` on the emulated board through its
 console. Its sessions follow Ken's `int_` sessions (TTLSim, `Ida/Samples`), written as Ken
-writes them: the console as it should read, every line after a `>` being typed. Stage 1 has
-`int_i0a` and `int_i0b`, plus the syntax check, Ctrl+C, file names and the size (at most 12K;
-9,243 bytes now).
-Stage 2 has `int_i1`, `int_i1err` (its first board without the `FOR`), `int_i2b`, and the parts
-of `int_fn` and `int_i6c` that need nothing later, plus PRINT and LIST ranges. Stage 3 has
-`int_i2b2`, `int_i2b3`, `int_i2c`, `int_i3a`, `int_i3b`, `int_tok`, `int_o25`, `int_goto_err`,
-`int_imm_break`, `int_i6c`, and `int_imm` without its DSP legs. Ken's that are left out:
-`int_o25`'s `PRINT 4: SAVE X` and `int_imm`'s `NEXT I: LIST` (Ken refuses SAVE and LIST after a
-`:`; here they run). Stage 4a has `int_i4`, `int_i5a`, `int_i5aerr`, `int_i5b`, `int_i5bt`,
-`int_input`, `int_o22`, `int_o24`, `int_o36` and `int_fn` in full. An INPUT reply is written
-after a `«` (`?«42`: the `?`, then 42 typed). The five benchmarks run from the shell, with a 10%
-cycle guard. Stage 4b has `int_i6a`, `int_i6b` and `int_o23` (with this board's addresses),
-`int_pins` and `int_sleep` in part (this board's pins), and PEEK, POKE and CALL with a few
-bytes of machine code.
-
-## Plan
-
-| Stage | Adds | Ken's sessions |
-|---|---|---|
-| 1 (done) | The prompt, the store, LIST, RUN, NEW, SAVE, LOAD, SYSTEM | `int_i0a`, `int_i0b` |
-| 2 (done) | Expressions, `PRINT`, `LET`, variables, `CLR`, `ABS`, `SGN`, `RND` | `int_i1`, `int_i1err`, `int_i2b` |
-| 3 (done) | `GOTO`, `IF`, `FOR`/`NEXT`, `GOSUB`/`RETURN`/`POP`, `CON`, `TRACE`, `RUN n` | `int_i2b2` to `int_i3b`, `int_tok`, `int_o25`, `int_goto_err` |
-| 4a (done) | Arrays, strings, `DIM`, `INPUT`, `TAB`, `DSP`, `LEN`, `ASC` | `int_i4`, `int_i5a`, `int_i5aerr`, `int_i5b`, `int_i5bt`, `int_input`, `int_o22`, `int_o24`, `int_o36`, `int_fn` |
-| 4b (done) | `PEEK`/`POKE`/`CALL`, `PINS`/`PINMODE`, `SLEEP`, `AUTO`/`MAN`/`DEL`, `HIMEM:`/`LOMEM:` | `int_pins`, `int_i6a`, `int_i6b`, `int_o23`, `int_sleep` |
-| 5 (done) | The five benchmarks, with a 10% cycle guard | `int_i7` |
-| 6 (done) | Ken's caches for variables and branch targets: the sieve 44% faster | The five benchmarks; a test that the caches forget what changes |
-
-Graphics (`GR`, `COLOR`, `PLOT`, `HLIN`, `VLIN`, `SCRN`) and `PDL` are left out: there is no screen.
+writes them: the console as it should read, every line after a `>` being typed, and an INPUT reply after a `«`
+(`?«42`: the `?`, then 42 typed). Left out are `int_o25`'s `PRINT 4: SAVE X` and `int_imm`'s `NEXT I: LIST`, which Ken
+refuses after a `:` and `int` runs. The size may not pass the original's 5,157 bytes, and the five benchmarks, run from
+the shell, have a 10% cycle guard.

@@ -104,9 +104,9 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>FORTH (Fullforth)</td><td class="n">190</td><td class="n b">194</td><td class="bar"><span class="s" style="width:250px"></span></td></tr>
 <tr class="s"><td class="m">OSI</td><td class="n">1</td><td>XPLO</td><td class="n">245</td><td class="n b">245</td><td class="bar"><span class="s" style="width:268px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>Sweet 16</td><td class="n">292</td><td class="n b">298</td><td class="bar"><span class="s" style="width:284px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>BASIC (Integer, on the board)</td><td class="n">22.5</td><td class="n b">332</td><td class="bar"><span class="h" style="width:292px"></span></td></tr>
 <tr class="s"><td class="m">Atari 800</td><td class="n">1.79</td><td>Pascal (Atari)</td><td class="n">190</td><td class="n b">340</td><td class="bar"><span class="s" style="width:294px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>UCSD Pascal</td><td class="n">516</td><td class="n b">526</td><td class="bar"><span class="s" style="width:328px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>BASIC (Integer, on the board)</td><td class="n">77.5</td><td class="n b">1,142</td><td class="bar"><span class="h" style="width:389px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>BASIC (Integer)</td><td class="n">1,850</td><td class="n b">1,887</td><td class="bar"><span class="s" style="width:429px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>BASIC (Applesoft)</td><td class="n">2,806</td><td class="n b">2,862</td><td class="bar"><span class="s" style="width:461px"></span></td></tr>
       </table>
@@ -126,8 +126,8 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
         <li><b>Pascal:</b> 11.4 s at 1 MHz from Gilbreath's Pascal listing (<code>pas</code>), quicker than the OSI's assembly (13.9 s) and 14× Apple Pascal (163 s) clock for clock.</li>
         <li><b>Tigger C</b>, our earlier compiler, on the v1 board at 8 MHz: 4.56 s, 36.4 s at 1 MHz. cc is 3.7× quicker clock for clock.</li>
         <li><b>VM:</b> 82 s at 1 MHz: twice as fast as Apple Pascal's p-code (163 s), its 1980s cousin.</li>
-        <li><b>Hopper:</b> Reggie-16&rsquo;s listing compiled in the IDE and run by Hopper's VM (<code>hvm</code>), every element&rsquo;s index and its array&rsquo;s holders checked: 136 s at 1 MHz, ahead of Apple Pascal&rsquo;s p-code (163 s), 8.4× our Integer BASIC.</li>
-        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 77.5 s, 24× faster than the Apple II's (1,850 s), and 1.65× faster clock for clock (1,142 s v 1,887 s at 1 MHz). Applesoft took 47 minutes.</li>
+        <li><b>Hopper:</b> Reggie-16&rsquo;s listing compiled in the IDE and run by Hopper's VM (<code>hvm</code>), every element&rsquo;s index and its array&rsquo;s holders checked: 136 s at 1 MHz, ahead of Apple Pascal&rsquo;s p-code (163 s), 2.4× our Integer BASIC.</li>
+        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 22.5 s, 82× faster than the Apple II's (1,850 s), and 5.7× faster clock for clock (332 s v 1,887 s at 1 MHz). Applesoft took 47 minutes.</li>
       </ul>
     </section>
     <section class="panel">

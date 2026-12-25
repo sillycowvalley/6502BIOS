@@ -149,7 +149,7 @@ unit Basic
     const byte maxFors      = 16;
     const byte maxGosubs    = 32;       // gosubSp's last
     const byte cont         = 33;       // CON's place
-    const byte stackFloor   = 0x48;     // nested parentheses stop here: *** TOO LONG ERR
+    const byte stackFloor   = 0x30;     // nested parentheses stop here: *** TOO LONG ERR
 
     // ---- Tokens --------------------------------------------------------------------------------
     // A line's record is [length][line number][tokens][EOL], the number's high byte with bit 7

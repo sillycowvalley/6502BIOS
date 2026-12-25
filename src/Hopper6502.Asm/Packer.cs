@@ -253,6 +253,7 @@ internal sealed class Packer
         foreach (var (instructions, label) in moved)
         {
             int at = Before(to.Chunk, other.IndexOf(last), instructions);
+            while (other[at] is LabelNode) at++;            // after a method's own: its code starts there
             other.Insert(at, label);
         }
         from.Chunk.Nodes.RemoveRange(first, from.Chunk.Nodes.Count - first);

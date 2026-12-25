@@ -228,12 +228,12 @@ public class IntTests
     }
 
     [Fact]
-    public void FitsItsBudget()
+    public void IsNoLargerThanTheOriginal()
     {
-        // The plan (Applets/Int/Docs/Int.md): the whole language in at most 12K.
+        // The Apple II's Integer BASIC is 5,157 bytes (Applets/Int/Docs/Int.md, Beside the original).
         var image = Builds.Applet("Int/int.asm");
         log.WriteLine($"int: {image.Size} bytes");
-        Assert.True(image.Size <= 12288, $"int is {image.Size} bytes");
+        Assert.True(image.Size <= 5157, $"int is {image.Size} bytes");
     }
 
     /// <summary>
@@ -870,11 +870,11 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 1_142_083_532)]
-    [InlineData("fibo.int", 28_362_076)]
-    [InlineData("mandelbrot.int", 494_936_648)]
-    [InlineData("nrl.int", 46_003_332)]
-    [InlineData("crunch.int", 449_632_183)]
+    [InlineData("sieve.int", 332_044_026)]
+    [InlineData("fibo.int", 9_020_651)]
+    [InlineData("mandelbrot.int", 127_908_746)]
+    [InlineData("nrl.int", 13_981_029)]
+    [InlineData("crunch.int", 140_629_525)]
     public void Benchmarks(string file, long recorded)
     {
         // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
@@ -1157,6 +1157,64 @@ public class IntTests
     }
 
     [Fact]
+    public void DspOfManyAndOfWhatForAndInputSet()
+    {
+        // As many as there are variables; what FOR and INPUT set, but not what NEXT adds (Ken's rule), and not
+        // an array of the name.
+        Transcript(
+            ">10 DSP A: DSP B: DSP C: DSP D: DSP E: DSP F\n" +
+            ">20 A = 1: B = 1: C = 1: D = 1: E = 1: F = 1\n" +
+            ">30 FOR A = 1 TO 2: NEXT A\n" +
+            ">40 INPUT B\n" +
+            ">50 DIM C(2): C(1) = 5\n" +
+            ">60 END\n" +
+            ">RUN\n" +
+            "#20 A=1\n" +
+            "#20 B=1\n" +
+            "#20 C=1\n" +
+            "#20 D=1\n" +
+            "#20 E=1\n" +
+            "#20 F=1\n" +
+            "#30 A=1\n" +
+            "?«5\n" +
+            "#40 B=5\n");
+    }
+
+    [Fact]
+    public void ParenthesesInParentheses()
+    {
+        string Nested(string open, int deep) => $">PRINT {string.Concat(Enumerable.Repeat(open, deep))}1{new string(')', deep)}\n";
+        Transcript(
+            Nested("(", 20) +
+            "1\n" +
+            Nested("1+2*(", 5) +
+            "63\n" +
+            Nested("(", 40) +
+            "*** TOO LONG ERR\n" +
+            "\a>PRINT 1\n" +
+            "1\n");
+    }
+
+    [Fact]
+    public void RoomFor127Variables()
+    {
+        // A name keeps its place until NEW: with 127 of them a line with another is not taken.
+        string lines = string.Concat(Enumerable.Range(0, 16).Select(i =>
+            $">{i + 1} {string.Join(": ", Enumerable.Range(0, i == 15 ? 7 : 8).Select(k => $"{(char)('A' + i)}{k} = {k}"))}\n"));
+        Transcript(
+            lines +
+            ">20 PRINT P6\n" +
+            ">30 PRINT Q\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>40 END\n" +
+            ">RUN\n" +
+            "6\n" +
+            ">NEW\n" +
+            ">Q = 5: PRINT Q\n" +
+            "5\n");
+    }
+
+    [Fact]
     public void InputIntoArrays()
     {
         // int_input: INPUT into an array element (its index worked out first), several replies on a line, a prompt, a string after a number.
@@ -1195,6 +1253,10 @@ public class IntTests
             "«HI\n" +
             ">PRINT X;B$\n" +
             "7HI\n" +
+            ">INPUT \"ONE\", X, \"TWO\", Y: PRINT X * Y\n" +
+            "ONE«6\n" +
+            "TWO«7\n" +
+            "42\n" +
             ">TAB 5: PRINT \"X\"\n" +
             "    X\n" +
             ">REM ANYTHING\n");
@@ -1203,7 +1265,7 @@ public class IntTests
     [Fact]
     public void DimAgain()
     {
-        // int_o22: the last variable made may be DIMmed again, larger or smaller, keeping what fits; any other is DIM.
+        // int_o22: the last array or string made may be DIMmed again, larger or smaller, keeping what fits; any other is DIM.
         Transcript(
             ">5 I = 0\n" +
             ">10 DIM A(5)\n" +
@@ -1240,7 +1302,14 @@ public class IntTests
             ">120 NEXT I\n" +
             ">130 RETURN\n" +
             ">RUN\n" +
-            "*** RANGE ERR\n\a");
+            "*** RANGE ERR\n" +
+            "\a>NEW\n" +
+            ">10 DIM A(2)\n" +
+            ">20 A(2) = 7: N = 1\n" +                // N is not in its way
+            ">30 DIM A(3): PRINT A(2);A(3)\n" +
+            ">40 END\n" +
+            ">RUN\n" +
+            "70\n");
     }
 
     [Fact]
@@ -1493,11 +1562,10 @@ public class IntTests
     }
 
     [Fact]
-    public void CachesForgetWhatChanges()
+    public void LinesFoundOnceAreFoundAgainWhenTheyMove()
     {
-        // The variable cache (where a name in a program line has its variable) and the branch
-        // cache (where a line is) must forget when lines move or variables go: a line edited in
-        // place, lines put in front of a GOTO's target, CLR, and a DIM that resizes an array.
+        // int keeps where the lines GOTO went to are, and must forget it when lines move: a line edited
+        // in place, lines put in front of a GOTO's target. CLR, and a DIM that resizes an array.
         Transcript(
             ">10 A = 1: B = 2\n" +
             ">20 GOTO 40\n" +

@@ -489,7 +489,7 @@ before the end of the method it opened in.
 | `HOPPER_BIOS_APPLET` | Origin `0x0B00`, no reset code; `Hopper()` returns with `RTS` |
 | `HOPPER_BIOS` | Reset code also seeds the BIOS dispatch vector at `0x22` |
 | `RELEASE` | Every `BIT ZP.EmulatorPCL` (emulator trace hook) is dropped |
-| `SMALLCODE` | Prefer size: no `switch` jump tables |
+| `SMALLCODE` | Prefer size: the program's code is packed as one piece ([Small code](#small-code)), and no `switch` jump tables |
 
 Other symbols are the programs' own. The assembler predefines the board's symbols
 (`AssemblerOptions.HopperSbcV2DefinesFor`): `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz),
@@ -551,6 +551,34 @@ inverted branch over a `JMP`.
 Timing-critical code that counts cycles (bit-banged I/O, delay loops) should be `noopt`:
 the optimiser makes code faster, and where it lands decides whether a branch crosses a
 256-byte page (one cycle more each time it is taken).
+
+### Small code
+
+A program that defines `SMALLCODE` is packed as one piece after all that. The code is cut wherever execution
+cannot go on, after each jump and `RTS`, and the pieces are laid out again:
+
+- a method that ends by calling another, or a piece that jumps to another, is put just before it, and needs no
+  jump;
+- code that ends the same way in several places is kept once, and the others jump into it;
+- a branch to an `RTS` takes any `RTS` in reach, in whichever method, so `if (Z) { return; }` is two bytes;
+- `LDX #1` and `LDX #2`, each followed by a jump to the same place, share the jump: the byte `0x2C` between them
+  makes the second load the operand of a `BIT`, which does nothing but set flags. It is done only where the code
+  jumped to sets the flags before it looks at them;
+- of the many orders the pieces may be in, a search takes the one with the smallest program. It is the same
+  search each time, so a program always builds to the same bytes. It takes about half a second for 5K of code.
+
+It costs no speed to speak of: the instructions run are the same but for the jumps. Large programs save 3% to 7%, and
+`int` ([Int.md](../Applets/Int/Docs/Int.md)), which is written for it, 8%.
+
+What it asks:
+
+- **the 65C02** (`BRA`), and no overlays or `reserve`d areas: other programs are built as if it were not defined;
+- **V** does not live across a jump to another method (N, Z and C may);
+- a method that must stay in one piece, because it counts cycles or changes itself, is `noopt`. So is one with labels
+  written in the source or a jump table, without being told.
+
+In the debugger, code shared by several methods shows the source of the one it was kept from, and the
+profiler counts it as that method's.
 
 Because of the tail-call rule, a call whose return matters (for example a call into
 loaded code that must come back) needs another instruction after it before the method ends.

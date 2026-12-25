@@ -73,15 +73,16 @@ included):
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| BYTE sieve | `sieve.int` | 1,142,083,532 | 77.45 | 108 x |
-| Fibo | `fibo.int` | 28,362,076 | 1.92 | 235 x |
-| Mandelbrot | `mandelbrot.int` | 494,936,648 | 33.57 | 11 x |
-| NRL | `nrl.int` | 46,003,332 | 3.12 | 32 x |
-| Interface Age | `crunch.int` | 449,632,183 | 30.49 | 16 x |
+| BYTE sieve | `sieve.int` | 332,044,026 | 22.52 | 31 x |
+| Fibo | `fibo.int` | 9,020,651 | 0.61 | 74 x |
+| Mandelbrot | `mandelbrot.int` | 127,908,746 | 8.67 | 3.0 x |
+| NRL | `nrl.int` | 13,981,029 | 0.95 | 9.7 x |
+| Interface Age | `crunch.int` | 140,629,525 | 9.54 | 5.0 x |
 
-The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 23 times
-longer. `int` has Ken's two caches, which Integer BASIC did not: where each variable and each
-line is ([Int.md](../Applets/Int/Docs/Int.md#how-it-is-built)). The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs` (10% guard, as for the others).
+The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 82 times longer. Clock for
+clock `int` is 4.6 to 8 times faster than the original on these five, and 43 bytes smaller
+([Int.md](../Applets/Int/Docs/Int.md#beside-the-original)). The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs`
+(10% guard, as for the others).
 
 ## Hopper
 

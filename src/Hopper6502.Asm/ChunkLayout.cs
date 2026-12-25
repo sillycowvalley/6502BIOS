@@ -248,7 +248,7 @@ internal sealed class ChunkLayout
         var next = new int[order.Length];
         var position = new int[order.Length];
         var costly = new List<int>();           // the links that do not reach
-        uint seed = 1;
+        uint seed = 11;                         // any but 0
         int Random(int n)
         {
             seed ^= seed << 13;
