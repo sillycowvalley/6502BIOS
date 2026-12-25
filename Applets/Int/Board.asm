@@ -42,20 +42,8 @@ unit Board
     // PINS mask, bits: each pin (0 to 15) whose bit is set in mask is written its bit of bits.
     // PINMODE mask, outputs: each pin in mask is made an output (its bit set) or an input.
     // Pins the BIOS keeps (the I2C pins 8 and 9 as outputs, 15) are left as they are.
+    // Input: A = the BIOS call for each pin: 2 * the token
     Pins()
-    {
-        LDA # SysCall.PinWrite
-        each();
-    }
-
-    PinMode()
-    {
-        LDA # SysCall.PinMode
-        each();
-    }
-
-    // Input: A = the system call for each pin
-    each()
     {
         STA Basic.pinCall
         second();
@@ -84,11 +72,9 @@ unit Board
     // SLEEP n: waits n hundredths of a second (0 to 32767; below 0 is *** RANGE ERR).
     Sleep()
     {
-        LDA Basic.opAH
+        LDX # ZP.TOP0
+        Store.Set();
         if (MI) { Console.RangeError(); return; }
-        STA ZP.TOP1
-        LDA Basic.opAL
-        STA ZP.TOP0
         STZ ZP.TOP2
         STZ ZP.TOP3
         LDA #10                             // n milliseconds, ten times
@@ -124,5 +110,6 @@ unit Board
         }
         LDX # Basic.autoStepL
         Store.Set();
+        SMB6 Basic.flags
     }
 }

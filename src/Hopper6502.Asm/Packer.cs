@@ -27,11 +27,14 @@ internal sealed class Packer
         this.methods = methods;
     }
 
-    public static int Evals = int.TryParse(Environment.GetEnvironmentVariable("PACK_EVALS"), out int e) ? e : 8000;
+    public static int Evals = int.TryParse(Environment.GetEnvironmentVariable("PACK_EVALS"), out int e) ? e : 30000;
     public static int MinGain = int.TryParse(Environment.GetEnvironmentVariable("PACK_MIN"), out int e) ? e : 1;
     public static Action<string>? Log;
     public static int Heat = int.TryParse(Environment.GetEnvironmentVariable("PACK_HEAT"), out int e) ? e : 0;
     public static int Skip = int.TryParse(Environment.GetEnvironmentVariable("PACK_SKIP"), out int e) ? e : 1000;
+    public static int Temp = int.TryParse(Environment.GetEnvironmentVariable("PACK_T"), out int e) ? e : 0;
+    public static int Temp2 = int.TryParse(Environment.GetEnvironmentVariable("PACK_T2"), out int e) ? e : 0;
+    public static string Mix = Environment.GetEnvironmentVariable("PACK_MIX") ?? "0056777";
     public static bool Free = true;
     public static uint Seed = uint.TryParse(Environment.GetEnvironmentVariable("PACK_SEED"), out uint e) ? e : 1;
 
@@ -406,8 +409,12 @@ internal sealed class Packer
         private readonly Dictionary<int, int> number = new();
         private readonly int labelCount;
         private readonly int[] fixedTotal;
-        private readonly bool[] skipped;            // item -> a jump that is one byte: a BIT over the next chunk's instruction
-        private readonly string?[] stub;            // chunk -> for a load and a jump: what the two have to share with the next
+        private readonly bool[] settled;
+        private readonly int[] itemSize;
+        private readonly int[] target2;             // the items' targets, in this order
+        private readonly int[] itemBefore;
+        private readonly int[] firstMark, markLabel, markItem, markOffset;
+        private readonly int[] stub;          // chunk -> for a load and a jump: what the two have to share with the next
         private readonly int[] stubs;
         private readonly int[] returns;             // the chunks that end with RTS
         private readonly int[] endAddress;
@@ -433,7 +440,7 @@ internal sealed class Packer
             startOf = Enumerable.Repeat(-1, labelCount).ToArray();
             endJump = Enumerable.Repeat(-1, n).ToArray();
             endBranch = Enumerable.Repeat(-1, n).ToArray();
-            first = new int[n];
+            first = new int[n + 1];
             for (int c = 0; c < n; c++)
             {
                 first[c] = count;
@@ -470,19 +477,32 @@ internal sealed class Packer
                 labels[c] = marks.ToArray();
                 count += list.Count;
             }
-            stub = new string?[n];
+            stub = new int[n];
+            var kinds = new Dictionary<string, int>();
             endAddress = new int[n];
             for (int c = 0; c < n; c++)
             {
                 var code = chunks[c].Nodes.Where(x => x is not LabelNode).ToList();
                 if (code is [InstructionNode { Mode: Mode.Immediate, Mnemonic: "LDA" or "LDX" or "LDY" } load, JumpNode to] && flagsUnused(to.Target))
                 {
-                    stub[c] = load.Mnemonic + number[to.Target];
+                    string key = load.Mnemonic + number[to.Target];
+                    if (!kinds.TryGetValue(key, out int kind)) kinds[key] = kind = kinds.Count + 1;
+                    stub[c] = kind;
                 }
             }
             returns = Enumerable.Range(0, n).Where(c => chunks[c].Nodes[^1] is ReturnNode { Mnemonic: "RTS" }).ToArray();
-            stubs = Enumerable.Range(0, n).Where(c => stub[c] != null).ToArray();
-            skipped = new bool[count];
+            stubs = Enumerable.Range(0, n).Where(c => stub[c] != 0).ToArray();
+            settled = new bool[count];
+            itemSize = new int[count];
+            target2 = new int[count];
+            itemBefore = items.SelectMany(x => x).Select(x => x.Before).ToArray();
+            first[n] = count;
+            var allMarks = labels.SelectMany((l, c) => l.Select(m => (m.Label, Item: first[c] + m.Item, m.Offset))).ToList();
+            markLabel = allMarks.Select(m => m.Label).ToArray();
+            markItem = allMarks.Select(m => m.Item).ToArray();
+            markOffset = allMarks.Select(m => m.Offset).ToArray();
+            firstMark = new int[n + 1];
+            for (int c = 0; c < n; c++) firstMark[c + 1] = firstMark[c] + labels[c].Length;
             labelAddress = new int[labelCount];
             itemAddress = new int[count];
             isLong = new bool[count];
@@ -494,14 +514,20 @@ internal sealed class Packer
             sameTarget = Enumerable.Range(0, labelCount).Select(l => by.TryGetValue(l, out var a) ? a : Array.Empty<int>()).ToArray();
         }
 
-        private readonly Dictionary<int, int> swapped = new();
+        private void Gone(int item, int size)
+        {
+            gone[item] = settled[item] = true;
+            itemSize[item] = size;
+        }
 
-        public int Size(int[] order)
+        /// <summary>The size of the chunks in this order, or some size over <paramref name="limit"/> if it is over that.</summary>
+        public int Size(int[] order, int limit = int.MaxValue)
         {
             Array.Clear(isLong);
             Array.Clear(gone);
-            Array.Clear(skipped);
-            swapped.Clear();
+            Array.Clear(settled);
+            itemShort.CopyTo(itemSize, 0);
+            itemTarget.CopyTo(target2, 0);
             for (int k = 0; k < order.Length; k++)
             {
                 int c = order[k];
@@ -509,12 +535,12 @@ internal sealed class Packer
                 int next = k + 1 < order.Length ? order[k + 1] : -1;
                 if (next < 0) continue;
                 int lastItem = first[c] + items[c].Length - 1;
-                if (startOf[endJump[c]] == next) gone[lastItem] = true;
-                else if (stub[c] != null && stub[c] == stub[next]) gone[lastItem] = skipped[lastItem] = true;
+                if (startOf[endJump[c]] == next) Gone(lastItem, 0);
+                else if (stub[c] != 0 && stub[c] == stub[next]) Gone(lastItem, 1);
                 else if (endBranch[c] >= 0 && startOf[endBranch[c]] == next)
                 {
-                    gone[lastItem] = true;
-                    swapped[lastItem - 1] = endJump[c];
+                    Gone(lastItem, 0);
+                    target2[lastItem - 1] = endJump[c];
                 }
             }
             while (true)
@@ -522,56 +548,58 @@ internal sealed class Packer
                 int address = 0;
                 foreach (int c in order)
                 {
-                    var list = items[c];
-                    var marks = labels[c];
-                    int m = 0;
-                    int f = first[c];
-                    for (int i = 0; i <= list.Length; i++)
+                    int m = firstMark[c], marksEnd = firstMark[c + 1];
+                    int g = first[c], itemsEnd = first[c + 1];
+                    for (; g < itemsEnd; g++)
                     {
-                        while (m < marks.Length && marks[m].Item == i) { labelAddress[marks[m].Label] = address + marks[m].Offset; m++; }
-                        if (i == list.Length) { address += tailBytes[c]; endAddress[c] = address; break; }
-                        address += list[i].Before;
-                        int g = f + i;
+                        while (m < marksEnd && markItem[m] == g) { labelAddress[markLabel[m]] = address + markOffset[m]; m++; }
+                        address += itemBefore[g];
                         itemAddress[g] = address;
-                        if (skipped[g]) address++;
-                        else if (!gone[g]) address += itemKind[g] == Kind.Jump ? (isLong[g] ? 3 : 2) : itemShort[g] + (!isLong[g] ? 0 : itemTarget[g] == 0 && !swapped.ContainsKey(g) ? 1 : 3);
+                        address += itemSize[g];
                     }
+                    for (; m < marksEnd; m++) labelAddress[markLabel[m]] = address + markOffset[m];
+                    address += tailBytes[c];
+                    endAddress[c] = address;
                 }
-                bool changed = false;
+                int size = address;
                 for (int g = 0; g < count; g++)
                 {
-                    if (gone[g] || isLong[g]) continue;
+                    if (settled[g]) continue;
                     int from = itemAddress[g] + itemShort[g];
-                    int target = itemTarget[g];
-                    if (swapped.Count > 0 && swapped.TryGetValue(g, out int other)) target = other;
-                    int d = target == 0 ? int.MaxValue : labelAddress[target] - from;
-                    if (d is >= -128 and <= 127) continue;
-                    bool via = false;
-                    foreach (int h in sameTarget[target])
-                    {
-                        if (h == g || gone[h]) continue;
-                        int at;
-                        if (itemKind[h] == Kind.Jump) at = itemAddress[h];
-                        else if (isLong[h]) at = itemAddress[h] + itemShort[h];
-                        else continue;
-                        if (itemKind[h] == Kind.Jump && !isLong[h] && itemKind[g] == Kind.Jump
-                            && labelAddress[target] - itemAddress[h] - 2 is not (>= -128 and <= 127)) continue; // not round in circles
-                        int e = at - from;
-                        if (e is >= -128 and <= 127) { via = true; break; }
-                    }
-                    if (!via && target == 0)
-                    {
-                        foreach (int c in returns)
-                        {
-                            if (endAddress[c] - 1 - from is >= -128 and <= 127) { via = true; break; }
-                        }
-                    }
-                    if (via) continue;
-                    isLong[g] = true;
-                    changed = true;
+                    int target = target2[g];
+                    if (target != 0 && Reaches(from, labelAddress[target])) continue;
+                    if (Another(g, target, from)) continue;
+                    settled[g] = isLong[g] = true;
+                    int more = itemKind[g] == Kind.Jump ? 1 : target == 0 ? 1 : 3;
+                    itemSize[g] += more;
+                    size += more;
                 }
-                if (!changed) return address;
+                if (size == address || size > limit) return size;
             }
+        }
+
+        private static bool Reaches(int from, int to) => (uint)(to - from + 128) < 256;
+
+        /// <summary>True if something in reach goes to the same place: a jump, a long branch's, or for an RTS another one.</summary>
+        private bool Another(int g, int target, int from)
+        {
+            foreach (int h in sameTarget[target])
+            {
+                if (h == g || gone[h]) continue;
+                int at = itemAddress[h];
+                if (itemKind[h] == Kind.Branch)
+                {
+                    if (!isLong[h]) continue;
+                    at += itemShort[h];
+                }
+                else if (!isLong[h] && itemKind[g] == Kind.Jump && !Reaches(at + 2, labelAddress[target])) continue;    // not round in circles
+                if (Reaches(from, at)) return true;
+            }
+            if (target == 0)
+            {
+                foreach (int c in returns) if (Reaches(from, endAddress[c] - 1)) return true;
+            }
+            return false;
         }
 
         /// <summary>The best order found: the first chunk stays first (the program starts there).</summary>
@@ -596,10 +624,12 @@ internal sealed class Packer
                 for (int g = 0; g < count; g++) if (isLong[g] && !gone[g]) costly.Add(g);
             }
             Accepted();
+            var best = (int[])order.Clone(); int bestSize = size;
+            var stat = new (int n, int better, int gain, int same)[8];
             for (int t = 0; t < tries && order.Length > 3; t++)
             {
                 int from, end, to;      // [from, end) goes before to
-                int kind = Random(8);
+                int kind = Mix[Random(Mix.Length)] - 48;
                 if (kind < 5 && costly.Count > 0)
                 {
                     // bring something that does not reach what it jumps to near it, or the other way round
@@ -656,23 +686,29 @@ internal sealed class Packer
                     Array.Copy(order, from, next, from + to - end, length);
                     Array.Copy(order, to, next, to, order.Length - to);
                 }
-                int s = Size(next);
+                int allow = Temp > 0 && Random(Temp) == 0 ? 1 + (Temp2 > 0 ? Random(Temp2) : 0) : 0;
+                if (t > tries * 7 / 8) allow = 0;
+                int s = Size(next, size + allow);
                 evaluated++;
-                if (s <= size)
+                stat[kind].n++; if (s < size) { stat[kind].better++; stat[kind].gain += size - s; } else if (s == size) stat[kind].same++;
+                if (s <= size + allow)
                 {
                     size = s;
                     (order, next) = (next, order);
                     Accepted();
+                    if (size < bestSize) { bestSize = size; order.CopyTo(best, 0); }
                 }
             }
-            Size(order); Log?.Invoke($"evaluated {evaluated}: {size}  long jumps {Enumerable.Range(0,count).Count(g=>isLong[g]&&!gone[g]&&itemKind[g]==Kind.Jump)} branches {Enumerable.Range(0,count).Count(g=>isLong[g]&&itemKind[g]==Kind.Branch)} jumps {Enumerable.Range(0,count).Count(g=>!gone[g]&&itemKind[g]==Kind.Jump)} skipped {skipped.Count(x=>x)}");
+            order = best;
+            foreach (var x in stat) Log?.Invoke($"kind {x}");
+            Size(order); Log?.Invoke($"evaluated {evaluated}: {size}  long jumps {Enumerable.Range(0,count).Count(g=>isLong[g]&&!gone[g]&&itemKind[g]==Kind.Jump)} branches {Enumerable.Range(0,count).Count(g=>isLong[g]&&itemKind[g]==Kind.Branch)} jumps {Enumerable.Range(0,count).Count(g=>!gone[g]&&itemKind[g]==Kind.Jump)}");
             return order.Select((c, k) => Final(c, k + 1 < order.Length ? order[k + 1] : -1)).ToList();
         }
         private int evaluated;
 
         /// <summary>1 if chunk <paramref name="a"/> runs on into <paramref name="b"/> when it is just before it.</summary>
         private int Joined(int a, int b) =>
-            b >= 0 && endJump[a] >= 0 && ((stub[a] != null && stub[a] == stub[b]) || startOf[endJump[a]] == b || (endBranch[a] >= 0 && startOf[endBranch[a]] == b)) ? 1 : 0;
+            b >= 0 && endJump[a] >= 0 && ((stub[a] != 0 && stub[a] == stub[b]) || startOf[endJump[a]] == b || (endBranch[a] >= 0 && startOf[endBranch[a]] == b)) ? 1 : 0;
 
         /// <summary>The chunks as they came, each followed by the one it jumps to if that is still free.</summary>
         private int[] Start()
@@ -700,7 +736,7 @@ internal sealed class Packer
             var nodes = new List<Node>(chunks[c].Nodes);
             if (endJump[c] < 0 || next < 0) return nodes;
             if (startOf[endJump[c]] == next) nodes.RemoveAt(nodes.Count - 1);
-            else if (stub[c] != null && stub[c] == stub[next])
+            else if (stub[c] != 0 && stub[c] == stub[next])
             {
                 var jump = nodes[^1];
                 nodes[^1] = new SkipNode { Source = jump.Source, Unit = jump.Unit, Inlined = jump.Inlined };

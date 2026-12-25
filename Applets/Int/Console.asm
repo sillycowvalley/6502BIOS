@@ -64,7 +64,7 @@ unit Console
         Number();
     }
 
-    // Prints a number, 0-65535, right-aligned in Basic.pad columns.
+    // Prints a number, 0-32767, right-aligned in Basic.pad columns.
     // Input: X = low, A = high. Preserves: Y. Munts: opA, opB, temp2
     Number()
     {
@@ -272,7 +272,7 @@ unit Console
                 default:
                 {
                     Keep();
-                    if (C) { Char(); }
+                    if (NC) { Char(); }
                 }
             }
         }
@@ -280,13 +280,13 @@ unit Console
     }
 
     // Puts a character in InBuf at X, in upper case, if there is room and it is not a control
-    // character; X moves on. Output: C set and A = the character kept, or C clear
+    // character; X moves on. Output: C clear and A = the character kept, or C set
     Keep()
     {
         CMP #' '
-        if (NC) { return; }
+        if (NC) { SEC return; }
         CMP #0x7F
-        if (C) { CLC return; }
+        if (C) { return; }
         CMP #'a'
         if (C)
         {
@@ -294,9 +294,8 @@ unit Console
             if (NC) { AND #0xDF }
         }
         CPX # Basic.maxLine
-        if (C) { CLC return; }
+        if (C) { return; }
         STA Basic.InBuf, X
         INX
-        SEC
     }
 }

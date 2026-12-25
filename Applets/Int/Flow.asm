@@ -132,8 +132,7 @@ unit Flow
         STA Basic.lpL
         LDA Basic.PlaceH, X
         STA Basic.lpH
-        LDA Basic.PlaceY, X
-        TAY
+        LDY Basic.PlaceY, X
         Trace();
     }
 

@@ -13,7 +13,6 @@ unit Interp
         LDX Basic.savedSP
         TXS
         STZ Basic.min
-        STZ Basic.pad
         LDA Basic.flags
         AND # Basic.KeepFlags
         STA Basic.flags
@@ -29,9 +28,7 @@ unit Interp
             EOR #1
             STA Basic.tokH
         }
-        LDA Basic.autoStepL
-        ORA Basic.autoStepH
-        if (Z)
+        if (BBR6, Basic.flags)
         {
             LDA #'>'
             Console.Char();
@@ -48,11 +45,9 @@ unit Interp
         Console.ReadLine();
         LDA Basic.lastKey
         CMP #0x03
-        if (Z) { Man(); }                   // Ctrl+C ends AUTO
+        if (Z) { RMB6 Basic.flags }                   // Ctrl+C ends AUTO
         Tokens.Tokenize();
-        LDA Basic.autoStepL
-        ORA Basic.autoStepH
-        if (Z)
+        if (BBR6, Basic.flags)
         {
             LDA Basic.lastKey
             CMP #0x04
@@ -76,7 +71,7 @@ unit Interp
             LDA Basic.autoLineH
             ADC Basic.autoStepH
             STA Basic.autoLineH
-            if (MI) { Man(); }
+            if (MI) { RMB6 Basic.flags }
             Ready();
             return;
         }
@@ -146,8 +141,8 @@ unit Interp
     // for Goto to Sleep past the number after it, which is in Basic.opA).
     const uint[] Handlers = {
         Eval.Len, Eval.Asc, Eval.Not, Eval.Bracket, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins,
-        Flow.Goto, Flow.Gosub, Flow.If, tab, Board.Poke, Board.Call, Board.Pins, Board.PinMode,
-        Board.Auto, Store.Del, Store.Himem, Store.Lomem, Board.Sleep,
+        Flow.Goto, Flow.Gosub, Flow.If, tab, Board.Poke, Board.Call, Board.Pins, Board.Auto,
+        Board.Pins, Store.Del, Store.Himem, Store.Lomem, Board.Sleep,
         Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, system,
         print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, trace, noTrace,
         Vars.Dim, Flow.Input, dsp, dsp, Man, Flow.SkipStatement, Ready, Statement,
@@ -187,8 +182,7 @@ unit Interp
     // MAN: AUTO ends. Preserves: A, X, Y
     Man()
     {
-        STZ Basic.autoStepL
-        STZ Basic.autoStepH
+        RMB6 Basic.flags
     }
 
     // name(i) = expression

@@ -78,13 +78,8 @@ unit Strings
             PHA
             LDA #0
             CPX # Basic.Token.Comma
-            if (Z)
-            {
-                INY
-                index();
-            }
+            if (Z) { index(); }
             STA Basic.sLast
-            INY                             // ')'
             PLX
         }
         STX Basic.sFirst
@@ -93,11 +88,10 @@ unit Strings
     }
 
     // A string index: 1 to 255. 0 is *** STRING ERR; below 0 or over 255, *** >255 ERR.
-    // Output: A = the index; Y at the token after it, X = that token
+    // Output: A = the index; Y past the token after it, X = that token (if it is a comma)
     index()
     {
-        LDA #0
-        Eval.Prefix();
+        Eval.Nested();
         Check();
     }
 

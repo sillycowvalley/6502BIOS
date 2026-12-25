@@ -260,11 +260,9 @@ unit Store
         CPX Basic.ppL
         SBC Basic.ppH
         if (C) { Console.MemFullError(); return; }
-        TXA                                 // arrays and strings are at even addresses
-        AND #0xFE
-        STA Basic.lomemL
-        LDA Basic.opAH
-        STA Basic.lomemH
+        LDX # Basic.lomemL
+        Set();
+        RMB0 Basic.lomemL                   // arrays and strings are at even addresses
         Vars.Clear();
         Interp.Ready();
     }

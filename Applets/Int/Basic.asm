@@ -29,7 +29,7 @@ unit Basic
     const byte himemH       = 0x67;
     const byte names        = 0x68;     // the next name's number: 0x80 and up (0: no more)
     const byte oldNames     = 0x69;     // as names, before the line being tokenized
-    const byte autoStepL    = 0x6E;     // AUTO's step: 0 when it is off
+    const byte autoStepL    = 0x6E;     // AUTO's step
     const byte autoStepH    = 0x6F;
 
     const byte lp           = 0x70;     // a line's record; Y is the place in it, all through
@@ -115,7 +115,8 @@ unit Basic
     //   3  int NAME: leave when the program ends
     //   4  TRACE
     //   5  the line tokenized has a number
-    const byte KeepFlags    = 0b00011000;
+    //   6  AUTO
+    const byte KeepFlags    = 0b01011000;
 
     // ---- The tables at the top of memory (0xD300-0xDFFF) ----------------------------------------
     // Fixed places, so they are indexed directly; the program's file holds none of them. A
@@ -199,9 +200,9 @@ unit Basic
         Tab     = 35,
         Poke    = 36,
         Call    = 37,
-        Pins    = 38,
-        PinMode = 39,
-        Auto    = 40,
+        PinMode = SysCall.PinMode / 2,      // 38: Board.Pins uses its number so
+        Auto    = 39,
+        Pins    = SysCall.PinWrite / 2,     // 40
         Del     = 41,
         Himem   = 42,
         Lomem   = 43,
@@ -284,9 +285,9 @@ unit Basic
         "TA", 'B'+Last,
         "POK", 'E'+Last, Token.Comma, Code.Expr,
         "CAL", 'L'+Last,
-        "PIN", 'S'+Last, Token.Comma, Code.Expr,
         "PINMOD", 'E'+Last, Token.Comma, Code.Expr,
         "AUT", 'O'+Last, Code.More, Code.Expr,
+        "PIN", 'S'+Last, Token.Comma, Code.Expr,
         "DE", 'L'+Last, Code.More, Code.Expr,
         "HIMEM", ':'+Last,
         "LOMEM", ':'+Last,

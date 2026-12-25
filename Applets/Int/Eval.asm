@@ -163,9 +163,25 @@ unit Eval
         JMP [Interp.Handlers - 2 * Basic.Token.Len, X]
     }
 
-    // An expression inside another, up to its ')'. Output: Basic.opA; Y past the ')'
+    // An expression inside another, up to its ')' or ','. Output: Basic.opA; Y past that, and
+    // X = that if it is a ','
     Nested()
     {
+        LDA [Basic.lp], Y                   // name ')' needs no more
+        if (MI)
+        {
+            TAX
+            INY
+            LDA [Basic.lp], Y
+            CMP # Basic.Token.RParen
+            if (Z)
+            {
+                variable();
+                INY
+                return;
+            }
+            DEY
+        }
         LDA #0
         Prefix();
         INY
@@ -318,7 +334,6 @@ unit Eval
 
     divide()
     {
-        magnitudes();
         Divide();
         LDA Basic.opBL
         LDX Basic.opBH
@@ -328,21 +343,31 @@ unit Eval
     // With the product's sign
     Modulo()
     {
-        magnitudes();
         Divide();
         remainder();
     }
 
-    // Past 32767 the sum's bit 15 is set, or opB's while there are bits of opA to come.
+    // One of the two must be under 256, or the product passes 32767. Past that, too, the sum's
+    // bit 15 is set, or opB's while there are bits of opA to come.
     Multiply()
     {
         magnitudes();
+        LDA Basic.opAH
+        if (NZ)                             // opA is to be the one under 256
+        {
+            LDX Basic.opBH
+            if (NZ) { Console.Range32Error(); return; }
+            STA Basic.opBH
+            LDA Basic.opAL
+            LDX Basic.opBL
+            STA Basic.opBL
+            STX Basic.opAL
+        }
         STZ Basic.restL
         STZ Basic.restH
         loop
         {
-            LSR Basic.opAH
-            ROR Basic.opAL
+            LSR Basic.opAL
             if (C)
             {
                 CLC
@@ -355,7 +380,6 @@ unit Eval
                 if (MI) { Console.Range32Error(); return; }
             }
             LDA Basic.opAL
-            ORA Basic.opAH
             if (Z) { break; }
             ASL Basic.opBL
             ROL Basic.opBH
@@ -440,40 +464,39 @@ unit Eval
         LDA Basic.opAH
         EOR Basic.opBH
         STA Basic.sign
+        LDA Basic.opAH
+        if (MI) { Negate(); }
+        LDA Basic.opBH
+        if (PL) { return; }
         LDX #(Basic.opB - Basic.opA)
-        loop
-        {
-            LDA Basic.opAH, X
-            if (MI) { negateX(); }
-            DEX
-            DEX
-            if (MI) { break; }
-        }
+        negateX();
     }
 
-    // opB = opB / opA, both positive, and the remainder in Basic.rest. A divisor of 0 is
+    // opB = opB / opA, both made positive, and the remainder in Basic.rest. A divisor of 0 is
     // *** >32767 ERR.
     Divide()
     {
-        LDX #8
+        magnitudes();
         STZ Basic.restH
         LDA Basic.opAH
         if (Z)                              // by a byte: the remainder stays in A
         {
             LDA Basic.opAL
             if (Z) { Console.Range32Error(); return; }
-            LDA Basic.opBH                  // under 256: half the steps
-            if (Z)
+            LDA Basic.opBH                  // a quotient under 256: half the steps
+            CMP Basic.opAL
+            if (NC)
             {
-                LDA Basic.opBL
-                STA Basic.opBH
+                LDX Basic.opBL
+                STX Basic.opBH
                 STZ Basic.opBL
+                LDX #8
             }
             else
             {
                 LDX #16
+                LDA #0
             }
-            LDA #0
             loop
             {
                 ASL Basic.opBL
@@ -492,6 +515,7 @@ unit Eval
             STA Basic.restL
             return;
         }
+        LDX #8
         LDA Basic.opBH                      // by more: the quotient is a byte
         STA Basic.restL
         STZ Basic.opBH

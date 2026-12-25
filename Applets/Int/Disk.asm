@@ -74,7 +74,7 @@ unit Disk
                 else
                 {
                     Console.Keep();
-                    if (NC)
+                    if (C)
                     {
                         STZ Basic.InBuf, X
                         Console.TooLongError();
