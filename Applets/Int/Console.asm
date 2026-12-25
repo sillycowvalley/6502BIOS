@@ -3,7 +3,7 @@ unit Console
     // The console: characters, numbers, words, the line reader, and the errors, which end what
     // is running and go back to the prompt.
 
-    // A BIOS call. Input: X = its number (SysCall), the rest as the call wants. Preserves: Y
+    // A BIOS call. Input: X = its number (SysCall), the rest as the call wants. Preserves: Y. Munts: X
     System()
     {
         JMP [ZP.BIOSDISPATCH]
@@ -13,28 +13,35 @@ unit Console
 
     // Sends a character to the console, or to the file SAVE is writing.
     // Input:  A = character (its bit 7 does not count)
-    // Preserves: X, Y
+    // Preserves: Y. Munts: X
     Char()
     {
-        PHX
         AND #0x7F
+        STA Basic.ch
         INC Basic.column
         CMP #' '
         if (NC) { STZ Basic.column }        // a new line (or the bell after one)
         LDX # SysCall.SerialWriteChar
-        if (BBS0, Basic.flags)              // SAVE: one byte, from zero page
+        if (BBS7, Basic.saving)             // SAVE: one byte, from zero page
         {
-            STA Basic.ch                    // (a full disk: EndSave says so)
+            LDX Basic.column
+            CPX #(Basic.maxLine + 1)
+            if (C)                          // LOAD could not take the line
+            {
+                LSR Basic.saving            // (off)
+                TooLongError();
+                return;
+            }
+            LDX #0                          // (a full disk: EndSave says so)
+            STX File.SectorSourceH
+            STX File.TransferLengthH
+            INX
+            STX File.TransferLengthL
             LDA # Basic.ch
             STA File.SectorSourceL
-            STZ File.SectorSourceH
-            LDA #1
-            STA File.TransferLengthL
-            STZ File.TransferLengthH
             LDX # SysCall.FileAppendStream
         }
         System();
-        PLX
     }
 
     NewLine()
@@ -64,52 +71,71 @@ unit Console
         Number();
     }
 
-    // Prints a number, 0-32767, right-aligned in Basic.pad columns.
-    // Input: X = low, A = high. Preserves: Y. Munts: opA, opB, temp2
+    // Prints the number at Basic.lp, Y. Output: Y past it
+    NumberAt()
+    {
+        LDA [Basic.lp], Y
+        TAX
+        INY
+        LDA [Basic.lp], Y
+        INY
+        Number();
+    }
+
+    // Prints a number, 0-32767 (bit 15 does not count), right-aligned in Basic.pad columns.
+    // Input: X = low, A = high. Output: pad = 0. Preserves: Y. Munts: opA, opB
     Number()
     {
         STX Basic.opBL
+        AND #0x7F
         STA Basic.opBH
         LDA #10
         Eval.Byte();
-        STZ Basic.temp2                     // digits
+        LDA #0                              // it ends the digits
+        PHA
         loop
         {
-            Eval.Divide();                  // A = the remainder: the last digit first
+            Eval.Divide();                  // the remainder: the last digit first
+            LDA Basic.restL
             ORA #'0'
             PHA
-            INC Basic.temp2
-            LDA Basic.opBL
-            ORA Basic.opBH
+            DEC Basic.pad
+            TXA                             // (opBH)
+            ORA Basic.opBL
             if (Z) { break; }
         }
-        LDX Basic.temp2
         loop
         {
-            CPX Basic.pad
-            if (C) { break; }
+            DEC Basic.pad
+            if (MI) { break; }
             Space();
-            INX
         }
         loop
         {
             PLA
-            Char();
-            DEC Basic.temp2
             if (Z) { break; }
+            Char();
         }
+        STA Basic.pad                       // 0 for the next
     }
 
-    // Prints word X of Basic.Words. Preserves: Y
+    // Prints word X of Basic.Words. Munts: Y
     Word()
     {
-        Tokens.First();
         Seek();
         Rest();
     }
 
-    // Finds the Xth word (from 1) from Basic.kw. Output: Basic.kw at its first character, A = it
+    // Finds word X of Basic.Words. Output: Basic.kw at its first character, A = it. Munts: Y
     Seek()
+    {
+        Tokens.First();
+        Skip();
+        Tokens.Letter();
+    }
+
+    // Moves Basic.kw past X - 1 words, or names: to the last one's last character. Munts: Y
+    Skip()
     {
         loop
         {
@@ -121,26 +147,23 @@ unit Console
                 if (MI) { break; }
             }
         }
-        loop                                // past the codes of the word before
-        {
-            Tokens.Next();
-            CMP #' '
-            if (C) { break; }
-        }
+    }
+
+    // Prints the name whose first character is after Basic.kw. Munts: Y
+    Name()
+    {
+        Tokens.Next();
+        Rest();
     }
 
     // Prints the word from Basic.kw on. Input: A = its first character. Output: A = its last,
-    // with bit 7 set
+    // with bit 7 set. Munts: Y
     Rest()
     {
-        loop
-        {
-            PHA
-            Char();
-            PLA
-            if (MI) { break; }
-            Tokens.Next();
-        }
+        PHA
+        Char();
+        PLA
+        if (PL) { Name(); return; }
     }
 
     // Prints the number of the line at Basic.lp. Preserves: Y
@@ -148,13 +171,8 @@ unit Console
     {
         PHY
         LDY #1
-        LDA [Basic.lp], Y
-        TAX
-        INY
-        LDA [Basic.lp], Y
-        AND #0x7F
+        NumberAt();
         PLY
-        Number();
     }
 
     // ---- Errors --------------------------------------------------------------------------------
@@ -169,33 +187,41 @@ unit Console
     TooLongError() { LDX # Basic.Message.TooLong Error(); }
 
     // Reports "*** <message> ERR" and a bell where the line is (after TRACE's "#210 " it reads
-    // "#210 *** >32767 ERR"), then goes back to the prompt.
+    // "#210 *** >32767 ERR"), and "STOPPED AT <line>" if a program is running, then goes back to
+    // the prompt.
     // Input:  X = the message
     Error()
     {
         PHX
-        LDA Basic.oldNames                  // a line not kept: nor are the names it made
-        STA Basic.names
-        RMB0 Basic.flags                    // an error during SAVE goes to the console
-        if (BBS1, Basic.flags)              // LOAD: the line it could not take
+        ASL Basic.loading
+        if (C)                              // LOAD: it ends here, at the line it could not take
         {
-            LDX #0
-            loop
-            {
-                LDA Basic.InBuf, X
-                if (Z) { break; }
-                Char();
-                INX
-            }
+            LDX # SysCall.PrintString       // the line: ZP.STR is InBuf from Disk.Name on
+            System();
             NewLine();
+            Store.Unlink();                 // (Basic.lp is the end: no STOPPED AT)
         }
         LDX # Basic.Message.Stars
+        JMP tell
+    }
+
+    // As Error, for "*** BAD <word> ERR". Input: X = the word
+    Bad()
+    {
+        PHX
+        LDX # Basic.Message.Bad
+        JMP tell
+    }
+
+    // Input: X = the first word; on the stack: the second
+    tell()
+    {
         Word();
         PLX
         Word();
         LDX # Basic.Message.Err
         Word();
-        Interp.Ready();
+        Flow.StoppedAt();
     }
 
     // ---- The line reader ------------------------------------------------------------------------
@@ -208,94 +234,107 @@ unit Console
     }
 
     // Reads a line into InBuf in upper case, echoing it so, as the Apple II showed it: up to
-    // 127 characters, then a 0. Backspace or Delete removes a character, Ctrl+C abandons the
-    // line, Ctrl+D on an empty line ends it.
-    // Output: X = its length; Basic.lastKey = what ended it (3: Ctrl+C, 4: Ctrl+D). Preserves: Y
+    // Basic.maxLine characters, then a 0. Backspace or Delete removes a character, Ctrl+C abandons the
+    // line, Ctrl+D on an empty line leaves int.
+    // Output: X = its length, Basic.scan = 0; Z set if Ctrl+C ended it.
+    // Preserves: Y
     ReadLine()
     {
-        LDX #0
+        STZ Basic.scan
         loop
         {
-            STZ Basic.InBuf, X
-            STX Basic.scan
             key();
-            STA Basic.lastKey
-            LDX Basic.scan
-            switch (A)
-            {
-                case 0x0D:
-                {
-                    break;
-                }
-                case 0x03:
-                {
-                    STZ Basic.InBuf         // abandon the line
-                    break;
-                }
-                case 0x0A:                  // on an empty line, the LF of a CR LF
-                {
-                    TXA
-                    if (NZ) { break; }
-                }
-                case 0x04:
-                {
-                    TXA
-                    if (Z) { return; }
-                }
-                case 0x08:
-                case 0x7F:
-                {
-                    TXA
-                    if (NZ)
-                    {
-                        DEX
-                        LDA #0x08
-                        Char();
-                        Space();
-                        LDA #0x08
-                        Char();
-                    }
-                }
-                case 0x1B:                  // an arrow key ...: ESC [ ... final, or ESC O final
-                {
-                    loop
-                    {
-                        key();
-                        ORA #0x14           // '[' and 'O' are 0x5F now
-                        CMP #0x5F
-                        if (Z) { continue; }
-                        CMP #0x40
-                        if (C) { break; }
-                    }
-                    LDX Basic.scan
-                }
-                default:
-                {
-                    Keep();
-                    if (NC) { Char(); }
-                }
-            }
+            CMP #0x0D
+            if (Z) { break; }
+            CMP #0x03
+            if (Z) { break; }
+            typed();
         }
+        PHA
         NewLine();
+        End();
+        CPX # Basic.maxLine                 // more may have been typed
+        if (C) { TooLongError(); return; }
+        PLA
+        CMP #0x03
     }
 
-    // Puts a character in InBuf at X, in upper case, if there is room and it is not a control
-    // character; X moves on. Output: C clear and A = the character kept, or C set
+    // Ends the line in InBuf at Basic.scan. Output: X = its length; Basic.scan = 0
+    End()
+    {
+        LDX Basic.scan
+        STZ Basic.InBuf, X
+        STZ Basic.scan
+    }
+
+    // Takes a key that does not end the line. Input: A = it
+    typed()
+    {
+        switch (A)
+        {
+            case 0x1B:                      // an arrow key ...: ESC [ ... final, or ESC O final
+            {
+                key();
+                loop
+                {
+                    key();
+                    CMP #0x40
+                    if (C) { break; }
+                }
+            }
+            case 0x04:
+            {
+                LDX Basic.scan
+                if (Z) { Interp.Leave(); }
+            }
+            case 0x08:
+            case 0x7F:
+            {
+                LDX Basic.scan
+                if (Z) { return; }
+                DEC Basic.scan
+                back();
+                Space();
+                back();
+            }
+            default:
+            {
+                Keep();
+            }
+        }
+    }
+
+    back()
+    {
+        LDA #0x08
+        Char();
+    }
+
+    // Puts a character in InBuf at Basic.scan, in upper case, and echoes it (LOAD does not). A
+    // control character is ignored. If there is no room for it, the bell rings. Input: A. Output, in
+    // LOAD: C set if there was no room. Preserves: Y
     Keep()
     {
+        CMP #'{'                            // (not { | } ~)
+        if (NC)
+        {
+            CMP #0x60
+            if (C) { AND #0x5F }
+        }
         CMP #' '
-        if (NC) { SEC return; }
-        CMP #0x7F
-        if (C) { return; }
-        CMP #'a'
+        if (NC) { return; }
+        LDX Basic.scan
+        CPX # Basic.maxLine
         if (C)
         {
-            CMP #('z' + 1)
-            if (NC) { AND #0xDF }
+            LDA #0x07                       // the bell
         }
-        CPX # Basic.maxLine
-        if (C) { return; }
-        STA Basic.InBuf, X
-        INX
+        else
+        {
+            STA Basic.InBuf, X
+            INC Basic.scan
+        }
+        if (BBS7, Basic.loading) { return; }
+        Char();
     }
 }

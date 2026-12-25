@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hopper6502.Asm.Tests" />
+  </ItemGroup>
+
 </Project>

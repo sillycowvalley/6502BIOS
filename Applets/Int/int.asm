@@ -25,42 +25,5 @@ program Int
     uses "Board"
     uses "Disk"
 
-    Hopper()
-    {
-        LDX #(Basic.lastZP - Basic.firstZP + 1)     // the zero page holds what the last program left
-        loop
-        {
-            STZ Basic.firstZP - 1, X
-            DEX
-            if (Z) { break; }
-        }
-        STZ Basic.PlaceH + Basic.cont
-        TSX
-        STX Basic.savedSP
-        LDA ZP.HEAPSTART                    // the workspace: the page after the program, and up
-        STA Basic.lomemH
-        LDA #(Basic.Top / 256)
-        STA Basic.himemH
-        LDA #(Basic.LineA / 256)
-        STA Basic.tokH
-        Store.New();
-        LDA #1
-        LDX # SysCall.ArgGet
-        Console.System();
-        if (C)                              // int NAME
-        {
-            SMB3 Basic.flags
-            LDA ZP.STRL
-            STA Basic.lpL
-            LDA ZP.STRH
-            STA Basic.lpH
-            LDY #0xFF
-            Disk.Name();
-            Disk.LoadNamed();
-            Flow.First();
-            Interp.Run();
-            return;
-        }
-        Interp.Ready();
-    }
+    Hopper() { Interp.Start(); }
 }

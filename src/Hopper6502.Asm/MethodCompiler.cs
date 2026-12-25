@@ -77,7 +77,7 @@ internal sealed class MethodCompiler
         if (method.Unit.IsProgram)
         {
             if (method.Name is "IRQ" or "NMI") return "RTI";
-            if (method.Name == "Hopper") return context.IsApplet ? "RTS" : (context.Cpu == CpuKind.Nmos6502 ? "BRK" : "STP");
+            if (method.Name == "Hopper") return context.IsApplet ? "RTS" : (context.Cpu == CpuKind.Nmos6502 || context.SpellFor6502 ? "BRK" : "STP");
         }
         return "RTS";
     }
@@ -632,7 +632,12 @@ internal sealed class MethodCompiler
 internal sealed class CompileContext
 {
     public required Model Model { get; init; }
-    public required CpuKind Cpu { get; init; }
+    /// <summary>The instructions the source may use; after <see cref="Packer.Pack"/> those the code does.</summary>
+    public required CpuKind Cpu { get; set; }
+
+    /// <summary><c>CPU_6502</c>: the 65C02's instructions in the source are written as the 6502's (<see cref="Spelled"/>).</summary>
+    public bool SpellFor6502 { get; init; }
+
     public required HashSet<string> Defines { get; init; }
     public required bool IsApplet { get; init; }
 

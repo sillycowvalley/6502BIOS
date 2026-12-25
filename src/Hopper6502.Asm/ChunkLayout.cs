@@ -22,15 +22,19 @@ internal sealed class ChunkLayout
     private readonly int[] tail;                // chunk -> the bytes after its last link
     private readonly int[] endJump;             // chunk -> the place its last jump goes to, or -1
     private readonly int[] endBranch;           // chunk -> the place the branch just before that jump goes to, or -1
-    private readonly int[] stub;                // chunk -> not 0 for LDx #n; JMP: the same number, the same x and place
-    private readonly int[] stubs;               // the chunks that are one
+    private readonly int[] second;              // chunk -> the place after its first instruction, if a jump there can skip that; or -1
+    private readonly bool[] ownJump;            // chunk -> that place is its own jump, which then serves both
+    private readonly int[] skipped;             // the chunks that have one that others jump to
     private readonly int[] returns;             // the chunks that end with RTS
+    private readonly int[] jumpCost;            // chunk -> what its last jump costs in time, or 0
 
     private readonly bool[] isJump;             // link -> it is a jump, not a branch
     private readonly int[] chunkOf;             // link -> its chunk
     private readonly int[] goal;                // link -> the place it goes to
     private readonly int[] gap;                 // link -> the bytes between the link before it in its chunk and it
     private readonly int[] shortSize;           // link -> its size when it reaches
+    private readonly FlagValues[] known;        // link -> the flags where it goes
+    private readonly FlagValues[] always;       // link -> the flag that makes a jump a branch, or none for a BRA
     private readonly int[][] linksTo;           // place -> the links that go there
 
     private readonly int[] startOf;             // place -> the chunk it is the start of, or -1
@@ -46,15 +50,20 @@ internal sealed class ChunkLayout
     private readonly int[] endAddress;          // chunk -> the address after it
     private readonly int[] linkSize;
     private readonly int[] goalNow;             // link -> goal, or for a branch turned round the jump's after it
+    private readonly FlagValues[] knownNow;     // link -> known, and the same
+    private readonly FlagValues[] alwaysNow;    // link -> always, and the same
     private readonly bool[] gone;               // link -> a jump to what follows it
     private readonly bool[] isLong;             // link -> it does not reach: a JMP, or a branch over a JMP
     private readonly bool[] settled;            // link -> its size will not change
 
     /// <param name="chunks">The program; its first chunk stays first, because it starts there.</param>
     /// <param name="anyReturn">The label that stands for any RTS (it is in no chunk).</param>
-    /// <param name="flagsUnused">Whether the code at a label sets the flags before it uses them.</param>
-    public ChunkLayout(List<Chunk> chunks, int anyReturn, Func<int, bool> flagsUnused)
+    /// <param name="canSkip">Whether BIT may take the place of a jump over this instruction to this label.</param>
+    /// <param name="bra">Whether there is a BRA: if not, a jump is a branch that is always taken, or a JMP.</param>
+    /// <param name="cost">How much a jump that stays is worth avoiding, where that costs no bytes.</param>
+    public ChunkLayout(List<Chunk> chunks, int anyReturn, Func<Node, int, bool> canSkip, bool bra, Func<Node, int> cost)
     {
+        jumpCost = chunks.Select(c => c.Nodes[^1] is JumpNode j ? cost(j) : 0).ToArray();
         this.chunks = chunks;
         int n = chunks.Count;
         var number = new Dictionary<int, int> { [anyReturn] = 0 };
@@ -74,12 +83,12 @@ internal sealed class ChunkLayout
         tail = new int[n];
         endJump = Enumerable.Repeat(-1, n).ToArray();
         endBranch = Enumerable.Repeat(-1, n).ToArray();
-        stub = new int[n];
+        second = Enumerable.Repeat(-1, n).ToArray();
+        ownJump = new bool[n];
         startOf = Enumerable.Repeat(-1, places).ToArray();
         placeChunk = new int[places];
-        var links = new List<(bool Jump, int Chunk, int Goal, int Gap, int Size)>();
+        var links = new List<(bool Jump, int Chunk, int Goal, int Gap, int Size, FlagValues Known, FlagValues Always)>();
         var marks = new List<(int Place, int Link, int Offset)>();
-        var kinds = new Dictionary<(string, int), int>();
         for (int c = 0; c < n; c++)
         {
             firstLink[c] = links.Count;
@@ -100,11 +109,11 @@ internal sealed class ChunkLayout
                     case JumpNode j:
                         endJump[c] = number[j.Target];
                         if (before is BranchNode last) endBranch[c] = number[last.Target];
-                        links.Add((true, c, endJump[c], since, 2));
+                        links.Add((true, c, endJump[c], since, bra || j.Always != FlagValues.None ? 2 : 3, j.Known, j.Always));
                         since = 0;
                         break;
                     case BranchNode b:
-                        links.Add((false, c, number[b.Target], since, b.ShortSize));
+                        links.Add((false, c, number[b.Target], since, b.ShortSize, b.Known, FlagValues.None));
                         since = 0;
                         break;
                     default:
@@ -114,23 +123,25 @@ internal sealed class ChunkLayout
                 before = node;
             }
             tail[c] = since;
-            var code = chunks[c].Nodes.Where(x => x is not LabelNode).ToList();
-            if (code is [InstructionNode { Mode: Mode.Immediate, Mnemonic: "LDA" or "LDX" or "LDY" } load, JumpNode to] && flagsUnused(to.Target))
-            {
-                var kind = (load.Mnemonic, endJump[c]);
-                if (!kinds.TryGetValue(kind, out stub[c])) kinds[kind] = stub[c] = kinds.Count + 1;
-            }
+            var code = chunks[c].Nodes;
+            int one = code.FindIndex(x => x is not LabelNode);
+            int? then = one + 1 < code.Count ? code[one + 1] switch { LabelNode l => l.Id, JumpNode j => j.Target, _ => null } : null;
+            if (then == null || !canSkip(code[one], then.Value)) continue;
+            second[c] = number[then.Value];
+            ownJump[c] = !bra && code[one + 1] is JumpNode;
         }
         int count = links.Count;
         firstLink[n] = count;
         firstMark[n] = marks.Count;
-        stubs = Enumerable.Range(0, n).Where(c => stub[c] != 0).ToArray();
+        skipped = Enumerable.Range(0, n).Where(c => second[c] > 0 && endJump.Where((to, k) => k != c && to == second[c]).Any()).ToArray();
         returns = Enumerable.Range(0, n).Where(c => chunks[c].Nodes[^1] is ReturnNode { Mnemonic: "RTS" }).ToArray();
         isJump = links.Select(x => x.Jump).ToArray();
         chunkOf = links.Select(x => x.Chunk).ToArray();
         goal = links.Select(x => x.Goal).ToArray();
         gap = links.Select(x => x.Gap).ToArray();
         shortSize = links.Select(x => x.Size).ToArray();
+        known = links.Select(x => x.Known).ToArray();
+        always = links.Select(x => x.Always).ToArray();
         markPlace = marks.Select(x => x.Place).ToArray();
         markLink = marks.Select(x => x.Link).ToArray();
         markOffset = marks.Select(x => x.Offset).ToArray();
@@ -140,6 +151,8 @@ internal sealed class ChunkLayout
         linkAddress = new int[count];
         linkSize = new int[count];
         goalNow = new int[count];
+        knownNow = new FlagValues[count];
+        alwaysNow = new FlagValues[count];
         gone = new bool[count];
         isLong = new bool[count];
         settled = new bool[count];
@@ -151,14 +164,14 @@ internal sealed class ChunkLayout
         None,
         Jump,           // the jump at its end goes to the next: it is not needed
         Branch,         // the branch before that jump does: the branch is turned round and takes the jump's place
-        Skip,           // both load the same register and jump to the same place: the opcode of BIT abs, over the next's load
+        Skip,           // the jump goes past the next's first instruction: the opcode of BIT, which takes that as its operand
     }
 
     private Join JoinOf(int chunk, int next)
     {
         if (next < 0 || endJump[chunk] < 0) return Join.None;
         if (startOf[endJump[chunk]] == next) return Join.Jump;
-        if (stub[chunk] != 0 && stub[chunk] == stub[next]) return Join.Skip;
+        if (second[next] == endJump[chunk]) return Join.Skip;
         return endBranch[chunk] >= 0 && startOf[endBranch[chunk]] == next ? Join.Branch : Join.None;
     }
 
@@ -173,6 +186,9 @@ internal sealed class ChunkLayout
         Array.Clear(settled);
         shortSize.CopyTo(linkSize, 0);
         goal.CopyTo(goalNow, 0);
+        known.CopyTo(knownNow, 0);
+        always.CopyTo(alwaysNow, 0);
+        for (int g = 0; g < isJump.Length; g++) if (isJump[g] && shortSize[g] == 3) isLong[g] = settled[g] = true;
         for (int k = 0; k + 1 < order.Length; k++)
         {
             int c = order[k];
@@ -181,7 +197,17 @@ internal sealed class ChunkLayout
             int jump = firstLink[c + 1] - 1;
             gone[jump] = settled[jump] = true;
             linkSize[jump] = join == Join.Skip ? 1 : 0;
-            if (join == Join.Branch) goalNow[jump - 1] = endJump[c];
+            if (join == Join.Branch) (goalNow[jump - 1], knownNow[jump - 1]) = (endJump[c], known[jump]);
+            if (join == Join.Skip && ownJump[order[k + 1]])
+            {
+                // the next one's jump serves both: it is the branch on a flag that both know, or a JMP
+                int shared = firstLink[order[k + 1] + 1] - 1;
+                knownNow[shared] &= knownNow[jump] & JumpNode.Carry;
+                alwaysNow[shared] = JumpNode.OneOf(knownNow[shared]);
+                if (alwaysNow[shared] != FlagValues.None) continue;
+                isLong[shared] = settled[shared] = true;
+                linkSize[shared] = 3;
+            }
         }
         while (true)
         {
@@ -231,7 +257,8 @@ internal sealed class ChunkLayout
                 if (!isLong[h]) continue;
                 at += shortSize[h];
             }
-            else if (isJump[g] && !isLong[h] && !Reaches(at + 2, placeAddress[to])) continue;     // not round in circles
+            else if (!isLong[h] && ((isJump[g] && !Reaches(at + 2, placeAddress[to]))              // not round in circles
+                || (alwaysNow[h] != FlagValues.None && (alwaysNow[h] & knownNow[g]) == 0))) continue;
             if (Reaches(from, at)) return true;
         }
         if (to == 0)
@@ -264,10 +291,23 @@ internal sealed class ChunkLayout
             costly.Clear();
             for (int g = 0; g < isLong.Length; g++) if (isLong[g]) costly.Add(g);
         }
-        int size = Size(order, int.MaxValue);
-        Accepted();
-        for (int t = 0; t < tries && order.Length > 3; t++)
+        // the jumps that stay in code that must be fast
+        int Cost(int[] o)
         {
+            int cost = 0;
+            for (int k = 0; k < o.Length; k++)
+                if (jumpCost[o[k]] > 0 && JoinOf(o[k], k + 1 < o.Length ? o[k + 1] : -1) == Join.None) cost += jumpCost[o[k]];
+            return cost;
+        }
+        int size = Size(order, int.MaxValue);
+        int slow = 0;
+        // the last quarter of the way, of two orders of one size the faster
+        bool time = jumpCost.Any(c => c > 0);
+        int all = time ? tries + tries / 3 : tries;
+        Accepted();
+        for (int t = 0; t < all && order.Length > 3; t++)
+        {
+            if (t == tries) slow = Cost(order);
             int from, end, to;                  // the chunks from .. end - 1 go before the one at to
             int kind = Random(7);
             if (kind < 2 && costly.Count > 0)
@@ -288,11 +328,16 @@ internal sealed class ChunkLayout
                 int step = Random(2) * 2 - 1;
                 while (to > 0 && to < order.Length && Joined(to - 1, to) == 1) to += step;
             }
-            else if (kind == 3 && stubs.Length > 1)
+            else if (kind == 3 && skipped.Length > 0)
             {
-                from = position[stubs[Random(stubs.Length)]];
+                // something that jumps past the first instruction of another goes before that
+                int over = skipped[Random(skipped.Length)];
+                to = position[over];
+                from = 1 + Random(order.Length - 1);
+                while (from < order.Length && endJump[order[from]] != second[over]) from++;
+                if (from == order.Length || order[from] == over) continue;
                 end = from + 1;
-                to = position[stubs[Random(stubs.Length)]] + Random(2);
+                while (from > 1 && Random(2) == 0 && Joined(from - 1, from) == 1) from--;
             }
             else
             {
@@ -330,6 +375,12 @@ internal sealed class ChunkLayout
             }
             int s = Size(next, size);
             if (s > size) continue;
+            if (t >= tries)
+            {
+                int cost = Cost(next);
+                if (s == size && cost > slow) continue;
+                slow = cost;
+            }
             size = s;
             (order, next) = (next, order);
             Accepted();
@@ -367,12 +418,23 @@ internal sealed class ChunkLayout
         if (join == Join.None) { code.AddRange(nodes); return; }
         code.AddRange(nodes.SkipLast(1));
         var jump = (JumpNode)nodes[^1];
-        if (join == Join.Skip) code.Add(new SkipNode { Source = jump.Source, Unit = jump.Unit, Inlined = jump.Inlined });
+        if (join == Join.Skip)
+        {
+            var over = chunks[next].Nodes.First(n => n is not LabelNode);
+            code.Add(new SkipNode { Source = jump.Source, Unit = jump.Unit, Inlined = jump.Inlined, Bytes = over.Size });
+            if (ownJump[next])
+            {
+                var shared = (JumpNode)chunks[next].Nodes[^1];
+                shared.Known &= jump.Known & JumpNode.Carry;
+                shared.Always = JumpNode.OneOf(shared.Known);
+            }
+        }
         if (join == Join.Branch)
         {
             var branch = (BranchNode)nodes[^2];
             branch.Mnemonic = Opcodes.Invert(branch.Mnemonic);
             branch.Target = jump.Target;
+            branch.Known = jump.Known;
         }
     }
 }

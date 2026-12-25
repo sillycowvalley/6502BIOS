@@ -170,7 +170,7 @@ internal static class Optimiser
     {
         foreach (var n in nodes)
         {
-            if (n is JumpNode j && !hasBra) j.Long = true;
+            if (n is JumpNode { Always: FlagValues.None } j && !hasBra) j.Long = true;
         }
         do
         {
@@ -208,16 +208,17 @@ internal static class Optimiser
                     default: continue;
                 }
                 if (Reaches(from, labels[target])) continue;
-                int? via = newLabel == null ? null : Trampoline(nodes, labels, target, from, n, insertions, newLabel);
+                int? via = newLabel == null ? null : Trampoline(nodes, labels, target, from, n, insertions, newLabel, packed);
                 if (via != null)
                 {
-                    if (n is JumpNode jn) jn.Target = via.Value; else ((BranchNode)n).Target = via.Value;
+                    if (n is JumpNode jn) { if (packed) jn.Goal ??= jn.Target; jn.Target = via.Value; }
+                    else if (n is BranchNode bn) { if (packed) bn.Goal ??= bn.Target; bn.Target = via.Value; }
                 }
                 else if (n is JumpNode jl) jl.Long = true;
                 else if (packed && n is BranchNode over && CodeAt(nodes, target) is ReturnNode r)
                 {
                     int next = newLabel!();                 // Bxx RTS → B!xx L; RTS; L:
-                    over.Mnemonic = Opcodes.Invert(over.Mnemonic);
+                    Turn(over);
                     over.Target = next;
                     nodes.InsertRange(nodes.IndexOf(n) + 1, new Node[]
                     {
@@ -226,6 +227,11 @@ internal static class Optimiser
                     });
                     changed = true;
                     break;
+                }
+                else if (packed && Near(nodes, labels, (BranchNode)n, from) is JumpNode near)
+                {
+                    near.Long = true;                       // one byte there, where a JMP here is three
+                    near.Target = near.Goal ?? near.Target;
                 }
                 else ((BranchNode)n).Long = true;
                 changed = true;
@@ -242,8 +248,10 @@ internal static class Optimiser
     /// <paramref name="target"/>, and returns a label for it, or null.
     /// </summary>
     private static int? Trampoline(List<Node> nodes, Dictionary<int, int> labels, int target, int from, Node self,
-        Dictionary<Node, int> insertions, Func<int> newLabel)
+        Dictionary<Node, int> insertions, Func<int> newLabel, bool packed)
     {
+        // packed: two labels at one place are one target; and a jump does not go by way of one that goes by way of another
+        bool Same(int a, int b) => a == b || (packed && labels.TryGetValue(a, out int x) && labels.TryGetValue(b, out int y) && x == y);
         var effect = CodeAt(nodes, target);
         Node? best = null;
         int bestAddress = 0;
@@ -253,10 +261,10 @@ internal static class Optimiser
             int at;
             bool same = (effect, n) switch
             {
-                (_, JumpNode j) when j.Target == target => true,
-                (_, BranchNode { Long: true } b) when b.Target == target => true,
-                (JumpNode e, JumpNode j) => j.Target == e.Target,
-                (JumpNode e, BranchNode { Long: true } b) => b.Target == e.Target,
+                (_, JumpNode j) when Same(j.Goal ?? j.Target, target) => (j.Goal == null || self is BranchNode) && j.Serves(Known(self)),
+                (_, BranchNode { Long: true } b) when Same(b.Goal ?? b.Target, target) => true,
+                (JumpNode e, JumpNode j) => Same(j.Goal ?? j.Target, e.Goal ?? e.Target) && (j.Goal == null || self is BranchNode) && j.Serves(Known(self)),
+                (JumpNode e, BranchNode { Long: true } b) => Same(b.Goal ?? b.Target, e.Goal ?? e.Target),
                 (ReturnNode e, ReturnNode r) => r.Mnemonic == e.Mnemonic,
                 (CallNode { Tail: true } e, CallNode { Tail: true } c) => c.Method == e.Method,   // a call that returns here is not one
                 _ => false,
@@ -280,7 +288,29 @@ internal static class Optimiser
         return id;
     }
 
+    /// <summary>
+    /// For the 6502: the nearest jump in reach to where a branch that does not reach goes, that would serve it as a JMP but is
+    /// a branch on a flag that is not known here; or null.
+    /// </summary>
+    private static JumpNode? Near(List<Node> nodes, Dictionary<int, int> labels, BranchNode branch, int from)
+    {
+        int? Place(int id) => labels.TryGetValue(id, out int at) ? at : null;
+        int? to = Place(branch.Goal ?? branch.Target);
+        return to == null ? null : nodes.OfType<JumpNode>().Where(j => !j.Long && Place(j.Goal ?? j.Target) == to && Reaches(from, j.Address))
+            .MinBy(j => Math.Abs(j.Address - from));
+    }
+
     private static bool Reaches(int from, int to) => to - from is >= -128 and <= 127;
+
+    /// <summary>Turns a branch round: what was known where it went is not so where it goes now, but for a carry it does not look at.</summary>
+    private static void Turn(BranchNode b)
+    {
+        b.Known &= b.Mnemonic is "BCC" or "BCS" ? FlagValues.None : JumpNode.Carry;
+        b.Mnemonic = Opcodes.Invert(b.Mnemonic);
+    }
+
+    /// <summary>The flags where a jump or branch goes.</summary>
+    private static FlagValues Known(Node n) => n switch { JumpNode j => j.Known, BranchNode b => b.Known, _ => FlagValues.None };
 
     /// <summary>
     /// Bxx L; exit; L: → B!xx M, where M is an identical copy of the exit elsewhere in reach. An
@@ -319,7 +349,7 @@ internal static class Optimiser
                     nodes.Insert(m, new LabelNode { Source = nodes[m].Source, Unit = nodes[m].Unit, Id = label });
                     if (m < s) s++;
                 }
-                b.Mnemonic = Opcodes.Invert(b.Mnemonic);
+                Turn(b);
                 b.Target = label;
                 nodes.RemoveRange(s, length);
                 return true;
@@ -331,7 +361,7 @@ internal static class Optimiser
     /// <summary>The number of nodes of an exit starting at <paramref name="index"/>, or 0.</summary>
     private static int ExitLength(List<Node> nodes, int index, bool packed)
     {
-        bool Final(Node n) => n is ReturnNode || n is CallNode { Tail: true } || (packed && n is JumpNode);
+        bool Final(Node n) => n is ReturnNode || n is CallNode { Tail: true } || (packed && n is JumpNode j && j.Serves(FlagValues.None));
         if (index >= nodes.Count) return 0;
         if (Final(nodes[index])) return 1;
         if (index + 1 < nodes.Count && nodes[index] is InstructionNode

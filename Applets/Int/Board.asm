@@ -9,13 +9,14 @@ unit Board
     {
         second();
         Strings.AsByte();
-        STA [Basic.opB]
+        STA [Basic.lineNo]
     }
 
     // CALL address: runs the machine code there, which returns with RTS.
     Call()
     {
-        PHY
+        TYA
+        PHA
         callIt();
         PLY
     }
@@ -25,46 +26,41 @@ unit Board
         JMP [Basic.opA]
     }
 
-    // , expression: Basic.opB is what was in opA, and opA the expression
+    // , expression: Basic.lineNo = the number before it, and Basic.opA = the expression
     second()
     {
-        LDA Basic.opAL
-        PHA
-        LDA Basic.opAH
-        PHA
+        LDX # Basic.lineNoL
+        Store.Set();
         Eval.Next();                        // ','
-        PLA
-        STA Basic.opBH
-        PLA
-        STA Basic.opBL
     }
 
     // PINS mask, bits: each pin (0 to 15) whose bit is set in mask is written its bit of bits.
     // PINMODE mask, outputs: each pin in mask is made an output (its bit set) or an input.
     // Pins the BIOS keeps (the I2C pins 8 and 9 as outputs, 15) are left as they are.
-    // Input: A = the BIOS call for each pin: 2 * the token
+    // Input: X = the BIOS call for each pin: 2 * the token
     Pins()
     {
-        STA Basic.pinCall
+        STX Basic.pinCall
         second();
         PHY
-        STZ Basic.pin
+        LDA #15
+        STA Basic.pin
         loop
         {
-            LDY #0                          // the bits' next bit
-            LSR Basic.opAH
-            ROR Basic.opAL
+            LDY #0                          // the bits' next bit, from the highest
+            ASL Basic.opAL
+            ROL Basic.opAH
             if (C) { INY }
-            LSR Basic.opBH                  // the mask's
-            ROR Basic.opBL
+            ASL Basic.lineNoL               // the mask's
+            ROL Basic.lineNoH
             if (C)
             {
                 LDX Basic.pinCall
                 LDA Basic.pin
                 Console.System();
             }
-            INC Basic.pin
-            if (BBS4, Basic.pin) { break; }
+            DEC Basic.pin
+            if (MI) { break; }
         }
         PLY
     }
@@ -78,13 +74,12 @@ unit Board
         STZ ZP.TOP2
         STZ ZP.TOP3
         LDA #10                             // n milliseconds, ten times
+        STA Basic.pin
         loop
         {
-            PHA
             LDX # SysCall.TimeDelay         // leaves ZP.TOP as it was
             Console.System();
-            PLA
-            DEC A
+            DEC Basic.pin
             if (Z) { break; }
         }
     }
@@ -94,22 +89,12 @@ unit Board
     Auto()
     {
         LDX # Basic.autoLineL
-        Store.Set();
-        if (MI) { Console.RangeError(); return; }
+        Store.SetLine();
+        if (PL) { Console.RangeError(); return; }
         LDA #10
         Eval.Byte();
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.Comma
-        if (Z)
-        {
-            Eval.Next();
-            LDA Basic.opAH
-            if (MI) { Console.RangeError(); return; }
-            ORA Basic.opAL
-            if (Z) { Console.RangeError(); return; }
-        }
+        Eval.Another();
         LDX # Basic.autoStepL
         Store.Set();
-        SMB6 Basic.flags
     }
 }

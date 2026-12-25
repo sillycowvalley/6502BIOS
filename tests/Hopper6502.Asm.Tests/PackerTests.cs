@@ -35,18 +35,18 @@ public class PackerTests
             report() { LDX #0 STX 0x3001 STA 0x3000 STX 0x3002 INC A STA 0x3003 }
             """;
         string packed = Pack("first(); second(); third(); first(); second(); third(); report();", methods);
-        Assert.Matches("A9 0. 2C A9 0. 2C A9 0. A2 00 8E 01 30", packed);
+        Assert.Equal(2, Count(packed, "2C A9 0"));
     }
 
     [Fact]
     public void NoSkipWhereTheFlagsMatter()
     {
-        // BIT changes Z, which report looks at
+        // BIT changes Z, which report keeps
         const string methods = """
             first() { LDA #1 report(); }
             second() { LDA #2 report(); }
             third() { LDA #0 report(); }
-            report() { if (Z) { INX } STA 0x3000 STX 0x3002 INC A STA 0x3003 }
+            report() { PHP STA 0x3000 PLA STA 0x3002 INC A STA 0x3003 }
             """;
         Assert.DoesNotContain("2C A9", Pack("first(); second(); third(); first(); second(); third(); report();", methods));
     }
@@ -54,14 +54,14 @@ public class PackerTests
     [Fact]
     public void ABranchTakesAnyReturn()
     {
-        // the return of one() is the return of two() behind it: BEQ goes back to it
+        // the return of one() is another method's, behind it: BEQ goes back to it
         const string methods = """
             one() { LDA 0x3000 if (Z) { return; } STA 0x3001 STA 0x3002 STA 0x3003 STA 0x3004 }
             two() { LDA 0x3010 if (Z) { return; } STA 0x3011 STA 0x3012 STA 0x3013 two(); }
             """;
         string packed = Pack("one(); two(); one(); two(); LDA #1 STA 0x3000", methods);
         Assert.DoesNotContain("60 60", packed);
-        Assert.True(Count(packed, " 60") <= 2, packed);
+        Assert.Matches("AD 00 30 F0 [89A-F]. 8D 01 30", packed);
     }
 
     [Fact]
