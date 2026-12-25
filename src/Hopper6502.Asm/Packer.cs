@@ -27,9 +27,13 @@ internal sealed class Packer
         this.methods = methods;
     }
 
-    public static int Evals = int.TryParse(Environment.GetEnvironmentVariable("PACK_EVALS"), out int e) ? e : 20000;
+    public static int Evals = int.TryParse(Environment.GetEnvironmentVariable("PACK_EVALS"), out int e) ? e : 8000;
     public static int MinGain = int.TryParse(Environment.GetEnvironmentVariable("PACK_MIN"), out int e) ? e : 1;
     public static Action<string>? Log;
+    public static int Heat = int.TryParse(Environment.GetEnvironmentVariable("PACK_HEAT"), out int e) ? e : 0;
+    public static int Skip = int.TryParse(Environment.GetEnvironmentVariable("PACK_SKIP"), out int e) ? e : 1000;
+    public static bool Free = true;
+    public static uint Seed = uint.TryParse(Environment.GetEnvironmentVariable("PACK_SEED"), out uint e) ? e : 1;
 
     /// <summary>Packs the program's methods, if it can be: they stay as they are if not.</summary>
     public static bool Pack(CompileContext context)
@@ -51,12 +55,52 @@ internal sealed class Packer
         Log?.Invoke($"methods {methods.Count}, chunks {chunks.Count}, size {Total()}");
         ShareTails();
         Log?.Invoke($"after sharing tails: chunks {chunks.Count}, size {Total()}");
+        if (Environment.GetEnvironmentVariable("PACK_REPEATS") != null) Repeats(); //TEMP
         var order = new Layout(chunks).Best(Evals);
         var nodes = order.SelectMany(c => c).ToList();
         Optimiser.Relax(nodes, true, NewLabel, true);
-        Log?.Invoke($"final {nodes.Sum(n => n.Size)}");
+        Log?.Invoke($"final {nodes.Sum(n => n.Size)}: jumps {nodes.Count(n => n is JumpNode)}, long {nodes.Count(n => n is JumpNode { Long: true })}, branches {nodes.Count(n => n is BranchNode)}, long {nodes.Count(n => n is BranchNode { Long: true })}, returns {nodes.Count(n => n is ReturnNode)}");
+        if (Environment.GetEnvironmentVariable("PACK_DUMP") is string dump) //TEMP
+        {
+            int ad = 0; var where = new Dictionary<int, int>(); foreach (var n in nodes) { if (n is LabelNode l) where[l.Id] = ad; if (n is BranchNode { Long: true, JumpLabel: int jl } b) where[jl] = ad + b.ShortSize; ad += n.Size; }
+            var names = entries.ToDictionary(e => e.Value, e => e.Key.FullName);
+            string At(int id) => $"{where[id]:X4}" + (nodes.OfType<LabelNode>().Where(l => where[l.Id] == where[id] && names.ContainsKey(l.Id)).Select(l => names[l.Id]).FirstOrDefault() is string nm ? " " + nm : "");
+            var targets = nodes.Select(n => n is JumpNode j ? j.Target : n is BranchNode b ? b.Target : -1).ToHashSet();
+            var o = new System.Text.StringBuilder(); ad = 0; string file = "";
+            foreach (var n in nodes)
+            {
+                if (n is LabelNode l) { if (names.TryGetValue(l.Id, out var nm)) o.AppendLine($"---- {nm}"); else if (targets.Contains(l.Id) && !(o.ToString(Math.Max(0, o.Length - 8), Math.Min(8, o.Length)).Contains($"{ad:X4}:"))) o.AppendLine($"{ad:X4}:"); continue; }
+                string f = n.Source.File.Path.Split('/')[^1].Replace(".asm", "") + ":" + n.Source.Line;
+                string t = n switch { InstructionNode i => i.Mnemonic + (i.Operand == null ? "" : " " + (i.Mode == Mode.Immediate ? "#" : "") + Text(i.Operand).Replace("Basic.", "") + (i.Mode is Mode.Immediate or Mode.ZeroPage or Mode.Absolute ? "" : " " + i.Mode)), CallNode c => (c.Tail ? "JMP " : "JSR ") + c.Method.FullName, JumpNode j => (j.Long ? "JMP " : "BRA ") + At(j.Target), BranchNode b => b.Mnemonic + (b.Long ? "*" : "") + " " + (b.ZeroPage == null ? "" : Text(b.ZeroPage).Replace("Basic.", "") + ", ") + At(b.Target), ReturnNode r => r.Mnemonic, _ => "?" };
+                o.AppendLine($"  {t}" + (f != file ? "    ; " + f : "")); file = f;
+                ad += n.Size;
+            }
+            File.WriteAllText(dump, o.ToString());
+        }
         GiveBack(nodes);
     }
+
+    private void Repeats() //TEMP
+    {
+        var seen = new Dictionary<string, List<(Chunk, int, string)>>();
+        foreach (var c in chunks)
+            for (int i = 0; i < c.Nodes.Count; i++)
+            {
+                string k = ""; int size = 0;
+                for (int j = i; j < c.Nodes.Count && j < i + 12; j++)
+                {
+                    var n = c.Nodes[j];
+                    if (n is not (InstructionNode or CallNode) || n.IsTerminator) break;
+                    if (n is InstructionNode { Mnemonic: "PHA" or "PLA" or "PHX" or "PLX" or "PHY" or "PLY" or "TSX" or "TXS" or "PHP" or "PLP" }) break;
+                    k += Text2(n) + "; "; size += n.Size;
+                    if (!seen.TryGetValue(size + "|" + k, out var l)) seen[size + "|" + k] = l = new();
+                    l.Add((c, i, c.Nodes[i].Source.File.Path.Split('/')[^1] + ":" + c.Nodes[i].Source.Line));
+                }
+            }
+        foreach (var (k, l) in seen.Select(x => (x.Key, x.Value)).Select(x => (x, int.Parse(x.Key.Split('|')[0]))).Select(x => (x.x.Key, x.x.Value, Save: x.x.Value.Count * (x.Item2 - 3) - x.Item2 - 1)).Where(x => x.Save >= 1).OrderByDescending(x => x.Save).Take(60).Select(x => (x.Save + " " + x.Key, x.Value)))
+            Console.WriteLine(k + "   " + string.Join(" ", l.Select(x => x.Item3)));
+    }
+    private string Text2(Node n) => n is InstructionNode i ? i.Mnemonic + (i.Operand == null ? "" : " " + (i.Mode == Mode.Immediate ? "#" : "") + Text(i.Operand).Replace("Basic.", "") + (i.Mode.ToString().Contains("Index") || i.Mode.ToString().EndsWith("X") || i.Mode.ToString().EndsWith("Y") ? "," + i.Mode : "")) : n is CallNode cn ? cn.Method.FullName + "()" : "?";
 
     private int Total() => chunks.Sum(c => c.Nodes.Sum(n => n.Size));
 
@@ -450,48 +494,93 @@ internal sealed class Packer
             var order = Start();
             int size = Size(order);
             Log?.Invoke($"first order: {size}");
-            uint seed = 1;
+            uint seed = Seed;
             int Random(int n) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (int)(seed % (uint)n); }
             var next = new int[order.Length];
+            var position = new int[order.Length];
+            var chunkOf = new int[count];
+            for (int c = 0; c < items.Length; c++) for (int i = 0; i < items[c].Length; i++) chunkOf[first[c] + i] = c;
+            var labelChunk = new int[labelCount];
+            for (int c = 0; c < labels.Length; c++) foreach (var (l, _, _) in labels[c]) labelChunk[l] = c;
+            var costly = new List<int>();
+            void Accepted()
+            {
+                for (int i = 0; i < order.Length; i++) position[order[i]] = i;
+                costly.Clear();
+                for (int g = 0; g < count; g++) if (isLong[g] && !gone[g]) costly.Add(g);
+            }
+            Accepted();
             for (int t = 0; t < tries && order.Length > 3; t++)
             {
-                int length = 1 + (Random(3) == 0 ? Random(12) : Random(3));
-                int from = 1 + Random(order.Length - 1);
-                if (from + length > order.Length) length = order.Length - from;
-                int to;
-                if (Random(2) == 0) to = 1 + Random(order.Length - length);
+                int from, end, to;      // [from, end) goes before to
+                int kind = Random(8);
+                if (kind < 5 && costly.Count > 0)
+                {
+                    // bring something that does not reach what it jumps to near it, or the other way round
+                    int g = costly[Random(costly.Count)];
+                    int a = position[chunkOf[g]], b = position[labelChunk[itemTarget[g]]];
+                    if (Random(2) == 0) (a, b) = (b, a);
+                    from = a;
+                    end = a + 1;
+                    if (Random(8) != 0)
+                    {
+                        while (from > 0 && Joined(order[from - 1], order[from]) == 1) from--;
+                        while (end < order.Length && Joined(order[end - 1], order[end]) == 1) end++;
+                    }
+                    to = b + Random(17) - 8;
+                    int step = Random(2) * 2 - 1;
+                    while (to > 0 && to < order.Length && Joined(order[to - 1], order[to]) == 1) to += step;
+                }
                 else
                 {
-                    // after a chunk that ends with a jump to it, or before the one it jumps to
-                    int c = order[from + length - 1];
-                    int want = endJump[c] < 0 ? -1 : startOf[Random(3) == 0 && endBranch[c] >= 0 ? endBranch[c] : endJump[c]];
-                    if (want <= 0) continue;
-                    int at = Array.IndexOf(order, want);
-                    if (at >= from && at < from + length) continue;
-                    to = at > from ? at - length : at;
-                    if (to < 1) continue;
+                    from = 1 + Random(order.Length - 1);
+                    end = Math.Min(order.Length, from + 1 + (Random(3) == 0 ? Random(12) : Random(3)));
+                    if (kind == 5) to = 1 + Random(order.Length);
+                    else
+                    {
+                        int c = order[end - 1];
+                        int want = endJump[c] < 0 ? -1 : startOf[Random(3) == 0 && endBranch[c] >= 0 ? endBranch[c] : endJump[c]];
+                        if (want < 0) continue;
+                        to = position[want];
+                    }
                 }
-                if (to == from) continue;
-                // take [from, from + length) out, and put it in at to
-                int w = 0;
-                for (int i = 0, k = 0; k <= order.Length; k++)
+                if (from < 1 || to < 1 || to > order.Length || (to >= from && to <= end)) continue;
+                int At(int i) => i >= order.Length ? -1 : order[i];
+                int parts = Joined(order[from - 1], order[from]) + Joined(order[end - 1], At(end)) + Joined(order[to - 1], At(to));
+                int joins = Joined(order[from - 1], At(end)) + Joined(order[to - 1], order[from]) + Joined(order[end - 1], At(to));
+                if (joins < parts && Random(Skip) != 0) continue;
+                int length = end - from;
+                if (to < from)
                 {
-                    if (w == to) { Array.Copy(order, from, next, w, length); w += length; }
-                    if (i == from) i += length;
-                    if (i >= order.Length) break;
-                    next[w++] = order[i++];
+                    Array.Copy(order, 0, next, 0, to);
+                    Array.Copy(order, from, next, to, length);
+                    Array.Copy(order, to, next, to + length, from - to);
+                    Array.Copy(order, end, next, end, order.Length - end);
+                }
+                else
+                {
+                    Array.Copy(order, 0, next, 0, from);
+                    Array.Copy(order, end, next, from, to - end);
+                    Array.Copy(order, from, next, from + to - end, length);
+                    Array.Copy(order, to, next, to, order.Length - to);
                 }
                 int s = Size(next);
+                evaluated++;
                 if (s <= size)
                 {
-                    if (s < size) Log?.Invoke($"  try {t}: {s}");
                     size = s;
                     (order, next) = (next, order);
+                    Accepted();
                 }
             }
-            Size(order);
+            Log?.Invoke($"evaluated {evaluated}: {size}");
             return order.Select((c, k) => Final(c, k + 1 < order.Length ? order[k + 1] : -1)).ToList();
         }
+        private int evaluated;
+
+        /// <summary>1 if chunk <paramref name="a"/> runs on into <paramref name="b"/> when it is just before it.</summary>
+        private int Joined(int a, int b) =>
+            b >= 0 && endJump[a] >= 0 && (startOf[endJump[a]] == b || (endBranch[a] >= 0 && startOf[endBranch[a]] == b)) ? 1 : 0;
 
         /// <summary>The chunks as they came, each followed by the one it jumps to if that is still free.</summary>
         private int[] Start()

@@ -288,18 +288,11 @@ unit Interp
         loop
         {
             LDA [Basic.lp], Y
+            CMP # Basic.Token.RParen
+            if (C) { item(); }
+            LDA [Basic.lp], Y
             CMP # Basic.Token.Comma
             if (NC) { break; }
-            CMP # Basic.Token.RParen
-            if (C)
-            {
-                item();
-                LDA [Basic.lp], Y
-                CMP # Basic.Token.Comma
-                if (NC) { break; }
-            }
-            INY
-            CMP # Basic.Token.Comma
             if (Z)
             {
                 loop
@@ -310,6 +303,7 @@ unit Interp
                     if (Z) { break; }
                 }
             }
+            INY
             LDA [Basic.lp], Y
             CMP # Basic.Token.Comma
             if (NC) { return; }

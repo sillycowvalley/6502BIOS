@@ -120,7 +120,7 @@ unit Basic
     // variable is a number from 0x80 to 0xFF, so the lower halves of its pages are free.
 
     const uint Top          = 0xD300;   // HIMEM's highest: the workspace ends here
-    const uint Names        = 0xD300;   // the variables' names in the order of their numbers,
+    const uint Names        = 0xD301;   // the variables' names in the order of their numbers,
     const uint NamesFull    = 0xD600;   // each one's last character with bit 7 set
     const uint PlaceL       = 0xD700 - 1;   // places in the program: where FOR (1-16) and
     const uint PlaceH       = 0xD721 - 1;   // GOSUB (17-32) go back to, and CON (33): the

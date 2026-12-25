@@ -28,14 +28,12 @@ unit Tokens
         {
             ended();                        // an empty statement is allowed
             if (NZ) { statement(); }
-            ended();
-            if (NZ) { Console.SyntaxError(); return; }
-            TAX
-            if (Z) { break; }
-            INC Basic.scan
             LDA # Basic.Token.Colon
-            emit();
+            maybe();
+            if (NZ) { break; }
         }
+        Peek();
+        if (NZ) { Console.SyntaxError(); return; }
         emit();                             // EOL
         LDA Basic.names                     // the line's new names stay
         STA Basic.oldNames
@@ -586,8 +584,7 @@ unit Tokens
     // Basic.kw to before the first name.
     FirstName()
     {
-        LDA #((Basic.Names - 1) % 256)
-        STA Basic.kwL
+        STZ Basic.kwL                       // (Names - 1 is a page)
         LDA #((Basic.Names - 1) / 256)
         STA Basic.kwH
     }
