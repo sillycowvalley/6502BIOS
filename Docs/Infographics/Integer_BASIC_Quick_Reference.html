@@ -118,7 +118,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>int /usr/src/int/sieve.int</code></td><td>a benchmark (Install /usr puts them there)</td></tr>
           <tr><td class="k"><code>SYSTEM</code> · <span class="kbd">Ctrl+D</span></td><td>back to the shell (Ctrl+D on an empty line)</td></tr>
         </table>
-        <div class="note" style="margin-top:4px">On the command line the name keeps its case. Not enough heap: <code>not enough memory</code>.</div>
+        <div class="note" style="margin-top:4px">On the command line the name keeps its case.</div>
       </section>
 
       <section class="panel">
@@ -150,7 +150,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>AUTO n [, step]</code></td><td>numbers the lines typed (step 10) · <code>MAN</code> or <span class="kbd">Ctrl+C</span> ends</td></tr>
           <tr><td class="k"><code>CON</code></td><td>carries on after Ctrl+C</td></tr>
           <tr><td class="k"><code>TRACE</code> · <code>NOTRACE</code></td><td>shows <code>#line </code> at each line run</td></tr>
-          <tr><td class="k"><code>DSP v</code> · <code>NODSP v</code></td><td>shows <code>#50 A=1</code> when v changes (4 at once)</td></tr>
+          <tr><td class="k"><code>DSP v</code> · <code>NODSP v</code></td><td>shows <code>#50 A=1</code> when v changes</td></tr>
           <tr><td class="k"><code>HIMEM: a</code></td><td>program's end; empties the program</td></tr>
           <tr><td class="k"><code>LOMEM: a</code></td><td>variables' start; forgets the variables</td></tr>
         </table>
@@ -251,7 +251,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Numbers and variables</h2>
         <table class="grp tight">
           <tr><td class="k"><b>Numbers</b></td><td>whole, <code>-32767</code> to <code>32767</code>; outside: <code>*** &gt;32767 ERR</code></td></tr>
-          <tr><td class="k"><b>Names</b></td><td>a letter, then letters and digits; up to 100, all count: <code>COUNT</code> <code>A1</code></td></tr>
+          <tr><td class="k"><b>Names</b></td><td>a letter, then letters and digits; all count: <code>COUNT</code> <code>A1</code></td></tr>
           <tr><td class="k"><b>Not in a name</b></td><td><code>AND</code> <code>MOD</code> <code>OR</code> <code>STEP</code> <code>THEN</code> anywhere · <code>END</code> <code>LET</code> <code>REM</code> at the start</td></tr>
           <tr><td class="k"><b>New</b></td><td>made when first used, worth 0</td></tr>
           <tr><td class="k"><b>Three kinds</b></td><td><code>A</code> a number · <code>A(</code> an array · <code>A$</code> a string: all different</td></tr>
@@ -266,7 +266,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>Part</b></td><td><code>A$(2)</code> from character 2 · <code>A$(2,3)</code> characters 2 to 3</td></tr>
           <tr><td class="k"><b>Put</b></td><td><code>A$(1) = "J"</code> writes from 1 and ends there: <code>J</code></td></tr>
           <tr><td class="k"><b>Compare</b></td><td><code>=</code> <code>#</code> <code>&lt;&gt;</code> give 1 or 0 · never in arithmetic</td></tr>
-          <tr><td class="k"><b>DIM again</b></td><td><code>*** DIM ERR</code>, except the last variable made: resized</td></tr>
+          <tr><td class="k"><b>DIM again</b></td><td><code>*** DIM ERR</code>, except the last array or string made: resized</td></tr>
         </table>
       </section>
 
@@ -289,9 +289,9 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Limits</h2>
         <table class="tight">
-          <tr><td class="k">FOR loops · GOSUBs open</td><td>16 · 16</td><td class="k">DSP variables</td><td>4</td></tr>
+          <tr><td class="k">FOR loops · GOSUBs open</td><td>16 · 16</td><td class="k">Variable names</td><td>127</td></tr>
           <tr><td class="k">Typed line</td><td>127 chars</td><td class="k">Tokenized line</td><td>255 bytes</td></tr>
-          <tr><td class="k">Parentheses</td><td>12 deep</td><td class="k">Line numbers</td><td>to 32767</td></tr>
+          <tr><td class="k">Parentheses</td><td>about 7 to 20 deep</td><td class="k">Line numbers</td><td>to 32767</td></tr>
         </table>
       </section>
 
@@ -308,7 +308,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>DIM</code> · <code>STRING</code></td><td>DIM again · string index 0 or outside</td></tr>
           <tr><td class="k"><code>STR OVFL</code> · <code>&gt;255</code></td><td>string too long · index, TAB, POKE over 255</td></tr>
           <tr><td class="k"><code>RETYPE LINE</code></td><td>INPUT reply not a number (no <code>***</code>)</td></tr>
-          <tr><td class="k"><code>MEM FULL</code> · <code>TOO LONG</code></td><td>no room · line, name or path too long</td></tr>
+          <tr><td class="k"><code>MEM FULL</code> · <code>TOO LONG</code></td><td>no room, or no more names · line or parentheses too long</td></tr>
           <tr><td class="k"><code>NO FILE</code> · <code>DISK</code></td><td>LOAD: no such file · SAVE could not write</td></tr>
         </table>
         <div class="note" style="margin-top:4px">The message names no line; it follows what is on the line: <code>#210 *** &gt;32767 ERR</code> under TRACE. LOAD shows the line it cannot take above the error.</div>

@@ -165,7 +165,8 @@ internal static class Optimiser
     /// <c>noopt</c> methods pass no <paramref name="newLabel"/> and get plain long forms.
     /// Addresses are relative to the method start; distances do not depend on where the method lands.
     /// </summary>
-    public static void Relax(List<Node> nodes, bool hasBra, Func<int>? newLabel)
+    /// <param name="packed">Whether code that ends with a jump is an exit to share too (<see cref="Packer"/>).</param>
+    public static void Relax(List<Node> nodes, bool hasBra, Func<int>? newLabel, bool packed = false)
     {
         foreach (var n in nodes)
         {
@@ -173,12 +174,12 @@ internal static class Optimiser
         }
         do
         {
-            RelaxOnce(nodes, newLabel);
+            RelaxOnce(nodes, newLabel, packed);
         }
-        while (newLabel != null && ShareExit(nodes, newLabel));
+        while (newLabel != null && ShareExit(nodes, newLabel, packed));
     }
 
-    private static void RelaxOnce(List<Node> nodes, Func<int>? newLabel)
+    private static void RelaxOnce(List<Node> nodes, Func<int>? newLabel, bool packed)
     {
         bool changed = true;
         while (changed)
@@ -213,6 +214,19 @@ internal static class Optimiser
                     if (n is JumpNode jn) jn.Target = via.Value; else ((BranchNode)n).Target = via.Value;
                 }
                 else if (n is JumpNode jl) jl.Long = true;
+                else if (packed && n is BranchNode over && CodeAt(nodes, target) is ReturnNode r)
+                {
+                    int next = newLabel!();                 // Bxx RTS → B!xx L; RTS; L:
+                    over.Mnemonic = Opcodes.Invert(over.Mnemonic);
+                    over.Target = next;
+                    nodes.InsertRange(nodes.IndexOf(n) + 1, new Node[]
+                    {
+                        new ReturnNode { Source = n.Source, Unit = n.Unit, Mnemonic = r.Mnemonic, Inlined = n.Inlined },
+                        new LabelNode { Source = n.Source, Unit = n.Unit, Id = next },
+                    });
+                    changed = true;
+                    break;
+                }
                 else ((BranchNode)n).Long = true;
                 changed = true;
             }
@@ -275,7 +289,7 @@ internal static class Optimiser
     /// <c>LDA # ErrorID.X; Error(); return;</c> repeated in a method keep one copy. Makes one
     /// change on the laid-out code; returns true if it did (the caller lays it out again).
     /// </summary>
-    private static bool ShareExit(List<Node> nodes, Func<int> newLabel)
+    private static bool ShareExit(List<Node> nodes, Func<int> newLabel, bool packed)
     {
         // from the end, and to the last copy in reach: later exits go first, so the copies left
         // are the ones the others share
@@ -283,7 +297,7 @@ internal static class Optimiser
         {
             if (nodes[i] is not BranchNode { Long: false } b) continue;
             int s = i + 1;
-            int length = ExitLength(nodes, s);
+            int length = ExitLength(nodes, s, packed);
             if (length == 0 || !FollowsLabel(nodes, s + length, b.Target)) continue;
             int removed = 0;
             for (int k = s; k < s + length; k++) removed += nodes[k].Size;
@@ -291,7 +305,7 @@ internal static class Optimiser
             for (int m = nodes.Count - length; m >= 0; m--)
             {
                 if (m + length > s && m < s + length) continue;          // the exit itself
-                if (ExitLength(nodes, m) != length) continue;
+                if (ExitLength(nodes, m, packed) != length) continue;
                 bool same = true;
                 for (int k = 0; k < length && same; k++) same = Same(nodes[s + k], nodes[m + k]);
                 if (!same) continue;
@@ -315,9 +329,9 @@ internal static class Optimiser
     }
 
     /// <summary>The number of nodes of an exit starting at <paramref name="index"/>, or 0.</summary>
-    private static int ExitLength(List<Node> nodes, int index)
+    private static int ExitLength(List<Node> nodes, int index, bool packed)
     {
-        static bool Final(Node n) => n is ReturnNode || n is CallNode { Tail: true };
+        bool Final(Node n) => n is ReturnNode || n is CallNode { Tail: true } || (packed && n is JumpNode);
         if (index >= nodes.Count) return 0;
         if (Final(nodes[index])) return 1;
         if (index + 1 < nodes.Count && nodes[index] is InstructionNode
@@ -334,6 +348,7 @@ internal static class Optimiser
     {
         (ReturnNode x, ReturnNode y) => x.Mnemonic == y.Mnemonic,
         (CallNode x, CallNode y) => x.Tail && y.Tail && x.Method == y.Method,
+        (JumpNode x, JumpNode y) => x.Target == y.Target,
         (InstructionNode x, InstructionNode y) => x.Mnemonic == y.Mnemonic && x.Mode == y.Mode && x.Unit == y.Unit
             && (x.Operand == null ? y.Operand == null : y.Operand != null && SameExpr(x.Operand, y.Operand)),
         _ => false,

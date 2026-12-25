@@ -82,7 +82,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <div class="chip">C <b>1.74 s</b></div>
     <div class="chip">VM <b>6.36 s</b></div>
     <div class="chip">Hopper <b>4.88 s</b></div>
-    <div class="chip">BASIC <b>30.5 s</b></div>
+    <div class="chip">BASIC <b>9.54 s</b></div>
   </div>
 </header>
 <main>
@@ -96,8 +96,8 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Assembly (built on the board)</td><td class="n">1.99</td><td class="n b">29.3</td><td class="bar"><span class="h" style="width:13px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Hopper (<code>hvm</code> on the board)</td><td class="n">4.88</td><td class="n b">72.0</td><td class="bar"><span class="h" style="width:86px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.36</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:107px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>BASIC (Integer, on the board)</td><td class="n">9.54</td><td class="n b">141</td><td class="bar"><span class="h" style="width:139px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:166px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>BASIC (Integer, on the board)</td><td class="n">30.5</td><td class="n b">450</td><td class="bar"><span class="h" style="width:233px"></span></td></tr>
 <tr class="z"><td class="m">Digital Micro HEX29 (AMD 2900)</td><td class="n">6</td><td>HBASIC+</td><td class="n">143</td><td class="n b">858</td><td class="bar"><span class="z" style="width:285px"></span></td></tr>
 <tr class="z"><td class="m">Alpha Micro AM-100/T (WD16)</td><td class="n">3</td><td>AlphaBASIC</td><td class="n">317</td><td class="n b">951</td><td class="bar"><span class="z" style="width:293px"></span></td></tr>
 <tr class="s"><td class="m">Apple II PLUS</td><td class="n">1.02*</td><td>Applesoft II BASIC</td><td class="n">960</td><td class="n b">979</td><td class="bar"><span class="s" style="width:295px"></span></td></tr>
@@ -125,7 +125,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
         <li><b>C and Pascal</b> beat our assembly: 26 s and 27 s at 1 MHz against 29 s. Their runtime divides with its passes unrolled, and cc knows the numbers are never negative.</li>
         <li><b>Pascal:</b> Turbo Pascal's own listing, 27 s at 1 MHz: 7.2× Turbo Pascal 3 on a Z80, clock for clock.</li>
         <li><b>Hopper</b> 72 s and the <b>VM</b> 94 s at 1 MHz: 2.7× and 2.1× Turbo Pascal 3 on a Z80, 14 and 10 times Applesoft (979 s).</li>
-        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 30.5 s, twice the PDP-10 (65 s), 31× the Apple II PLUS; 2.2× Applesoft clock for clock (450 s v 979 s).</li>
+        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 9.54 s, 6.8× the PDP-10 (65 s) and 100× the Apple II PLUS (960 s); 7× Applesoft clock for clock (141 s v 979 s).</li>
         <li><b>All 1980 rows are BASIC</b>, mostly floating point. Ours uses whole numbers, which the magazine allowed (“integer variables”).</li>
       </ul>
     </section>

@@ -66,20 +66,24 @@ internal static class Linker
         PlaceOverlays(context, result, model);
         AssemblyResult Segment(int overlay) => overlay == 0 ? result : result.Overlays[overlay - 1];
 
+        // every method's labels: packed code (SMALLCODE) jumps from one method into another
+        var labels = new Dictionary<int, int>();
         foreach (var method in context.Used)
         {
-            var part = Segment(method.Overlay);
-            var memory = part.Memory;
-            var labels = new Dictionary<int, int>();
             foreach (var n in method.Code!)
             {
                 if (n is BranchNode { Long: true, JumpLabel: int jumpLabel } lb) labels[jumpLabel] = lb.Address + lb.ShortSize;
                 if (n is LabelNode l)
                 {
                     labels[l.Id] = n.Address;
-                    if (l.Name != null) part.Symbols[method.FullName + "." + l.Name] = n.Address;
+                    if (l.Name != null) Segment(method.Overlay).Symbols[method.FullName + "." + l.Name] = n.Address;
                 }
             }
+        }
+        foreach (var method in context.Used)
+        {
+            var part = Segment(method.Overlay);
+            var memory = part.Memory;
             foreach (var n in method.Code!)
             {
                 Encode(n, labels, memory, context);
@@ -308,6 +312,9 @@ internal static class Linker
                 return;
             case ReturnNode r:
                 memory[a] = Op(r.Mnemonic, Mode.Implied, cpu, node);
+                return;
+            case SkipNode:
+                memory[a] = SkipNode.Opcode;
                 return;
             case SwitchTableNode t:
             {

@@ -1,151 +1,231 @@
 unit Flow
 {
-    // The statements that move the run: GOTO, GOSUB, RETURN, POP, IF, FOR, NEXT, CON, TRACE.
-    // A place in a program is a record (Basic.lp), a token in it (Basic.tp) and whether it is
-    // the program or the typed line (Flags.Running).
+    // The statements that move the run: GOTO, GOSUB, RETURN, POP, IF, FOR, NEXT, RUN, CON; and
+    // INPUT, which Ctrl+C can stop.
+    // A place is a record and an index in it, kept in Basic.PlaceL, PlaceH and PlaceY: FOR's (1
+    // to 16) and GOSUB's (17 to 32) are always at the ':' or EOL after the statement.
 
-    // GOTO expression: *** BAD BRANCH ERR if there is no such line. From the prompt it runs
-    // the program from there, keeping the variables.
-    Goto()
+    // RUN: no variables, nothing for CON, the first line. RUN line: from that line.
+    Run()
     {
-        Eval.Expression();
-        jumpToLine();
-    }
-
-    // GOSUB expression: as GOTO, keeping the place after it for RETURN (16 deep).
-    Gosub()
-    {
-        Eval.Expression();
-        LDA Basic.gosubSp
-        CMP # Basic.maxGosubs
+        Vars.Clear();
+        STZ Basic.PlaceH + Basic.cont
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.Comma
         if (C)
         {
-            LDA #(Basic.msgGosubs % 256)
-            LDY #(Basic.msgGosubs / 256)
-            Console.Error();
+            Eval.Expression();
+            Goto();
+            return;
         }
-        gosubFrame();
-        INC Basic.gosubSp
+        First();
+    }
+
+    First()
+    {
+        Store.First();
+        LDY #2
+        Trace();
+    }
+
+    // GOTO: to the line numbered Basic.opA, through the line cache, by its low byte. *** BAD
+    // BRANCH ERR if there is no such line. From the prompt it runs the program from there,
+    // keeping the variables.
+    // Output: Y at the high byte of its number, which is never 0: the run loop goes on after it
+    Goto()
+    {
+        LDX Basic.opAL
+        LDA Basic.opAH
+        if (MI) { badBranch(); return; }
+        ORA #0x80
+        CMP Basic.LineCacheH, X
+        if (Z)
+        {
+            LDA Basic.LineCacheL, X
+            STA Basic.lpL
+            LDA Basic.LineCacheP, X
+            STA Basic.lpH
+        }
+        else
+        {
+            STX Basic.lineNoL
+            STA Basic.lineNoH
+            Store.Find();
+            if (NZ) { badBranch(); return; }
+            LDA [Basic.lp]                  // (the last record's number is 32767's)
+            if (Z) { badBranch(); return; }
+            LDX Basic.lineNoL               // remember it
+            LDA Basic.lineNoH
+            STA Basic.LineCacheH, X
+            LDA Basic.lpL
+            STA Basic.LineCacheL, X
+            LDA Basic.lpH
+            STA Basic.LineCacheP, X
+        }
+        LDY #2
+        Trace();
+    }
+
+    badBranch()
+    {
+        LDX # Basic.Message.BadBranch
+        Console.Error();
+    }
+
+    // TRACE: "#<line> " for the line the run has come to (nothing for a typed line).
+    Trace()
+    {
+        if (BBR4, Basic.flags) { return; }
+        LDA [Basic.lp]
+        if (Z) { return; }
+        LineTag();
+    }
+
+    // "#<line> "
+    LineTag()
+    {
+        LDA #'#'
+        Console.Char();
+        Console.LineNumber();
+        Console.Space();
+    }
+
+    // GOSUB: as GOTO, keeping the place after it for RETURN (16 deep).
+    Gosub()
+    {
+        LDX Basic.gosubSp
+        CPX # Basic.maxGosubs
+        if (C)
+        {
+            LDX # Basic.Message.Gosubs
+            Console.Error();
+            return;
+        }
+        INX
+        STX Basic.gosubSp
         savePlace();
-        jumpToLine();
+        Goto();
+    }
+
+    // Input: X = which place
+    savePlace()
+    {
+        LDA Basic.lpL
+        STA Basic.PlaceL, X
+        LDA Basic.lpH
+        STA Basic.PlaceH, X
+        TYA
+        STA Basic.PlaceY, X
     }
 
     // RETURN: back to after the last GOSUB. *** BAD RETURN ERR if there is none.
     Return()
     {
-        popGosub();
-        restorePlace();
-        landed();
+        Pop();
+        goBack();
     }
 
-    // POP: forgets the last GOSUB, so its RETURN will not come back to it.
+    // Input: X = which place
+    goBack()
+    {
+        LDA Basic.PlaceL, X
+        STA Basic.lpL
+        LDA Basic.PlaceH, X
+        STA Basic.lpH
+        LDY Basic.PlaceY, X
+        Trace();
+    }
+
+    // POP: forgets the last GOSUB, so its RETURN will not come back to it. Output: X = its place
     Pop()
     {
-        popGosub();
-    }
-
-    // IF expression THEN ...: when it is 0, the rest of the statement after THEN is skipped
-    // (only that statement: a ':' after it ends the IF).
-    If()
-    {
-        Eval.Expression();
-        LDY Basic.tp
-        LDA [Basic.lp], Y
-        INC Basic.tp
-        PHA
-        LDA Basic.opAL
-        ORA Basic.opAH
+        LDX Basic.gosubSp
+        CPX # Basic.maxFors
         if (Z)
         {
-            PLA
-            skipStatement();
+            LDX # Basic.Message.BadReturn
+            Console.Error();
             return;
         }
-        PLA
-        CMP # Basic.Token.ThenLine
-        if (Z) { Goto(); }
+        DEC Basic.gosubSp
+    }
+
+    // CON: carries on from where Ctrl+C stopped.
+    Con()
+    {
+        LDX # Basic.cont
+        LDA Basic.PlaceH, X
+        if (Z) { return; }
+        goBack();
+    }
+
+    // IF expression THEN ...: when it is 0, the statement after THEN is skipped (only that
+    // statement: a ':' after it ends the IF).
+    If()
+    {
+        LDA Basic.opAL
+        ORA Basic.opAH
+        if (NZ)
+        {
+            INY                             // THEN
+            Interp.Statement();
+            return;
+        }
+        SkipStatement();
+    }
+
+    // Skips the rest of the statement: to the next ':' or the end.
+    SkipStatement()
+    {
+        loop
+        {
+            LDA [Basic.lp], Y
+            CMP # Basic.Token.Comma
+            if (NC) { break; }
+            INY
+            CMP # Basic.Token.Num
+            if (Z) { INY INY }
+        }
     }
 
     // FOR name = start TO limit [STEP step]: opens a loop (16 deep). The body always runs once.
     For()
     {
-        Vars.Find();
-        INC Basic.tp                        // '='
-        LDA Basic.vpL                       // keep the variable while the expressions run
-        PHA
-        LDA Basic.vpH
-        PHA
-        Eval.Expression();
-        PLA
-        STA Basic.letPtrH
-        PLA
-        STA Basic.letPtrL
-        LDA Basic.opAL                      // the start
-        STA [Basic.letPtr]
-        LDY #1
-        LDA Basic.opAH
-        STA [Basic.letPtr], Y
-        LDA Basic.letPtrL
-        PHA
-        LDA Basic.letPtrH
-        PHA
-        INC Basic.tp                        // TO
-        Eval.Expression();
-        LDA Basic.opAL
-        STA Basic.forLimitL
-        LDA Basic.opAH
-        STA Basic.forLimitH
-        LDA #1                              // STEP 1 unless one is given
-        STA Basic.opAL
-        STZ Basic.opAH
-        LDY Basic.tp
         LDA [Basic.lp], Y
-        CMP # Basic.Token.Step
+        PHA
+        Interp.Statement();                 // name = start
+        Eval.Next();                        // TO
+        LDA Basic.opAL
+        PHA
+        LDA Basic.opAH
+        PHA
+        LDA #1                              // STEP 1 unless one is given
+        Eval.Byte();
+        CPX # Basic.Token.Step
         if (Z)
         {
-            INC Basic.tp
-            LDA Basic.forLimitL
-            PHA
-            LDA Basic.forLimitH
-            PHA
-            Eval.Expression();
-            PLA
-            STA Basic.forLimitH
-            PLA
-            STA Basic.forLimitL
+            Eval.Next();
         }
-        LDA Basic.forSp
-        CMP # Basic.maxFors
+        LDX Basic.forSp
+        CPX # Basic.maxFors
         if (C)
         {
-            LDA #(Basic.msgFors % 256)
-            LDY #(Basic.msgFors / 256)
+            LDX # Basic.Message.Fors
             Console.Error();
+            return;
         }
-        INC Basic.forSp
-        forFrame();
-        PLA                                 // the variable
-        LDY #1
-        STA [Basic.fp], Y
+        INX
+        STX Basic.forSp
         PLA
-        STA [Basic.fp]
-        INY
-        LDA Basic.forLimitL
-        STA [Basic.fp], Y
-        INY
-        LDA Basic.forLimitH
-        STA [Basic.fp], Y
-        INY
-        LDA Basic.opAL                      // the step
-        STA [Basic.fp], Y
-        INY
+        STA Basic.LimitH, X
+        PLA
+        STA Basic.LimitL, X
+        PLA
+        STA Basic.ForVar, X
+        LDA Basic.opAL
+        STA Basic.StepL, X
         LDA Basic.opAH
-        STA [Basic.fp], Y
-        LDA Basic.fpL                       // the place: frame + 6
-        CLC
-        ADC #6
-        STA Basic.fpL
-        if (C) { INC Basic.fpH }
+        STA Basic.StepH, X
         savePlace();
     }
 
@@ -154,439 +234,217 @@ unit Flow
     // *** BAD NEXT ERR if there is no loop for it.
     Next()
     {
-        Vars.Find();
-        loop                                // the frame for this variable
+        LDA [Basic.lp], Y
+        INY
+        STY Basic.tp
+        LDX Basic.forSp
+        loop
         {
-            LDA Basic.forSp
             if (Z)
             {
-                LDA #(Basic.msgBadNext % 256)
-                LDY #(Basic.msgBadNext / 256)
+                LDX # Basic.Message.BadNext
                 Console.Error();
-            }
-            forFrame();
-            LDA [Basic.fp]
-            CMP Basic.vpL
-            if (Z)
-            {
-                LDY #1
-                LDA [Basic.fp], Y
-                CMP Basic.vpH
-                if (Z) { break; }
-            }
-            DEC Basic.forSp
-        }
-        LDA [Basic.vp]                      // value + step, in range
-        STA Basic.opAL
-        LDY #1
-        LDA [Basic.vp], Y
-        STA Basic.opAH
-        LDY #4
-        LDA [Basic.fp], Y
-        STA Basic.opBL
-        INY
-        LDA [Basic.fp], Y
-        STA Basic.opBH
-        Eval.Add();
-        LDA Basic.opAL
-        STA [Basic.vp]
-        LDY #1
-        LDA Basic.opAH
-        STA [Basic.vp], Y
-        LDY #2                              // the limit
-        LDA [Basic.fp], Y
-        STA Basic.opBL
-        INY
-        LDA [Basic.fp], Y
-        STA Basic.opBH
-        LDY #5
-        LDA [Basic.fp], Y
-        if (MI)                             // counting down: on while value >= limit
-        {
-            LDA Basic.opAL
-            CMP Basic.opBL
-            LDA Basic.opAH
-            SBC Basic.opBH
-            if (V) { EOR #0x80 }
-            if (MI) { DEC Basic.forSp return; } // below: done
-        }
-        else                                // counting up: on while value <= limit
-        {
-            LDA Basic.opBL
-            CMP Basic.opAL
-            LDA Basic.opBH
-            SBC Basic.opAH
-            if (V) { EOR #0x80 }
-            if (MI) { DEC Basic.forSp return; } // above: done
-        }
-        LDA Basic.fpL                       // round again: the place in the frame
-        CLC
-        ADC #6
-        STA Basic.fpL
-        if (C) { INC Basic.fpH }
-        restorePlace();
-        landed();
-    }
-
-    // CON: carries on from where Ctrl+C stopped.
-    Con()
-    {
-        LDA Basic.contValid
-        if (Z) { return; }
-        LDA Basic.contLpL
-        STA Basic.lpL
-        LDA Basic.contLpH
-        STA Basic.lpH
-        LDA Basic.contTp
-        STA Basic.tp
-        LDA Basic.flags
-        AND #(~Basic.Flags.Running & 0xFF)
-        ORA Basic.contFlags
-        STA Basic.flags
-        landed();
-    }
-
-    // Ctrl+C stopped the run here: CON can carry on. A typed line is copied to contBuf (the
-    // prompt will need tokBuf), and the loops and GOSUBs that come back to it are moved too.
-    Stopped()
-    {
-        LDA Basic.flags
-        AND # Basic.Flags.Running
-        STA Basic.contFlags
-        LDA Basic.tp
-        STA Basic.contTp
-        LDA Basic.lpL
-        STA Basic.contLpL
-        LDA Basic.lpH
-        STA Basic.contLpH
-        LDA #1
-        STA Basic.contValid
-        LDA Basic.lpL
-        CMP Basic.tokBufL
-        if (NZ) { return; }
-        LDA Basic.lpH
-        CMP Basic.tokBufH
-        if (NZ) { return; }
-        LDY #0                              // the typed line to contBuf
-        loop
-        {
-            LDA [Basic.tokBuf], Y
-            STA [Basic.contBuf], Y
-            INY
-            if (Z) { break; }
-        }
-        LDA Basic.contBufL
-        STA Basic.contLpL
-        LDA Basic.contBufH
-        STA Basic.contLpH
-        LDX Basic.forSp                     // FOR frames: the record at 6
-        loop
-        {
-            CPX #0
-            if (Z) { break; }
-            DEX
-            PHX
-            STX Basic.temp
-            forFrameAt();
-            LDA #6
-            moveFrame();
-            PLX
-        }
-        LDX Basic.gosubSp                   // GOSUB frames: the record at 0
-        loop
-        {
-            CPX #0
-            if (Z) { break; }
-            DEX
-            PHX
-            STX Basic.temp
-            gosubFrameAt();
-            LDA #0
-            moveFrame();
-            PLX
-        }
-    }
-
-    // A frame's record at offset A: tokBuf becomes contBuf.
-    moveFrame()
-    {
-        TAY
-        LDA [Basic.fp], Y
-        CMP Basic.tokBufL
-        if (NZ) { return; }
-        INY
-        LDA [Basic.fp], Y
-        CMP Basic.tokBufH
-        if (NZ) { return; }
-        LDA Basic.contBufH
-        STA [Basic.fp], Y
-        DEY
-        LDA Basic.contBufL
-        STA [Basic.fp], Y
-    }
-
-    // A new typed line: the loops and GOSUBs an earlier typed line opened go (with any opened
-    // after them), so NEXT K typed after FOR K = 1 TO 2 is *** BAD NEXT ERR.
-    ForgetTypedLine()
-    {
-        LDX #0
-        loop
-        {
-            CPX Basic.forSp
-            if (Z) { break; }
-            PHX
-            STX Basic.temp
-            forFrameAt();
-            LDA #6
-            isTyped();
-            PLX
-            if (C)
-            {
-                STX Basic.forSp
-                break;
-            }
-            INX
-        }
-        LDX #0
-        loop
-        {
-            CPX Basic.gosubSp
-            if (Z) { break; }
-            PHX
-            STX Basic.temp
-            gosubFrameAt();
-            LDA #0
-            isTyped();
-            PLX
-            if (C)
-            {
-                STX Basic.gosubSp
-                break;
-            }
-            INX
-        }
-    }
-
-    // Output: C set if the frame's record at offset A is tokBuf
-    isTyped()
-    {
-        TAY
-        LDA [Basic.fp], Y
-        CMP Basic.tokBufL
-        if (NZ) { CLC return; }
-        INY
-        LDA [Basic.fp], Y
-        CMP Basic.tokBufH
-        if (NZ) { CLC return; }
-        SEC
-    }
-
-    // Empties the branch cache: the program changed.
-    ForgetBranches()
-    {
-        LDX #15
-        LDA #0xFF
-        loop
-        {
-            STA Basic.branchLineH, X
-            DEX
-            if (MI) { break; }
-        }
-    }
-
-    // RUN, CLR: no loops, no GOSUBs.
-    ClearStacks()
-    {
-        STZ Basic.forSp
-        STZ Basic.gosubSp
-    }
-
-    // ---- Places -------------------------------------------------------------------------------
-
-    // Goes to the line numbered Basic.opA, running the program.
-    jumpToLine()
-    {
-        LDA Basic.opAL
-        STA Basic.lineNoL
-        AND #15                             // the branch cache first
-        TAX
-        LDA Basic.opAH
-        STA Basic.lineNoH
-        CMP Basic.branchLineH, X
-        if (Z)
-        {
-            LDA Basic.lineNoL
-            CMP Basic.branchLineL, X
-            if (Z)
-            {
-                LDA Basic.branchRecL, X
-                STA Basic.lpL
-                LDA Basic.branchRecH, X
-                STA Basic.lpH
-                running();
                 return;
             }
+            CMP Basic.ForVar, X
+            if (Z) { break; }
+            DEX
         }
-        Store.Find();
-        if (NC)
+        STX Basic.forSp
+        TAY                                 // the variable
+        CLC
+        LDA Basic.ValuesL, Y
+        ADC Basic.StepL, X
+        STA Basic.opAL
+        LDA Basic.ValuesH, Y
+        ADC Basic.StepH, X
+        Eval.Checked();
+        LDA Basic.opAL
+        STA Basic.ValuesL, Y
+        LDA Basic.opAH
+        STA Basic.ValuesH, Y
+        LDA Basic.StepH, X                  // up: is value - limit - 1 below 0?
+        ASL A                               // down: is value - limit not?
+        LDA Basic.opAL
+        SBC Basic.LimitL, X
+        LDA Basic.opAH
+        SBC Basic.LimitH, X
+        if (V) { EOR #0x80 }
+        EOR Basic.StepH, X
+        if (MI) { goBack(); return; }
+        DEC Basic.forSp                     // past it: the loop is done
+        LDY Basic.tp
+    }
+
+    // ---- Ctrl+C --------------------------------------------------------------------------------
+
+    // Ctrl+C, at a statement: "STOPPED AT <line>" (or "STOPPED" for the typed line), then the
+    // prompt. CON can go on with the statement. The typed line stays in its buffer: the prompt
+    // takes the other one.
+    // Input: Y = the statement
+    Stopped()
+    {
+        DEY
+        LDX # Basic.cont
+        savePlace();
+        RMB0 ZP.FLAGS
+        Console.NewLine();
+        LDX # Basic.Message.Stopped
+        Console.Word();
+        LDA [Basic.lp]
+        if (NZ)
         {
-            LDA #(Basic.msgBadBranch % 256)
-            LDY #(Basic.msgBadBranch / 256)
-            Console.Error();
+            LDX # Basic.Message.At
+            Console.Word();
+            Console.LineNumber();
         }
-        LDA Basic.lineNoL                   // remember it
-        AND #15
-        TAX
-        LDA Basic.lineNoL
-        STA Basic.branchLineL, X
-        LDA Basic.lineNoH
-        STA Basic.branchLineH, X
-        LDA Basic.lpL
-        STA Basic.branchRecL, X
-        LDA Basic.lpH
-        STA Basic.branchRecH, X
-        running();
+        Console.NewLine();
+        Interp.Ready();
     }
 
-    // The program is running, from the start of the record at Basic.lp.
-    running()
+    // A new typed line goes where an earlier one was: the loops and GOSUBs that one opened go
+    // (with any opened after them), so NEXT K typed after FOR K = 1 TO 2 is *** BAD NEXT ERR.
+    ForgetTyped()
     {
-        LDA Basic.flags
-        ORA # Basic.Flags.Running
-        STA Basic.flags
-        Interp.StartLine();
-    }
-
-    // Writes the place (lp, tp, Flags.Running) at Basic.fp.
-    savePlace()
-    {
-        LDA Basic.lpL
-        STA [Basic.fp]
-        LDY #1
-        LDA Basic.lpH
-        STA [Basic.fp], Y
+        LDY #0
+        LDX #0
+        forget();
         INY
-        LDA Basic.tp
-        STA [Basic.fp], Y
-        INY
-        LDA Basic.flags
-        AND # Basic.Flags.Running
-        STA [Basic.fp], Y
+        LDX # Basic.maxFors
+        forget();
     }
 
-    // Goes to the place at Basic.fp.
-    restorePlace()
-    {
-        LDA [Basic.fp]
-        STA Basic.lpL
-        LDY #1
-        LDA [Basic.fp], Y
-        STA Basic.lpH
-        INY
-        LDA [Basic.fp], Y
-        STA Basic.tp
-        INY
-        LDA Basic.flags
-        AND #(~Basic.Flags.Running & 0xFF)
-        ORA [Basic.fp], Y
-        STA Basic.flags
-    }
-
-    // Arrived somewhere in a program line: TRACE shows its number.
-    landed()
-    {
-        LDA Basic.flags
-        AND # Basic.Flags.Running
-        if (Z) { return; }
-        LDY #1
-        LDA [Basic.lp], Y
-        STA Basic.curLineL
-        INY
-        LDA [Basic.lp], Y
-        STA Basic.curLineH
-        Interp.Trace();
-    }
-
-    popGosub()
-    {
-        LDA Basic.gosubSp
-        if (Z)
-        {
-            LDA #(Basic.msgBadReturn % 256)
-            LDY #(Basic.msgBadReturn / 256)
-            Console.Error();
-        }
-        DEC Basic.gosubSp
-        gosubFrame();
-    }
-
-    // Basic.fp = the GOSUB frame at gosubSp (the next free one; popGosub: the top one).
-    gosubFrame()
-    {
-        LDA Basic.gosubSp
-        STA Basic.temp
-        gosubFrameAt();
-    }
-
-    // Basic.fp = GOSUB frame number Basic.temp: gosubBase + 4 * temp.
-    gosubFrameAt()
-    {
-        LDA Basic.temp
-        ASL A
-        ASL A
-        CLC
-        ADC Basic.gosubBaseL
-        STA Basic.fpL
-        LDA Basic.gosubBaseH
-        ADC #0
-        STA Basic.fpH
-    }
-
-    // Basic.fp = the FOR frame on top (forSp - 1); For: before forSp moves, the next one.
-    forFrame()
-    {
-        LDA Basic.forSp
-        DEC A
-        STA Basic.temp
-        forFrameAt();
-    }
-
-    // Basic.fp = FOR frame number Basic.temp: forBase + 10 * temp.
-    forFrameAt()
-    {
-        LDA Basic.temp
-        ASL A                               // 2 t
-        STA Basic.fpL
-        ASL A
-        ASL A                               // 8 t
-        CLC
-        ADC Basic.fpL
-        CLC
-        ADC Basic.forBaseL
-        STA Basic.fpL
-        LDA Basic.forBaseH
-        ADC #0
-        STA Basic.fpH
-    }
-
-    // Skips the rest of the statement (IF's when it is 0): to the next ':' or the end.
-    skipStatement()
+    // Input: Y = 0: FOR's places, 1: GOSUB's; X = how many are before them
+    forget()
     {
         loop
         {
-            LDY Basic.tp
+            TXA
+            CMP Basic.forSp, Y
+            if (Z) { return; }
+            INX
+            LDA Basic.PlaceH, X
+            CMP Basic.tokH
+            if (Z) { break; }
+        }
+        DEX
+        TXA
+        STA Basic.forSp, Y
+    }
+
+    // ---- INPUT -----------------------------------------------------------------------------------
+
+    // INPUT ["prompt",] variable [, variable]...: a number takes the next reply on the line,
+    // or a new line after '?' (a prompt stands for the first '?'); replies are separated by
+    // commas. A reply that is not a number is RETYPE LINE, and a new line. A string takes a
+    // line of its own, with no '?'.
+    Input()
+    {
+        STY Basic.inputY
+        STZ Basic.replies
+        LDA #'?'
+        STA Basic.question
+        loop
+        {
             LDA [Basic.lp], Y
-            CMP # Basic.Token.EOL
-            if (Z) { return; }
-            CMP # Basic.Token.Colon
-            if (Z) { return; }
-            INC Basic.tp
-            CMP # Basic.Token.Num
+            CMP # Basic.Token.Quote
             if (Z)
             {
-                INC Basic.tp
-                INC Basic.tp
+                Strings.Print();
+                INY                         // ','
+                STZ Basic.question
             }
+            LDA [Basic.lp], Y
+            INY
+            CMP # Basic.Token.Str
+            if (Z)
+            {
+                Strings.Input();
+                STZ Basic.replies
+            }
+            else
+            {
+                CMP # Basic.Token.Arr
+                if (Z)
+                {
+                    Eval.Element();
+                    reply();
+                    Interp.SetElement();
+                }
+                else
+                {
+                    PHA
+                    reply();
+                    PLX
+                    Interp.Set();
+                }
+            }
+            LDA [Basic.lp], Y
+            CMP # Basic.Token.Comma
+            if (NZ) { break; }
+            INY
         }
+    }
+
+    // The next number: [blanks][+ or -]digits[blanks], then ',' or the end of the line.
+    // Output: Basic.opA
+    reply()
+    {
+        loop
+        {
+            LDA Basic.replies
+            if (Z)
+            {
+                LDA Basic.question
+                if (NZ) { Console.Char(); }
+                ReadReply();
+                STZ Basic.scan
+            }
+            Tokens.Peek();
+            STA Basic.sign
+            CMP #'-'
+            if (Z) { INC Basic.scan }
+            CMP #'+'
+            if (Z) { INC Basic.scan }
+            LDA Basic.scan
+            PHA
+            Tokens.Number();
+            PLA
+            if (C)
+            {
+                CMP Basic.scan
+                if (NZ)                     // there are digits
+                {
+                    Tokens.Peek();
+                    STA Basic.replies
+                    if (Z) { break; }
+                    INC Basic.scan
+                    CMP #','
+                    if (Z) { break; }
+                }
+            }
+            LDX # Basic.Message.Retype
+            Console.Word();
+            STZ Basic.replies
+        }
+        LDA Basic.sign
+        CMP #'-'
+        if (NZ) { return; }
+        Eval.Negate();
+    }
+
+    // A line for INPUT: Ctrl+C stops the run, and CON comes back to the INPUT; Ctrl+D is only
+    // an empty line. Output: X = its length
+    ReadReply()
+    {
+        LDA #'?'
+        STA Basic.question
+        Console.ReadLine();
+        LDA Basic.lastKey
+        CMP #0x03
+        if (NZ) { return; }
+        LDY Basic.inputY
+        DEY
+        Stopped();
     }
 }

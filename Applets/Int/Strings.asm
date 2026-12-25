@@ -3,21 +3,26 @@ unit Strings
     // Strings, as Integer BASIC had them: a string variable has the room DIM gave it and a
     // current length; A$(i) is the string from character i, A$(i,j) characters i to j. A string
     // is never part of arithmetic: it is assigned, printed, compared (= # <>), or measured
-    // (LEN( ASC( ). A string operand is Basic.sPtr and Basic.sLen; a literal's characters keep
-    // bit 7 (as in the line record), so every use masks it off.
+    // (LEN( ASC( ). A string operand is Basic.sPtr and Basic.sLen; its characters have bit 7 set,
+    // in a line and in a variable.
 
-    // The string operand at Basic.lp, Basic.tp: "text", name$ or name$(i[,j]).
-    // Output: Basic.sPtr, Basic.sLen; Basic.tp past it
+    // The string operand at Basic.lp, Y: "text", name$ or name$(i[,j]).
+    // Output: Basic.sPtr, Basic.sLen; Y past it
     Operand()
     {
-        LDY Basic.tp
         LDA [Basic.lp], Y
+        INY
+        operandAfter();
+    }
+
+    // Operand, from past its token. Input: A = the token
+    operandAfter()
+    {
         CMP # Basic.Token.Quote
         if (Z)
         {
-            INY
-            STY Basic.tp
-            CLC                             // sPtr = lp + tp
+            LDX #0xFF                       // sPtr = lp + Y; it ends at the next token
+            CLC
             TYA
             ADC Basic.lpL
             STA Basic.sPtrL
@@ -26,101 +31,97 @@ unit Strings
             STA Basic.sPtrH
             loop
             {
+                INX
                 LDA [Basic.lp], Y
-                CMP # Basic.Token.Quote
-                if (Z) { break; }
+                if (PL) { break; }
                 INY
             }
-            TYA
-            SEC
-            SBC Basic.tp
-            STA Basic.sLen
-            INY
-            STY Basic.tp
+            STX Basic.sLen
             return;
         }
-        Vars.Find();
-        LDA [Basic.vp]                      // the current length, then the characters
-        STA Basic.sLen
-        CLC
-        LDA Basic.vpL
-        ADC #1
-        STA Basic.sPtrL
-        LDA Basic.vpH
-        ADC #0
-        STA Basic.sPtrH
-        LDY Basic.tp
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.SubOpen
-        if (NZ) { return; }
-        INC Basic.tp
-        LDA Basic.sPtrL                     // keep the string while i and j are found
-        PHA
-        LDA Basic.sPtrH
-        PHA
-        LDA Basic.sLen
-        PHA
-        Eval.Expression();
-        index();                            // i
-        PHA
-        LDY Basic.tp
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.Comma
-        if (Z)
+        part();
+        LDA Basic.Lengths, X
+        LDX Basic.sLast
+        if (NZ)                             // (i,j): i <= j <= the length
         {
-            INC Basic.tp
-            Eval.Expression();
-            index();                        // j
-            STA Basic.temp2
-            INC Basic.tp                    // ')'
-            PLA
-            STA Basic.temp                  // i
-            PLA
-            STA Basic.sLen
-            CMP Basic.temp2                 // j <= the length
-            if (NC) { ErrorString(); }
-            LDA Basic.temp2                 // i <= j
-            CMP Basic.temp
-            if (NC) { ErrorString(); }
+            CMP Basic.sLast
+            if (NC) { Console.StringError(); return; }
+            TXA
+            CMP Basic.sFirst
+            if (Z) { Console.StringError(); return; }
         }
-        else
-        {
-            INC Basic.tp                    // ')'
-            PLA
-            STA Basic.temp                  // i
-            PLA
-            STA Basic.sLen
-            STA Basic.temp2                 // j = the length
-            DEC Basic.temp                  // i <= the length + 1
-            CMP Basic.temp
-            if (NC) { ErrorString(); }
-            INC Basic.temp
-        }
-        PLA
-        STA Basic.sPtrH
-        PLA
-        STA Basic.sPtrL
-        LDA Basic.temp2                     // the length: j - i + 1
-        SEC
-        SBC Basic.temp
-        INC A
+        SEC                                 // (i): i - 1 <= the length
+        SBC Basic.sFirst
+        if (NC) { Console.StringError(); return; }
         STA Basic.sLen
-        LDA Basic.temp                      // the start: + i - 1
-        DEC A
-        CLC
-        ADC Basic.sPtrL
-        STA Basic.sPtrL
-        if (C) { INC Basic.sPtrH }
+        LDX # Basic.sPtr
+        place();
     }
 
-    // A string index in Basic.opA: 1 to 255. 0 is *** STRING ERR; below 0 or over 255,
-    // *** >255 ERR. Output: A = the index
+    // name$, name$(i) or name$(i,j), at Basic.lp, Y.
+    // Output: X = the variable; Basic.vp = where it is; Basic.sFirst = i - 1 (0 without one);
+    //         Basic.sLast = j (0 without one); Y past it
+    part()
+    {
+        LDA [Basic.lp], Y                   // the variable
+        PHA
+        INY
+        LDX #0
+        STZ Basic.sLast
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.LParen
+        if (Z)
+        {
+            INY
+            index();
+            DEC A
+            PHA
+            LDA #0
+            CPX # Basic.Token.Comma
+            if (Z) { index(); }
+            STA Basic.sLast
+            PLX
+        }
+        STX Basic.sFirst
+        PLX
+        Vars.Locate();
+    }
+
+    // A string index: 1 to 255. 0 is *** STRING ERR; below 0 or over 255, *** >255 ERR.
+    // Output: A = the index; Y past the token after it, X = that token (if it is a comma)
     index()
     {
+        Eval.Nested();
+        Check();
+    }
+
+    // As index, for the value in Basic.opA. Preserves: X
+    Check()
+    {
+        AsByte();
+        if (NZ) { return; }
+        Console.StringError();
+    }
+
+    // A = the value in Basic.opA, and its flags: *** >255 ERR if it is not a byte. Preserves: X
+    AsByte()
+    {
         LDA Basic.opAH
-        if (NZ) { Error255(); }
+        if (NZ) { Console.Over255Error(); return; }
         LDA Basic.opAL
-        if (Z) { ErrorString(); }
+    }
+
+    // The pointer at X = the address of character Basic.sFirst + 1 of the string at Basic.vp.
+    place()
+    {
+        LDA Basic.vpL                       // even, so vp + 2 + sFirst
+        ORA #1
+        SEC
+        ADC Basic.sFirst
+        STA 0x00, X
+        LDA Basic.vpH
+        ADC #0
+        STA 0x01, X
     }
 
     // name$ = string, name$(i) = string: the copy starts at character i (1 without one) and
@@ -129,236 +130,140 @@ unit Strings
     Assign()
     {
         target();
-        INC Basic.tp                        // '='
-        PHA                                 // the start
-        LDA Basic.vpL
-        PHA
-        LDA Basic.vpH
-        PHA
-        LDA Basic.varSizeL
-        PHA
+        PHX
+        LDX Basic.sFirst
+        PHX
+        INY                                 // '='
         Operand();
-        PLA
-        STA Basic.varSizeL
-        PLA
-        STA Basic.vpH
-        PLA
-        STA Basic.vpL
-        PLA
-        copy();
+        JMP copy
     }
 
-    // INPUT name$: a line of its own, with no '?'.
+    // INPUT name$: a line of its own, with no '?'. Y is past its Token.Str
     Input()
     {
         target();
-        PHA
-        LDA Basic.vpL
-        PHA
-        LDA Basic.vpH
-        PHA
-        LDA Basic.varSizeL
-        PHA
-        Console.ReadLine();
-        Interp.AfterRead();
-        LDA Basic.inBufL
-        STA Basic.sPtrL
-        LDA Basic.inBufH
+        PHX
+        LDX Basic.sFirst
+        PHX
+        Flow.ReadReply();
+        STX Basic.sLen
+        STZ Basic.sPtrL
+        LDA #(Basic.InBuf / 256)
         STA Basic.sPtrH
-        LDA Basic.inLen
-        STA Basic.sLen
-        PLA
-        STA Basic.varSizeL
-        PLA
-        STA Basic.vpH
-        PLA
-        STA Basic.vpL
-        PLA
-        copy();
+        JMP copy
     }
 
-    // The string variable to assign to, and where in it.
-    // Output: Basic.vp, Basic.varSize; A = the start (1, or i)
+    // The string to assign to, as part, with i checked.
     target()
     {
-        Vars.Find();
-        LDY Basic.tp
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.SubOpen
-        if (NZ)
-        {
-            LDA #1
-            return;
-        }
-        INC Basic.tp
-        LDA Basic.vpL
-        PHA
-        LDA Basic.vpH
-        PHA
-        LDA Basic.varSizeL
-        PHA
-        Eval.Expression();
-        INC Basic.tp                        // ')'
-        PLA
-        STA Basic.varSizeL
-        PLA
-        STA Basic.vpH
-        PLA
-        STA Basic.vpL
-        index();
-        DEC A                               // i - 1 <= the length
-        CMP [Basic.vp]
-        if (Z) { INC A return; }
-        if (NC) { INC A return; }
-        ErrorString();
+        part();
+        LDA Basic.Lengths, X
+        CMP Basic.sFirst
+        if (C) { return; }
+        Console.StringError();
     }
 
-    // Copies the operand into the string at Basic.vp from character A, folding to upper case.
+    // Copies the operand into the string on the stack: i - 1, and the variable below it.
     copy()
     {
-        STA Basic.temp                      // the start
-        DEC A                               // the new length: start - 1 + sLen
-        CLC
+        PLA
+        STA Basic.sFirst
+        PLX
+        PHY
+        Vars.Locate();
+        CLC                                 // the new length, within the room
+        LDA Basic.sFirst
         ADC Basic.sLen
-        if (C) { strOvfl(); }
-        STA Basic.temp2
-        LDA Basic.varSizeL                  // the room: size - 1
-        DEC A
-        CMP Basic.temp2
-        if (NC) { strOvfl(); }
-        CLC                                 // dst = vp + start
-        LDA Basic.vpL
-        ADC Basic.temp
-        STA Basic.dstL
-        LDA Basic.vpH
-        ADC #0
-        STA Basic.dstH
+        if (C) { overflow(); return; }
+        if (NZ)
+        {
+            LDY Basic.vpH                   // not DIMmed: no room
+            if (Z) { overflow(); return; }
+            DEC A
+            CMP [Basic.vp]
+            if (C) { overflow(); return; }
+            INC A
+        }
+        STA Basic.Lengths, X
+        LDX # Basic.dst
+        place();
         LDY #0
         loop
         {
             CPY Basic.sLen
             if (Z) { break; }
             LDA [Basic.sPtr], Y
-            AND #0x7F
-            Console.ToUpper();
+            ORA #0x80
             STA [Basic.dst], Y
             INY
         }
-        LDA Basic.temp2
-        STA [Basic.vp]
+        PLY
     }
 
-    // string = string, string # string, string <> string: 1 or 0, in Basic.opA.
+    overflow()
+    {
+        LDX # Basic.Message.StrOvfl
+        Console.Error();
+    }
+
+    // string = string, string # string, string <> string, in an expression: 1 or 0.
+    // Input: A = the first token, Y past it
     Compare()
     {
-        Operand();
+        operandAfter();
         LDA Basic.sPtrL
         PHA
         LDA Basic.sPtrH
         PHA
         LDA Basic.sLen
         PHA
-        LDY Basic.tp
-        LDA [Basic.lp], Y
-        INC Basic.tp
+        LDA [Basic.lp], Y                   // the comparison
         PHA
+        INY
         Operand();
+        STY Basic.tp
         PLA
-        STA Basic.temp                      // the comparison
+        STA Basic.temp
         PLA
-        STA Basic.temp2                     // the first's length
-        PLA
-        STA Basic.dstH
-        PLA
-        STA Basic.dstL
-        STZ Basic.opAH
-        STZ Basic.opAL                      // 0: not equal
-        LDA Basic.temp2
+        PLX
+        STX Basic.dstH
+        PLX
+        STX Basic.dstL
+        LDX #1                              // different
         CMP Basic.sLen
         if (Z)
         {
-            LDY #0
+            TAY
             loop
             {
-                CPY Basic.sLen
-                if (Z)
-                {
-                    INC Basic.opAL          // equal
-                    break;
-                }
+                if (Z) { INX break; }       // the same
+                DEY
                 LDA [Basic.dst], Y
-                EOR [Basic.sPtr], Y
-                AND #0x7F
+                CMP [Basic.sPtr], Y
                 if (NZ) { break; }
-                INY
+                TYA
             }
         }
-        LDA Basic.temp
-        CMP # Basic.Token.StrEq
-        if (Z) { return; }
-        LDA Basic.opAL                      // # and <>: the other way round
-        EOR #1
-        STA Basic.opAL
-    }
-
-    // LEN( string ): its length, in Basic.opA.
-    Length()
-    {
-        Operand();
-        INC Basic.tp                        // ')'
-        LDA Basic.sLen
-        STA Basic.opAL
-        STZ Basic.opAH
-    }
-
-    // ASC( string ): its first character's code (0 for an empty string), in Basic.opA.
-    Code()
-    {
-        Operand();
-        INC Basic.tp                        // ')'
-        STZ Basic.opAH
-        STZ Basic.opAL
-        LDA Basic.sLen
-        if (Z) { return; }
-        LDA [Basic.sPtr]
-        AND #0x7F
-        STA Basic.opAL
+        LDY Basic.tp
+        TXA
+        LDX Basic.temp
+        Eval.Relate();
     }
 
     // PRINT's string item.
     Print()
     {
         Operand();
+        PHY
         LDY #0
         loop
         {
             CPY Basic.sLen
             if (Z) { break; }
             LDA [Basic.sPtr], Y
-            AND #0x7F
             Console.Char();
             INY
         }
-    }
-
-    Error255()
-    {
-        LDA #(Basic.msg255 % 256)
-        LDY #(Basic.msg255 / 256)
-        Console.Error();
-    }
-
-    ErrorString()
-    {
-        LDA #(Basic.msgString % 256)
-        LDY #(Basic.msgString / 256)
-        Console.Error();
-    }
-
-    strOvfl()
-    {
-        LDA #(Basic.msgStrOvfl % 256)
-        LDY #(Basic.msgStrOvfl / 256)
-        Console.Error();
+        PLY
     }
 }

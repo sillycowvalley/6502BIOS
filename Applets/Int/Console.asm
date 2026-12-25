@@ -1,159 +1,39 @@
 unit Console
 {
-    // The console: the line reader, output (to the console, or to the file SAVE is writing),
-    // numbers, and the error report that ends a statement and goes back to the prompt.
+    // The console: characters, numbers, words, the line reader, and the errors, which end what
+    // is running and go back to the prompt.
 
-    // ---- Unwinding ----------------------------------------------------------------------------
-
-    // Runs the method in Basic.vector. An error (Console.Error) or a stop (Console.Stop)
-    // anywhere inside it comes back here, with the stack as it was.
-    // Input:  Basic.vector = the method
-    // Munts:  everything
-    Protect() noopt
+    // A BIOS call. Input: X = its number (SysCall), the rest as the call wants. Preserves: Y
+    System()
     {
-        TSX
-        STX Basic.savedSP
-        JMP [Basic.vector]
-    }
-
-    // Leaves whatever is running and returns from Console.Protect.
-    Stop() noopt
-    {
-        STZ Basic.vsp                       // the evaluator's stacks: empty
-        STZ Basic.osp
-        LDA Basic.flags
-        AND #(~(Basic.Flags.Running | Basic.Flags.ToFile | Basic.Flags.Loading) & 0xFF)
-        STA Basic.flags
-        LDX Basic.savedSP
-        TXS
-    }
-
-    // Reports "*** <message> ERR" and a bell, then Console.Stop. Where the line is: after
-    // TRACE's "#210 " it reads "#210 *** >32767 ERR".
-    // Input:  A = message low, Y = message high
-    Error()
-    {
-        PHA
-        PHY
-        LDA Basic.flags
-        AND #(~Basic.Flags.ToFile & 0xFF)       // an error during SAVE goes to the console
-        STA Basic.flags
-        STZ ZP.LastError
-        LDA Basic.flags
-        AND # Basic.Flags.Loading
-        if (NZ)                             // LOAD: the line it could not take, as in the file
-        {
-            LDY #0
-            loop
-            {
-                CPY Basic.inLen
-                if (Z) { break; }
-                LDA [Basic.inBuf], Y
-                Char();
-                INY
-            }
-            NewLine();
-        }
-        LDA #(Basic.msgStars % 256)
-        LDY #(Basic.msgStars / 256)
-        String();
-        PLY
-        PLA
-        String();
-        LDA #(Basic.msgErr % 256)
-        LDY #(Basic.msgErr / 256)
-        String();
-        NewLine();
-        LDA #0x07                               // the bell
-        Char();
-        Stop();
-    }
-
-    // Error() with the message in A and Y: shorthands.
-    SyntaxError()
-    {
-        LDA #(Basic.msgSyntax % 256)
-        LDY #(Basic.msgSyntax / 256)
-        Error();
-    }
-    RangeError()
-    {
-        LDA #(Basic.msgRange % 256)
-        LDY #(Basic.msgRange / 256)
-        Error();
-    }
-    MemFullError()
-    {
-        LDA #(Basic.msgMemFull % 256)
-        LDY #(Basic.msgMemFull / 256)
-        Error();
-    }
-    TooLongError()
-    {
-        LDA #(Basic.msgTooLong % 256)
-        LDY #(Basic.msgTooLong / 256)
-        Error();
+        JMP [ZP.BIOSDISPATCH]
     }
 
     // ---- Output -------------------------------------------------------------------------------
 
-    // Sends a character to the console, or to outBuf while SAVE is writing.
-    // Input:  A = character
+    // Sends a character to the console, or to the file SAVE is writing.
+    // Input:  A = character (its bit 7 does not count)
     // Preserves: X, Y
     Char()
     {
         PHX
-        PHY
-        PHA
-        LDA Basic.flags
-        AND # Basic.Flags.ToFile
-        if (NZ)
+        AND #0x7F
+        INC Basic.column
+        CMP #' '
+        if (NC) { STZ Basic.column }        // a new line (or the bell after one)
+        LDX # SysCall.SerialWriteChar
+        if (BBS0, Basic.flags)              // SAVE: one byte, from zero page
         {
-            PLA
-            LDY Basic.outCount
-            STA [Basic.outBuf], Y
-            INC Basic.outCount
-            if (Z)                              // 256 waiting
-            {
-                LDA #1
-                flushCount();
-            }
+            STA Basic.ch                    // (a full disk: EndSave says so)
+            LDA # Basic.ch
+            STA File.SectorSourceL
+            STZ File.SectorSourceH
+            LDA #1
+            STA File.TransferLengthL
+            STZ File.TransferLengthH
+            LDX # SysCall.FileAppendStream
         }
-        else
-        {
-            PLA
-            PHA
-            Print.Char();
-            PLA
-            CMP #0x0A
-            if (Z)
-            {
-                STZ Basic.column
-            }
-            else
-            {
-                CMP #0x0D
-                if (Z)
-                {
-                    STZ Basic.column
-                }
-                else
-                {
-                    CMP #0x08
-                    if (Z)
-                    {
-                        LDA Basic.column
-                        if (NZ) { DEC Basic.column }
-                    }
-                    else
-                    {
-                        CMP #' '
-                        if (C) { INC Basic.column }
-                    }
-                }
-            }
-        }
-        PLY
+        System();
         PLX
     }
 
@@ -169,215 +49,206 @@ unit Console
         Char();
     }
 
-    // Prints a null-terminated string.
-    // Input:  A = low, Y = high
-    // Munts:  ZP.STR
-    String()
-    {
-        STA ZP.STRL
-        STY ZP.STRH
-        LDY #0
-        loop
-        {
-            LDA [ZP.STR], Y
-            if (Z) { break; }
-            Char();
-            INY
-        }
-    }
-
-    // Prints Basic.opA as a signed number, with no blanks.
+    // Prints Basic.opA as a signed number, with no blanks. Preserves: Y
     SignedNumber()
     {
-        LDA Basic.opAL
-        STA Basic.numL
         LDA Basic.opAH
-        STA Basic.numH
         if (MI)
         {
             LDA #'-'
             Char();
-            SEC
-            LDA #0
-            SBC Basic.numL
-            STA Basic.numL
-            LDA #0
-            SBC Basic.numH
-            STA Basic.numH
+            Eval.Negate();
         }
+        LDX Basic.opAL
+        LDA Basic.opAH
         Number();
     }
 
-    // Blanks to the next column that is a multiple of 8 (PRINT's ',').
-    Tab()
-    {
-        loop
-        {
-            Space();
-            LDA Basic.column
-            AND #7
-            if (Z) { break; }
-        }
-    }
-
-    // Prints Basic.num, 0-65535, with no blanks.
+    // Prints a number, 0-32767, right-aligned in Basic.pad columns.
+    // Input: X = low, A = high. Preserves: Y. Munts: opA, opB, temp2
     Number()
     {
-        STZ Basic.temp
-        number();
-    }
-
-    // Prints Basic.num, 0-65535, right-aligned in five columns (LIST's line numbers).
-    PaddedNumber()
-    {
-        LDA #1
-        STA Basic.temp
-        number();
-    }
-
-    const byte[] powersL = { 10000 % 256, 1000 % 256, 100, 10, 1 };
-    const byte[] powersH = { 10000 / 256, 1000 / 256, 0, 0, 0 };
-
-    // Input: Basic.temp = 1 to pad with blanks. Munts: Basic.num, Basic.digits
-    number()
-    {
-        STZ Basic.digits
-        LDX #0
+        STX Basic.opBL
+        STA Basic.opBH
+        LDA #10
+        Eval.Byte();
+        STZ Basic.temp2                     // digits
         loop
         {
-            LDY #0
-            loop                                // Y = how many of this power
-            {
-                LDA Basic.numL
-                CMP powersL, X
-                LDA Basic.numH
-                SBC powersH, X
-                if (NC) { break; }
-                STA Basic.numH
-                LDA Basic.numL
-                SBC powersL, X                  // C is set
-                STA Basic.numL
-                INY
-            }
-            TYA
-            ORA Basic.digits
-            if (Z)
-            {
-                CPX #4
-                if (Z)
-                {
-                    LDA #'0'                    // the number 0
-                    Char();
-                }
-                else
-                {
-                    LDA Basic.temp
-                    if (NZ) { Space(); }
-                }
-            }
-            else
-            {
-                LDA #1
-                STA Basic.digits
-                TYA
-                ORA #'0'
-                Char();
-            }
+            Eval.Divide();                  // A = the remainder: the last digit first
+            ORA #'0'
+            PHA
+            INC Basic.temp2
+            LDA Basic.opBL
+            ORA Basic.opBH
+            if (Z) { break; }
+        }
+        LDX Basic.temp2
+        loop
+        {
+            CPX Basic.pad
+            if (C) { break; }
+            Space();
             INX
-            CPX #5
+        }
+        loop
+        {
+            PLA
+            Char();
+            DEC Basic.temp2
             if (Z) { break; }
         }
     }
 
-    // ---- The file SAVE writes -------------------------------------------------------------------
-
-    // Sends what is waiting in outBuf to the file. A disk that is full stops with *** DISK ERR.
-    Flush()
+    // Prints word X of Basic.Words. Preserves: Y
+    Word()
     {
-        LDA Basic.outCount
-        if (Z) { return; }
-        LDA #0
-        flushCount();
+        Tokens.First();
+        Seek();
+        Rest();
     }
 
-    // Input: A = high byte of the count (1 for 256 with outCount 0), Basic.outCount = low byte
-    flushCount()
+    // Finds the Xth word (from 1) from Basic.kw. Output: Basic.kw at its first character, A = it
+    Seek()
     {
-        STA File.TransferLengthH
-        LDA Basic.outCount
-        STA File.TransferLengthL
-        LDA Basic.outBufL
-        STA File.SectorSourceL
-        LDA Basic.outBufH
-        STA File.SectorSourceH
-        STZ Basic.outCount
-        File.AppendStream();
-        if (NC)
+        loop
         {
-            LDA #(Basic.msgDisk % 256)
-            LDY #(Basic.msgDisk / 256)
-            Error();
+            DEX
+            if (Z) { break; }
+            loop
+            {
+                Tokens.Next();
+                if (MI) { break; }
+            }
         }
+        loop                                // past the codes of the word before
+        {
+            Tokens.Next();
+            CMP #' '
+            if (C) { break; }
+        }
+    }
+
+    // Prints the word from Basic.kw on. Input: A = its first character. Output: A = its last,
+    // with bit 7 set
+    Rest()
+    {
+        loop
+        {
+            PHA
+            Char();
+            PLA
+            if (MI) { break; }
+            Tokens.Next();
+        }
+    }
+
+    // Prints the number of the line at Basic.lp. Preserves: Y
+    LineNumber()
+    {
+        PHY
+        LDY #1
+        LDA [Basic.lp], Y
+        TAX
+        INY
+        LDA [Basic.lp], Y
+        AND #0x7F
+        PLY
+        Number();
+    }
+
+    // ---- Errors --------------------------------------------------------------------------------
+
+    // Each reports its error and goes back to the prompt.
+    SyntaxError()  { LDX # Basic.Message.Syntax  Error(); }
+    Range32Error() { LDX # Basic.Message.Range32 Error(); }
+    RangeError()   { LDX # Basic.Message.Range   Error(); }
+    StringError()  { LDX # Basic.Message.String  Error(); }
+    Over255Error() { LDX # Basic.Message.Over255 Error(); }
+    MemFullError() { LDX # Basic.Message.MemFull Error(); }
+    TooLongError() { LDX # Basic.Message.TooLong Error(); }
+
+    // Reports "*** <message> ERR" and a bell where the line is (after TRACE's "#210 " it reads
+    // "#210 *** >32767 ERR"), then goes back to the prompt.
+    // Input:  X = the message
+    Error()
+    {
+        PHX
+        LDA Basic.oldNames                  // a line not kept: nor are the names it made
+        STA Basic.names
+        RMB0 Basic.flags                    // an error during SAVE goes to the console
+        if (BBS1, Basic.flags)              // LOAD: the line it could not take
+        {
+            LDX #0
+            loop
+            {
+                LDA Basic.InBuf, X
+                if (Z) { break; }
+                Char();
+                INX
+            }
+            NewLine();
+        }
+        LDX # Basic.Message.Stars
+        Word();
+        PLX
+        Word();
+        LDX # Basic.Message.Err
+        Word();
+        Interp.Ready();
     }
 
     // ---- The line reader ------------------------------------------------------------------------
 
-    // Reads a line into inBuf (as typed), echoing it in upper case, as the Apple II showed it.
-    // Backspace or Delete removes a character, Ctrl+C abandons the line, Ctrl+D on an empty
-    // line sets Flags.Exit. A line holds up to 127 characters.
-    // Output: Basic.inLen
+    // Output: A = the next key
+    key()
+    {
+        LDX # SysCall.SerialWaitForChar
+        System();
+    }
+
+    // Reads a line into InBuf in upper case, echoing it so, as the Apple II showed it: up to
+    // 127 characters, then a 0. Backspace or Delete removes a character, Ctrl+C abandons the
+    // line, Ctrl+D on an empty line ends it.
+    // Output: X = its length; Basic.lastKey = what ended it (3: Ctrl+C, 4: Ctrl+D). Preserves: Y
     ReadLine()
     {
-        STZ Basic.inLen
-        LDA Basic.flags
-        AND #(~Basic.Flags.Break & 0xFF)
-        STA Basic.flags
+        LDX #0
         loop
         {
-            Serial.WaitForChar();
-            LDX Basic.lastKey
+            STZ Basic.InBuf, X
+            STX Basic.scan
+            key();
             STA Basic.lastKey
+            LDX Basic.scan
             switch (A)
             {
                 case 0x0D:
                 {
-                    NewLine();
-                    break;
-                }
-                case 0x0A:
-                {
-                    CPX #0x0D
-                    if (Z) { continue; }        // the LF of a CR LF
-                    NewLine();
                     break;
                 }
                 case 0x03:
                 {
-                    LDA Basic.flags
-                    ORA # Basic.Flags.Break
-                    STA Basic.flags
-                    STZ Basic.inLen             // Ctrl+C: abandon the line
-                    NewLine();
+                    STZ Basic.InBuf         // abandon the line
                     break;
+                }
+                case 0x0A:                  // on an empty line, the LF of a CR LF
+                {
+                    TXA
+                    if (NZ) { break; }
                 }
                 case 0x04:
                 {
-                    LDA Basic.inLen
-                    if (Z)                      // Ctrl+D on an empty line: leave
-                    {
-                        LDA Basic.flags
-                        ORA # Basic.Flags.Exit
-                        STA Basic.flags
-                        break;
-                    }
+                    TXA
+                    if (Z) { return; }
                 }
                 case 0x08:
                 case 0x7F:
                 {
-                    LDA Basic.inLen
+                    TXA
                     if (NZ)
                     {
-                        DEC Basic.inLen
+                        DEX
                         LDA #0x08
                         Char();
                         Space();
@@ -385,57 +256,46 @@ unit Console
                         Char();
                     }
                 }
-                case 0x1B:
+                case 0x1B:                  // an arrow key ...: ESC [ ... final, or ESC O final
                 {
-                    skipEscape();
+                    loop
+                    {
+                        key();
+                        ORA #0x14           // '[' and 'O' are 0x5F now
+                        CMP #0x5F
+                        if (Z) { continue; }
+                        CMP #0x40
+                        if (C) { break; }
+                    }
+                    LDX Basic.scan
                 }
                 default:
                 {
-                    CMP #' '
-                    if (NC) { continue; }       // other control characters
-                    CMP #0x7F
-                    if (C) { continue; }
-                    LDY Basic.inLen
-                    CPY # Basic.maxLine
-                    if (C) { continue; }        // full
-                    STA [Basic.inBuf], Y
-                    INC Basic.inLen
-                    ToUpper();
-                    Char();
+                    Keep();
+                    if (NC) { Char(); }
                 }
             }
         }
+        NewLine();
     }
 
-    // An escape sequence (an arrow key ...): ESC [ ... final, or ESC O final.
-    skipEscape()
+    // Puts a character in InBuf at X, in upper case, if there is room and it is not a control
+    // character; X moves on. Output: C clear and A = the character kept, or C set
+    Keep()
     {
-        Serial.WaitForChar();
-        CMP #'['
-        if (NZ)
-        {
-            CMP #'O'
-            if (NZ) { return; }
-        }
-        loop
-        {
-            Serial.WaitForChar();
-            CMP #0x40
-            if (C) { break; }                   // the final character
-        }
-    }
-
-    // Input: A = character. Output: A in upper case. Preserves: X, Y
-    ToUpper()
-    {
+        CMP #' '
+        if (NC) { SEC return; }
+        CMP #0x7F
+        if (C) { return; }
         CMP #'a'
         if (C)
         {
             CMP #('z' + 1)
-            if (NC)
-            {
-                AND #0xDF
-            }
+            if (NC) { AND #0xDF }
         }
+        CPX # Basic.maxLine
+        if (C) { return; }
+        STA Basic.InBuf, X
+        INX
     }
 }

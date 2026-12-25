@@ -180,8 +180,12 @@ public static class Assembler
         if (!result.Success) return result;
 
         if (options.Optimise && !options.AsTheBoard) ProgramOptimiser.Optimise(context, entries);
-        foreach (var method in context.Used)
-            Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise || options.AsTheBoard ? null : () => context.NextLabelId++);
+        bool packed = options.Optimise && !options.AsTheBoard && defines.Contains("SMALLCODE") && Packer.Pack(context);
+        if (!packed)
+        {
+            foreach (var method in context.Used)
+                Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise || options.AsTheBoard ? null : () => context.NextLabelId++);
+        }
 
         try
         {

@@ -111,6 +111,17 @@ internal sealed class ReturnNode : Node
 }
 
 /// <summary>
+/// The opcode of BIT abs alone (<c>SMALLCODE</c>): the two bytes of the instruction after it are its operand,
+/// so that instruction is skipped, at the cost of the flags. It reads the address that operand gives: 0xnnA0,
+/// 0xnnA2 or 0xnnA9 for LDY, LDX or LDA #0xnn, where no board has I/O.
+/// </summary>
+internal sealed class SkipNode : Node
+{
+    public const byte Opcode = 0x2C;
+    public override int Size => 1;
+}
+
+/// <summary>
 /// The dispatch of a <c>switch</c> jump table (65asm's form), entered with the index in X or Y
 /// already checked: PHA; LDA lsb,r; STA 0x20; LDA msb,r; STA 0x21; PLA; JMP [0x0020]; then the
 /// low bytes and the high bytes of each entry's method address.
