@@ -2,6 +2,7 @@ program edit
 {
 
     #define UNIVERSAL
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
     
 #ifdef UNIVERSAL        
     #define CPU_65C02

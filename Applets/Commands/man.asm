@@ -24,6 +24,7 @@ program Man
     // a space that is not broken at.
 
     #define CPU_65C02
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
 
     uses "../System/Definitions"
     uses "../System/Args"

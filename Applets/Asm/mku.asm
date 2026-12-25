@@ -12,6 +12,7 @@ program Mku
     // mku is asm (asm.asm) with MKU defined: the same units, and Writer, which writes the image.
 
     #define CPU_65C02S
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
     #define MKU
 
     uses "../System/Definitions"

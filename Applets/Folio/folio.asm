@@ -10,6 +10,7 @@ program Folio
     // VM program that vm runs; the source, the names and the globals follow its code (Image.asm).
 
     #define CPU_65C02S
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
 
     uses "../System/Definitions"
     uses "../System/Args"

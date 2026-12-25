@@ -4,19 +4,21 @@ namespace Hopper6502;
 /// Writes the board page's release into a folder: bios.rom (BoardRelease.RomFile) and card.bin
 /// (the card packed, ImagePacking), which the page carries; and in files/ what the page's
 /// "Build your own" section offers: the BIOS ROM for 14, 10 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
-/// files (zipped); and in docs/ the documents published as pages of their own (DocPage). Exit code 1, with the reasons, if it does not build.
+/// files (zipped); and in docs/ the documents published as pages of their own (DocPage). With "programs" it writes programs.bin
+/// alone, which the IDE in the browser carries: packing the programs takes a browser too long. Exit code 1, with the reasons, if it does not build.
 /// </summary>
 internal static class Program
 {
     private static int Main(string[] args)
     {
-        if (args.Length != 2)
+        if (args.Length != 2 && !(args.Length == 3 && args[2] == "programs"))
         {
-            Console.Error.WriteLine("usage: Hopper6502.BoardImage <repository folder> <output folder>");
+            Console.Error.WriteLine("usage: Hopper6502.BoardImage <repository folder> <output folder> [programs]");
             return 2;
         }
         string root = Path.GetFullPath(args[0]);
         string output = Path.GetFullPath(args[1]);
+        if (args.Length == 3) return Programs(root, output);
         var (bios, card, errors) = BoardRelease.Build(root);
         if (bios == null || card == null)
         {
@@ -55,6 +57,21 @@ internal static class Program
         DocPage.WriteAll(root, Path.Combine(output, "docs"));
         var files = new CardWriter(card).Items();
         Console.WriteLine($"Board release: {files.Count(f => !f.IsFolder)} files, card packed to {packed.Length:N0} bytes, in {output}");
+        return 0;
+    }
+
+    /// <summary>programs.bin for the IDE in the browser: the programs for /bin and Hopper's VMs, built (BuiltPrograms).</summary>
+    private static int Programs(string root, string output)
+    {
+        var (programs, errors) = BinPrograms.Build(HostFiles.TryReadText, root);        // (several at once)
+        foreach (string error in errors) Console.Error.WriteLine($"Hopper6502.BoardImage: error: {error}");
+        if (errors.Count > 0 || programs.Count == 0) return 1;
+        var sources = programs.Select(p => p.Source).Append(RomImage.FindApplet(Path.Combine("Hopper", "VM", "hvmd.asm"), root)!).ToList();
+        byte[]? saved = BuiltPrograms.Save(root, sources, HostFiles.TryReadText);
+        if (saved == null) return 1;
+        Directory.CreateDirectory(output);
+        File.WriteAllBytes(Path.Combine(output, "programs.bin"), saved);
+        Console.WriteLine($"{sources.Count} programs built for the IDE in the browser, {saved.Length:N0} bytes, in {output}");
         return 0;
     }
 

@@ -494,7 +494,7 @@ public sealed class RealBoardPanel : UserControl
         UpdateButtons();
         var top = TopLevel.GetTopLevel(this);
         if (top != null) top.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Wait);
-        status.Text = "Building the programs for /bin (a few seconds)…";
+        status.Text = "Building the programs for /bin (up to half a minute after a change to them)…";
         var (programs, errors) = await Task.Run(() => BinPrograms.Build(HostFiles.TryReadText));
         if (top != null) top.Cursor = null;
         building = false;

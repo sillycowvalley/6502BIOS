@@ -73,7 +73,7 @@ public static class HopperBuild
         {
             string? source = RomImage.FindApplet(Path.Combine("Hopper", "VM", name + ".asm"));
             if (source == null) continue;
-            var result = BuildService.Build(source, textOf);
+            var result = BuiltPrograms.Build(source, textOf);
             if (result.Success) vms.Add((name, result));
         }
         return vms;

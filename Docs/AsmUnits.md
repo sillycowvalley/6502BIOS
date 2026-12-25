@@ -95,7 +95,7 @@ on `czp.asm`, screen and ZeroPage on no other unit.
 and 13,261,378 (0.90 s) when every image is up to date (it reads each source, and each unit an
 image depends on, once for its checksum).
 
-mku's code is 20,104 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
+mku's code is 19,703 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
 its lists in 0xBE00-0xCFFF. It reads every unit from its source (as the IDE does), so that it sees
 what each depends on.
 
@@ -206,7 +206,7 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 3,187,922 cycles | 3,302,495 |
+| `cc hello` (cc, cc2, then asm) | 2,899,714 cycles | 3,043,567 |
 | asm `sieve.asm` | 5,055,921 (0.34 s) | 5,171,810 (0.35 s) |
 | asm `snake.asm` | 29,940,928 (2.03 s) | 22,702,723 (1.54 s) |
 | asm `fmandel.asm` | 37,224,119 (2.52 s) | 27,969,383 (1.90 s) |

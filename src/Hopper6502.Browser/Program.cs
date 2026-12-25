@@ -13,6 +13,7 @@ internal static class Program
     {
         // The board's card and flash from IndexedDB first: the IDE's file store holds them from the start.
         Host.Platform = new BrowserPlatform(await ImageStore.LoadAllAsync());
+        BuiltPrograms.Load(BrowserFileStore.Resource("release/programs.bin"), "/");
         await WebSerialLink.LoadAsync();
         await PageKeys.WatchAsync(BrowserKeys.IdePasses);
         SplashView.Version = SplashView.VersionOf(typeof(Program).Assembly);

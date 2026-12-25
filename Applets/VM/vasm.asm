@@ -3,6 +3,7 @@ program VASM
 {
     //#define UNIVERSAL
     //#define DEBUG
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
     
 #ifdef UNIVERSAL        
     #define CPU_65C02

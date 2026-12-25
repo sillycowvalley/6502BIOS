@@ -39,7 +39,8 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes (kept with `cc -k`) can be read and changed. `cc` is 12.4 KB (12,654 bytes), `cc2` 21.5 KB (21,967).
+`.asm` it writes (kept with `cc -k`) can be read and changed. `cc` is 11.0 KB (11,232 bytes, packed: `SMALLCODE`,
+[Assembler.md](../../../Docs/Assembler.md#small-code)), `cc2` 21.5 KB (21,967).
 
 ## Two programs
 
@@ -124,11 +125,11 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,302,495 | 0.22 s | 7% | 11% | 51% | 31% | 68% |
-| `sieve.c` | 8,620,603 | 0.58 s | 9% | 20% | 59% | 12% | 36% |
-| `mandel.c` | 12,513,913 | 0.85 s | 8% | 22% | 61% | 8% | 31% |
-| `fmandel.c` | 33,254,348 | 2.26 s | 3% | 8% | 86% | 3% | 27% |
-| `snake.c` | 37,920,169 | 2.57 s | 10% | 27% | 61% | 3% | 23% |
+| `hello.c` | 3,043,567 | 0.21 s | 7% | 11% | 58% | 24% | 65% |
+| `sieve.c` | 8,294,430 | 0.56 s | 10% | 20% | 61% | 9% | 33% |
+| `mandel.c` | 12,077,183 | 0.82 s | 9% | 22% | 63% | 6% | 29% |
+| `fmandel.c` | 32,266,799 | 2.19 s | 3% | 8% | 86% | 2% | 25% |
+| `snake.c` | 37,133,811 | 2.52 s | 10% | 27% | 61% | 2% | 21% |
 
 Of each, deleting `NAME.asm` once the program is made (asm's `-d`) is about 0.11 M cycles
 (7.5 ms); `cc -k` leaves it, and takes that much less.

@@ -660,7 +660,9 @@ internal sealed class Packer
     /// <summary>The <c>fast</c> method that code is from, or null.</summary>
     private Func<Node, MethodInfo?> FastMethods()
     {
-        var fast = methods.Where(m => m.IsFast).ToLookup(m => m.Token.File);
+        // (a unit's inline methods and those copied into their callers too: their code is somewhere)
+        var fast = methods.Where(m => m.IsFast)
+            .Concat(context.Model.Methods.Values.Where(m => context.Defines.Contains("FAST_" + m.Unit.Name))).Distinct().ToLookup(m => m.Token.File);
         return n => fast[n.Source.File].FirstOrDefault(m => n.Source.Line >= m.Token.Line && n.Source.Line <= m.Tokens[m.BodyEnd].Line);
     }
 

@@ -10,6 +10,7 @@ program Pas exports
     // BIOS has one file open at a time, and the output is written as it is made.
 
     #define CPU_65C02S
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
 
     uses "../System/Definitions"
     uses "../System/Args"

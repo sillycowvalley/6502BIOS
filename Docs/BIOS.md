@@ -313,20 +313,20 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `ls` of a folder of 20 entries (sorted, in columns) | 464,510 | 31.5 ms |
 | `ls` of a folder of 100 entries | 2,169,367 | 147.1 ms |
 | `ls -l` of a folder of 100 entries | 3,111,092 | 211.0 ms |
-| Load `/bin/cc` (11.5 KB) | 257,404 | 17.5 ms |
+| Load `/bin/cc` (11.0 KB) | 217,736 | 14.8 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 632,386 | 42.9 ms |
-| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`, which deletes it) | 3,187,922 | 216.2 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,302,495 | 224.0 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`, which deletes it) | 2,899,714 | 196.6 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,043,567 | 206.4 ms |
 | Run the compiled `hello` | 66,715 | 4.5 ms |
-| `vasm vhello` | 306,653 | 20.8 ms |
-| `vasm vsieve` (Sieve.vma, 144 lines) | 679,237 | 46.1 ms |
+| `vasm vhello` | 257,447 | 17.5 ms |
+| `vasm vsieve` (Sieve.vma, 144 lines) | 629,957 | 42.7 ms |
 | `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 180,255 | 12.2 ms |
 | `hvm hhello` (a Hopper program; loading hvm, 17 KB, is most of it) | 380,107 | 25.8 ms |
 | `systest MATH` (Long maths) | 1,495,642 | 101.4 ms |
 | `systest HEAP` (heap stress) | 42,386,101 | 2,874 ms |
 | `systest CFILE` (fputc, fwrite, fgetc, fread) | 486,353 | 33.0 ms |
-| `edit`: open a 1.6 KB file | 1,399,529 | 94.9 ms |
-| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 4,394,002 | 298.0 ms |
+| `edit`: open a 1.6 KB file | 1,349,486 | 91.5 ms |
+| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 4,387,053 | 297.5 ms |
 | `hex` upload of SYSTEST (18,910 characters) | 25,136,670 | 1,705 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,

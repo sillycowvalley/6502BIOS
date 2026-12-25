@@ -205,14 +205,17 @@ public sealed class BrowserFileStore : IFileStore
     {
         string p = Normal(path);
         if (files.TryGetValue(p, out var bytes)) return bytes;
-        if (builtIn.TryGetValue(p, out var resource))
-        {
-            using var stream = Me.GetManifestResourceStream(resource)!;
-            using var memory = new MemoryStream();
-            stream.CopyTo(memory);
-            return memory.ToArray();
-        }
+        if (builtIn.TryGetValue(p, out var resource)) return Resource(resource);
         throw new FileNotFoundException($"{path} is not there.");
+    }
+
+    /// <summary>Something the IDE carries, by its resource name.</summary>
+    internal static byte[] Resource(string name)
+    {
+        using var stream = Me.GetManifestResourceStream(name)!;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
     }
 
     public byte[] ReadBytes(string path, int count)

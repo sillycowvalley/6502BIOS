@@ -25,7 +25,7 @@ internal sealed class ChunkLayout
     private readonly int[] second;              // chunk -> the place after its first instruction, if a jump there can skip that; or -1
     private readonly bool[] ownJump;            // chunk -> that place is its own jump, which then serves both
     private readonly int[] skipped;             // the chunks that have one that others jump to
-    private readonly int[] returns;             // the chunks that end with RTS
+    private readonly bool[] isReturn;           // chunk -> it ends with RTS
     private readonly int[] jumpCost;            // chunk -> what its last jump costs in time, or 0
 
     private readonly bool[] isJump;             // link -> it is a jump, not a branch
@@ -47,7 +47,8 @@ internal sealed class ChunkLayout
     // One order's code, worked out by Size.
     private readonly int[] placeAddress;
     private readonly int[] linkAddress;
-    private readonly int[] endAddress;          // chunk -> the address after it
+    private readonly int[] returnAddress;       // where the RTSs that end chunks are, in the order of their addresses
+    private int returnCount;
     private readonly int[] linkSize;
     private readonly int[] goalNow;             // link -> goal, or for a branch turned round the jump's after it
     private readonly FlagValues[] knownNow;     // link -> known, and the same
@@ -55,6 +56,12 @@ internal sealed class ChunkLayout
     private readonly bool[] gone;               // link -> a jump to what follows it
     private readonly bool[] isLong;             // link -> it does not reach: a JMP, or a branch over a JMP
     private readonly bool[] settled;            // link -> its size will not change
+    private readonly int[] openLinks;           // the links whose size may still change
+
+    // What each order starts from.
+    private readonly bool[] alwaysLong;         // link -> a jump that is a JMP wherever it goes
+    private readonly bool[] alwaysSettled;      // link -> that, or it reaches a place in its own chunk however long the links between are
+    private readonly int[] mayGrow;             // the links that are neither
 
     /// <param name="chunks">The program; its first chunk stays first, because it starts there.</param>
     /// <param name="anyReturn">The label that stands for any RTS (it is in no chunk).</param>
@@ -134,7 +141,7 @@ internal sealed class ChunkLayout
         firstLink[n] = count;
         firstMark[n] = marks.Count;
         skipped = Enumerable.Range(0, n).Where(c => second[c] > 0 && endJump.Where((to, k) => k != c && to == second[c]).Any()).ToArray();
-        returns = Enumerable.Range(0, n).Where(c => chunks[c].Nodes[^1] is ReturnNode { Mnemonic: "RTS" }).ToArray();
+        isReturn = chunks.Select(c => c.Nodes[^1] is ReturnNode { Mnemonic: "RTS" }).ToArray();
         isJump = links.Select(x => x.Jump).ToArray();
         chunkOf = links.Select(x => x.Chunk).ToArray();
         goal = links.Select(x => x.Goal).ToArray();
@@ -147,7 +154,7 @@ internal sealed class ChunkLayout
         markOffset = marks.Select(x => x.Offset).ToArray();
         linksTo = Enumerable.Range(0, places).Select(p => Enumerable.Range(0, count).Where(g => goal[g] == p).ToArray()).ToArray();
         placeAddress = new int[places];
-        endAddress = new int[n];
+        returnAddress = new int[n];
         linkAddress = new int[count];
         linkSize = new int[count];
         goalNow = new int[count];
@@ -156,6 +163,20 @@ internal sealed class ChunkLayout
         gone = new bool[count];
         isLong = new bool[count];
         settled = new bool[count];
+        openLinks = new int[count];
+        alwaysLong = Enumerable.Range(0, count).Select(g => isJump[g] && shortSize[g] == 3).ToArray();
+        alwaysSettled = Enumerable.Range(0, count).Select(g => alwaysLong[g] || (!isJump[g] && StaysInReach(g))).ToArray();
+        mayGrow = Enumerable.Range(0, count).Where(g => !alwaysSettled[g]).ToArray();
+    }
+
+    /// <summary>True for a branch to its own chunk that reaches even if every link of the chunk is as long as it gets.</summary>
+    private bool StaysInReach(int g)
+    {
+        int c = chunkOf[g];
+        if (goal[g] == 0 || placeChunk[goal[g]] != c || g == firstLink[c + 1] - 2 && endJump[c] >= 0) return false;     // (a branch that a jump follows may be turned round)
+        int bytes = tail[c];
+        for (int h = firstLink[c]; h < firstLink[c + 1]; h++) bytes += gap[h] + shortSize[h] + 3;
+        return bytes <= 127;
     }
 
     /// <summary>How one chunk may run on into the next.</summary>
@@ -182,13 +203,12 @@ internal sealed class ChunkLayout
     private int Size(int[] order, int limit)
     {
         Array.Clear(gone);
-        Array.Clear(isLong);
-        Array.Clear(settled);
+        alwaysLong.CopyTo(isLong, 0);
+        alwaysSettled.CopyTo(settled, 0);
         shortSize.CopyTo(linkSize, 0);
         goal.CopyTo(goalNow, 0);
         known.CopyTo(knownNow, 0);
         always.CopyTo(alwaysNow, 0);
-        for (int g = 0; g < isJump.Length; g++) if (isJump[g] && shortSize[g] == 3) isLong[g] = settled[g] = true;
         for (int k = 0; k + 1 < order.Length; k++)
         {
             int c = order[k];
@@ -209,9 +229,12 @@ internal sealed class ChunkLayout
                 linkSize[shared] = 3;
             }
         }
+        int open = 0;
+        foreach (int g in mayGrow) if (!settled[g]) openLinks[open++] = g;
         while (true)
         {
             int address = 0;
+            returnCount = 0;
             foreach (int c in order)
             {
                 int m = firstMark[c], marksEnd = firstMark[c + 1];
@@ -224,22 +247,27 @@ internal sealed class ChunkLayout
                 }
                 for (; m < marksEnd; m++) placeAddress[markPlace[m]] = address + markOffset[m];
                 address += tail[c];
-                endAddress[c] = address;
+                if (isReturn[c]) returnAddress[returnCount++] = address - 1;
             }
             int size = address;
-            for (int g = 0; g < goal.Length; g++)
+            int still = 0;
+            for (int k = 0; k < open; k++)
             {
-                if (settled[g]) continue;
+                int g = openLinks[k];
+                openLinks[still++] = g;
                 int from = linkAddress[g] + shortSize[g];
                 int to = goalNow[g];
                 if (to != 0 && Reaches(from, placeAddress[to])) continue;
                 if (ReachesAnother(g, to, from)) continue;
-                settled[g] = isLong[g] = true;
+                still--;
+                isLong[g] = true;
                 int more = isJump[g] || to == 0 ? 1 : 3;        // JMP for BRA; an RTS for the branch to go over; a JMP for it to
                 linkSize[g] += more;
                 size += more;
+                if (size > limit) return size;
             }
-            if (size == address || size > limit) return size;
+            if (size == address) return size;
+            open = still;
         }
     }
 
@@ -248,6 +276,7 @@ internal sealed class ChunkLayout
     /// <summary>True if something in reach goes where link <paramref name="g"/> does: another link's jump, or for place 0 an RTS.</summary>
     private bool ReachesAnother(int g, int to, int from)
     {
+        if (to == 0 && ReachesReturn(from)) return true;
         foreach (int h in linksTo[to])
         {
             if (h == g || gone[h] || goalNow[h] != to) continue;
@@ -261,11 +290,21 @@ internal sealed class ChunkLayout
                 || (alwaysNow[h] != FlagValues.None && (alwaysNow[h] & knownNow[g]) == 0))) continue;
             if (Reaches(from, at)) return true;
         }
-        if (to == 0)
-        {
-            foreach (int c in returns) if (Reaches(from, endAddress[c] - 1)) return true;
-        }
         return false;
+    }
+
+    /// <summary>True if an RTS is in reach.</summary>
+    private bool ReachesReturn(int from)
+    {
+        // the first that is not too far back
+        int low = 0, high = returnCount;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (returnAddress[middle] < from - 128) low = middle + 1;
+            else high = middle;
+        }
+        return low < returnCount && Reaches(from, returnAddress[low]);
     }
 
     /// <summary>The code in the best order that <paramref name="tries"/> moves find.</summary>

@@ -17,6 +17,7 @@
     <RootNamespace>Hopper6502</RootNamespace>
     <!-- The settings are kept as JSON through reflection, as on Windows. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <ProgramsFolder>$(MSBuildProjectDirectory)/obj/release/</ProgramsFolder>
   </PropertyGroup>
 
   <ItemGroup>
@@ -49,5 +50,16 @@
     <EmbeddedResource Include="..\..\Docs\*.md" LogicalName="files/Docs/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Docs\Man\**\*.*" LogicalName="files/Docs/Man/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- The programs for /bin and Hopper's VMs, built from those (Hopper6502.BoardImage): packing them takes a browser too long. -->
+  <ItemGroup>
+    <ProgramsInput Include="..\..\Interface\**\*.asm;..\..\Applets\**\*.asm;..\Hopper6502.Asm\**\*.cs;..\Hopper6502.Ui\Core\*.cs;..\Hopper6502.BoardImage\*.cs"
+                   Exclude="..\**\bin\**;..\**\obj\**" />
+    <EmbeddedResource Include="$(ProgramsFolder)programs.bin" LogicalName="release/programs.bin" />
+  </ItemGroup>
+
+  <Target Name="BuildPrograms" BeforeTargets="BeforeBuild" Inputs="@(ProgramsInput)" Outputs="$(ProgramsFolder)programs.bin">
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../Hopper6502.BoardImage/Hopper6502.BoardImage.csproj&quot; -c Release -- &quot;$(MSBuildProjectDirectory)/../..&quot; &quot;$(ProgramsFolder)&quot; programs" />
+  </Target>
 
 </Project>

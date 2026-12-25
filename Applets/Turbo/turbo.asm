@@ -18,6 +18,7 @@ program Turbo
     // (Applets/System/ErrorFile.asm), and turbo opens edit on the line it names.
 
     #define CPU_65C02
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
 
     uses "../System/Definitions"
     uses "../System/Args"
