@@ -65,6 +65,36 @@ public class PackerTests
     }
 
     [Fact]
+    public void AnAreaReservedAtTheStartStaysEmpty()
+    {
+        // the BIOS keeps the first bytes of its ROM for the v3 board's cards: the packed code is after them
+        const string program = "program Test\n{\n#define CPU_65C02S\n#define ROM_8K\n#define SMALLCODE\nreserve 0xE000, 32\n" +
+            "one() { LDA #1 STA 0x3002 LDX #5 STX 0x3000 STX 0x3001 }\ntwo() { LDA #2 STA 0x3002 LDX #5 STX 0x3000 STX 0x3001 }\n" +
+            "Hopper() { one(); two(); one(); two(); }\n}\n";
+        var plain = Source.Assemble(program.Replace("#define SMALLCODE\n", ""));
+        var packed = Source.Assemble(program);
+        byte[] image = Source.Bytes(packed);
+        Assert.Equal(0xE000, packed.Origin);
+        Assert.Equal(0x2000, image.Length);
+        Assert.All(image[..32], b => Assert.Equal(image[0], b));
+        Assert.Equal(0xE020, packed.Methods.Min(m => m.Address));
+        Assert.True(plain.Success && packed.Size < plain.Size);
+    }
+
+    [Fact]
+    public void AnAreaReservedInTheMiddleIsNotPackedAround()
+    {
+        // built as if SMALLCODE were not defined
+        const string declarations = """
+            reserve 0x0B10, 16
+            one() { LDA #1 STA 0x3002 LDX #5 STX 0x3000 STX 0x3001 }
+            two() { LDA #2 STA 0x3002 LDX #5 STX 0x3000 STX 0x3001 }
+            """;
+        const string body = "one(); two(); one(); two();";
+        Assert.Equal(Source.ImageHex(body, declarations: declarations), Pack(body, declarations));
+    }
+
+    [Fact]
     public void TheProgramStartsAtItsFirstByte()
     {
         // all of Hopper() is also the end of one(), but it cannot go there

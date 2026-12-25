@@ -1,3 +1,5 @@
+using Hopper6502.Asm;
+
 namespace Hopper6502;
 
 /// <summary>
@@ -60,13 +62,14 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>programs.bin for the IDE in the browser: the programs for /bin and Hopper's VMs, built (BuiltPrograms).</summary>
+    /// <summary>programs.bin for the IDE in the browser: the programs for /bin, Hopper's VMs, and the BIOS for each clock, built (BuiltPrograms).</summary>
     private static int Programs(string root, string output)
     {
         var (programs, errors) = BinPrograms.Build(HostFiles.TryReadText, root);        // (several at once)
         foreach (string error in errors) Console.Error.WriteLine($"Hopper6502.BoardImage: error: {error}");
         if (errors.Count > 0 || programs.Count == 0) return 1;
-        var sources = programs.Select(p => p.Source).Append(RomImage.FindApplet(Path.Combine("Hopper", "VM", "hvmd.asm"), root)!).ToList();
+        var sources = programs.Select(p => p.Source).Append(RomImage.FindApplet(Path.Combine("Hopper", "VM", "hvmd.asm"), root)!).Select(s => (s, (string[]?)null))
+            .Concat(new[] { 14_745_600L, 10_000_000L, 8_000_000L }.Select(hz => (RomImage.FindDefaultBios(root)!, (string[]?)AssemblerOptions.HopperSbcV2DefinesFor(hz)))).ToList();
         byte[]? saved = BuiltPrograms.Save(root, sources, HostFiles.TryReadText);
         if (saved == null) return 1;
         Directory.CreateDirectory(output);
@@ -78,10 +81,10 @@ internal static class Program
     /// <summary>The v2 BIOS ROM built for a clock (8 or 10 MHz), or null after reporting why not.</summary>
     private static byte[]? BiosAt(string root, long clockHz)
     {
-        var result = Hopper6502.Asm.Assembler.Assemble(RomImage.FindDefaultBios(root)!, new Hopper6502.Asm.AssemblerOptions
+        var result = Assembler.Assemble(RomImage.FindDefaultBios(root)!, new AssemblerOptions
         {
             ReadFile = p => File.Exists(p) ? File.ReadAllText(p) : null,
-            Defines = new List<string>(Hopper6502.Asm.AssemblerOptions.HopperSbcV2DefinesFor(clockHz)),
+            Defines = new List<string>(AssemblerOptions.HopperSbcV2DefinesFor(clockHz)),
         });
         if (result.Success) return result.Image;
         Console.Error.WriteLine($"Hopper6502.BoardImage: error: BIOS.asm at {clockHz / 1_000_000} MHz: {result.Messages.FirstOrDefault(m => !m.IsWarning)}");

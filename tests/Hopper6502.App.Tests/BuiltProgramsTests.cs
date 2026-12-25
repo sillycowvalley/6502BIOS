@@ -1,3 +1,5 @@
+using Hopper6502.Asm;
+
 namespace Hopper6502.IdeTests;
 
 /// <summary>The programs for the board are built again only when something they are made from has changed (BuiltPrograms).</summary>
@@ -38,7 +40,7 @@ public class BuiltProgramsTests
     public void SavedBuildsServeAnotherRootUntilAFileChanges()
     {
         var (root, source, files) = Program();
-        byte[] saved = BuiltPrograms.Save(root, new[] { source }, p => files.GetValueOrDefault(Path.GetFullPath(p)))!;
+        byte[] saved = BuiltPrograms.Save(root, new[] { (source, (string[]?)null) }, p => files.GetValueOrDefault(Path.GetFullPath(p)))!;
         var built = BuiltPrograms.Build(source, p => files.GetValueOrDefault(Path.GetFullPath(p)));
 
         string other = root + "b";
@@ -54,6 +56,32 @@ public class BuiltProgramsTests
         Assert.NotEmpty(BuiltPrograms.Build(Path.Combine(other, "Main.asm"), Read).Methods);
     }
 
+    /// <summary>The BIOS keeps what the debugger needs, and each clock's build is its own.</summary>
+    [Fact]
+    public void ASavedRomCanBeDebugged()
+    {
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(TestPaths.Bios))!;
+        string other = Path.Combine(Path.GetTempPath(), "built" + Guid.NewGuid().ToString("N"));
+        string[] ten = AssemblerOptions.HopperSbcV2DefinesFor(10_000_000);
+        byte[] saved = BuiltPrograms.Save(root, new[] { (TestPaths.Bios, (string[]?)null), (TestPaths.Bios, ten) }, HostFiles.TryReadText)!;
+        BuiltPrograms.Load(saved, other);
+        foreach (string[]? defines in new[] { null, ten })
+        {
+            var built = BuiltPrograms.Build(TestPaths.Bios, HostFiles.TryReadText, defines);
+            var loaded = BuiltPrograms.Build(Path.Combine(other, "BIOS", "BIOS.asm"), p => HostFiles.TryReadText(Path.Combine(root, Path.GetRelativePath(other, p))), defines);
+            Assert.Empty(loaded.Sources);                           // it was not built here
+            Assert.Equal(built.Image, loaded.Image);
+            string There(string path) => Path.Combine(other, Path.GetRelativePath(root, path));
+            Assert.Equal(built.Files.Select(There), loaded.Files);
+            Assert.Equal(built.Lines.Select(l => l with { Path = There(l.Path) }), loaded.Lines);
+            Assert.Equal(built.Methods.Select(m => m with { Path = There(m.Path), CallPath = m.CallPath == null ? null : There(m.CallPath) }), loaded.Methods);
+            Assert.Equal(built.Data.Select(d => d with { Path = There(d.Path) }), loaded.Data);
+            Assert.Equal(built.Symbols, loaded.Symbols);
+            Assert.Equal(built.Constants, loaded.Constants);
+            Assert.Equal(built.ConstantTypes, loaded.ConstantTypes);
+        }
+    }
+
     /// <summary>What the IDE in the browser carries: pas's overlays too, with the programs as they are built here.</summary>
     [Fact]
     public void SavedBuildsKeepOverlays()
@@ -61,7 +89,7 @@ public class BuiltProgramsTests
         string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(RomImage.FindApplet("Pascal/pas.asm"))!)!)!;
         string source = RomImage.FindApplet("Pascal/pas.asm")!;
         string other = Path.Combine(Path.GetTempPath(), "built" + Guid.NewGuid().ToString("N"));
-        byte[] saved = BuiltPrograms.Save(root, new[] { source }, HostFiles.TryReadText)!;
+        byte[] saved = BuiltPrograms.Save(root, new[] { (source, (string[]?)null) }, HostFiles.TryReadText)!;
         var built = BuiltPrograms.Build(source, HostFiles.TryReadText);
         BuiltPrograms.Load(saved, other);
         var loaded = BuiltPrograms.Build(Path.Combine(other, "Applets", "Pascal", "pas.asm"), p => HostFiles.TryReadText(Path.Combine(root, Path.GetRelativePath(other, p))));
