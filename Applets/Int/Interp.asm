@@ -43,6 +43,7 @@ unit Interp
         if (BBS7, Basic.leaving) { Leave(); return; }
         LDX Basic.savedSP
         TXS
+        Store.Unlink();                     // (Basic.lp is the end: an error in a typed line is not STOPPED AT)
         LDA Basic.autoLineH                 // the number of a line without one; not under AUTO: none
         STA Basic.lineNoH
         if (PL)
@@ -59,7 +60,6 @@ unit Interp
         }
         Console.ReadLine();
         if (Z) { Man(); Ready(); return; }  // Ctrl+C ends AUTO
-        Store.Unlink();
         PHA                                 // as deep as LOAD calls it: what can be typed can be loaded
         PHA
         PHA
@@ -204,11 +204,11 @@ unit Interp
         Eval.Multiply, Eval.Quotient, Eval.Modulo, Eval.Power,
         Eval.Len, Eval.Asc, Eval.Not, Eval.Abs, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins,
         Flow.If, tab, Board.Poke, Board.Call, Store.Himem, Store.Lomem, Board.Pins, Board.Auto,
-        Board.Pins, Store.Del, Board.Sleep, Flow.Goto, Flow.Gosub,
+        Board.Pins, Store.Del, vtab, Board.Sleep, Flow.Goto, Flow.Gosub,
         Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, Leave,
         print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, Man, trace,
-        Vars.Dim, Flow.Input, dsp, dsp, trace, rem, Ready, Again,
-        Flow.GotoNumber, setElement, Strings.Assign, noEnd
+        Vars.Dim, Flow.Input, dsp, trace, dsp, rem, Ready, Again,
+        Flow.GotoNumber, noEnd, setElement, Strings.Assign
     };
 
     // REM: to the line's end
@@ -317,7 +317,7 @@ unit Interp
     dsp()
     {
         TXA
-        EOR #(2 * Basic.Token.NoDsp)
+        AND #4                              // (set in twice Dsp, and clear in twice NoDsp)
         PHA
         LDA [Basic.lp], Y
         TAX
@@ -330,19 +330,46 @@ unit Interp
         SMB7 Basic.watching                 // (or NODSP: it is only slower)
     }
 
-    // TAB n: blanks up to column n (1 to 255; nothing if the line is there already).
+    // TAB n: to column n (1 to 255) of the line, over what is there. (ESC [ n G)
     tab()
     {
         Strings.AsByte();
+        SEC
+        SBC #1
+        LDX #'G'
+        moveTo();
+    }
+
+    // VTAB n: to line n (1 to 24) of the screen, in the same column. (ESC [ n d)
+    vtab()
+    {
+        Strings.AsByte();
+        CMP #25
+        if (C) { Console.RangeError(); return; }
+        LDA Basic.column
+        LDX #'d'
+        moveTo();
+    }
+
+    // Moves the terminal's cursor. Input: Basic.opA = where (0 is *** RANGE ERR), X = the letter that says how,
+    // A = the column it is in then
+    moveTo()
+    {
+        PHA
+        PHX
+        LDA Basic.opAL
         if (Z) { Console.RangeError(); return; }
-        DEC Basic.opAL
-        loop
-        {
-            LDA Basic.column
-            CMP Basic.opAL
-            if (C) { break; }
-            Console.Space();
-        }
+        LDA #0x1B
+        Console.Char();
+        LDA #'['
+        Console.Char();
+        LDX Basic.opAL
+        LDA #0
+        Console.Number();
+        PLA
+        Console.Char();
+        PLA
+        STA Basic.column
     }
 
     // PRINT: strings and numbers; ',' tabs to the next column of 8; a ';' or ',' at the end

@@ -443,7 +443,7 @@ public abstract class IntTests
         // alone is a name); RND's numbers start again at CLR; RND(0) is >32767.
         Transcript(
             ">PRINT RND(10)\n" +
-            "6\n" +
+            "8\n" +
             ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
             ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
             ">110 END\n" +
@@ -456,7 +456,7 @@ public abstract class IntTests
             "-1 0 1 18\n" +
             ">CLR\n" +
             ">PRINT RND(10)\n" +
-            "6\n" +
+            "8\n" +
             ">PRINT RND(0)\n" +
             "*** >32767 ERR\n" +
             "\a>PRINT ABS(\"A\")\n" +
@@ -466,13 +466,82 @@ public abstract class IntTests
             "\a>ABS = -3: PRINT ABS;\" \";ABS(ABS)\n" +
             "-3 3\n" +
             ">PRINT RND(-3);RND(-3);RND(-3);RND(1)\n" +
-            "0-1-20\n");
+            "-10-20\n");
+    }
+
+    [Fact]
+    public void TabAndVtab()
+    {
+        // Both move the terminal's cursor, back too, over what is there. VTAB keeps the column, which ',' goes on from.
+        Transcript(
+            ">PRINT 12;:TAB 40:PRINT 3,4\n" +
+            "12\u001b[40G3        4\n" +
+            ">PRINT 12;:VTAB 3:PRINT 3,4:VTAB 24: PRINT\n" +
+            "12\u001b[3d3     4\n" +
+            "\u001b[24d\n" +
+            ">TAB 255: PRINT\n" +
+            "\u001b[255G\n" +
+            ">TAB 0\n" +
+            "*** RANGE ERR\n" +
+            "\a>TAB 256\n" +
+            "*** >255 ERR\n" +
+            "\a>VTAB 0\n" +
+            "*** RANGE ERR\n" +
+            "\a>VTAB 25\n" +
+            "*** RANGE ERR\n" +
+            "\a>VTAB -1\n" +
+            "*** >255 ERR\n" +
+            "\a>10 VTAB 2+1:PRINT \"X\"\n" +
+            ">LIST\n" +
+            "   10 VTAB 2+1: PRINT \"X\"\n");
+    }
+
+    [Fact]
+    public void AWordMayBeAName()
+    {
+        // As on the Apple II, whose own demonstration program of 1977 has a variable DEL: a word of
+        // BASIC's is a name where a statement or a number is wanted and that word cannot be; and
+        // AND, MOD, OR, STEP and THEN may start a name, though they end one anywhere else.
+        Transcript(
+            ">10 DEL=1: MODE=2:ORANGE=3:LIST=4\n" +
+            ">20 FOR I=0 TO DEL: PRINT I;: NEXT I: PRINT\n" +
+            ">30 IF MODE=2 THEN PRINT MODE;ORANGE;LIST;-MODE;ABS(ORANGE)\n" +
+            ">40 PRINT 7 MOD MODE, NOT DEL, LEN(\"AB\")*THEN\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "01\n" +
+            "234-23\n" +
+            "1       0       0\n" +
+            ">SCORE=5\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>LIST 10,20\n" +
+            "   10 DEL=1:MODE=2:ORANGE=3:LIST=4\n" +
+            "   20 FOR I=0 TO DEL: PRINT I;: NEXT I: PRINT \n");
+    }
+
+    [Fact]
+    public void LongLines()
+    {
+        // A typed line may have 179 characters. The 180th only rings the bell, and the line is *** TOO LONG ERR.
+        string blanks = new(' ', 167);
+        Transcript(
+            ">10 PRINT 12" + blanks + "\n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "12\n");
+        var m = Machine();
+        m.Type("int\r");
+        m.WaitFor("int\n>");
+        int start = m.Output.Length;
+        m.Type("10 PRINT 12" + blanks + "  \r");
+        m.WaitFor("ERR\n\a>");
+        Assert.EndsWith("*** TOO LONG ERR\n\a>", m.Output[start..]);
     }
 
     [Fact]
     public void TheTokenizerRules()
     {
-        // From int_tok: a digit continues a name; MOD is buried, so it separates two numbers
+        // From int_tok: a digit continues a name; MOD may stand in a name, so it separates two numbers
         // with no blanks; REM eats one blank; PRINT is a whole word, so PRINTX is a name; LET
         // is a prefix, so LETB is LET B.
         Transcript(
@@ -495,10 +564,9 @@ public abstract class IntTests
             ">PRINT A1;PRINTX;B\n" +
             "134\n" +
             ">PRINT ORANGE\n" +
-            "*** SYNTAX ERR\n" +
-            "\a>ANDY = 1\n" +
-            "*** SYNTAX ERR\n" +
-            "\a>PRINT 40000\n" +
+            "0\n" +
+            ">ANDY = 1\n" +
+            ">PRINT 40000\n" +
             "*** >32767 ERR\n" +
             "\a");
     }
@@ -1195,7 +1263,7 @@ public abstract class IntTests
             ">100 END\n" +
             ">RUN\n" +
             "1\n" +
-            "        2\n" +
+            "\u001b[9G2\n" +
             "#50 A=1\n" +
             "#60 A=2\n" +
             "3\n");
@@ -1304,7 +1372,7 @@ public abstract class IntTests
             "TWO?«7\n" +
             "42\n" +
             ">TAB 5: PRINT \"X\"\n" +
-            "    X\n" +
+            "\u001b[5GX\n" +
             ">REM ANYTHING\n");
     }
 
@@ -1409,7 +1477,7 @@ public abstract class IntTests
         // int_fn in full: ABS(, SGN(, RND( with arrays and loops.
         Transcript(
             ">PRINT RND(10)\n" +
-            "6\n" +
+            "8\n" +
             ">10 DIM A(50)\n" +
             ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
             ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
@@ -1436,8 +1504,8 @@ public abstract class IntTests
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
-            "6 0 2 9 0 \n" +
-            "90 118 91 98 103 100 \n" +
+            "8 5 0 2 8 \n" +
+            "105 113 108 98 96 80 \n" +
             "-2 0\n" +
             "77 78\n" +
             "0\n" +
@@ -1445,15 +1513,15 @@ public abstract class IntTests
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
-            "6 0 2 9 0 \n" +
-            "90 118 91 98 103 100 \n" +
+            "8 5 0 2 8 \n" +
+            "105 113 108 98 96 80 \n" +
             "-2 0\n" +
             "77 78\n" +
             "0\n" +
             "AGAIN\n" +
             ">CLR\n" +
             ">PRINT RND(10)\n" +
-            "6\n" +
+            "8\n" +
             ">PRINT RND(0)\n" +
             "*** >32767 ERR\n" +
             "\a>PRINT ABS(\"A\")\n" +

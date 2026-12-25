@@ -192,37 +192,38 @@ unit Basic
         Auto    = 39,
         Pins    = SysCall.PinWrite / 2,     // 40
         Del     = 41,
-        Sleep   = 42,
-        Goto    = 43,       // (these two work their number out themselves)
-        Gosub   = 44,
-        List    = 45,       // the other statements
-        Run     = 46,
-        New     = 47,
-        Save    = 48,
-        Load    = 49,
-        System  = 50,
-        Print   = 51,
-        Clr     = 52,
-        Return  = 53,
-        Pop     = 54,
-        For     = 55,
-        Next    = 56,
-        Con     = 57,
-        Man     = 58,
-        NoTrace = 59,       // (Interp.trace: bit 7 of twice the token is clear, and of twice Trace set)
-        Dim     = 60,
-        Input   = 61,
-        Dsp     = 62,
-        NoDsp   = 63,
+        Vtab    = 42,
+        Sleep   = 43,
+        Goto    = 44,       // (these two work their number out themselves)
+        Gosub   = 45,
+        List    = 46,       // the other statements
+        Run     = 47,
+        New     = 48,
+        Save    = 49,
+        Load    = 50,
+        System  = 51,
+        Print   = 52,
+        Clr     = 53,
+        Return  = 54,
+        Pop     = 55,
+        For     = 56,
+        Next    = 57,
+        Con     = 58,
+        Man     = 59,
+        NoTrace = 60,       // (Interp.trace: bit 7 of twice the token is clear, and of twice Trace set)
+        Dim     = 61,
+        Input   = 62,
+        Dsp     = 63,
         Trace   = 64,
-        Rem     = 65,
-        End     = 66,
-        Let     = 67,
-        Num     = 68,       // no word: in a statement's place, IF ... THEN line
-        Arr     = 69,
-        Str     = 70,
-        NoEnd   = 71,
-        Quote   = 72,
+        NoDsp   = 65,
+        Rem     = 66,
+        End     = 67,
+        Let     = 68,
+        Num     = 69,       // no word: in a statement's place, IF ... THEN line
+        NoEnd   = 70,
+        Arr     = 71,       // (odd, and Str even: Vars.item)
+        Str     = 72,
+        Quote   = 73,
         Text    = 0x60,     // (and no character of InBuf: Tokens.remark)
     }
 
@@ -280,6 +281,7 @@ unit Basic
         "AUT", 'O'+Last, Code.More, Code.Expr,
         "PIN", 'S'+Last, Token.Comma, Code.Expr,
         "DE", 'L'+Last, Code.More, Code.Expr,
+        "VTA", 'B'+Last,
         "SLEE", 'P'+Last,
         "GOT", 'O'+Last,
         "GOSU", 'B'+Last,
@@ -301,8 +303,8 @@ unit Basic
         "DI", 'M'+Last, Code.DimVar, Code.More, Code.Loop3,
         "INPU", 'T'+Last, Code.Prompt, Code.Var, Code.More, Code.Loop4,
         "DS", 'P'+Last, Code.Number,
-        "NODS", 'P'+Last, Code.Number,
         "TRAC", 'E'+Last,
+        "NODS", 'P'+Last, Code.Number,
         "RE", 'M'+Last, Code.Text,
         "EN", 'D'+Last,
         "LE", 'T'+Last, Code.Assign,
@@ -331,28 +333,28 @@ unit Basic
     // The messages' places in Words.
     enum Message
     {
-        Syntax  = 68,
-        Range32 = 69,
-        NoEnd   = 70,
-        MemFull = 71,
-        TooLong = 72,
-        NoFile  = 73,
-        Disk    = 74,
-        Branch  = 75,
-        Gosubs  = 76,
-        Fors    = 77,
-        Range   = 78,
-        String  = 79,
-        StrOvfl = 80,
-        Over255 = 81,
-        Retype  = 82,
-        Stars   = 83,
-        Bad     = 84,
-        Err     = 85,
-        Stopped = 86,
-        Dim     = 60,       // these are the words themselves
-        Return  = 53,       // (Console.Bad)
-        Next    = 56,
+        Syntax  = 69,
+        Range32 = 70,
+        NoEnd   = 71,
+        MemFull = 72,
+        TooLong = 73,
+        NoFile  = 74,
+        Disk    = 75,
+        Branch  = 76,
+        Gosubs  = 77,
+        Fors    = 78,
+        Range   = 79,
+        String  = 80,
+        StrOvfl = 81,
+        Over255 = 82,
+        Retype  = 83,
+        Stars   = 84,
+        Bad     = 85,
+        Err     = 86,
+        Stopped = 87,
+        Dim     = 61,       // these are the words themselves
+        Return  = 54,       // (Console.Bad)
+        Next    = 57,
     }
 
     // How tightly each operator binds, at its token: the last token that does not bind tighter, so an operand after it
