@@ -123,27 +123,26 @@ unit Store
         CPX #4
         if (NZ)
         {
-            SEC
-            LDA Basic.ppH
-            SBC Basic.varEndH
-            CMP #2
-            if (NC) { Console.MemFullError(); return; }
+            LDA Basic.varEndH
+            INC A
+            CMP Basic.ppH
+            if (C) { Console.MemFullError(); return; }
         }
         SMB7 Basic.lineNoH
-        PHX
         Find();
         if (Z) { delete(); }
         changed();
-        PLA
+        LDA Basic.tokLen
         CMP #4
         if (Z) { return; }
-        STA [Basic.tok]                     // the record's length and number
-        LDY #1
-        LDA Basic.lineNoL
-        STA [Basic.tok], Y
-        INY
-        LDA Basic.lineNoH
-        STA [Basic.tok], Y
+        LDY #2                              // the record's length and number
+        loop
+        {
+            LDA Basic.tokLen, Y
+            STA [Basic.tok], Y
+            DEY
+            if (MI) { break; }
+        }
 
         LDX # Basic.dst                     // the lines below it move down by its length
         STZ Basic.dstL                      // (src and dst are pages, and Y the place in them)
@@ -222,6 +221,7 @@ unit Store
         PLA
         LDX # Basic.pp
         add();
+        changed();
     }
 
     NewStatement()
@@ -262,13 +262,10 @@ unit Store
         CPX Basic.ppL
         SBC Basic.ppH
         if (C) { Console.MemFullError(); return; }
-        INX                                 // arrays and strings are at even addresses
-        TXA
+        TXA                                 // arrays and strings are at even addresses
         AND #0xFE
         STA Basic.lomemL
         LDA Basic.opAH
-        CPX #0
-        if (Z) { INC A }
         STA Basic.lomemH
         Vars.Clear();
         Interp.Ready();
@@ -284,7 +281,6 @@ unit Store
         if (NC) { ListAll(); return; }
         Eval.Expression();
         range();
-        LDA #0
         each();
     }
 
@@ -295,7 +291,6 @@ unit Store
         LDA #0xFF
         STA Basic.lastNoL
         STA Basic.lastNoH
-        LDA #0
         each();
     }
 
@@ -304,8 +299,9 @@ unit Store
     Del()
     {
         range();
-        LDA #1
+        SMB2 Basic.flags
         each();
+        RMB2 Basic.flags
         LDA Basic.lpH
         CMP #(Basic.Top / 256)
         if (C) { return; }
@@ -321,8 +317,7 @@ unit Store
         CMP # Basic.Token.Comma
         if (Z)
         {
-            INY
-            Eval.Expression();
+            Eval.Next();
         }
         LDX #(Basic.lastNoL - Basic.lineNoL)
         bound();
@@ -338,12 +333,11 @@ unit Store
         STA Basic.lineNoH, X
     }
 
-    // Lists the lines from Basic.lineNo to Basic.lastNo (A = 0), to the console or to the file
-    // SAVE is writing, or deletes them (A = 1). Ctrl+C stops a listing on the console.
+    // Lists the lines from Basic.lineNo to Basic.lastNo, to the console or to the file SAVE is
+    // writing, or deletes them (flags' bit 2). Ctrl+C stops a listing on the console.
     // Preserves: Basic.lp, Y
     each()
     {
-        STA Basic.deleting
         PHY
         LDA Basic.lpL                       // the running line: LIST is a statement
         PHA
@@ -361,11 +355,9 @@ unit Store
             INY
             SBC [Basic.lp], Y
             if (NC) { break; }
-            LDA Basic.deleting
-            if (NZ)
+            if (BBS2, Basic.flags)
             {
                 delete();
-                changed();
                 continue;
             }
             line();

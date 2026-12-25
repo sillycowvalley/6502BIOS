@@ -195,8 +195,7 @@ unit Flow
         LDA [Basic.lp], Y
         PHA
         Interp.Statement();                 // name = start
-        INY                                 // TO
-        Eval.Expression();
+        Eval.Next();                        // TO
         LDA Basic.opAL
         PHA
         LDA Basic.opAH
@@ -206,8 +205,7 @@ unit Flow
         CPX # Basic.Token.Step
         if (Z)
         {
-            INY
-            Eval.Expression();
+            Eval.Next();
         }
         LDX Basic.forSp
         CPX # Basic.maxFors
@@ -347,16 +345,16 @@ unit Flow
         STZ Basic.replies
         LDA #'?'
         STA Basic.question
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.Quote
-        if (Z)
-        {
-            Strings.Print();
-            INY                             // ','
-            STZ Basic.question
-        }
         loop
         {
+            LDA [Basic.lp], Y
+            CMP # Basic.Token.Quote
+            if (Z)
+            {
+                Strings.Print();
+                INY                         // ','
+                STZ Basic.question
+            }
             LDA [Basic.lp], Y
             INY
             CMP # Basic.Token.Str
@@ -413,7 +411,7 @@ unit Flow
             PHA
             Tokens.Number();
             PLA
-            if (NC)
+            if (C)
             {
                 CMP Basic.scan
                 if (NZ)                     // there are digits

@@ -30,7 +30,7 @@ unit Tokens
             if (NZ) { statement(); }
             ended();
             if (NZ) { Console.SyntaxError(); return; }
-            CMP #0
+            TAX
             if (Z) { break; }
             INC Basic.scan
             LDA # Basic.Token.Colon
@@ -329,7 +329,7 @@ unit Tokens
         {
             operand();
             Find();
-            CMP #(Basic.Token.Then + 1)
+            CMP # Basic.Token.LParen
             if (C) { return; }
             TAX
             LDA Basic.Priorities, X
@@ -371,12 +371,11 @@ unit Tokens
             return;
         }
         CMP # Basic.Token.Goto
-        if (C) { Console.SyntaxError(); return; }
-        CMP # Basic.Token.LParen
-        if (C) { accept(); return; }
-        SBC #(Basic.Token.Plus - 1)         // C is clear: token - Plus
-        CMP #2
-        if (NC) { accept(); return; }
+        if (NC)
+        {
+            CMP # Basic.Token.Plus
+            if (C) { accept(); return; }
+        }
         Console.SyntaxError();
     }
 
@@ -418,7 +417,7 @@ unit Tokens
         {
             Find();
             SEC
-            SBC # Basic.Token.Mod
+            SBC # Basic.Token.Step
             CMP #5
             if (NC) { break; }
             INC Basic.scan
@@ -540,7 +539,7 @@ unit Tokens
             LDA Basic.token
             CMP # Basic.Token.Rem
             if (C) { break; }
-            SBC #(Basic.Token.Pow - 1)      // C is clear: token - Pow ('^' is above the letters)
+            SBC #(Basic.Token.Step - 1)     // C is clear: token - Step ('^' is above the letters)
             CMP #6
             if (NC) { break; }
             LDA Basic.InBuf, X
@@ -647,11 +646,11 @@ unit Tokens
     literalNumber()
     {
         Number();
-        if (NC) { return; }
+        if (C) { return; }
         Console.Range32Error();
     }
 
-    // Reads the digits at Basic.scan. Output: Basic.opA; C set if it passes 32767. Munts: X.
+    // Reads the digits at Basic.scan. Output: Basic.opA; C clear if it passes 32767. Munts: X.
     // Preserves: Y
     Number()
     {
@@ -662,7 +661,7 @@ unit Tokens
             LDX Basic.scan
             LDA Basic.InBuf, X
             IsDigit();
-            if (C) { CLC return; }
+            if (C) { return; }
             INC Basic.scan
             STA Basic.restL                 // the digit, and ten times the number
             STZ Basic.restH
@@ -676,7 +675,7 @@ unit Tokens
                 LDA Basic.restH
                 ADC Basic.opAH
                 STA Basic.restH
-                if (MI) { SEC return; }
+                if (MI) { return; }         // (C is clear)
                 DEX
                 if (Z) { break; }
             }

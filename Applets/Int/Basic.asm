@@ -53,10 +53,10 @@ unit Basic
     const byte token        = 0x7C;     // the word Tokens.Find found
     const byte after        = 0x7D;     // and the index in InBuf after it
     const byte scan         = 0x7E;     // the index in InBuf
-    const byte tokLen       = 0x7F;     // bytes written to tok
-    const byte nameStart    = 0x80;     // a name's first character in InBuf
-    const byte lineNoL      = 0x81;     // the line to find or enter: its high byte has bit 7 set,
-    const byte lineNoH      = 0x82;     // as in a record
+    const byte nameStart    = 0x7F;     // a name's first character in InBuf
+    const byte tokLen       = 0x80;     // bytes written to tok; as in a record, before
+    const byte lineNoL      = 0x81;     // the line to find or enter (its high byte has bit 7
+    const byte lineNoH      = 0x82;     // set)
     const byte lastNoL      = 0x83;     // LIST and DEL: the last line
     const byte lastNoH      = 0x84;
     const byte pending      = 0x85;     // LIST: 1 = a blank is owed, 0x80 = after a ':'
@@ -102,14 +102,14 @@ unit Basic
     const byte pinCall      = 0xA5;
     const byte quote        = 0xA6;     // the characters that end a text, in the tokenizer
     const byte stop         = 0xA7;
-    const byte deleting     = 0xA8;     // DEL (not 0) or LIST
-    const byte sLast        = 0xA9;     // A$(i,j): j (0: to the end)
+    const byte sLast        = 0xA8;     // A$(i,j): j (0: to the end)
     const byte firstZP      = 0x59;
-    const byte lastZP       = 0xA9;
+    const byte lastZP       = 0xA8;
 
     // The bits of flags, by number.
     //   0  output goes to the file SAVE is writing
     //   1  LOAD is entering a file's lines: an error shows the line
+    //   2  DEL, not LIST, is going through the lines
     //   3  int NAME: leave when the program ends
     //   4  TRACE
     //   5  the line tokenized has a number
@@ -172,17 +172,17 @@ unit Basic
         Ge      = 10,
         Lt      = 11,
         Gt      = 12,
-        Plus    = 13,
-        Minus   = 14,
-        Mul     = 15,
-        Div     = 16,
-        Pow     = 17,
-        Mod     = 18,       // these five end a name wherever they start in it
-        And     = 19,
-        Or      = 20,
-        Step    = 21,
-        Then    = 22,
-        LParen  = 23,       // what an operand may start with: a number in brackets
+        Step    = 13,       // these five end a name wherever they start in it
+        Then    = 14,
+        Mod     = 15,
+        And     = 16,
+        Or      = 17,
+        Pow     = 18,
+        Mul     = 19,
+        Div     = 20,
+        Plus    = 21,       // what an operand may start with: + and -
+        Minus   = 22,
+        LParen  = 23,       // a number in brackets
         Abs     = 24,
         Sgn     = 25,
         Rnd     = 26,
@@ -264,8 +264,8 @@ unit Basic
     const byte[] Words = {
         ':'+Last, ','+Last, ';'+Last, ')'+Last, 'T', 'O'+Last,
         '='+Last, '#'+Last, '<', '>'+Last, '<', '='+Last, '>', '='+Last, '<'+Last, '>'+Last,
-        '+'+Last, Code.Operand, '-'+Last, Code.Operand, '*'+Last, '/'+Last, '^'+Last,
-        "MO", 'D'+Last, "AN", 'D'+Last, "O", 'R'+Last, "STE", 'P'+Last, "THE", 'N'+Last,
+        "STE", 'P'+Last, "THE", 'N'+Last, "MO", 'D'+Last, "AN", 'D'+Last, "O", 'R'+Last,
+        '^'+Last, '*'+Last, '/'+Last, '+'+Last, Code.Operand, '-'+Last, Code.Operand,
         '('+Last, Code.Expr, Token.RParen,
         "ABS", '('+Last, Code.Expr, Token.RParen,
         "SGN", '('+Last, Code.Expr, Token.RParen,
@@ -362,19 +362,17 @@ unit Basic
         Dim     = 60,       // DIM's own word
     }
 
-    // Each token's priority as an operator, up to THEN (0: not one, so it ends an expression).
-    // The higher binds tighter; equal ones go left to right. - and NOT before an operand bind
+    // Each token's priority as an operator, up to - (0: not one, so it ends an expression). The
+    // higher binds tighter; equal ones go left to right. - and NOT before an operand bind
     // tighter than all (Unary), so -2^2 is 4 and NOT 1=2 is (NOT 1)=2.
-    const byte Unary = 7;
+    // The low three bits are what a comparison is true for: 1 = less, 2 = equal, 4 = greater.
+    const byte Unary = 7 * 8;
+    const byte Compares = 3 * 8;
     const byte[] Priorities = {
         0, 0, 0, 0, 0, 0,               // the end : , ; ) TO
-        3, 3, 3, 3, 3, 3, 3,            // = # <> <= >= < >
-        4, 4, 5, 5, 6, 5, 2, 1,         // + - * / ^ MOD AND OR
-        0, 0                            // STEP THEN
-    };
-
-    // What each comparison is true for: 1 = less, 2 = equal, 4 = greater, added up.
-    const byte[] Relations = {
-        2, 5, 5, 3, 6, 1, 4             // = # <> <= >= < >
+        Compares + 2, Compares + 5, Compares + 5, Compares + 3, Compares + 6,   // = # <> <= >=
+        Compares + 1, Compares + 4,     // < >
+        0, 0, 5 * 8, 2 * 8, 1 * 8,      // STEP THEN MOD AND OR
+        6 * 8, 5 * 8, 5 * 8, 4 * 8, 4 * 8   // ^ * / + -
     };
 }

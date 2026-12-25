@@ -32,8 +32,7 @@ unit Board
         PHA
         LDA Basic.opAH
         PHA
-        INY                                 // ','
-        Eval.Expression();
+        Eval.Next();                        // ','
         PLA
         STA Basic.opBH
         PLA
@@ -119,8 +118,7 @@ unit Board
         CMP # Basic.Token.Comma
         if (Z)
         {
-            INY
-            Eval.Expression();
+            Eval.Next();
             LDA Basic.opAH
             if (MI) { Console.RangeError(); return; }
             ORA Basic.opAL

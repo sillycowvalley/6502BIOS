@@ -18,9 +18,13 @@ unit Console
     {
         PHX
         AND #0x7F
+        INC Basic.column
+        CMP #' '
+        if (NC) { STZ Basic.column }        // a new line (or the bell after one)
+        LDX # SysCall.SerialWriteChar
         if (BBS0, Basic.flags)              // SAVE: one byte, from zero page
         {
-            STA Basic.ch
+            STA Basic.ch                    // (a full disk: EndSave says so)
             LDA # Basic.ch
             STA File.SectorSourceL
             STZ File.SectorSourceH
@@ -28,17 +32,8 @@ unit Console
             STA File.TransferLengthL
             STZ File.TransferLengthH
             LDX # SysCall.FileAppendStream
-            System();
-            if (NC) { Disk.Error(); return; }
         }
-        else
-        {
-            LDX # SysCall.SerialWriteChar   // keeps A
-            System();
-        }
-        INC Basic.column
-        CMP #' '
-        if (NC) { STZ Basic.column }        // a new line (or the bell after one)
+        System();
         PLX
     }
 
@@ -76,8 +71,7 @@ unit Console
         STX Basic.opBL
         STA Basic.opBH
         LDA #10
-        STA Basic.opAL
-        STZ Basic.opAH
+        Eval.Byte();
         STZ Basic.temp2                     // digits
         loop
         {
@@ -225,19 +219,6 @@ unit Console
             STZ Basic.InBuf, X
             STX Basic.scan
             key();
-            CMP #0x0A
-            if (Z)
-            {
-                LDA Basic.lastKey
-                CMP #0x0D
-                if (Z)                      // the LF of a CR LF
-                {
-                    STZ Basic.lastKey
-                    LDX Basic.scan
-                    continue;
-                }
-                LDA #0x0D
-            }
             STA Basic.lastKey
             LDX Basic.scan
             switch (A)
@@ -250,6 +231,11 @@ unit Console
                 {
                     STZ Basic.InBuf         // abandon the line
                     break;
+                }
+                case 0x0A:                  // on an empty line, the LF of a CR LF
+                {
+                    TXA
+                    if (NZ) { break; }
                 }
                 case 0x04:
                 {
@@ -272,17 +258,14 @@ unit Console
                 }
                 case 0x1B:                  // an arrow key ...: ESC [ ... final, or ESC O final
                 {
-                    key();
-                    ORA #0x14               // '[' and 'O' are 0x5F now
-                    CMP #0x5F
-                    if (Z)
+                    loop
                     {
-                        loop
-                        {
-                            key();
-                            CMP #0x40
-                            if (C) { break; }
-                        }
+                        key();
+                        ORA #0x14           // '[' and 'O' are 0x5F now
+                        CMP #0x5F
+                        if (Z) { continue; }
+                        CMP #0x40
+                        if (C) { break; }
                     }
                     LDX Basic.scan
                 }

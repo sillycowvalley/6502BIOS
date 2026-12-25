@@ -7,6 +7,13 @@ unit Eval
     // division by 0. * / and MOD work on the magnitudes and then take the sign, so -7/2 is -3,
     // and MOD's sign is the product's: 7 MOD -2 is -1.
 
+    // Expression, from the token after the one at Y.
+    Next()
+    {
+        INY
+        Expression();
+    }
+
     // Evaluates the expression at Basic.lp, Y, as far as its operators bind tighter than
     // Basic.min (0: all of it).
     // Output: Basic.opA = its value; Y at the token that ends it, and X = that token
@@ -37,6 +44,7 @@ unit Eval
             PHA
             PHX
             LDA Basic.Priorities, X
+            ORA #7                          // (without what it compares)
             STA Basic.min
             LDA Basic.opAH
             PHA
@@ -57,15 +65,15 @@ unit Eval
     // opA = opB operator opA. Input: X = the operator's token
     operate()
     {
-        CPX # Basic.Token.Plus
+        CPX # Basic.Token.Step
         if (NC) { compare(); return; }
         TXA
         ASL A
         TAX
-        JMP [operators - 2 * Basic.Token.Plus, X]
+        JMP [operators - 2 * Basic.Token.Mod, X]
     }
 
-    const uint[] operators = { add, subtract, Multiply, divide, power, Modulo, and, or };
+    const uint[] operators = { Modulo, and, or, power, Multiply, divide, add, subtract };
 
     // An operand that is not a number variable: a number, an element, a string comparison, + or
     // -, or a word. Input: A = the token, Y past it
@@ -203,7 +211,7 @@ unit Eval
     // opA = 1 if comparison X is true for A (1 = less, 2 = equal, 4 = greater), else 0
     Relate()
     {
-        AND Basic.Relations - Basic.Token.Eq, X
+        AND Basic.Priorities, X
         truth();
     }
 

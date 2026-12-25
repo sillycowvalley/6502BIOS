@@ -136,8 +136,7 @@ unit Interp
             JMP [Handlers - 2 * Basic.Token.LParen, X]
         }
         PHX                                 // variable = expression
-        INY
-        Eval.Expression();
+        Eval.Next();
         PLX
         Set();
     }
@@ -200,8 +199,7 @@ unit Interp
         PHA
         LDA Basic.vpH
         PHA
-        INY
-        Eval.Expression();
+        Eval.Next();
         PLA
         STA Basic.vpH
         PLA
