@@ -216,7 +216,7 @@ entries), and is emptied when the program changes. The idea is Ken's (`Ken_Int_P
 lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 
 **Small code.** `int.asm` defines `SMALLCODE`: the IDE's assembler packs the whole program as one piece
-([Assembler.md](../../../Docs/Assembler.md#small-code)), which saves 418 bytes and no speed.
+([Assembler.md](../../../Docs/Assembler.md#small-code)), which saves 421 bytes and costs no speed.
 
 ## Differences from the Apple II
 
