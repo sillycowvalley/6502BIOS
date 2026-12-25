@@ -182,8 +182,10 @@ public static class Assembler
         if (options.Optimise && !options.AsTheBoard) ProgramOptimiser.Optimise(context, entries);
         bool packed = options.Optimise && !options.AsTheBoard && defines.Contains("SMALLCODE") && Packer.Pack(context);
         if (!packed)
-        foreach (var method in context.Used)
-            Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise || options.AsTheBoard ? null : () => context.NextLabelId++);
+        {
+            foreach (var method in context.Used)
+                Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise || options.AsTheBoard ? null : () => context.NextLabelId++);
+        }
 
         try
         {

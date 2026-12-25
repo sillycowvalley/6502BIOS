@@ -112,7 +112,8 @@ internal sealed class ReturnNode : Node
 
 /// <summary>
 /// The opcode of BIT abs alone (<c>SMALLCODE</c>): the two bytes of the instruction after it are its operand,
-/// so that instruction is skipped, at the cost of the flags.
+/// so that instruction is skipped, at the cost of the flags. It reads the address that operand gives: 0xnnA0,
+/// 0xnnA2 or 0xnnA9 for LDY, LDX or LDA #0xnn, where no board has I/O.
 /// </summary>
 internal sealed class SkipNode : Node
 {
