@@ -8,6 +8,7 @@ program Int
     //   int NAME     loads NAME (NAME.int if it has no '.'), runs it and leaves
 
     #define CPU_65C02S
+    #define SMALLCODE
 
     uses "../System/Definitions"
     uses "../System/File"
