@@ -46,6 +46,9 @@ public sealed class ConstInfo
     /// <summary>For arrays: bytes per element (1 for byte/char, 2 for uint).</summary>
     public int ElementSize { get; init; } = 1;
 
+    /// <summary>For a table of methods that only a jump by RTS uses (<see cref="TableJumpNode"/>): it holds each address less 1.</summary>
+    internal bool LessOne { get; set; }
+
     /// <summary>For a string: the overlay it is in (<c>overlay N;</c>), or 0 for the program.</summary>
     public int Overlay { get; init; }
 
@@ -115,6 +118,12 @@ public sealed class MethodInfo
 
     /// <summary>True for <c>noopt</c> methods.</summary>
     public bool NoOptimise { get; init; }
+
+    /// <summary>True for <c>fast</c> methods: the packer (SMALLCODE) takes no code out of them into a method of its own.</summary>
+    public bool IsFast { get; init; }
+
+    /// <summary>Index of the body's closing brace.</summary>
+    public int BodyEnd { get; init; }
 
     /// <summary>The overlay it is in (<c>overlay N;</c>), or 0 for the program.</summary>
     public int Overlay { get; init; }

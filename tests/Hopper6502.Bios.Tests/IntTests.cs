@@ -8,16 +8,21 @@ namespace Hopper6502.Bios.Tests;
 /// The sessions follow Ken's int_ sessions in TTLSim (Ida/Samples/int_*.r16proj), with this
 /// board's console: lines end with a line feed, and the shell's prompt is "/ $ ".
 /// </summary>
-public class IntTests
+public abstract class IntTests
 {
     private readonly ITestOutputHelper log;
+    private readonly string program;
 
-    public IntTests(ITestOutputHelper log) { this.log = log; }
+    protected IntTests(ITestOutputHelper log, string program)
+    {
+        this.log = log;
+        this.program = program;
+    }
 
-    private static BiosMachine Machine(Action<CfDisk>? setup = null)
+    protected BiosMachine Machine(Action<CfDisk>? setup = null)
     {
         var m = new BiosMachine(boot: false).WithCommands();
-        m.Disk.Write("bin/int", Builds.Applet("Int/int.asm").Image, true);
+        m.Disk.Write("bin/int", Builds.Applet(program).Image, true);
         setup?.Invoke(m.Disk);
         m.Boot();
         return m;
@@ -27,7 +32,7 @@ public class IntTests
     /// Types each step's text, then runs until its trigger has appeared. Returns everything
     /// the board sent from the first step on.
     /// </summary>
-    private string Session(BiosMachine m, params (string Send, string Until)[] steps)
+    protected string Session(BiosMachine m, params (string Send, string Until)[] steps)
     {
         m.Mark();
         var all = new StringBuilder();
@@ -53,7 +58,7 @@ public class IntTests
             ("30 END\r", "30 END\n>"),
             ("10 REM ONE\r", "10 REM ONE\n>"),
             ("20 REM TWO\r", "20 REM TWO\n>"),
-            ("LIST\r", "   30 END\n>"),
+            ("LIST\r", "   30 END \n>"),
             ("RUN\r", "RUN\n>"),
             ("30 REM THREE\r", "30 REM THREE\n>"),
             ("RUN\r", "ERR\n\a>"),
@@ -68,7 +73,7 @@ public class IntTests
             ">LIST\n" +
             "   10 REM ONE\n" +
             "   20 REM TWO\n" +
-            "   30 END\n" +
+            "   30 END \n" +
             ">RUN\n" +
             ">30 REM THREE\n" +
             ">RUN\n" +
@@ -155,14 +160,14 @@ public class IntTests
             "\a>LIST\n" +
             "   20 REM LOWER CASE\n" +
             "   30 REM ARK\n" +
-            "   40 END:REM AFTER: COLONS\n" +
+            "   40 END : REM AFTER: COLONS\n" +
             ">30\n" +
             ">LIST\n" +
             "   20 REM LOWER CASE\n" +
-            "   40 END:REM AFTER: COLONS\n" +
+            "   40 END : REM AFTER: COLONS\n" +
             ">LIST\n" +
             "   20 REM LOWER CASE\n" +
-            "   40 END:REM AFTER: COLONS\n" +
+            "   40 END : REM AFTER: COLONS\n" +
             ">SYSTEM\n" +
             "/ $ ", text);
     }
@@ -176,7 +181,7 @@ public class IntTests
         string text = Session(m,
             ("int\r", "int\n>"),
             ("10 RUX\bN\r", "N\n>"),
-            ("LIST\r", "   10 RUN\n>"),
+            ("LIST\r", "   10 RUN \n>"),
             ("JUNK\x03", "JUNK\n>"),
             ("RUN\r", "RUN\n"));
         m.Run(2_000_000);
@@ -187,7 +192,7 @@ public class IntTests
             "int\n" +
             ">10 RUX\b \bN\n" +
             ">LIST\n" +
-            "   10 RUN\n" +
+            "   10 RUN \n" +
             ">JUNK\n" +
             ">RUN\n" +
             "\n" +
@@ -220,20 +225,57 @@ public class IntTests
     }
 
     [Fact]
-    public void LoadShowsTheLineItCannotTake()
+    public void LoadSaysWhereItStopped()
     {
-        // A file line that is not BASIC: LOAD shows it, as it is in the file, above the error.
-        var m = Machine(d => d.Write("bad.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 PRINT (2\n30 END\n"), false));
-        Assert.Equal("20 PRINT (2\n*** SYNTAX ERR\n", m.Command("int bad"));
+        // A line of the file that is not BASIC, or has no number: LOAD says which was the last number it read. A file that is
+        // not there has none.
+        var m = Machine(d =>
+        {
+            d.Write("bad.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 PRINT (2\n30 END\n"), false);
+            d.Write("text.int", Encoding.ASCII.GetBytes("10 PRINT 1\nHELLO THERE\n"), false);
+            d.Write("long.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 REM " + new string('X', 200) + "\n"), false);
+        });
+        Assert.Equal("*** SYNTAX ERR\n\aSTOPPED AT 20\n", m.Command("int bad"));
+        Assert.Equal("*** SYNTAX ERR\n\aSTOPPED AT 10\n", m.Command("int text"));
+        Assert.Equal("*** TOO LONG ERR\n\aSTOPPED AT 10\n", m.Command("int long"));
+        Assert.Equal("*** NO FILE ERR\n", m.Command("int missing"));
     }
 
     [Fact]
-    public void IsNoLargerThanTheOriginal()
+    public void LoadSaysThatTheDiskCannotBeRead()
     {
-        // The Apple II's Integer BASIC is 5,157 bytes (Applets/Int/Docs/Int.md, Beside the original).
-        var image = Builds.Applet("Int/int.asm");
-        log.WriteLine($"int: {image.Size} bytes");
-        Assert.True(image.Size <= 5157, $"int is {image.Size} bytes");
+        // The BIOS gives no more of the file then, as at its end: the program must not pass for the whole one.
+        string lines = string.Concat(Enumerable.Range(1, 200).Select(n => $"{n * 10} PRINT \"LINE {n}\"\n"));
+        var m = Machine(d => d.Write("big.int", Encoding.ASCII.GetBytes(lines), false));
+        Session(m, ("int\r", "int\n>"));
+        m.Type("LOAD BIG\r");
+        int read = m.Sbc.Card.SectorsRead;
+        while (m.Sbc.Card.SectorsRead < read + 4) m.Run(1000);
+        m.Sbc.Card.FailNext = 0x40;
+        Assert.Matches(@"\*\*\* DISK ERR\n\aSTOPPED AT \d+\n>$", m.WaitFor("\n>"));
+    }
+
+    [Fact]
+    public void AnyFileCanBeLoaded()
+    {
+        // Letters with accents, and bytes that would be tokens: only their low seven bits count, as from the keyboard.
+        var m = Machine(d =>
+        {
+            d.Write("odd.int", new byte[] { (byte)'1', (byte)'0', (byte)' ', 0xC6, (byte)'\n' }, false);
+            d.Write("high.int", Encoding.ASCII.GetBytes("10 PRINT 7\n20 END\n").Select(b => (byte)(b < ' ' ? b : b | 0x80)).ToArray(), false);
+        });
+        Assert.Equal("*** SYNTAX ERR\n\aSTOPPED AT 10\n", m.Command("int odd"));
+        Assert.Equal("7\n", m.Command("int high"));
+    }
+
+    [Fact]
+    public void IsSmallerThanTheOriginal()
+    {
+        // The Apple II's Integer BASIC is 5,157 bytes and works in 480 of its own; int works in 512
+        // (Applets/Int/Docs/Int.md, Beside the original).
+        var image = Builds.Applet(program);
+        log.WriteLine($"{program}: {image.Size} bytes");
+        Assert.True(image.Size < 5157, $"{program} is {image.Size} bytes");
     }
 
     /// <summary>
@@ -367,29 +409,32 @@ public class IntTests
             ">30 PRINT Y\n" +
             ">50 END\n" +
             ">RUN\n" +
-            "*** >32767 ERR\n" +
-            "\a>NEW\n" +
+            "-32767\n" +
+            ">NEW\n" +
             ">100 PRINT 1\n" +
             ">110 PRINT 32767 + 1 + 1\n" +
             ">120 END\n" +
             ">RUN\n" +
             "1\n" +
             "*** >32767 ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 110\n" +
+            ">NEW\n" +
             ">200 PRINT 1\n" +
             ">210 PRINT 2 * 20000 - 1\n" +
             ">220 END\n" +
             ">RUN\n" +
             "1\n" +
             "*** >32767 ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 210\n" +
+            ">NEW\n" +
             ">300 PRINT 1\n" +
             ">310 PRINT 1 / 0 + 1\n" +
             ">320 END\n" +
             ">RUN\n" +
             "1\n" +
             "*** >32767 ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 310\n" +
+            ">NEW\n" +
             ">400 PRINT 1\n" +
             ">410 PRINT (2 + 3) * 4 - 1\n" +
             ">420 END\n" +
@@ -420,7 +465,7 @@ public class IntTests
             "   10 A=3\n" +
             "   20 B=4\n" +
             "   30 PRINT A*A+B*B\n" +
-            "   40 END\n" +
+            "   40 END \n" +
             ">RUN\n" +
             "25\n" +
             ">PRINT A\n" +
@@ -431,23 +476,19 @@ public class IntTests
     public void FunctionsAbsSgnRnd()
     {
         // From int_fn: ABS(, SGN( and RND( (the parenthesis is part of the keyword, so ABS
-        // alone is a name); RND's numbers start again at CLR; RND(0) is >32767.
+        // alone is a name); RND(0) is >32767.
         Transcript(
-            ">PRINT RND(10)\n" +
-            "3\n" +
             ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
             ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
             ">110 END\n" +
             ">LIST\n" +
             "   20 PRINT ABS(-5);\" \"; ABS(7);\" \"; ABS(0);\" \"; ABS(-32767)\n" +
             "   30 PRINT SGN(-3);\" \"; SGN(0);\" \"; SGN(9);\" \";2* ABS( SGN(-4)*3)^2\n" +
-            "  110 END\n" +
+            "  110 END \n" +
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
             ">CLR\n" +
-            ">PRINT RND(10)\n" +
-            "3\n" +
             ">PRINT RND(0)\n" +
             "*** >32767 ERR\n" +
             "\a>PRINT ABS(\"A\")\n" +
@@ -456,14 +497,98 @@ public class IntTests
             "*** SYNTAX ERR\n" +
             "\a>ABS = -3: PRINT ABS;\" \";ABS(ABS)\n" +
             "-3 3\n" +
-            ">PRINT RND(-3);RND(-3);RND(-3);RND(1)\n" +
-            "-2-1-20\n");
+            ">PRINT RND(1);RND(-1)\n" +
+            "00\n");
+    }
+
+    [Fact]
+    public void AProgramGetsOtherRandomNumbersEachTime()
+    {
+        // The Apple II's came from how long it had waited for a key.
+        var m = Machine();
+        Session(m, ("int\r", "int\n>"), ("10 FOR I=1 TO 4: PRINT RND(32767);\" \";: NEXT I: END\r", "\n>"));
+        var seen = Enumerable.Range(0, 5).Select(_ => Session(m, ("RUN\r", "RUN\n"), ("", ">"))).ToList();
+        Assert.Equal(5, seen.Distinct().Count());
+    }
+
+    [Fact]
+    public void TabAndVtab()
+    {
+        // Both move the terminal's cursor, back too, over what is there. VTAB keeps the column, which ',' goes on from.
+        Transcript(
+            ">PRINT 12;:TAB 40:PRINT 3,4\n" +
+            "12\u001b[40G3        4\n" +
+            ">PRINT 12;:VTAB 3:PRINT 3,4:VTAB 24: PRINT\n" +
+            "12\u001b[3d3     4\n" +
+            "\u001b[24d\n" +
+            ">TAB 255: PRINT\n" +
+            "\u001b[255G\n" +
+            ">TAB 0\n" +
+            "*** RANGE ERR\n" +
+            "\a>TAB 256\n" +
+            "*** >255 ERR\n" +
+            "\a>VTAB 0\n" +
+            "*** RANGE ERR\n" +
+            "\a>VTAB 25\n" +
+            "*** RANGE ERR\n" +
+            "\a>VTAB -1\n" +
+            "*** >255 ERR\n" +
+            "\a>10 VTAB 2+1:PRINT \"X\"\n" +
+            ">15 TEXT\n" +
+            ">LIST\n" +
+            "   10 VTAB 2+1: PRINT \"X\"\n" +
+            "   15 TEXT \n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "\u001b[3dX\n");
+    }
+
+    [Fact]
+    public void AWordMayBeAName()
+    {
+        // As on the Apple II, whose own demonstration program of 1977 has a variable DEL: a word of
+        // BASIC's is a name where a statement or a number is wanted and that word cannot be; and
+        // AND, MOD, OR, STEP and THEN may start a name, though they end one anywhere else.
+        Transcript(
+            ">10 DEL=1: MODE=2:ORANGE=3:LIST=4\n" +
+            ">20 FOR I=0 TO DEL: PRINT I;: NEXT I: PRINT\n" +
+            ">30 IF MODE=2 THEN PRINT MODE;ORANGE;LIST;-MODE;ABS(ORANGE)\n" +
+            ">40 PRINT 7 MOD MODE, NOT DEL, LEN(\"AB\")*THEN\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "01\n" +
+            "234-23\n" +
+            "1       0       0\n" +
+            ">SCORE=5\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>LIST 10,20\n" +
+            "   10 DEL=1:MODE=2:ORANGE=3:LIST=4\n" +
+            "   20 FOR I=0 TO DEL: PRINT I;: NEXT I: PRINT \n");
+    }
+
+    [Fact]
+    public void LongLines()
+    {
+        // A typed line may have 179 characters. The 180th only rings the bell, and the line is *** TOO LONG ERR.
+        string blanks = new(' ', 167);
+        Transcript(
+            ">10 PRINT 12" + blanks + "\n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "12\n");
+        var m = Machine();
+        m.Type("int\r");
+        m.WaitFor("int\n>");
+        int start = m.Output.Length;
+        m.Type("10 PRINT 12" + blanks + "  \r");
+        m.WaitFor("ERR\n\a>");
+        Assert.EndsWith("*** TOO LONG ERR\n\a>", m.Output[start..]);
     }
 
     [Fact]
     public void TheTokenizerRules()
     {
-        // From int_tok: a digit continues a name; MOD is buried, so it separates two numbers
+        // From int_tok: a digit continues a name; MOD may stand in a name, so it separates two numbers
         // with no blanks; REM eats one blank; PRINT is a whole word, so PRINTX is a name; LET
         // is a prefix, so LETB is LET B.
         Transcript(
@@ -481,16 +606,16 @@ public class IntTests
             "   40 REM  TWO SPACES\n" +
             "   50 PRINTX=3\n" +
             "   60 LET B=4\n" +
-            "   70 END\n" +
+            "   70 END \n" +
             ">RUN\n" +
             ">PRINT A1;PRINTX;B\n" +
             "134\n" +
             ">PRINT ORANGE\n" +
-            "*** SYNTAX ERR\n" +
-            "\a>ANDY = 1\n" +
-            "*** SYNTAX ERR\n" +
-            "\a>PRINT 40000\n" +
-            "*** >32767 ERR\n\a");
+            "0\n" +
+            ">ANDY = 1\n" +
+            ">PRINT 40000\n" +
+            "*** >32767 ERR\n" +
+            "\a");
     }
 
     [Fact]
@@ -512,8 +637,8 @@ public class IntTests
             "   20 PRINT \"NO END\";\n" +
             ">LIST 30,50\n" +
             "   30 PRINT \" HERE\",\n" +
-            "   40 PRINT\n" +
-            "   50 END\n" +
+            "   40 PRINT \n" +
+            "   50 END \n" +
             ">A = 5\n" +
             ">PRINT A\n" +
             "5\n" +
@@ -546,7 +671,8 @@ public class IntTests
             "3\n" +
             "99\n" +
             "*** BAD BRANCH ERR\n" +
-            "\a>PRINT I\n" +
+            "\aSTOPPED AT 60\n" +
+            ">PRINT I\n" +
             "4\n");
     }
 
@@ -598,15 +724,34 @@ public class IntTests
             "3\n" +
             "1\n" +
             ">NEW\n" +
-            ">10 FOR I = 1 TO 1\n" +
-            ">20 GOTO 10\n" +
+            ">1 FOR A=1 TO 1:FOR B=1 TO 1:FOR C=1 TO 1:FOR D=1 TO 1:FOR E=1 TO 1:FOR F=1 TO 1:FOR G=1 TO 1:FOR H=1 TO 1\n" +
+            ">2 FOR I=1 TO 1:FOR J=1 TO 1:FOR K=1 TO 1:FOR L=1 TO 1:FOR M=1 TO 1:FOR N=1 TO 1:FOR O=1 TO 1:FOR P=1 TO 1\n" +
+            ">3 PRINT \"SIXTEEN\"\n" +
+            ">4 FOR Q=1 TO 1\n" +
+            ">5 END\n" +
             ">RUN\n" +
+            "SIXTEEN\n" +
             "*** 16 FORS ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 4\n" +
+            ">NEW\n" +
+            ">10 N = 0\n" +                        // a loop left by GOTO is not one of the 16: FOR starts it again
+            ">20 FOR I = 1 TO 5: FOR J = 1 TO 5: N = N + 1\n" +
+            ">30 IF N < 40 THEN 20\n" +
+            ">40 PRINT N\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "40\n" +
+            ">NEW\n" +
+            ">10 FOR I = 1 TO 2: FOR J = 1 TO 2: PRINT I;J;\" \";: NEXT J, I: PRINT\n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "11 12 21 22 \n" +
+            ">NEW\n" +
             ">10 NEXT Z\n" +
             ">20 END\n" +
             ">RUN\n" +
-            "*** BAD NEXT ERR\n\a");
+            "*** BAD NEXT ERR\n" +
+            "\aSTOPPED AT 10\n");
     }
 
     [Fact]
@@ -636,10 +781,12 @@ public class IntTests
             ">20 END\n" +
             ">RUN\n" +
             "*** BAD RETURN ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 10\n" +
+            ">NEW\n" +
             ">10 GOSUB 10\n" +
             ">RUN\n" +
-            "*** 16 GOSUBS ERR\n\a");
+            "*** 16 GOSUBS ERR\n" +
+            "\aSTOPPED AT 10\n");
     }
 
     [Fact]
@@ -697,17 +844,17 @@ public class IntTests
             ">95 END\n" +
             ">100 PRINT \"SUB\";: RETURN\n" +
             ">LIST\n" +
-            "   10 A=1:B=2:PRINT A+B\n" +
-            "   20 IF 0 THEN PRINT \"NO\":PRINT \"YES\"\n" +
-            "   30 IF 1 THEN PRINT \"T\":PRINT \"U\"\n" +
-            "   40 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT\n" +
-            "   50 FOR J=1 TO 3:GOSUB 100:NEXT J:PRINT \"BACK\"\n" +
-            "   60 PRINT \"A:B\":REM X:Y\n" +
-            "   70 C=58:PRINT C::\n" +
-            "   80 IF C=58 THEN 90:PRINT \"SKIPPED\"\n" +
-            "   90 GOTO 95:PRINT \"NOT\"\n" +
-            "   95 END\n" +
-            "  100 PRINT \"SUB\";:RETURN\n" +
+            "   10 A=1:B=2: PRINT A+B\n" +
+            "   20 IF 0 THEN PRINT \"NO\": PRINT \"YES\"\n" +
+            "   30 IF 1 THEN PRINT \"T\": PRINT \"U\"\n" +
+            "   40 FOR I=1 TO 3: PRINT I;: NEXT I: PRINT \n" +
+            "   50 FOR J=1 TO 3: GOSUB 100: NEXT J: PRINT \"BACK\"\n" +
+            "   60 PRINT \"A:B\": REM X:Y\n" +
+            "   70 C=58: PRINT C::\n" +
+            "   80 IF C=58 THEN 90: PRINT \"SKIPPED\"\n" +
+            "   90 GOTO 95: PRINT \"NOT\"\n" +
+            "   95 END \n" +
+            "  100 PRINT \"SUB\";: RETURN \n" +
             ">RUN\n" +
             "3\n" +
             "YES\n" +
@@ -732,16 +879,16 @@ public class IntTests
             ">100 PRINT \"Z\";: RETURN: REM END\n" +
             ">LIST\n" +
             "   10 PRINT \"ONE\"\n" +
-            "   20 IF 0 THEN PRINT \"NO\":PRINT \"YES\"\n" +
-            "   30 IF 1 THEN PRINT \"T\":PRINT \"U\"\n" +
-            "   40 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT\n" +
-            "   50 FOR J=1 TO 3:GOSUB 100:NEXT J:PRINT \"BACK\"\n" +
-            "   60 PRINT \"A:B\":REM X:Y\n" +
-            "   70 C=58:PRINT C::\n" +
-            "   80 IF C=58 THEN 90:PRINT \"SKIPPED\"\n" +
-            "   90 GOTO 95:PRINT \"NOT\"\n" +
-            "   95 END\n" +
-            "  100 PRINT \"Z\";:RETURN:REM END\n" +
+            "   20 IF 0 THEN PRINT \"NO\": PRINT \"YES\"\n" +
+            "   30 IF 1 THEN PRINT \"T\": PRINT \"U\"\n" +
+            "   40 FOR I=1 TO 3: PRINT I;: NEXT I: PRINT \n" +
+            "   50 FOR J=1 TO 3: GOSUB 100: NEXT J: PRINT \"BACK\"\n" +
+            "   60 PRINT \"A:B\": REM X:Y\n" +
+            "   70 C=58: PRINT C::\n" +
+            "   80 IF C=58 THEN 90: PRINT \"SKIPPED\"\n" +
+            "   90 GOTO 95: PRINT \"NOT\"\n" +
+            "   95 END \n" +
+            "  100 PRINT \"Z\";: RETURN : REM END\n" +
             ">PRINT 1: PRINT 2\n" +
             "1\n" +
             "2\n" +
@@ -754,16 +901,16 @@ public class IntTests
             ">LOAD O25\n" +
             ">LIST\n" +
             "   10 PRINT \"ONE\"\n" +
-            "   20 IF 0 THEN PRINT \"NO\":PRINT \"YES\"\n" +
-            "   30 IF 1 THEN PRINT \"T\":PRINT \"U\"\n" +
-            "   40 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT\n" +
-            "   50 FOR J=1 TO 3:GOSUB 100:NEXT J:PRINT \"BACK\"\n" +
-            "   60 PRINT \"A:B\":REM X:Y\n" +
-            "   70 C=58:PRINT C::\n" +
-            "   80 IF C=58 THEN 90:PRINT \"SKIPPED\"\n" +
-            "   90 GOTO 95:PRINT \"NOT\"\n" +
-            "   95 END\n" +
-            "  100 PRINT \"Z\";:RETURN:REM END\n");
+            "   20 IF 0 THEN PRINT \"NO\": PRINT \"YES\"\n" +
+            "   30 IF 1 THEN PRINT \"T\": PRINT \"U\"\n" +
+            "   40 FOR I=1 TO 3: PRINT I;: NEXT I: PRINT \n" +
+            "   50 FOR J=1 TO 3: GOSUB 100: NEXT J: PRINT \"BACK\"\n" +
+            "   60 PRINT \"A:B\": REM X:Y\n" +
+            "   70 C=58: PRINT C::\n" +
+            "   80 IF C=58 THEN 90: PRINT \"SKIPPED\"\n" +
+            "   90 GOTO 95: PRINT \"NOT\"\n" +
+            "   95 END \n" +
+            "  100 PRINT \"Z\";: RETURN : REM END\n");
     }
 
 
@@ -799,9 +946,11 @@ public class IntTests
             ">10 PRINT 32767+1\n" +
             ">RUN\n" +
             "*** >32767 ERR\n" +
-            "\a>GOTO 10\n" +
+            "\aSTOPPED AT 10\n" +
+            ">GOTO 10\n" +
             "*** >32767 ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 10\n" +
+            ">NEW\n" +
             ">100 PRINT 1\n" +
             ">110 PRINT 32767+1\n" +
             ">120 PRINT 2\n" +
@@ -809,7 +958,8 @@ public class IntTests
             ">GOTO 100\n" +
             "1\n" +
             "*** >32767 ERR\n" +
-            "\a>GOTO 130\n" +
+            "\aSTOPPED AT 110\n" +
+            ">GOTO 130\n" +
             ">GOTO 999\n" +
             "*** BAD BRANCH ERR\n" +
             "\a>RUN 999\n" +
@@ -822,32 +972,34 @@ public class IntTests
             ">GOTO 200\n" +
             "32767\n" +
             "*** >32767 ERR\n" +
-            "\a>TRACE\n" +
+            "\aSTOPPED AT 210\n" +
+            ">TRACE\n" +
             ">GOTO 210\n" +
             "#210 *** >32767 ERR\n" +
-            "\a>NOTRACE\n" +
+            "\aSTOPPED AT 210\n" +
+            ">NOTRACE\n" +
             ">RUN 210\n" +
             "32766\n" +
             "*** BAD NEXT ERR\n" +
-            "\a");
+            "\aSTOPPED AT 220\n");
     }
 
     [Fact]
     public void CtrlCInALineTypedAtThePrompt()
     {
-        // int_imm_break: a loop typed with no line number stops with STOPPED; a program line
-        // typed after it does not lose it, and CON finishes the loop.
+        // int_imm_break: a loop typed with no line number just stops. The typed line is gone then, so
+        // CON has nothing to go on with.
         var m = Machine();
         Session(m,
             ("int\r", "int\n>"),
             ("PRINT \"GO\": FOR I = 1 TO 3000: J = I: NEXT I: PRINT \"DONE \";I\r", "GO\n"));
         m.Run(200_000);
         string text = Session(m,
-            ("\x03", "STOPPED\n>"),
+            ("\x03", "\n>"),
             ("10 END\r", "END\n>"),
-            ("CON\r", "CON\nDONE 3001\n>"),
+            ("CON\r", "CON\n>"),
             ("SYSTEM\r", "$ "));
-        Assert.Equal("\nSTOPPED\n>10 END\n>CON\nDONE 3001\n>SYSTEM\n/ $ ", text);
+        Assert.Equal("\n>10 END\n>CON\n>SYSTEM\n/ $ ", text);
     }
 
     [Fact]
@@ -870,16 +1022,16 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 332_044_026)]
-    [InlineData("fibo.int", 9_020_651)]
-    [InlineData("mandelbrot.int", 127_908_746)]
-    [InlineData("nrl.int", 13_981_029)]
-    [InlineData("crunch.int", 140_629_525)]
+    [InlineData("sieve.int", 337_724_559)]
+    [InlineData("fibo.int", 8_720_619)]
+    [InlineData("mandelbrot.int", 125_268_785)]
+    [InlineData("nrl.int", 14_081_120)]
+    [InlineData("crunch.int", 139_269_575)]
     public void Benchmarks(string file, long recorded)
     {
         // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
         // "int file": their output, and no more than 10% slower than the cycles in
-        // Benchmarks/README.md.
+        // Benchmarks/README.md, which are int.asm's (int6502.asm is up to 6% slower).
         var m = Machine(d => d.Write(file, File.ReadAllBytes(TestPaths.Repo("Applets/Int/Samples/" + file)), false));
         long start = m.Cycles;
         string text = m.Command("int " + file, 40_000_000_000);
@@ -943,24 +1095,27 @@ public class IntTests
             ">220 END\n" +
             ">RUN\n" +
             "*** RANGE ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 210\n" +
+            ">NEW\n" +
             ">300 DIM C(3)\n" +
             ">310 PRINT C(0)\n" +
             ">320 END\n" +
             ">RUN\n" +
-            "*** RANGE ERR\n" +
-            "\a>NEW\n" +
+            "0\n" +
+            ">NEW\n" +
             ">400 PRINT B(1)\n" +
             ">410 END\n" +
             ">RUN\n" +
             "*** RANGE ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 400\n" +
+            ">NEW\n" +
             ">500 DIM D(3)\n" +
             ">505 DIM E(1)\n" +
             ">510 DIM D(4)\n" +
             ">520 END\n" +
             ">RUN\n" +
-            "*** DIM ERR\n\a");
+            "*** DIM ERR\n" +
+            "\aSTOPPED AT 510\n");
     }
 
     [Fact]
@@ -1022,7 +1177,7 @@ public class IntTests
             "4\n" +
             "5\n" +
             "5\n" +
-            "72\n" +
+            "200\n" +
             "6\n" +
             "ELLO\n" +
             "7\n" +
@@ -1054,7 +1209,8 @@ public class IntTests
             "1\n" +
             "2\n" +
             "*** STR OVFL ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 40\n" +
+            ">NEW\n" +
             ">100 PRINT 1\n" +
             ">110 DIM C$(5)\n" +
             ">120 C$ = \"ABC\"\n" +
@@ -1065,21 +1221,24 @@ public class IntTests
             "1\n" +
             "2\n" +
             "*** STRING ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 140\n" +
+            ">NEW\n" +
             ">200 PRINT 1\n" +
             ">210 DIM D$(256)\n" +
             ">220 END\n" +
             ">RUN\n" +
             "1\n" +
             "*** >255 ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 210\n" +
+            ">NEW\n" +
             ">300 PRINT 1\n" +
             ">310 DIM E$(0)\n" +
             ">320 END\n" +
             ">RUN\n" +
             "1\n" +
             "*** STRING ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 310\n" +
+            ">NEW\n" +
             ">400 PRINT 1\n" +
             ">410 DIM F$(5)\n" +
             ">420 F$ = \"ABCDE\"\n" +
@@ -1089,8 +1248,8 @@ public class IntTests
             ">RUN\n" +
             "1\n" +
             "2\n" +
-            "*** STRING ERR\n" +
-            "\a>NEW\n" +
+            "\n" +
+            ">NEW\n" +
             ">500 PRINT 1\n" +
             ">510 DIM G$(5)\n" +
             ">520 G$ = \"AB\"\n" +
@@ -1100,13 +1259,14 @@ public class IntTests
             ">RUN\n" +
             "1\n" +
             "2\n" +
-            "*** STRING ERR\n\a");
+            "*** STRING ERR\n" +
+            "\aSTOPPED AT 540\n");
     }
 
     [Fact]
     public void Input()
     {
-        // int_i5b: INPUT: "?" and a reply; a prompt replaces the "?"; a string takes a line with no "?"; a reply that is not a number is RETYPE LINE.
+        // int_i5b: INPUT: "?" and a reply; a prompt goes before the "?"; a string takes a line with no "?"; a reply that is not a number is SYNTAX, and RETYPE LINE.
         Transcript(
             ">10 PRINT 1\n" +
             ">20 INPUT A\n" +
@@ -1128,7 +1288,8 @@ public class IntTests
             "SAM\n" +
             "3\n" +
             "?«XY\n" +
-            "RETYPE LINE\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
             "?«7\n" +
             "7\n");
     }
@@ -1150,7 +1311,7 @@ public class IntTests
             ">100 END\n" +
             ">RUN\n" +
             "1\n" +
-            "        2\n" +
+            "\u001b[9G2\n" +
             "#50 A=1\n" +
             "#60 A=2\n" +
             "3\n");
@@ -1185,10 +1346,10 @@ public class IntTests
     {
         string Nested(string open, int deep) => $">PRINT {string.Concat(Enumerable.Repeat(open, deep))}1{new string(')', deep)}\n";
         Transcript(
-            Nested("(", 20) +
+            Nested("(", 16) +
             "1\n" +
-            Nested("1+2*(", 5) +
-            "63\n" +
+            Nested("1+2*(", 9) +
+            "1023\n" +
             Nested("(", 40) +
             "*** TOO LONG ERR\n" +
             "\a>PRINT 1\n" +
@@ -1227,26 +1388,28 @@ public class IntTests
             ">60 INPUT A(ABS(-6))\n" +
             ">70 END\n" +
             ">LIST\n" +
-            "   10 DIM A(5):DIM B$(5)\n" +
+            "   10 DIM A(5): DIM B$(5)\n" +
             "   20 INPUT A(1)\n" +
             "   30 INPUT \"TWO, THREE\",A(2),A(3)\n" +
-            "   40 I=4:INPUT A(I),A(I+1)\n" +
-            "   50 FOR I=1 TO 5:PRINT A(I);\" \";:NEXT I:PRINT\n" +
+            "   40 I=4: INPUT A(I),A(I+1)\n" +
+            "   50 FOR I=1 TO 5: PRINT A(I);\" \";: NEXT I: PRINT \n" +
             "   60 INPUT A( ABS(-6))\n" +
-            "   70 END\n" +
+            "   70 END \n" +
             ">RUN\n" +
             "?«X\n" +
-            "RETYPE LINE\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
             "?«11\n" +
-            "TWO, THREE«22,33\n" +
+            "TWO, THREE?«22,33\n" +
             "?«44\n" +
             "?«55\n" +
             "11 22 33 44 55 \n" +
             "*** RANGE ERR\n" +
-            "\a>INPUT B(1)\n" +
+            "\aSTOPPED AT 60\n" +
+            ">INPUT B(1)\n" +
             "*** RANGE ERR\n" +
             "\a>DIM C(3): INPUT \"C2\", C(2): PRINT C(2) * 2\n" +
-            "C2«21\n" +
+            "C2?«21\n" +
             "42\n" +
             ">INPUT X, B$\n" +
             "?«7\n" +
@@ -1254,18 +1417,18 @@ public class IntTests
             ">PRINT X;B$\n" +
             "7HI\n" +
             ">INPUT \"ONE\", X, \"TWO\", Y: PRINT X * Y\n" +
-            "ONE«6\n" +
-            "TWO«7\n" +
+            "ONE?«6\n" +
+            "TWO?«7\n" +
             "42\n" +
             ">TAB 5: PRINT \"X\"\n" +
-            "    X\n" +
+            "\u001b[5GX\n" +
             ">REM ANYTHING\n");
     }
 
     [Fact]
     public void DimAgain()
     {
-        // int_o22: the last array or string made may be DIMmed again, larger or smaller, keeping what fits; any other is DIM.
+        // int_o22: the last array or string made may be DIMmed again, larger or smaller: it is empty then; any other is DIM.
         Transcript(
             ">5 I = 0\n" +
             ">10 DIM A(5)\n" +
@@ -1286,11 +1449,12 @@ public class IntTests
             ">230 RETURN\n" +
             ">RUN\n" +
             "5\n" +
-            "5\n" +
             "0\n" +
-            "HEL\n" +
+            "0\n" +
+            "\n" +
             "*** DIM ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 110\n" +
+            ">NEW\n" +
             ">5 I = 1\n" +
             ">10 DIM A(6)\n" +
             ">20 GOSUB 100\n" +
@@ -1303,19 +1467,20 @@ public class IntTests
             ">130 RETURN\n" +
             ">RUN\n" +
             "*** RANGE ERR\n" +
-            "\a>NEW\n" +
+            "\aSTOPPED AT 110\n" +
+            ">NEW\n" +
             ">10 DIM A(2)\n" +
             ">20 A(2) = 7: N = 1\n" +                // N is not in its way
             ">30 DIM A(3): PRINT A(2);A(3)\n" +
             ">40 END\n" +
             ">RUN\n" +
-            "70\n");
+            "00\n");
     }
 
     [Fact]
     public void SeveralRepliesOnALine()
     {
-        // int_o24: one INPUT line may hold several numeric replies separated by commas; what is left over is dropped; blanks around a reply are fine, between two they are not.
+        // int_o24: one INPUT line may hold several numeric replies separated by commas; what is left over is dropped; blanks do not count, not even in a number; a number past 32767 says so.
         Transcript(
             ">10 INPUT A, B, C\n" +
             ">20 PRINT A + B + C\n" +
@@ -1332,10 +1497,151 @@ public class IntTests
             "?«4,5,6\n" +
             "4\n" +
             "5\n" +
-            "?«7 8\n" +
-            "RETYPE LINE\n" +
-            "?« -9 \n" +
-            "-9\n");
+            "?«7X\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?«32768\n" +
+            "*** >32767 ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?« - 9 8\n" +
+            "-98\n");
+    }
+
+    [Fact]
+    public void AWrongReplyIsAskedForAgainAlone()
+    {
+        // The numbers that were given on the lines before stay, and so does the prompt.
+        Transcript(
+            ">10 INPUT \"TWO \",A,B: PRINT A;\" \";B: END\n" +
+            ">RUN\n" +
+            "TWO ?«1\n" +
+            "?«X\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?«2\n" +
+            "1 2\n" +
+            ">RUN\n" +
+            "TWO ?«- \n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?«5,6\n" +
+            "5 6\n");
+    }
+
+    [Fact]
+    public void TypedWithoutBlanks()
+    {
+        // As people typed listings in: the words end where they end. Some names are not to be had so.
+        Transcript(
+            ">10 FORI=1TO3:PRINT I;:NEXTI\n" +
+            ">20 DIM A$(5):INPUTA$:IFA$=\"Y\"THEN40\n" +
+            ">30 PRINT \"NO\"\n" +
+            ">40 PRINT \"YES\":END\n" +
+            ">LIST\n" +
+            "   10 FOR I=1 TO 3: PRINT I;: NEXT I\n" +
+            "   20 DIM A$(5): INPUT A$: IF A$=\"Y\" THEN 40\n" +
+            "   30 PRINT \"NO\"\n" +
+            "   40 PRINT \"YES\": END \n" +
+            ">RUN\n" +
+            "123«Y\n" +
+            "YES\n" +
+            ">FORCE=1\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>NOTE=1:TABLE=2:DELAY=3:PRINTER=4:CONE=5:PRINT NOTE+TABLE+DELAY+PRINTER+CONE\n" +
+            "15\n");
+    }
+
+    [Fact]
+    public void AStringWithoutDimHoldsACharacter()
+    {
+        Transcript(
+            ">10 PRINT \"AGAIN\";: INPUT Y$: IF Y$=\"Y\" THEN 10\n" +
+            ">20 PRINT LEN(Y$): END\n" +
+            ">RUN\n" +
+            "AGAIN«Y\n" +
+            "AGAIN«N\n" +
+            "1\n" +
+            ">RUN\n" +
+            "AGAIN«NO\n" +
+            "*** STR OVFL ERR\n" +
+            "\aSTOPPED AT 10\n");
+    }
+
+    [Fact]
+    public void AStringUpToItsCharacterNoughtIsEmpty()
+    {
+        // The usual way to take the last character away, down to nothing.
+        Transcript(
+            ">10 DIM A$(9): A$=\"ABC\"\n" +
+            ">20 PRINT LEN(A$);A$: IF LEN(A$)=0 THEN END\n" +
+            ">30 A$=A$(1,LEN(A$)-1): GOTO 20\n" +
+            ">RUN\n" +
+            "3ABC\n" +
+            "2AB\n" +
+            "1A\n" +
+            "0\n" +
+            ">DIM B$(9): B$=\"HELLO\": B$(2,3)=\"XX\"\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>PRINT B$;B$(3,2);B$(4,2)\n" +
+            "HELLO*** STRING ERR\n\a");
+    }
+
+    [Fact]
+    public void ARemarkMayStartWithAnEqualsSign()
+    {
+        Transcript(
+            ">10 REM=== TITLE\n" +
+            ">20 REM=A\n" +
+            ">30 PRINT 1: END\n" +
+            ">LIST\n" +
+            "   10 REM === TITLE\n" +
+            "   20 REM =A\n" +
+            "   30 PRINT 1: END \n" +
+            ">RUN\n" +
+            "1\n");
+    }
+
+    [Fact]
+    public void AStringTooLongForMemoryIsGone()
+    {
+        // DIM again of the last string, with no room: it is not DIMmed then, and what is put in it goes into no other variable.
+        Transcript(
+            ">HIMEM: 9728\n" +
+            ">LOMEM: 8448\n" +
+            ">B=11: C=22: D=33\n" +
+            ">DIM P(520): DIM A$(10): X=44: Y=55\n" +
+            ">A$=\"HI\"\n" +
+            ">DIM A$(255)\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>A$=\"HELLO\"\n" +
+            "*** STR OVFL ERR\n" +
+            "\a>PRINT B;C;D;X;Y;P(520)\n" +
+            "11223344550\n");
+    }
+
+    [Fact]
+    public void AnErrorInAutosStepLeavesItOff()
+    {
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">AUTO 10,1/0\n" +
+            "*** >32767 ERR\n" +
+            "\a>LIST\n" +
+            "   10 PRINT 1\n");
+    }
+
+    [Fact]
+    public void AppleAddressesDoNoHarm()
+    {
+        // Programs of 1977 POKEd the text window and their own machine code into zero page, which is the BIOS's here, and called the
+        // Apple's monitor, which is where the BIOS is.
+        Transcript(
+            ">10 POKE 32,0: POKE 33,40: POKE 34,20: POKE 35,24: POKE 50,63: POKE 0,173: POKE 6,1: POKE 7,2\n" +
+            ">20 CALL 0: CALL 2: CALL -384: CALL -380: CALL -868: CALL -1059\n" +
+            ">30 PRINT \"STILL HERE\": END\n" +
+            ">RUN\n" +
+            "STILL HERE\n" +
+            ">POKE 240,PEEK(240)\n");
     }
 
     [Fact]
@@ -1351,7 +1657,8 @@ public class IntTests
             ">60 END\n" +
             ">RUN\n" +
             "1\n" +
-            "*** MEM FULL ERR\n\a");
+            "*** MEM FULL ERR\n" +
+            "\aSTOPPED AT 30\n");
     }
 
     [Fact]
@@ -1359,14 +1666,12 @@ public class IntTests
     {
         // int_fn in full: ABS(, SGN(, RND( with arrays and loops.
         Transcript(
-            ">PRINT RND(10)\n" +
-            "3\n" +
             ">10 DIM A(50)\n" +
             ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
             ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
-            ">40 FOR I = 1 TO 5: PRINT RND(10);\" \";: NEXT I: PRINT\n" +
+            ">40 FOR I = 1 TO 99: R = RND(10): IF R < 0 OR R > 9 THEN PRINT \"NO\": NEXT I\n" +
             ">50 FOR I = 1 TO 600: K = RND(6) + 1: A(K) = A(K) + 1: NEXT I\n" +
-            ">60 FOR I = 1 TO 6: PRINT A(I);\" \";: NEXT I: PRINT\n" +
+            ">60 FOR I = 1 TO 6: PRINT A(I) > 60 AND A(I) < 145;\" \";: NEXT I: PRINT\n" +
             ">70 L = 0: H = -5: FOR I = 1 TO 200: R = RND(-3): IF R < L THEN L = R: IF R > H THEN H = R: NEXT I\n" +
             ">80 PRINT L;\" \";H\n" +
             ">90 A(ABS(-2)) = 77: A(LEN(\"ABC\")) = A(ABS(-2)) + 1: PRINT A(2);\" \";A(3)\n" +
@@ -1376,19 +1681,18 @@ public class IntTests
             "   10 DIM A(50)\n" +
             "   20 PRINT ABS(-5);\" \"; ABS(7);\" \"; ABS(0);\" \"; ABS(-32767)\n" +
             "   30 PRINT SGN(-3);\" \"; SGN(0);\" \"; SGN(9);\" \";2* ABS( SGN(-4)*3)^2\n" +
-            "   40 FOR I=1 TO 5:PRINT RND(10);\" \";:NEXT I:PRINT\n" +
-            "   50 FOR I=1 TO 600:K= RND(6)+1:A(K)=A(K)+1:NEXT I\n" +
-            "   60 FOR I=1 TO 6:PRINT A(I);\" \";:NEXT I:PRINT\n" +
-            "   70 L=0:H=-5:FOR I=1 TO 200:R= RND(-3):IF R<L THEN L=R:IF R>H THEN H=R:NEXT I\n" +
+            "   40 FOR I=1 TO 99:R= RND(10): IF R<0 OR R>9 THEN PRINT \"NO\": NEXT I\n" +
+            "   50 FOR I=1 TO 600:K= RND(6)+1:A(K)=A(K)+1: NEXT I\n" +
+            "   60 FOR I=1 TO 6: PRINT A(I)>60 AND A(I)<145;\" \";: NEXT I: PRINT \n" +
+            "   70 L=0:H=-5: FOR I=1 TO 200:R= RND(-3): IF R<L THEN L=R: IF R>H THEN H=R: NEXT I\n" +
             "   80 PRINT L;\" \";H\n" +
-            "   90 A( ABS(-2))=77:A( LEN(\"ABC\"))=A( ABS(-2))+1:PRINT A(2);\" \";A(3)\n" +
+            "   90 A( ABS(-2))=77:A( LEN(\"ABC\"))=A( ABS(-2))+1: PRINT A(2);\" \";A(3)\n" +
             "  100 PRINT RND(1)\n" +
-            "  110 END\n" +
+            "  110 END \n" +
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
-            "3 1 5 3 5 \n" +
-            "102 85 94 104 116 99 \n" +
+            "1 1 1 1 1 1 \n" +
             "-2 0\n" +
             "77 78\n" +
             "0\n" +
@@ -1396,15 +1700,12 @@ public class IntTests
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
-            "3 1 5 3 5 \n" +
-            "102 85 94 104 116 99 \n" +
+            "1 1 1 1 1 1 \n" +
             "-2 0\n" +
             "77 78\n" +
             "0\n" +
             "AGAIN\n" +
             ">CLR\n" +
-            ">PRINT RND(10)\n" +
-            "3\n" +
             ">PRINT RND(0)\n" +
             "*** >32767 ERR\n" +
             "\a>PRINT ABS(\"A\")\n" +
@@ -1447,7 +1748,7 @@ public class IntTests
     [Fact]
     public void HimemAndLomem()
     {
-        // int_i6b and int_o23: HIMEM: empties the program and keeps the variables; LOMEM:
+        // int_i6b and int_o23: HIMEM: forgets the variables, and is MEM FULL while there is a program; LOMEM:
         // forgets the variables and keeps the program. Outside the workspace int claimed, or
         // where the program and the variables would cross, it is MEM FULL. (Ken's addresses
         // are his machine's; these are this board's, read from int's zero page.)
@@ -1466,9 +1767,11 @@ public class IntTests
             "5\n" +
             ">A = 9\n" +
             ">HIMEM: " + newHigh + "\n" +
-            ">LIST\n" +
-            ">PRINT A\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>PRINT A\n" +
             "9\n" +
+            ">NEW\n" +
+            ">HIMEM: " + newHigh + "\n" +
             ">10 PRINT 3\n" +
             ">20 END\n" +
             ">RUN\n" +
@@ -1479,7 +1782,7 @@ public class IntTests
             "0\n" +
             ">LIST\n" +
             "   10 PRINT 3\n" +
-            "   20 END\n" +
+            "   20 END \n" +
             ">C = 4\n" +
             ">HIMEM: 0\n" +
             "*** MEM FULL ERR\n" +
@@ -1512,9 +1815,9 @@ public class IntTests
             ">20 CALL 1792: PRINT PEEK(1808)\n" +
             ">30 END\n" +
             ">LIST\n" +
-            "   10 POKE 1792,169:POKE 1793,42:POKE 1794,141:POKE 1795,16:POKE 1796,7:POKE 1797,96\n" +
-            "   20 CALL 1792:PRINT PEEK(1808)\n" +
-            "   30 END\n" +
+            "   10 POKE 1792,169: POKE 1793,42: POKE 1794,141: POKE 1795,16: POKE 1796,7: POKE 1797,96\n" +
+            "   20 CALL 1792: PRINT PEEK(1808)\n" +
+            "   30 END \n" +
             ">RUN\n" +
             "42\n");
     }
@@ -1555,6 +1858,11 @@ public class IntTests
         Session(m, ("SLEEP 50: PRINT \"A\"\r", "A\n>"));
         long cycles = m.LastMatchCycle - start;
         Assert.InRange(cycles, 14_000_000 / 2, 14_000_000 * 6 / 10);
+        start = m.Cycles;                                   // Ctrl+C ends it within a tenth of it
+        Session(m, ("SLEEP 1000\r", "\n"));
+        m.Run(20_000_000);
+        Session(m, ("\u0003", ">"));
+        Assert.InRange(m.Cycles - start, 20_000_000, 45_000_000);
         string text = Session(m,
             ("SLEEP -1\r", "ERR\n\a>"),
             ("SLEEP \"A\"\r", "ERR\n\a>"));
@@ -1594,6 +1902,39 @@ public class IntTests
             ">40 A(8) = 8: PRINT A(5);A(8)\n" +
             ">50 END\n" +
             ">RUN\n" +
-            "58\n");
+            "08\n");
     }
 }
+
+/// <summary>int, for the 65C02.</summary>
+public sealed class IntFor65C02Tests(ITestOutputHelper log) : IntTests(log, "Int/int.asm")
+{
+    [Fact]
+    public void TheApplesKeyboard()
+    {
+        // PEEK(-16384) is above 127 when a key has been pressed: its code, a capital's, + 128, until POKE -16368,0.
+        var m = Machine();
+        Session(m,
+            ("int\r", "int\n>"),
+            ("10 POKE -16368,0: PRINT \"KEY\"\r", "\n>"),
+            ("20 K=PEEK(-16384): IF K<128 THEN 20\r", "\n>"),
+            ("30 PRINT K-128;\" \";PEEK(-16384)=K: POKE -16368,0: PRINT PEEK(-16384)>127\r", "\n>"),
+            ("40 GOTO 20\r", "\n>"),
+            ("RUN\r", "KEY\n"));
+        m.Run(2_000_000);
+        Assert.Equal("65 1\n0\n", Session(m, ("A", "\n0\n")));
+        Assert.Equal("90 1\n0\n", Session(m, ("z", "\n0\n")));
+        Assert.Equal("49 1\n0\n", Session(m, ("1", "\n0\n")));
+        Assert.Contains("STOPPED AT ", Session(m, ("\u0003", ">")));
+    }
+
+    [Fact]
+    public void ClearScreen()
+    {
+        var m = Machine();
+        Assert.Equal("CALL -936: PRINT 1\n\u001bc1\n>", Session(m, ("int\r", "int\n>"), ("CALL -936: PRINT 1\r", "\n>"))[5..]);
+    }
+}
+
+/// <summary>int6502: the same source, with the 6502's instructions alone.</summary>
+public sealed class IntFor6502Tests(ITestOutputHelper log) : IntTests(log, "Int/int6502.asm");

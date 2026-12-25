@@ -2,37 +2,30 @@ unit Store
 {
     // The program store, as Integer BASIC kept it: one block of line records at the top of the
     // workspace, in line-number order by position, with no links. Entering a line is a memory
-    // move.
+    // move. The variables' names and values lie after the last record.
 
     // Empties the program, and forgets the variables and their names.
     New()
     {
-        LDA #0x80
-        STA Basic.names
-        STA Basic.oldNames
-        empty();
-        Vars.Clear();
-    }
-
-    // Empties the program: PP is the record that ends it, just below HIMEM.
-    empty()
-    {
-        SEC
-        LDA Basic.himemL
-        SBC #4
-        STA Basic.ppL
-        LDA Basic.himemH
-        SBC #0
+        LDA Basic.valuesH                   // the last record, and an unused value after it
         STA Basic.ppH
-        LDY #3
+        STA Basic.nmH
+        EOR #0xFF                           // it would be page 0xFF
+        STA Basic.shift
+        LDY #0xFE
+        STY Basic.names
+        DEY
+        STY Basic.nmL
         loop
         {
-            LDA lastRecord, Y
-            STA [Basic.pp], Y
+            LDA lastRecord - 0xFA, Y
+            STA [Basic.values], Y
+            STY Basic.ppL                   // 0xFA in the end
             DEY
-            if (MI) { break; }
+            CPY #0xF9
+            if (Z) { break; }
         }
-        changed();
+        Vars.Clear();
     }
 
     const byte[] lastRecord = { 0, 0xFF, 0xFF, Basic.Token.NoEnd };
@@ -61,7 +54,7 @@ unit Store
             LDA [Basic.lp], Y
             SBC Basic.lineNoH
             if (C) { break; }
-            step();
+            Step();
         }
         if (NZ) { return; }
         DEY
@@ -70,7 +63,7 @@ unit Store
     }
 
     // Moves Basic.lp to the next record.
-    step()
+    Step() fast
     {
         LDA [Basic.lp]
         LDX # Basic.lp
@@ -78,7 +71,7 @@ unit Store
     }
 
     // Adds A to the pointer at X.
-    add()
+    add() fast
     {
         CLC
         ADC 0x00, X
@@ -87,69 +80,79 @@ unit Store
         INC 0x01, X
     }
 
-    // Subtracts Basic.tokLen from the pointer at X.
-    subtract()
+    // Subtracts Basic.distL from the pointer at X.
+    Subtract()
     {
         SEC
         LDA 0x00, X
-        SBC Basic.tokLen
+        SBC Basic.distL
         STA 0x00, X
         if (C) { return; }
         DEC 0x01, X
     }
 
-    // The program changes: the line cache empties, and CON cannot carry on in it.
-    changed()
+    // *** MEM FULL ERR if there are not A bytes for a line or a name. Preserves: A
+    Room()
     {
-        LDX #0
-        loop
-        {
-            STZ Basic.LineCacheH, X
-            INX
-            if (Z) { break; }
-        }
-        LDA Basic.PlaceH + Basic.cont
-        CMP #(Basic.Top / 256)
-        if (C) { return; }                  // (it was in a typed line)
-        STZ Basic.PlaceH + Basic.cont
+        STA Basic.distL
+        CLC
+        ADC Basic.varEndL                   // VAREND + A <= PP
+        TAX
+        LDA #0
+        ADC Basic.varEndH
+        CPX Basic.ppL                       // (C set is one too many: it may just fit)
+        SBC Basic.ppH
+        LDA Basic.distL
+        if (NC) { return; }
+        Unlink();                           // (Basic.lp is the end: no STOPPED AT)
+        Console.MemFullError();
     }
 
     // Enters the line tokenized as Basic.lineNo: a number alone deletes that line, otherwise the
-    // line replaces one of the same number or goes in in order. *** MEM FULL ERR (and nothing
-    // changed) if there are not 256 bytes for it.
+    // line replaces one of the same number or goes in in order. *** MEM FULL ERR if there is no
+    // room for it: the line of that number is gone then, as in Integer BASIC.
     Enter()
     {
-        LDX Basic.tokLen
-        CPX #4
-        if (NZ)
-        {
-            LDA Basic.varEndH
-            INC A
-            CMP Basic.ppH
-            if (C) { Console.MemFullError(); return; }
-        }
-        SMB7 Basic.lineNoH
         Find();
         if (Z) { delete(); }
-        changed();
-        LDA Basic.tokLen
-        CMP #4
+        Flow.Forget();
+        LDA Basic.Line + 3
         if (Z) { return; }
-        LDY #2                              // the record's length and number
+        LDA Basic.tokLen
+        Room();
+        Open();
+        LDY Basic.tokLen                    // it goes there: the tokens,
         loop
         {
-            LDA Basic.tokLen, Y
-            STA [Basic.tok], Y
             DEY
-            if (MI) { break; }
+            LDA Basic.Line, Y
+            STA [Basic.lp], Y
+            CPY #3
+            if (Z) { break; }
         }
+        loop                                // and the record's number and length
+        {
+            DEY
+            LDA Basic.tokLen, Y
+            STA [Basic.lp], Y
+            TYA
+            if (Z) { break; }
+        }
+    }
 
-        LDX # Basic.dst                     // the lines below it move down by its length
-        STZ Basic.dstL                      // (src and dst are pages, and Y the place in them)
-        LDA Basic.ppH
-        STA Basic.srcH
-        STA Basic.dstH
-        subtract();
+    // Makes room for A bytes (1 to 255) at Basic.lp: what is before it moves down. Output:
+    // Basic.lp = the room
+    Open()
+    {
+        STA Basic.distL
+        EOR #0xFF                           // src is a page, dst that less A, and Y the place in them
+        TAY
+        INY
+        STY Basic.dstL
+        LDX Basic.ppH
+        STX Basic.srcH
+        DEX
+        STX Basic.dstH
         LDY Basic.ppL
         loop
         {
@@ -163,38 +166,29 @@ unit Store
             LDA [Basic.src], Y
             STA [Basic.dst], Y
             INY
-            if (Z)
-            {
-                INC Basic.srcH
-                INC Basic.dstH
-            }
+            if (NZ) { continue; }
+            INC Basic.srcH
+            INC Basic.dstH
+            if (Z) { break; }               // (never)
         }
         LDX # Basic.pp
-        subtract();
+        Subtract();
         LDX # Basic.lp
-        subtract();
-        LDY Basic.tokLen                    // and it goes there
-        loop
-        {
-            DEY
-            LDA [Basic.tok], Y
-            STA [Basic.lp], Y
-            TYA
-            if (Z) { break; }
-        }
+        Subtract();
     }
 
     // Deletes the line at Basic.lp: the lines below it move up over it. Output: Basic.lp = the
     // line after it
     delete()
     {
-        LDA [Basic.lp]
-        PHA
-        STA Basic.dstL
+        LDY Basic.lpL
         LDA Basic.lpH
         STA Basic.srcH
         STA Basic.dstH
-        LDY Basic.lpL
+        LDA [Basic.lp]
+        STA Basic.dstL
+        LDX # Basic.lp
+        add();
         loop
         {
             CPY Basic.ppL
@@ -214,14 +208,53 @@ unit Store
             LDA [Basic.src], Y
             STA [Basic.dst], Y
         }
-        PLA
-        PHA
-        LDX # Basic.lp
-        add();
-        PLA
+        LDA Basic.dstL
         LDX # Basic.pp
         add();
-        changed();
+    }
+
+    // Every address Goto put in a line is that line's number again: before the program is
+    // listed, or anything in it moves. Munts: Basic.lp
+    Unlink()
+    {
+        First();
+        loop
+        {
+            LDA [Basic.lp]
+            if (Z) { return; }
+            LDY #2
+            loop
+            {
+                INY
+                LDA [Basic.lp], Y
+                if (Z) { break; }
+                CMP # Basic.Token.Num
+                if (NZ) { continue; }
+                INY
+                INY
+                LDA [Basic.lp], Y
+                if (PL) { continue; }
+                SBC Basic.shift             // (C is set)
+                STA Basic.dstH
+                STY Basic.tp
+                DEY
+                LDA [Basic.lp], Y
+                STA Basic.dstL
+                LDY #1
+                LDA [Basic.dst], Y
+                TAX
+                INY
+                LDA [Basic.dst], Y
+                AND #0x7F
+                LDY Basic.tp
+                STA [Basic.lp], Y
+                DEY
+                TXA
+                STA [Basic.lp], Y
+                INY
+            }
+            Step();
+        }
     }
 
     NewStatement()
@@ -230,41 +263,34 @@ unit Store
         Interp.Ready();
     }
 
-    // HIMEM: address: the program's end. The program is emptied; the variables stay. *** MEM
-    // FULL ERR past the workspace's top, or where the program would come down to the variables.
-    // Input: Basic.opA
+    // HIMEM: address: the program's end, or the start of its page. The variables are forgotten.
+    // *** MEM FULL ERR past the workspace's top, without a page above LOMEM, or with a program in the way
+    // (NEW first). Input: Basic.opA
     Himem()
     {
-        LDA #(Basic.Top % 256)              // top >= address
-        CMP Basic.opAL
-        LDA #(Basic.Top / 256)
-        SBC Basic.opAH
-        if (NC) { Console.MemFullError(); return; }
-        LDA Basic.varEndH                   // and its page is above VAREND's
-        CMP Basic.opAH
+        LDA [Basic.pp]
+        if (NZ) { Console.MemFullError(); return; }
+        LDX Basic.opAH
+        DEX
+        CPX #(Basic.Top / 256)
         if (C) { Console.MemFullError(); return; }
-        LDX # Basic.himemL
-        Set();
-        empty();
-        Interp.Ready();
+        CPX Basic.lomemH
+        if (NC) { Console.MemFullError(); return; }
+        STX Basic.valuesH
+        NewStatement();
     }
 
-    // LOMEM: address: the variables' start. The variables are forgotten. *** MEM FULL ERR
-    // below the workspace's bottom, or in the program. Input: Basic.opA
+    // LOMEM: address: the variables' start, or the start of its page. The variables are forgotten.
+    // *** MEM FULL ERR below the workspace's bottom, or in the program. Input: Basic.opA
     Lomem()
     {
         LDA Basic.opAH
         CMP ZP.HEAPSTART
         if (NC) { Console.MemFullError(); return; }
-        LDX Basic.opAL                      // address < PP
-        CPX Basic.ppL
-        SBC Basic.ppH
+        CMP Basic.ppH
         if (C) { Console.MemFullError(); return; }
-        LDX # Basic.lomemL
-        Set();
-        RMB0 Basic.lomemL                   // arrays and strings are at even addresses
+        STA Basic.lomemH
         Vars.Clear();
-        Interp.Ready();
     }
 
     // ---- LIST --------------------------------------------------------------------------------
@@ -282,8 +308,7 @@ unit Store
 
     ListAll()
     {
-        STZ Basic.lineNoL
-        STZ Basic.lineNoH
+        STZ Basic.lineNoH                   // before every line, whatever its low byte is
         LDA #0xFF
         STA Basic.lastNoL
         STA Basic.lastNoH
@@ -295,12 +320,9 @@ unit Store
     Del()
     {
         range();
-        SMB2 Basic.flags
+        STA Basic.deleting                  // bit 7: on (off, m is below 0: there are no such lines)
         each();
-        RMB2 Basic.flags
-        LDA Basic.lpH
-        CMP #(Basic.Top / 256)
-        if (C) { return; }
+        Flow.Forget();
         Interp.Ready();
     }
 
@@ -308,20 +330,22 @@ unit Store
     range()
     {
         LDX # Basic.lineNoL
-        Set();
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.Comma
-        if (Z)
-        {
-            Eval.Next();
-        }
+        SetLine();
+        Eval.Another();
         LDX # Basic.lastNoL
-        Set();
-        SMB7 Basic.lineNoH                  // (as in a record)
-        SMB7 Basic.lastNoH
+        SetLine();
     }
 
-    // The two bytes at X = Basic.opA. Output: the flags of its high byte
+    // The line number at X = Basic.opA, as in a record: its high byte with bit 7 set. One below 0 is
+    // before every line then. Output: N clear if it is below 0
+    SetLine()
+    {
+        Set();
+        EOR #0x80
+        STA 0x01, X
+    }
+
+    // The two bytes at X = Basic.opA. Output: A = its high byte, and the flags for it
     Set()
     {
         LDA Basic.opAL
@@ -331,7 +355,7 @@ unit Store
     }
 
     // Lists the lines from Basic.lineNo to Basic.lastNo, to the console or to the file SAVE is
-    // writing, or deletes them (flags' bit 2). Ctrl+C stops a listing on the console.
+    // writing, or deletes them (Basic.deleting). Ctrl+C stops a listing on the console.
     // Preserves: Basic.lp, Y
     each()
     {
@@ -340,6 +364,7 @@ unit Store
         PHA
         LDA Basic.lpH
         PHA
+        Unlink();
         Find();
         loop
         {
@@ -352,20 +377,17 @@ unit Store
             INY
             SBC [Basic.lp], Y
             if (NC) { break; }
-            if (BBS2, Basic.flags)
+            if (BBS7, Basic.deleting)
             {
                 delete();
                 continue;
             }
             line();
-            step();
-            if (BBS0, Basic.flags) { continue; }
-            if (BBS0, ZP.FLAGS)
-            {
-                RMB0 ZP.FLAGS
-                break;
-            }
+            Step();
+            if (BBS7, Basic.saving) { continue; }
+            if (BBS0, ZP.FLAGS) { break; }  // Ctrl+C: Interp.Run sees it too
         }
+        LSR Basic.deleting
         PLA
         STA Basic.lpH
         PLA
@@ -374,16 +396,13 @@ unit Store
     }
 
     // Lists the line at Basic.lp: the number right-aligned in five columns, then the tokens. A
-    // word has a blank before it if it starts with a letter (not after a ':') and after it if
-    // it ends with one.
+    // word has a blank before it if it starts with a letter and after it if it ends with one.
     line()
     {
         LDA #5
         STA Basic.pad
         Console.LineNumber();
-        STZ Basic.pad
-        LDA #1
-        STA Basic.pending
+        Console.Space();
         LDY #3
         loop
         {
@@ -391,60 +410,43 @@ unit Store
             if (Z) { break; }
             INY
             TAX
+            if (PL)
+            {
+                CMP # Basic.Token.Num
+                if (C)
+                {
+                    if (Z) { Console.NumberAt(); continue; }
+                    CMP # Basic.Token.Quote
+                    if (NC) { continue; }   // Arr, Str: in the name that follows
+                    PHP
+                    quoteMark();
+                    DEY
+                    Strings.Print();
+                    PLP
+                    quoteMark();
+                    continue;
+                }
+            }
+            PHY
+            TXA
             if (MI)                         // a variable
             {
                 Vars.SeekName();
-                blank();
-                Console.Rest();
-                continue;
+                Console.Name();
             }
-            switch (A)
+            else
             {
-                case Basic.Token.Arr:       // in the name that follows
-                case Basic.Token.Str:
-                {
-                    continue;
-                }
-                case Basic.Token.Colon:
-                {
-                    LDA #0x80
-                    STA Basic.pending
-                    LDA #':'
-                    Console.Char();
-                }
-                case Basic.Token.Num:
-                {
-                    blank();
-                    LDA [Basic.lp], Y
-                    TAX
-                    INY
-                    LDA [Basic.lp], Y
-                    INY
-                    Console.Number();
-                }
-                case Basic.Token.Text:
-                {
-                    blank();
-                    text();
-                }
-                case Basic.Token.Quote:
-                {
-                    blank();
-                    quoteMark();
-                    text();
-                    quoteMark();
-                }
-                default:
-                {
-                    word();
-                }
+                word();
             }
+            PLY
         }
         Console.NewLine();
     }
 
+    // A '"', if Z is set
     quoteMark()
     {
+        if (NZ) { return; }
         LDA #'"'
         Console.Char();
     }
@@ -452,43 +454,24 @@ unit Store
     // Prints word X, with its blanks.
     word()
     {
-        Tokens.First();
         Console.Seek();
         PHA
-        Tokens.IsLetter();
-        if (NC)
-        {
-            LDA Basic.pending
-            if (Z) { INC Basic.pending }
-        }
-        PLA
         blank();
+        PLA
         Console.Rest();
         AND #0x7F
-        Tokens.IsLetter();
-        if (C) { return; }
-        INC Basic.pending
+        blank();
     }
 
-    // The blank that is owed. Preserves: A
+    // A blank, if A is a letter or a digit and the last character printed is not a blank.
     blank()
     {
-        LSR Basic.pending
-        if (NC) { STZ Basic.pending return; }
-        PHA
+        Tokens.IsAlphaNumeric();
+        if (C) { return; }
+        LDA Basic.ch
+        CMP #' '
+        if (Z) { return; }
         Console.Space();
-        PLA
     }
 
-    // Prints the characters from the token at Y on: the ones with bit 7 set.
-    text()
-    {
-        loop
-        {
-            LDA [Basic.lp], Y
-            if (PL) { return; }
-            INY
-            Console.Char();
-        }
-    }
 }

@@ -109,7 +109,9 @@ public static class Assembler
         CpuKind cpu = CpuKind.Nmos6502;
         if (defines.Contains("CPU_65C02S")) cpu = CpuKind.Wdc65C02S;
         if (defines.Contains("CPU_65C02")) cpu = CpuKind.Cmos65C02;
-        result.Cpu = cpu;
+        bool spell = defines.Contains("CPU_6502");
+        if (spell) cpu = CpuKind.Wdc65C02S;
+        result.Cpu = spell ? CpuKind.Nmos6502 : cpu;
         bool isApplet = defines.Contains("HOPPER_BIOS_APPLET");
         result.IsApplet = isApplet;
 
@@ -124,7 +126,7 @@ public static class Assembler
             catch (AsmException e) { Report(messages, e); return result; }
             catch (DeferredValueException) { Report(messages, new AsmException(null, "'at' needs a constant")); return result; }
         }
-        var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet, Origin = origin };
+        var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet, Origin = origin, SpellFor6502 = spell };
         if (result.IsAt) ResidentOf(model, context);
         var entries = new List<MethodInfo> { hopper };
         foreach (string handler in new[] { "IRQ", "NMI" })
@@ -180,7 +182,14 @@ public static class Assembler
         if (!result.Success) return result;
 
         if (options.Optimise && !options.AsTheBoard) ProgramOptimiser.Optimise(context, entries);
-        bool packed = options.Optimise && !options.AsTheBoard && defines.Contains("SMALLCODE") && Packer.Pack(context);
+        bool packed = options.Optimise && !options.AsTheBoard && defines.Contains("SMALLCODE") && Packer.Pack(context, messages, entries);
+        if (!result.Success) return result;
+        if (spell)
+        {
+            if (!packed) messages.Add(new AsmMessage(path, 1, 1, "CPU_6502 writes 65C02 code for the 6502: it needs SMALLCODE, and no reserved areas or overlays"));
+            if (!result.Success) return result;
+            context.Cpu = cpu = CpuKind.Nmos6502;
+        }
         if (!packed)
         {
             foreach (var method in context.Used)

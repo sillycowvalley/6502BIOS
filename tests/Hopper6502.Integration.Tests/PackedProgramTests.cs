@@ -10,7 +10,10 @@ namespace Hopper6502.Integration.Tests;
 /// </summary>
 public class PackedProgramTests
 {
-    private const int Data = 0x3000, DataSize = 16;
+    private const int Data = 0x3000, DataSize = 16, Kept = 4;
+
+    /// <summary>The program runs m0, then writes the registers and flags after the data: an applet hands nothing back in them.</summary>
+    private const string Start = "Hopper()\n{\n    m0();\n    STA 0x3010\n    STX 0x3011\n    STY 0x3012\n    PHP\n    PLA\n    AND #0x83\n    STA 0x3013\n}\n";
 
     [Fact]
     public void PackedProgramsDoTheSame()
@@ -33,10 +36,10 @@ public class PackedProgramTests
     {
         var random = new Random(seed);
         int count = 5 + random.Next(30);
-        var text = new StringBuilder();
+        var text = new StringBuilder(Start);
         for (int m = 0; m < count; m++)
         {
-            text.Append(m == 0 ? "Hopper()\n{\n" : $"m{m}()\n{{\n");
+            text.Append($"m{m}()\n{{\n");
             Block(text, random, m, count, 0);
             text.Append("}\n");
         }
@@ -80,7 +83,7 @@ public class PackedProgramTests
         }
     }
 
-    /// <summary>What the program leaves in memory and the registers, and its size.</summary>
+    /// <summary>What the program leaves in memory, and its size.</summary>
     private static (string State, int Size) Run(string methods, string define)
     {
         string path = Path.Combine(Path.GetTempPath(), "Packed.asm");
@@ -99,7 +102,7 @@ public class PackedProgramTests
             Assert.True(steps < 20_000_000, "it does not end");
             cpu.Step();
         }
-        return ($"A{cpu.A:X2} X{cpu.X:X2} Y{cpu.Y:X2} P{cpu.P & 0x83:X2} {Convert.ToHexString(memory.Bytes, Data, DataSize)}", result.End - result.Origin);
+        return (Convert.ToHexString(memory.Bytes, Data, DataSize + Kept), result.End - result.Origin);
     }
 
     private sealed class FlatMemory : IBus

@@ -119,7 +119,7 @@ public static class DefinitionFinder
         string n = Regex.Escape(name);
         return new[]
         {
-            new Regex($@"^\s*({n})\s*\(\s*\)\s*(inline|noopt)?\s*(\{{.*)?(//.*)?$"),   // a method
+            new Regex($@"^\s*({n})\s*\(\s*\)\s*(inline|noopt|fast)?\s*(\{{.*)?(//.*)?$"),   // a method
             new Regex($@"\bconst\s+[A-Za-z_][A-Za-z0-9_]*\s*(\[\s*\])?\s+({n})\b"),      // a constant
             new Regex($@"\b(enum|flags)\s+({n})\b"),                                     // an enum
         };
@@ -143,7 +143,7 @@ public static class DefinitionFinder
                 string code = comment >= 0 ? line[..comment] : line;
                 var m = pattern.Match(code);
                 if (!m.Success) continue;
-                var g = m.Groups.Cast<Group>().Skip(1).Where(x => x.Success && x.Length > 0 && char.IsLetter(x.Value[0]) && x.Value is not ("enum" or "flags" or "program" or "unit" or "inline" or "noopt")).FirstOrDefault();
+                var g = m.Groups.Cast<Group>().Skip(1).Where(x => x.Success && x.Length > 0 && char.IsLetter(x.Value[0]) && x.Value is not ("enum" or "flags" or "program" or "unit" or "inline" or "noopt" or "fast")).FirstOrDefault();
                 return (i + 1, (g?.Index ?? m.Index) + 1);
             }
         }

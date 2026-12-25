@@ -62,9 +62,9 @@ internal static class ProgramOptimiser
     /// smaller and 12 cycles faster. Its RTS becomes a jump to the end of the copy and a tail call
     /// in it becomes a call and a jump. Not for methods whose address is used, that have labels
     /// written in the source, raw branch offsets, a switch jump table, or that look at the stack
-    /// (TSX, TXS, RTI, BRK, or more pulls than pushes).
+    /// (TSX, TXS, RTI, BRK, or more pulls than pushes), or those that <paramref name="mayCopy"/> says, in its place.
     /// </summary>
-    private static bool InlineSingleCalls(CompileContext context, HashSet<MethodInfo> entrySet, Func<int> newLabel)
+    public static bool InlineSingleCalls(CompileContext context, HashSet<MethodInfo> entrySet, Func<int> newLabel, Func<MethodInfo, bool>? mayCopy = null)
     {
         var calls = new Dictionary<MethodInfo, int>();
         void Count(MethodInfo m, int n) => calls[m] = calls.GetValueOrDefault(m) + n;
@@ -86,7 +86,7 @@ internal static class ProgramOptimiser
                 if (code[i] is not CallNode call) continue;
                 var callee = call.Method;
                 if (callee.Code == null || callee == caller || !Together(callee, caller) || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
-                    || context.AddressTaken.Contains(callee) || !CanCopy(callee.Code!)) continue;
+                    || context.AddressTaken.Contains(callee) || !(mayCopy?.Invoke(callee) ?? CanCopy(callee.Code!))) continue;
                 var copy = Copy(callee.Code!, call, callee, newLabel);
                 code.RemoveAt(i);
                 code.InsertRange(i, copy);
@@ -243,7 +243,7 @@ internal static class ProgramOptimiser
     }
 
     /// <summary>Keeps only methods reached from the entry points or whose address is used.</summary>
-    private static void RemoveUnreached(CompileContext context, List<MethodInfo> entries)
+    public static void RemoveUnreached(CompileContext context, List<MethodInfo> entries)
     {
         var reached = new HashSet<MethodInfo>();
         var work = new Stack<MethodInfo>(entries.Concat(context.AddressTaken));

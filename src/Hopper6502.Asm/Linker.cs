@@ -33,7 +33,7 @@ internal static class Linker
                 n.Address = a;
                 a += n.Size;
             }
-            address = at + size;
+            address = method == context.Used[0] && context.DataEnd is int end ? end : at + size;
         }
 
         // data may refer to other data (a table of string addresses): find it all first
@@ -48,12 +48,7 @@ internal static class Linker
                 catch (DeferredValueException) { }
             }
         }
-        foreach (var data in context.DataUsedList.Where(d => d.Overlay == 0))
-        {
-            int at = SkipReserved(model, address, data.DataSize);
-            context.DataAddresses[data] = at;
-            address = at + data.DataSize;
-        }
+        if (context.DataEnd == null) address = PlaceData(context, model, address);
         result.End = address;
         if (address > limit)
         {
@@ -121,7 +116,7 @@ internal static class Linker
                 var resolver = context.ResolverFor(data.Unit);
                 for (int i = 0; i < data.Elements!.Count; i++)
                 {
-                    long v = Value(data.Elements[i], resolver);
+                    long v = Value(data.Elements[i], resolver) - (data.LessOne ? 1 : 0);
                     if (data.ElementSize == 1)
                     {
                         if (v is < -128 or > 255) throw new AsmException(data.Elements[i].Start, $"value {v} in {data.FullName} is not a byte");
@@ -165,6 +160,19 @@ internal static class Linker
             }
             catch (Exception e) when (e is AsmException or DeferredValueException) { }
         }
+    }
+
+    /// <summary>Places the program's strings and tables, and returns the address after them.</summary>
+    public static int PlaceData(CompileContext context, Model model, int address)
+    {
+        foreach (var data in context.DataUsedList.Where(d => d.Overlay == 0 && !context.Inside.ContainsKey(d)))
+        {
+            int at = SkipReserved(model, address, data.DataSize);
+            context.DataAddresses[data] = at;
+            address = at + data.DataSize;
+        }
+        foreach (var (data, (other, offset)) in context.Inside) context.DataAddresses[data] = context.DataAddresses[other] + offset;
+        return address;
     }
 
     /// <summary>
@@ -313,8 +321,8 @@ internal static class Linker
             case ReturnNode r:
                 memory[a] = Op(r.Mnemonic, Mode.Implied, cpu, node);
                 return;
-            case SkipNode:
-                memory[a] = SkipNode.Opcode;
+            case SkipNode k:
+                memory[a] = k.Opcode;
                 return;
             case SwitchTableNode t:
             {
@@ -334,6 +342,14 @@ internal static class Linker
                 }
                 return;
             }
+            case TableJumpNode t:
+            {
+                int table = (int)Value(t.Operand, context.ResolverFor(node.Unit));
+                byte[] code = { 0xBD, (byte)(table + 1), (byte)((table + 1) >> 8), 0x48, 0xBD, (byte)table, (byte)(table >> 8), 0x48 };
+                byte[] go = t.Returns ? new byte[] { 0x60 } : new byte[] { 0x08, 0x40 };
+                code.Concat(go).ToArray().CopyTo(memory, a);
+                return;
+            }
             case CallNode c:
                 memory[a] = c.Tail ? (byte)0x4C : (byte)0x20;
                 memory[a + 1] = (byte)c.Method.Address;
@@ -350,8 +366,8 @@ internal static class Linker
                 }
                 else
                 {
-                    memory[a] = 0x80;
-                    memory[a + 1] = (byte)(target - (a + 2));
+                    memory[a] = j.Always == FlagValues.None ? Op("BRA", Mode.Relative, cpu, node) : Op(JumpNode.Branch(j.Always), Mode.Relative, cpu, node);
+                    memory[a + 1] = Offset(target - (a + 2), node);
                 }
                 return;
             }
@@ -375,7 +391,7 @@ internal static class Linker
                     {
                         memory[a] = Op(b.Mnemonic, Mode.ZeroPageRelative, cpu, node);
                         memory[a + 1] = zp;
-                        memory[a + 2] = (byte)(target - (a + 3));
+                        memory[a + 2] = Offset(target - (a + 3), node);
                     }
                 }
                 else if (b.Long)
@@ -389,7 +405,7 @@ internal static class Linker
                 else
                 {
                     memory[a] = Op(b.Mnemonic, Mode.Relative, cpu, node);
-                    memory[a + 1] = (byte)(target - (a + 2));
+                    memory[a + 1] = Offset(target - (a + 2), node);
                 }
                 return;
             }
@@ -426,6 +442,10 @@ internal static class Linker
             }
         }
     }
+
+    /// <summary>A branch's offset. One out of range is a fault of the assembler's own: better no program than a wrong one.</summary>
+    private static byte Offset(int offset, Node at) =>
+        offset is >= -128 and <= 127 ? (byte)offset : throw new AsmException(at.Source, "the assembler has left a branch out of its reach");
 
     private static byte Op(string mnemonic, Mode mode, CpuKind cpu, Node at)
     {

@@ -264,6 +264,7 @@ The instruction set depends on the CPU define:
 | *(none)* | NMOS 6502 |
 | `CPU_65C02` | + `BRA`, `STZ`, `TSB`, `TRB`, `PHX`, `PLX`, `PHY`, `PLY`, `WAI`, `STP`, `INC A`, `DEC A`, `BIT #`, `BIT zp,X`/`abs,X`, `JMP [abs,X]`, `[zp]` addressing |
 | `CPU_65C02S` | + `RMB0`-`7`, `SMB0`-`7`, `BBR0`-`7`, `BBS0`-`7` |
+| `CPU_6502` | All of them in the source; the program is written with the NMOS 6502's ([Small code](#small-code)) |
 
 Using an instruction or addressing mode the selected CPU lacks is an assembly error. If both
 defines are present, `CPU_65C02` wins (as in Hopper's 65asm). The encodings are checked
@@ -460,6 +461,11 @@ Execute() noopt                 // the optimiser leaves this method alone
 {
     // ...
 }
+
+Run() fast                      // packed for speed, in a program that is packed (SMALLCODE)
+{
+    // ...
+}
 ```
 
 `inline` methods may not contain `return` or labels.
@@ -484,7 +490,7 @@ before the end of the method it opened in.
 
 | Symbol | Effect |
 |--------|--------|
-| `CPU_65C02`, `CPU_65C02S` | Instruction set (default NMOS 6502) |
+| `CPU_65C02`, `CPU_65C02S`, `CPU_6502` | Instruction set (default NMOS 6502): [Instructions](#instructions) |
 | `ROM_1K`, `ROM_4K`, `ROM_8K`, `ROM_16K`, `ROM_48K` | Origin `0xFC00`, `0xF000`, `0xE000`, `0xC000`, `0x4000` (default `0x8000`, 32K) |
 | `HOPPER_BIOS_APPLET` | Origin `0x0B00`, no reset code; `Hopper()` returns with `RTS` |
 | `HOPPER_BIOS` | Reset code also seeds the BIOS dispatch vector at `0x22` |
@@ -555,27 +561,57 @@ the optimiser makes code faster, and where it lands decides whether a branch cro
 ### Small code
 
 A program that defines `SMALLCODE` is packed as one piece after all that. The code is cut wherever execution
-cannot go on, after each jump and `RTS`, and the pieces are laid out again:
+cannot go on, after each jump and `RTS`, and the pieces are laid out again. What each trick does:
 
-- a method that ends by calling another, or a piece that jumps to another, is put just before it, and needs no
-  jump;
-- code that ends the same way in several places is kept once, and the others jump into it;
-- a branch to an `RTS` takes any `RTS` in reach, in whichever method, so `if (Z) { return; }` is two bytes;
-- `LDX #1` and `LDX #2`, each followed by a jump to the same place, share the jump: the byte `0x2C` between them
-  makes the second load the operand of a `BIT`, which does nothing but set flags. It is done only where the code
-  jumped to sets the flags before it looks at them;
-- of the many orders the pieces may be in, a search takes the one with the smallest program. It is the same
-  search each time, so a program always builds to the same bytes. It takes about half a second for 5K of code.
+| Trick | What happens |
+|---|---|
+| Order | A method that ends by calling another, or a piece that jumps to another, is put just before it, and needs no jump. Of the many orders the pieces may be in, a search takes the one with the smallest program |
+| Shared endings | Code that ends the same way in several places is kept once, and the others jump into it. Where two endings have the same instructions in another order, and the order does not matter, they are made the same first |
+| Shared middles | Instructions that are the same in the middle of several places become a method, and the places call it. They may have branches of their own, and one load that differs is made before the call. It costs 12 cycles each time, so it is not done in a short loop, where that would be more than 3% |
+| Single calls | A method called from one place goes there, and all calls of the BIOS go by one `JMP [ZP.BIOSDISPATCH]` |
+| Shared data | A string that is another one, or part of it, is not placed again. The strings and tables go before the code if that is smaller: two in the same page then share the `LDY #high` before a call |
+| Short forms | `LDA zp`, `AND #0x80`, `BEQ` is `BBR7`; `LDA zp`, `ORA #bit`, `STA zp` is `SMBn`; `CMP #1` is `DEC A`; `TXA`, `STA m` is `STX m`; adding a carry to a byte is a branch and an `INC`. Only where what they leave otherwise in a register or flag is not used, and none is slower |
+| Any `RTS` | A branch to an `RTS` takes any `RTS` in reach, in whichever method, so `if (Z) { return; }` is two bytes |
+| Skipped loads | `LDX #1` and `LDX #2`, each followed by a jump to the same place, share the jump: the byte `0x2C` between them makes the second load the operand of a `BIT`, which does nothing but set flags. It is done for any two-byte instruction (`0x24` for a one-byte one), only where the code jumped to sets the flags before it looks at them |
+| Spare code | A load of what the register holds already, a `CLC` with the carry clear, a `CMP #0` of a value just tested, a branch that is never taken, a value nobody uses: they go. A load becomes `INX` or `TXA` where that gives the same |
+| Borrowed jumps | A branch that does not reach goes by way of another jump to the same place |
 
-It costs no speed to speak of: the instructions run are the same but for the jumps. Large programs save 3% to 7%, and
-`int` ([Int.md](../Applets/Int/Docs/Int.md)), which is written for it, 8%.
+It follows the whole program to know what each register and flag holds, and who looks at it, so a method may count on what the one
+before it left. It is the same search each time, so a program always builds to the same bytes. It takes a few seconds for 5K of
+code, and longer for more.
 
-What it asks:
+`int` ([Int.md](../Applets/Int/Docs/Int.md)) is 10% smaller for it, and no slower. The board's larger programs, which do not define it, would be
+6% (`mku`) to 15% (`edit`, `vasm`, `turbo`) smaller, within 1% to 4% of their speed; Hopper's VM would run its benchmarks 3% to 15% slower, for want of `fast`.
 
-- **the 65C02** (`BRA`), and no overlays or `reserve`d areas: other programs are built as if it were not defined;
-- **V** does not live across a jump to another method (N, Z and C may);
+**`fast` methods.** `Run() fast { ... }` keeps shared middles out of a method: it calls nothing its source does not. The search also lays out its
+pieces so that the way through it that comes first in the source has the fewest jumps, where that costs no bytes.
+
+**`CPU_6502`.** The source is written with the 65C02's instructions, and the program is made of the 6502's alone: one source, two builds.
+It needs `SMALLCODE`, because it is the packer that knows which register is free, or 0 already:
+
+| 65C02 | Written as |
+|---|---|
+| `STZ a` | a store of a register that holds 0, or one that is free and is given 0 |
+| `PHX`, `PLY` ... | `TXA PHA`, `PLA TAY` |
+| `LDA [zp]` | `LDA [zp], Y` with Y at 0, or `LDA [zp, X]` with X at 0 |
+| `INC A`, `DEC A` | `ADC #1`, `SBC #1` with the carry known, or by way of X or Y |
+| `BBR7 zp`, `SMB7 zp` ... | `BIT zp` and a branch; a store of a value with that bit |
+| `BRA` | a branch on a flag whose value is known there, or `JMP` |
+| `JMP [table, X]` | the address pushed, and `RTS`: the table then holds each address less one |
+
+Where no register is free it is an error at that line, which says where the value is used: save it in the source, or load it later.
+
+What `SMALLCODE` asks:
+
+- **a 65C02, or `CPU_6502`**, and no overlays or `reserve`d areas: other programs are built as if it were not defined;
 - a method that must stay in one piece, because it counts cycles or changes itself, is `noopt`. So is one with labels
-  written in the source or a jump table, without being told.
+  written in the source or a jump table, and one the program writes to, without being told;
+- the way the BIOS is called: `X` = the call's number, then `JMP [ZP.BIOSDISPATCH]`. What a call takes in `A` and `Y`, and what it gives back in the
+  carry, is as `Interface/BIOSInterface.asm` says; every call keeps `Y` and changes `X`. `PackedProgramTests` holds the packer's tables to that file;
+- an applet hands nothing back to the shell in registers;
+- a `const string` is never written to, as it may be part of another. A table (`const byte[]`) may be;
+- the stack is used as a stack: what a method pushes it pulls, or it leaves by `TXS`. A method may drop its own return address
+  (`PLA PLA`) and return to its caller's caller. A loop that pushes is followed by one that pulls as much.
 
 In the debugger, code shared by several methods shows the source of the one it was kept from, and the
 profiler counts it as that method's.

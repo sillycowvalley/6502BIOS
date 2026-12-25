@@ -6,19 +6,27 @@ namespace Hopper6502.Asm;
 /// <item>The code is cut into chunks, each ending where execution cannot go on (a jump or RTS), which may
 /// stand in any order. A method that ends by calling another, or two pieces of one method, need no
 /// jump between them when the one is placed before the other.</item>
-/// <item>Code that ends the same way in several places is kept once (<see cref="ShareTails"/>).</item>
+/// <item>Code that ends the same way in several places is kept once (<see cref="ShareTails"/>); so are the same instructions in another
+/// order, where the order does not matter (<see cref="ShareMoved"/>), and what is the same in the middle, as a method
+/// of its own (<see cref="SharedRuns"/>).</item>
 /// <item>A branch to an RTS takes any RTS in reach, whichever method it is in.</item>
 /// <item>LDX #a; JMP L and LDX #b; JMP L, one after the other, share the jump: the opcode of BIT abs between
 /// them skips the second load (<see cref="SkipNode"/>).</item>
+/// <item>An instruction whose work is not used, or has been done, goes (<see cref="SpareCode"/>).</item>
+/// <item>A string that is part of another is not placed again, and where the program gives many to its routines they stand before the
+/// code, so that their addresses are known (<see cref="SharedData"/>).</item>
+/// <item>What a shorter instruction can do is written so (<see cref="ShortForms"/>).</item>
 /// <item><see cref="ChunkLayout"/> looks for the order that gives the smallest program.</item>
 /// </list>
-/// The code does the same work with the same instructions, but a method is no longer in one place: what
+/// With <c>CPU_6502</c> it also writes the 65C02's instructions as the 6502's (<see cref="Spelled"/>), and a jump as a branch where a
+/// flag is known (<see cref="FindAlways"/>).
+/// The code does the same work, but a method is no longer in one place: what
 /// the assembler reports as a method is the code from its start to the next method's.
 /// </summary>
 internal sealed class Packer
 {
-    /// <summary>How long to look for the best order. More finds little (100,000: some 8 bytes less of 5,100) and takes as much longer.</summary>
-    private const int Tries = 60_000;
+    /// <summary>How long to look for the best order: a few seconds for 5K. A tenth of it finds a program some 15 bytes larger.</summary>
+    private const int Tries = 600_000;
 
     private readonly CompileContext context;
     private readonly List<MethodInfo> methods;
@@ -26,36 +34,89 @@ internal sealed class Packer
     private readonly List<Chunk> chunks = new();
     private readonly Dictionary<Node, string> keys = new();
 
-    private Packer(CompileContext context, List<MethodInfo> methods)
+    private readonly List<MethodInfo> starts;
+
+    private Packer(CompileContext context, List<MethodInfo> methods, List<MethodInfo> starts)
     {
         this.context = context;
         this.methods = methods;
+        this.starts = starts;
     }
 
     /// <summary>
     /// Packs the program, and returns true; or false, with the methods as they were, if it cannot be: for an NMOS
     /// 6502 (no BRA), or with reserved areas or overlays. <c>noopt</c> methods, and those with named labels or
-    /// jump tables, stay in one piece after the others.
+    /// jump tables, stay in one piece after the others; so do those that the program writes to.
     /// </summary>
-    public static bool Pack(CompileContext context)
+    /// <param name="context">The program.</param>
+    /// <param name="messages">Gets what is wrong.</param>
+    /// <param name="starts">Where execution comes from outside: Hopper() first, then the interrupt handlers and what the program exports.</param>
+    public static bool Pack(CompileContext context, List<AsmMessage> messages, List<MethodInfo> starts)
     {
         if (context.Cpu == CpuKind.Nmos6502 || context.Model.Reserved.Count > 0 || context.Model.LastOverlay > 0) return false;
-        bool Movable(MethodInfo m) => !m.NoOptimise && !m.Code!.Any(n => n is SwitchTableNode or LabelNode { Name: not null }
+        var changed = context.Used.SelectMany(m => m.Code!).OfType<InstructionNode>().Where(i => i.Operand != null && ProgramFlow.Writes(i.Mnemonic, i.Mode))
+            .SelectMany(i => Methods(context, i.Operand!, i.Unit)).ToHashSet();
+        bool Movable(MethodInfo m) => !m.NoOptimise && !changed.Contains(m) && !m.Code!.Any(n => n is SwitchTableNode or LabelNode { Name: not null }
             or InstructionNode { Mode: Mode.Relative or Mode.ZeroPageRelative });
         if (context.Used.Count == 0 || !Movable(context.Used[0])) return false;
-        new Packer(context, context.Used.Where(Movable).ToList()).Run();
+        SingleCalls.Copy(context, starts, Movable);
+        SharedData.Find(context);
+        if (context.IsApplet && SharedData.First(context)) context.DataEnd = Linker.PlaceData(context, context.Model, (context.Origin ?? Assembler.AppletOrigin) + 3);
+        foreach (var e in new Packer(context, context.Used.Where(Movable).ToList(), starts).Run()) Assembler.Report(messages, e);
         return true;
     }
 
-    private int NewLabel() => context.NextLabelId++;
+    /// <summary>The methods an expression names, in constants too.</summary>
+    private static IEnumerable<MethodInfo> Methods(CompileContext context, Expr e, UnitInfo unit)
+    {
+        foreach (var name in ProgramFlow.Names(e))
+        {
+            switch (context.ResolverFor(unit).Lookup(name))
+            {
+                case MethodInfo m: yield return m; break;
+                case ConstInfo { Value: Expr value } c: foreach (var m in Methods(context, value, c.Unit)) yield return m; break;
+            }
+        }
+    }
 
-    private void Run()
+    /// <summary>A label's number.</summary>
+    public int NewLabel() => context.NextLabelId++;
+
+    /// <summary>Packs, and returns what is wrong.</summary>
+    private List<AsmException> Run()
     {
         foreach (var m in methods) entries[m] = NewLabel();
         foreach (var m in methods) Cut(m);
+        anyReturn = NewLabel();
         MergeReturns();
+        var around = new Surroundings { Callers = Outside(), Written = Written(), Decimal = context.Used.SelectMany(m => m.Code!).Any(n => n is InstructionNode { Mnemonic: "SED" }) };
+        if (context.SpellFor6502)
+        {
+            var spelled = new Spelled(context, chunks, entries, anyReturn, around);
+            spelled.Write();
+            if (spelled.Errors.Count > 0) return spelled.Errors;
+            JumpByReturn();
+        }
+        SpareCode spare = new(context, chunks, entries, anyReturn, around, NewLabel);
+        spare.Remove();                         // (before a push is shared with one that is needed)
+        int size;
+        do
+        {
+            size = Size();
+            do
+            {
+                MergeReturns();
+                ShareTails();
+            }
+            while (spare.Remove());
+            while (ShareMoved(around)) ShareTails();
+            new SharedRuns(this, chunks, entries, anyReturn, new ProgramFlow(context, chunks, entries, anyReturn, around), FastMethods(), context.Used.Where(m => !entries.ContainsKey(m)).SelectMany(m => m.Code!).OfType<CallNode>().Select(c => c.Method)).Share();
+        }
+        while (Size() < size);                  // what a call now does may end other code, or be needless there
+        ShortForms.Write(context, chunks, new ProgramFlow(context, chunks, entries, anyReturn, around), NewLabel);
         ShareTails();
-        var nodes = new ChunkLayout(chunks, anyReturn, FlagsUnused).Best(Tries);
+        if (context.SpellFor6502) FindAlways(around);
+        var nodes = new ChunkLayout(chunks, anyReturn, CanSkip(around), !context.SpellFor6502, FastJumps()).Best(Tries);
         int rts = nodes.FindIndex(IsRts);
         if (rts < 0)
         {
@@ -63,11 +124,102 @@ internal sealed class Packer
             nodes.Add(new ReturnNode { Source = nodes[0].Source, Unit = nodes[0].Unit, Mnemonic = "RTS" });
         }
         nodes.Insert(rts, new LabelNode { Source = nodes[rts].Source, Unit = nodes[rts].Unit, Id = anyReturn });
-        Optimiser.Relax(nodes, true, NewLabel, packed: true);
+        Optimiser.Relax(nodes, !context.SpellFor6502, NewLabel, packed: true);
+        if (CopyEnds(nodes)) Optimiser.Relax(nodes, !context.SpellFor6502, null, packed: true);
+        if (OwnReturns(nodes)) Optimiser.Relax(nodes, !context.SpellFor6502, null, packed: true);
         GiveBack(nodes);
+        if (context.DataEnd != null)
+        {
+            // the program starts with a JMP past the data
+            var first = nodes[0];
+            var start = new MethodInfo { FullName = "start", Name = "start", Unit = first.Unit, Token = first.Source, Tokens = new List<Token>() };
+            start.Code = new List<Node> { new JumpNode { Source = first.Source, Unit = first.Unit, Target = entries[starts[0]], Long = true } };
+            context.Used.Insert(0, start);
+        }
+        return new List<AsmException>();
     }
 
-    private static bool IsRts(Node n) => n is ReturnNode { Mnemonic: "RTS" };
+    /// <summary>The program's bytes, but for the jumps that <see cref="ChunkLayout"/> adds or takes away.</summary>
+    private int Size() => chunks.Sum(c => c.Nodes.Sum(n => n.Size));
+
+    /// <summary>
+    /// For the 6502, which has no BRA: the branch each jump can be, because a flag is known there. Only the carry, and the
+    /// flag that the jump or branch itself uses, are noted: <see cref="CanSkip"/> sees to it that those are right.
+    /// </summary>
+    private void FindAlways(Surroundings around)
+    {
+        var flow = new ProgramFlow(context, chunks, entries, anyReturn, around);
+        flow.FindFacts();
+        for (int i = 0; i < flow.Count; i++)
+        {
+            if (flow.Before(i) is not Facts f) continue;
+            if (flow.Code[i] is JumpNode j)
+            {
+                j.Known = ProgramFlow.Flags(f);
+                j.Always = JumpNode.OneOf(j.Known);
+                j.Known &= JumpNode.Carry | j.Always;
+            }
+            else if (flow.Code[i] is BranchNode b)
+            {
+                var taken = f.Clone();
+                if (ProgramFlow.Assume(taken, b.Mnemonic, true)) b.Known = ProgramFlow.Flags(taken) & (JumpNode.Carry | JumpNode.Flag(b.Mnemonic));
+            }
+        }
+    }
+
+    /// <summary>
+    /// For the 6502: a JMP [table, X] pushes the address and goes there by RTS, if nothing but such jumps uses the table. RTS
+    /// adds 1, so the table holds each address less 1.
+    /// </summary>
+    private void JumpByReturn()
+    {
+        IEnumerable<ConstInfo> Tables(Expr e, UnitInfo unit)
+        {
+            foreach (var name in ProgramFlow.Names(e))
+            {
+                if (context.ResolverFor(unit).Lookup(name) is not ConstInfo c) continue;
+                if (c.IsData) yield return c;
+                if (c.Value != null) foreach (var inner in Tables(c.Value, c.Unit)) yield return inner;
+            }
+        }
+        var code = chunks.SelectMany(c => c.Nodes).Concat(context.Used.Where(m => !entries.ContainsKey(m)).SelectMany(m => m.Code!)).ToList();
+        var others = code.OfType<InstructionNode>().Where(i => i.Operand != null).SelectMany(i => Tables(i.Operand!, i.Unit))
+            .Concat(context.DataUsedList.Where(d => d.Elements != null).SelectMany(d => d.Elements!.SelectMany(e => Tables(e, d.Unit)))).ToHashSet();
+        var jumps = code.OfType<TableJumpNode>().Select(j => (Jump: j, Tables: Tables(j.Operand, j.Unit).ToList())).ToList();
+        // two jumps may use one table: both go the same way
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var (jump, tables) in jumps)
+            {
+                jump.Returns = tables.Count > 0 && tables.All(t => t.ElementSize == 2 && t.Elements != null && !others.Contains(t));
+                if (!jump.Returns) foreach (var t in tables) changed |= others.Add(t);
+            }
+        }
+        foreach (var (jump, tables) in jumps) if (jump.Returns) tables.ForEach(t => t.LessOne = true);
+    }
+
+    /// <summary>The tables a program may write to: something other than a load or a jump names one.</summary>
+    private HashSet<ConstInfo> Written()
+    {
+        var found = new HashSet<ConstInfo>();
+        void Name(Expr e, UnitInfo unit)
+        {
+            foreach (var name in ProgramFlow.Names(e))
+            {
+                if (context.ResolverFor(unit).Lookup(name) is not ConstInfo c) continue;
+                if (c.IsData) found.Add(c);
+                else if (c.Value != null) Name(c.Value, c.Unit);
+            }
+        }
+        foreach (var n in context.Used.SelectMany(m => m.Code!))
+            if (n is InstructionNode { Operand: Expr e } i && (i.Mode is Mode.Immediate || ProgramFlow.Writes(i.Mnemonic, i.Mode))) Name(e, n.Unit);
+        foreach (var d in context.DataUsedList.Where(d => d.Elements != null)) foreach (var e in d.Elements!) Name(e, d.Unit);
+        return found;
+    }
+
+    public static bool IsRts(Node n) => n is ReturnNode { Mnemonic: "RTS" };
 
     /// <summary>Cuts a method into chunks. A call that ends it, and a JMP to a method, are jumps.</summary>
     private void Cut(MethodInfo method)
@@ -75,7 +227,7 @@ internal sealed class Packer
         var nodes = new List<Node> { new LabelNode { Source = method.Token, Unit = method.Unit, Id = entries[method] } };
         foreach (var n in method.Code!)
         {
-            nodes.Add(AsJump(n) ?? n);
+            nodes.Add(AsJump(n) ?? AsCall(n) ?? n);
             if (!n.IsTerminator) continue;
             chunks.Add(new Chunk { Nodes = nodes });
             nodes = new List<Node>();
@@ -94,6 +246,11 @@ internal sealed class Packer
         return to != null && entries.TryGetValue(to, out int id) ? new JumpNode { Source = n.Source, Unit = n.Unit, Target = id, Inlined = n.Inlined } : null;
     }
 
+    /// <summary>JSR name, written as an instruction: the call it is.</summary>
+    private CallNode? AsCall(Node n) =>
+        n is InstructionNode { Mnemonic: "JSR", Mode: Mode.Absolute, Operand: NameExpr name } && context.ResolverFor(n.Unit).FindMethod(name.Start) is MethodInfo to && entries.ContainsKey(to)
+            ? new CallNode { Source = n.Source, Unit = n.Unit, Method = to, Inlined = n.Inlined } : null;
+
     /// <summary>The label of an RTS, wherever one is: a branch to it takes any in reach.</summary>
     private int anyReturn;
 
@@ -103,16 +260,22 @@ internal sealed class Packer
     /// </summary>
     private void MergeReturns()
     {
-        anyReturn = NewLabel();
         var at = new HashSet<int> { anyReturn };
-        foreach (var c in chunks)
+        bool more = true;
+        while (more)
         {
-            if (!IsRts(c.Nodes[^1])) continue;
-            for (int i = c.Nodes.Count - 2; i >= 0 && c.Nodes[i] is LabelNode l; i--) at.Add(l.Id);
+            // a jump to one of them is one too
+            more = false;
+            foreach (var c in chunks)
+            {
+                if (!IsRts(c.Nodes[^1]) && !(c.Nodes[^1] is JumpNode go && at.Contains(go.Target))) continue;
+                for (int i = c.Nodes.Count - 2; i >= 0 && c.Nodes[i] is LabelNode l; i--) more |= at.Add(l.Id);
+            }
         }
         foreach (var c in chunks)
         {
             foreach (var b in c.Nodes.OfType<BranchNode>()) if (at.Contains(b.Target)) b.Target = anyReturn;
+            if (c.Nodes[^1] is JumpNode j && at.Contains(j.Target)) c.Nodes[^1] = new ReturnNode { Source = j.Source, Unit = j.Unit, Mnemonic = "RTS", Inlined = j.Inlined };
             if (c.Nodes.Count < 2 || !IsRts(c.Nodes[^1]) || c.Nodes[^2] is not BranchNode last || last.Target == anyReturn) continue;
             var r = c.Nodes[^1];
             c.Nodes[^1] = new JumpNode { Source = r.Source, Unit = r.Unit, Target = last.Target, Inlined = r.Inlined };
@@ -121,6 +284,60 @@ internal sealed class Packer
         }
         var starts = entries.Values.ToHashSet();
         chunks.RemoveAll(c => IsRts(c.Nodes[^1]) && c.Nodes.SkipLast(1).All(n => n is LabelNode l && !starts.Contains(l.Id)));
+    }
+
+    /// <summary>
+    /// The methods that something other than the packed code may call: an interrupt handler or one the program exports; one whose address
+    /// is used, other than by a JMP [table, X]; one that a method that is not packed calls.
+    /// </summary>
+    private HashSet<MethodInfo> Outside()
+    {
+        var found = starts.Skip(1).ToHashSet();
+        var written = Written();
+        if (context.Model.Exports) found.UnionWith(methods);         // (an overlay built by itself calls any of them by its address)
+        var seen = new HashSet<ConstInfo>();
+        void Name(Token name, UnitInfo unit, bool jump)
+        {
+            switch (context.ResolverFor(unit).Lookup(name))
+            {
+                case MethodInfo m: found.Add(m); break;
+                case ConstInfo c when !(jump && c.IsData) && seen.Add(c):
+                    if (c.Value != null) foreach (var n in ProgramFlow.Names(c.Value)) Name(n, c.Unit, false);
+                    if (c.Elements != null) foreach (var e in c.Elements) foreach (var n in ProgramFlow.Names(e)) Name(n, c.Unit, false);
+                    break;
+            }
+        }
+        // a jump whose tables name packed methods and nothing else goes to those (ProgramFlow.Targets); any other goes anywhere
+        bool Known(Expr operand, UnitInfo unit)
+        {
+            foreach (var name in ProgramFlow.Names(operand))
+            {
+                if (context.ResolverFor(unit).Lookup(name) is not ConstInfo { IsData: true } table) continue;
+                if (table.Elements == null || written.Contains(table)) return false;
+                var resolver = context.ResolverFor(table.Unit);
+                if (table.Elements.Any(e => !(e is NameExpr m && resolver.Lookup(m.Start) is MethodInfo to && entries.ContainsKey(to)))) return false;
+            }
+            return true;
+        }
+        void Code(IEnumerable<Node> nodes, bool packed)
+        {
+            foreach (var n in nodes)
+            {
+                if (n is InstructionNode { Operand: Expr e } i)
+                    foreach (var name in ProgramFlow.Names(e)) Name(name, i.Unit, packed && i is { Mnemonic: "JMP", Mode: Mode.IndirectX } && Known(e, i.Unit));
+                if (n is TableJumpNode table) foreach (var name in ProgramFlow.Names(table.Operand)) Name(name, table.Unit, Known(table.Operand, table.Unit));
+                if (!packed && n is CallNode c) found.Add(c.Method);
+                if (!packed && n is SwitchTableNode t) found.UnionWith(t.Methods);
+            }
+        }
+        foreach (var c in chunks) Code(c.Nodes, true);
+        foreach (var m in context.Used.Where(m => !entries.ContainsKey(m))) Code(m.Code!, false);
+        // tables of tables
+        foreach (var d in context.DataUsedList.Where(d => d.Elements != null))
+            foreach (var e in d.Elements!)
+                foreach (var name in ProgramFlow.Names(e))
+                    if (context.ResolverFor(d.Unit).Lookup(name) is ConstInfo { IsData: true }) Name(name, d.Unit, false);
+        return found;
     }
 
     // ---- Code that ends the same way ------------------------------------------------------------
@@ -261,15 +478,149 @@ internal sealed class Packer
         from.Chunk.Nodes.Add(new JumpNode { Source = source.Source, Unit = source.Unit, Target = start.Id, Inlined = source.Inlined });
     }
 
-    private string Key(Node n)
+    // ---- Code that ends the same way in another order --------------------------------------------
+
+    /// <summary>The instructions one after the other before a chunk's last node: they may be put in another order.</summary>
+    private sealed class Block
     {
+        public required Chunk Chunk;
+        public List<InstructionNode> Code = new();
+        public Regs Live;                               // after them
+    }
+
+    /// <summary>
+    /// Finds two chunks that go the same way at the end, after instructions some of which are the same when others are moved
+    /// before them, and that no other way of sharing found: moves them to the end of both. Returns whether it did.
+    /// </summary>
+    private bool ShareMoved(Surroundings around)
+    {
+        var flow = new ProgramFlow(context, chunks, entries, anyReturn, around);
+        var place = Places();
+        var ends = new Dictionary<string, List<Block>>();
+        int at = 0;
+        foreach (var c in chunks)
+        {
+            at += c.Nodes.Count;
+            var last = c.Nodes[^1];
+            var block = new Block { Chunk = c };
+            for (int i = c.Nodes.Count - 2; i >= 0 && c.Nodes[i] is InstructionNode n && Movable(n); i--) block.Code.Insert(0, n);
+            if (block.Code.Count == 0) continue;
+            block.Live = flow.LiveAfter(at - 2);
+            string key = last is JumpNode j ? "J" + place[j.Target] : "X" + Key(last);
+            if (!ends.TryGetValue(key, out var list)) ends[key] = list = new List<Block>();
+            list.Add(block);
+        }
+        int best = 2;                                   // (it gains nothing to speak of for less)
+        Block? from = null, to = null;
+        List<(InstructionNode From, InstructionNode To)>? same = null;
+        foreach (var list in ends.Values)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                for (int k = 0; k < i; k++)
+                {
+                    var match = Match(list[i], list[k]);
+                    int gain = match.Sum(m => m.From.Size) + (list[i].Chunk.Nodes[^1] is JumpNode ? 2 : 1) - 2;
+                    if (match.Count == 0 || gain < best) continue;
+                    best = gain;
+                    (from, to, same) = (list[i], list[k], match);
+                }
+            }
+        }
+        if (same == null) return false;
+        same.Reverse();
+        void Reorder(Block b, IEnumerable<InstructionNode> end)
+        {
+            var tail = end.ToHashSet<Node>();
+            var last = b.Chunk.Nodes[^1];
+            b.Chunk.Nodes.RemoveAll(n => tail.Contains(n) || n == last);
+            b.Chunk.Nodes.AddRange(end);
+            b.Chunk.Nodes.Add(last);
+        }
+        Reorder(from!, same.Select(m => m.From).ToList());
+        Reorder(to!, same.Select(m => m.To).ToList());
+        return true;
+    }
+
+    private static bool Movable(InstructionNode n) =>
+        !n.IsTerminator && n.Mnemonic is not ("PHA" or "PHX" or "PHY" or "PHP" or "PLA" or "PLX" or "PLY" or "PLP" or "TSX" or "TXS" or "JSR" or "BRK" or "WAI" or "SEI" or "CLI" or "SED" or "CLD");
+
+    /// <summary>The instructions both blocks can have last, the last first.</summary>
+    private List<(InstructionNode From, InstructionNode To)> Match(Block a, Block b)
+    {
+        var match = new List<(InstructionNode, InstructionNode)>();
+        var x = a.Code.ToList();
+        var y = b.Code.ToList();
+        Regs liveX = a.Live, liveY = b.Live;
+        while (true)
+        {
+            (int I, int K) found = (-1, -1);
+            for (int i = x.Count - 1; i >= 0 && i >= x.Count - 6 && found.I < 0; i--)
+            {
+                if (!Sinks(x, i, liveX)) continue;
+                for (int k = y.Count - 1; k >= 0 && k >= y.Count - 6; k--)
+                {
+                    if (Key(x[i]) != Key(y[k]) || !Sinks(y, k, liveY)) continue;
+                    found = (i, k);
+                    break;
+                }
+            }
+            if (found.I < 0) return match;
+            match.Add((x[found.I], y[found.K]));
+            var (u, s) = ProgramFlow.Effect(x[found.I]);
+            liveX = u | (liveX & ~s);
+            liveY = u | (liveY & ~s);
+            x.RemoveAt(found.I);
+            y.RemoveAt(found.K);
+        }
+    }
+
+    /// <summary>Whether instruction <paramref name="at"/> can move past all those after it.</summary>
+    private bool Sinks(List<InstructionNode> code, int at, Regs live)
+    {
+        var moved = code[at];
+        var (u, s) = ProgramFlow.Effect(moved);
+        for (int i = code.Count - 1; i > at; i--)
+        {
+            // live: what is used after code[i]
+            var (u2, s2) = ProgramFlow.Effect(code[i]);
+            if ((u2 & s) != 0 || (u & s2) != 0 || (s & s2 & live) != 0 || Touch(moved, code[i])) return false;
+            live = u2 | (live & ~s2);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Whether two instructions may use the same memory, and one writes it; or both may be hardware, or something an interrupt handler uses too
+    /// (in a program with its own, all memory).
+    /// </summary>
+    public bool Touch(InstructionNode a, InstructionNode b)
+    {
+        bool Uses(InstructionNode n) => n.Mode is not (Mode.Implied or Mode.Accumulator or Mode.Immediate);
+        if (!Uses(a) || !Uses(b)) return false;
+        if (!context.IsApplet) return true;
+        int At(InstructionNode n)
+        {
+            try { return (int)n.Operand!.Evaluate(context.ResolverFor(n.Unit)); }
+            catch (DeferredValueException) { return -1; }
+        }
+        bool One(InstructionNode n) => n.Mode is Mode.ZeroPage or Mode.Absolute;
+        int x = At(a), y = At(b);
+        bool Shared(InstructionNode n, int at) => One(n) ? Hardware.IsShared(at) : n.Mode is Mode.AbsoluteX or Mode.AbsoluteY ? at is >= 0 and < 0x0B00 or > 0xDF00 : true;
+        if (Shared(a, x) && Shared(b, y)) return true;
+        return (ProgramFlow.Writes(a.Mnemonic, a.Mode) || ProgramFlow.Writes(b.Mnemonic, b.Mode)) && (!One(a) || !One(b) || x < 0 || y < 0 || x == y);
+    }
+
+    public string Key(Node n)
+    {
+        if (n is BranchNode turned) return turned.Mnemonic + (turned.ZeroPage == null ? "" : Value(turned.ZeroPage, turned.Unit));       // (MergeReturns may turn it round)
         if (keys.TryGetValue(n, out var key)) return key;
         return keys[n] = n switch
         {
             InstructionNode i => i.Mnemonic + (int)i.Mode + (i.Operand == null ? "" : Value(i.Operand, i.Unit)),
-            BranchNode b => b.Mnemonic + (b.ZeroPage == null ? "" : Value(b.ZeroPage, b.Unit)),
             CallNode c => (c.Tail ? "JMP " : "JSR ") + c.Method.FullName,
             ReturnNode r => r.Mnemonic,
+            TableJumpNode t => "TABLE " + Value(t.Operand, t.Unit),
             _ => "",
         };
     }
@@ -292,31 +643,99 @@ internal sealed class Packer
     private int others;
 
     /// <summary>
-    /// True if the code at a label sets the flags N, Z and V before it looks at them, so that a BIT may stand
-    /// before a jump to it. For V it looks no further than the first call or branch.
+    /// Whether the opcode of BIT may stand before an instruction in place of a jump to the label after it: it changes N, Z
+    /// and V, so the code there must not use them.
     /// </summary>
-    private bool FlagsUnused(int label)
+    private Func<Node, int, bool> CanSkip(Surroundings around)
     {
-        foreach (var c in chunks)
+        var flow = new ProgramFlow(context, chunks, entries, anyReturn, around);
+        return (node, label) =>
         {
-            int at = c.Nodes.FindIndex(n => n is LabelNode l && l.Id == label);
-            if (at < 0) continue;
-            bool set = false;                   // N and Z are
-            for (int i = at; i < c.Nodes.Count; i++)
+            if (node is not InstructionNode { Size: <= 2, IsTerminator: false } i || !Opcodes.TryGet(i.Mnemonic, i.Mode, context.Cpu, out byte opcode)) return false;
+            if (!SkipNode.Reads(opcode, i.Operand == null ? null : flow.Operand(i))) return false;
+            return label != anyReturn && (flow.LiveAt(label) & (Regs.NZ | Regs.V)) == 0;
+        };
+    }
+
+    /// <summary>The <c>fast</c> method that code is from, or null.</summary>
+    private Func<Node, MethodInfo?> FastMethods()
+    {
+        var fast = methods.Where(m => m.IsFast).ToLookup(m => m.Token.File);
+        return n => fast[n.Source.File].FirstOrDefault(m => n.Source.Line >= m.Token.Line && n.Source.Line <= m.Tokens[m.BodyEnd].Line);
+    }
+
+    /// <summary>
+    /// What each jump in a <c>fast</c> method costs: the way through it that comes first in the source is taken to be the one most used.
+    /// </summary>
+    private Func<Node, int> FastJumps()
+    {
+        var fast = FastMethods();
+        var cost = new Dictionary<Node, int>();
+        foreach (var group in chunks.Select(c => c.Nodes[^1]).OfType<JumpNode>().GroupBy(fast).Where(g => g.Key != null))
+        {
+            int left = group.Count();
+            foreach (var j in group.OrderBy(j => j.Source.Line)) cost[j] = left--;
+        }
+        return n => cost.GetValueOrDefault(n);
+    }
+
+    /// <summary>
+    /// A branch to an RTS and then a branch to L, on the other value of its flag (what <see cref="MergeReturns"/> made, where
+    /// L did not come next): Bxx L; RTS is a byte less, and one branch less when it goes to L. Returns true if there was one.
+    /// </summary>
+    private static bool OwnReturns(List<Node> nodes)
+    {
+        var at = new Dictionary<int, int>();
+        for (int i = 0; i < nodes.Count; i++) if (nodes[i] is LabelNode l) at[l.Id] = i;
+        bool any = false;
+        for (int i = 0; i + 1 < nodes.Count; i++)
+        {
+            if (nodes[i] is not BranchNode { Long: false } b || nodes[i + 1] is not JumpNode { Long: false } j) continue;
+            if (!at.TryGetValue(b.Target, out int to)) continue;
+            while (nodes[to] is LabelNode) to++;
+            if (!IsRts(nodes[to])) continue;
+            b.Mnemonic = Opcodes.Invert(b.Mnemonic);
+            b.Target = j.Target;
+            nodes[i + 1] = new ReturnNode { Source = j.Source, Unit = j.Unit, Mnemonic = "RTS", Inlined = j.Inlined };
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>A jump to so little code before an RTS that a copy of it is no larger becomes that copy, and saves its cycles.</summary>
+    private static bool CopyEnds(List<Node> nodes)
+    {
+        var at = new Dictionary<int, int>();
+        for (int i = 0; i < nodes.Count; i++) if (nodes[i] is LabelNode l) at[l.Id] = i;
+        var copies = new Dictionary<JumpNode, List<Node>>();
+        foreach (var j in nodes.OfType<JumpNode>())
+        {
+            if (!at.TryGetValue(j.Target, out int target)) continue;            // (the JMP of a long branch)
+            var end = new List<Node>();
+            int size = 0;
+            for (int i = target; i < nodes.Count && size <= j.Size; i++)
             {
-                switch (c.Nodes[i])
+                if (nodes[i] is LabelNode) continue;
+                size += nodes[i].Size;
+                if (nodes[i] is ReturnNode { Mnemonic: "RTS" } r)
                 {
-                    case LabelNode: continue;
-                    case InstructionNode { Mnemonic: "PHP" }: return false;
-                    case InstructionNode { Mnemonic: "ADC" or "SBC" or "CLV" }: return true;
-                    case InstructionNode { Mnemonic: "LDA" or "LDX" or "LDY" or "TXA" or "TYA" or "TAX" or "TAY" or "PLA" or "PLX" or "PLY" }: set = true; continue;
-                    case InstructionNode: continue;
-                    case BranchNode { Mnemonic: "BVC" or "BVS" }: return false;
-                    default: return set;
+                    end.Add(new ReturnNode { Source = r.Source, Unit = r.Unit, Inlined = r.Inlined, Mnemonic = r.Mnemonic });
+                    if (size <= j.Size) copies[j] = end;
+                    break;
                 }
+                if (nodes[i] is not InstructionNode { IsTerminator: false } n) break;
+                end.Add(new InstructionNode { Source = n.Source, Unit = n.Unit, Inlined = n.Inlined, Mnemonic = n.Mnemonic, Mode = n.Mode, Operand = n.Operand });
             }
         }
-        return false;
+        if (copies.Count == 0) return false;
+        var was = nodes.ToList();
+        nodes.Clear();
+        foreach (var n in was)
+        {
+            if (n is JumpNode j && copies.TryGetValue(j, out var end)) nodes.AddRange(end);
+            else nodes.Add(n);
+        }
+        return true;
     }
 
     // ---- The result ------------------------------------------------------------------------------
@@ -340,6 +759,6 @@ internal sealed class Packer
         context.Used.Clear();
         context.Used.AddRange(order);
         context.Used.AddRange(rest);
-        foreach (var m in rest) Optimiser.Relax(m.Code!, true, m.NoOptimise ? null : NewLabel);
+        foreach (var m in rest) Optimiser.Relax(m.Code!, !context.SpellFor6502, m.NoOptimise ? null : NewLabel);
     }
 }

@@ -1,243 +1,172 @@
 unit Eval
 {
-    // The expression evaluator: precedence climbing on the processor's stack. An operator that
-    // binds tighter than Basic.min keeps min, itself and the value so far on the stack while its
-    // right side is evaluated, so there are no stacks of values and operators.
-    // Numbers are 16-bit, -32767 to 32767: anything outside is *** >32767 ERR, and so is a
-    // division by 0. * / and MOD work on the magnitudes and then take the sign, so -7/2 is -3,
+    // The expression evaluator: precedence climbing on the processor's stack. X is the operator before
+    // the operand being worked out. When the one after it binds tighter, X and the value so far go on
+    // the stack and the later one is X, so there are no stacks of values and operators, and no calls.
+    // Numbers are 16-bit: anything outside is *** >32767 ERR, and so is a division by 0. A sum may be
+    // -32768, as in Integer BASIC, but that can only be added to, compared and stored.
+    // * / and MOD work on the magnitudes and then take the sign, so -7/2 is -3,
     // and MOD's sign is the product's: 7 MOD -2 is -1.
 
+    // If there is a ',' at Y, the expression after it.
+    Another()
+    {
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.Comma
+        if (NZ) { return; }
+        Next();
+    }
+
     // Expression, from the token after the one at Y.
-    Next()
+    Next() fast
     {
         INY
         Expression();
     }
 
-    // Evaluates the expression at Basic.lp, Y, as far as its operators bind tighter than
-    // Basic.min (0: all of it).
-    // Output: Basic.opA = its value; Y at the token that ends it, and X = that token
-    Expression()
+    // Evaluates the expression at Basic.lp, Y.
+    // Output: Basic.opA = its value; Y at the token that ends it
+    Expression() fast
+    {
+        LDX #0                              // nothing before it
+        Operand();
+    }
+
+    // An operand, and the operators after it that bind tighter than X.
+    // Input: X = an operator, or 0 or Unary: see Basic.Binding. Output: as Expression
+    Operand() fast
     {
         LDA [Basic.lp], Y
-        INY
-        TAX
-        if (MI)
-        {
-            variable();
-        }
-        else
+        if (PL)
         {
             CMP # Basic.Token.Num
-            if (Z) { number(); } else { operand(); }
-        }
-        loop
-        {
-            LDA [Basic.lp], Y
-            TAX
-            LDA Basic.min
-            CMP Basic.Priorities, X
-            if (C) { return; }
-            INY
-            STX Basic.oper
-            STY Basic.right
-            LDA Basic.opAL
-            STA Basic.opBL
-            LDA Basic.opAH
-            STA Basic.opBH
-            LDA [Basic.lp], Y               // a variable or a number on its right, and nothing
-            INY                             // after that binds tighter: no need of the stack
-            TAX
-            if (MI)
+            if (NZ)
             {
-                variable();
-                tighter();
-                if (NC) { operate(); continue; }
+                PHX
+                operand();
+                PLX
+                LDA Basic.opAH
             }
             else
             {
-                EOR # Basic.Token.Num       // (C stays clear)
-                if (Z)
-                {
-                    number();
-                    tighter();
-                    if (NC) { operate(); continue; }
-                }
+                INY
+                LDA [Basic.lp], Y
+                STA Basic.opAL
+                INY
+                LDA [Basic.lp], Y
+                INY
             }
-            LDY Basic.right
-            LDX Basic.oper
-            PHX
-            LDA Basic.opBH
-            PHA
-            LDA Basic.opBL
-            PHA
-            LDA Basic.Priorities, X
-            ORA #7                          // (without what it compares)
-            Prefix();
+        }
+        else                                // a variable
+        {
+            INY
+            STY Basic.tp
+            ASL A
+            TAY
+            LDA [Basic.values], Y
+            STA Basic.opAL
+            INY
+            LDA [Basic.values], Y
+            LDY Basic.tp
+        }
+        STA Basic.opAH
+        loop
+        {
+            LDA Basic.Binding, X
+            CMP [Basic.lp], Y
+            if (NC) { break; }
+            CPX # Basic.Token.Or
+            if (NC) { return; }             // (0 or Unary)
             PLA
             STA Basic.opBL
             PLA
             STA Basic.opBH
-            PLX
             operate();
+            PLX
         }
-    }
-
-    // opA = the variable X
-    variable() inline
-    {
-        LDA Basic.ValuesL, X
-        STA Basic.opAL
-        LDA Basic.ValuesH, X
-        STA Basic.opAH
-    }
-
-    // opA = the number at Y, Y past it
-    number() inline
-    {
-        LDA [Basic.lp], Y
-        STA Basic.opAL
-        INY
-        LDA [Basic.lp], Y
-        STA Basic.opAH
-        INY
-    }
-
-    // Input: C clear. Output: C set if the operator at Y binds tighter than Basic.oper, X = that
-    tighter() inline
-    {
+        PHX
+        LDA Basic.opAH
+        PHA
+        LDA Basic.opAL
+        PHA
         LDA [Basic.lp], Y
         TAX
-        LDA Basic.Priorities, X
-        LDX Basic.oper
-        SBC Basic.Priorities, X
+        INY
+        Operand();
     }
 
     // opA = opB operator opA. Input: X = the operator's token
-    operate()
+    operate() fast
     {
-        CPX # Basic.Token.Step
-        if (NC) { compare(); return; }
-        TXA
-        ASL A
-        TAX
-        JMP [operators - 2 * Basic.Token.Mod, X]
-    }
-
-    const uint[] operators = { Modulo, and, or, power, Multiply, divide, add, compare };
-
-    // An operand that is not a variable or a number: an element, a string comparison, + or -, or a
-    // word. Input: A = the token, C = it is above Num, Y past it
-    operand()
-    {
+        CPX # Basic.Token.Plus
+        if (Z) { Add(); return; }
         if (C)
         {
-            CMP # Basic.Token.Arr
-            if (NZ) { Strings.Compare(); return; }
-            Element();
-            LDA [Basic.vp]
-            STA Basic.opAH
-            RMB0 Basic.vpL
-            LDA [Basic.vp]
-            STA Basic.opAL
+            TXA
+            Interp.Go();
             return;
         }
-        CMP # Basic.Token.Minus
-        if (NC) { Expression(); return; }   // +
-        if (Z)
+        CPX # Basic.Token.Eq
+        if (C) { Compare(); return; }
+        CPX # Basic.Token.And
+        LDA Basic.opBL
+        ORA Basic.opBH
+        if (C)
         {
-            LDA # Basic.Unary
-            Prefix();
-            Negate();
-            return;
+            if (Z) { truth(); return; }     // AND: 0 if opB is, and else as opA
+            LDA #0
         }
-        ASL A
-        CMP #(2 * Basic.Token.LParen)
-        if (C)                             // a number in brackets comes first
-        {
-            PHA
-            Nested();
-            PLA
-        }
-        TAX
-        JMP [Interp.Handlers - 2 * Basic.Token.Len, X]
+        ORA Basic.opAL
+        ORA Basic.opAH
+        truth();
     }
 
-    // An expression inside another, up to its ')' or ','. Output: Basic.opA; Y past that, and
-    // X = that if it is a ','
-    Nested()
-    {
-        LDA [Basic.lp], Y                   // name ')' needs no more
-        if (MI)
-        {
-            TAX
-            INY
-            LDA [Basic.lp], Y
-            CMP # Basic.Token.RParen
-            if (Z)
-            {
-                variable();
-                INY
-                return;
-            }
-            DEY
-        }
-        LDA #0
-        Prefix();
-        INY
-    }
-
-    // An operand, and the operators after it that bind tighter than A. Output: as Expression.
+    // The other operands, at Y. Output: Basic.opA; Y past it
     // *** TOO LONG ERR if the stack runs low.
-    Prefix()
+    operand() fast
     {
-        LDX Basic.min
-        PHX
-        STA Basic.min
         TSX
         CPX # Basic.stackFloor
         if (NC) { Console.TooLongError(); return; }
-        Expression();
-        PLA
-        STA Basic.min
-    }
-
-    // The element of an array at Basic.lp, Y (at the variable), Y then past its ')'.
-    // Output: Basic.vp = the address of its high byte (odd): RMB0 Basic.vpL is its low byte's.
-    // *** RANGE ERR for an array not DIMmed, or an index outside 1 to its size.
-    Element()
-    {
         LDA [Basic.lp], Y
         INY
-        PHA
-        Nested();
-        PLX
-        Vars.Locate();
-        if (Z) { Console.RangeError(); return; }
-        LDA Basic.opAL
-        ORA Basic.opAH
-        if (Z) { Console.RangeError(); return; }
-        LDA [Basic.vp]                      // size >= index
-        CMP Basic.opAL
-        SMB0 Basic.vpL
-        LDA [Basic.vp]
-        SBC Basic.opAH
-        if (NC) { Console.RangeError(); return; }
-        LDA Basic.opAL                      // + 2 index (+ 1, from the SMB0)
-        ASL A
-        ROL Basic.opAH
-        CLC
-        ADC Basic.vpL
-        STA Basic.vpL
-        LDA Basic.vpH
-        ADC Basic.opAH
-        STA Basic.vpH
+        CMP # Basic.Token.Arr
+        if (Z)
+        {
+            Vars.Element();
+            Fetch();
+            return;
+        }
+        if (C) { Strings.Compare(); return; }
+        CMP # Basic.Token.LParen
+        if (C) { Interp.Do(); return; }
+        CMP # Basic.Token.Len
+        if (C) { Interp.Go(); return; }
+        CMP # Basic.Token.Minus             // - or +
+        PHP
+        LDX # Basic.Unary
+        Operand();
+        PLP
+        if (NZ) { return; }
+        Negate();
+    }
+
+    // opA = the value at Basic.vp. Output: Y = Basic.tp
+    Fetch() fast
+    {
+        LDY #0
+        LDA [Basic.vp], Y
+        STA Basic.opAL
+        INY
+        LDA [Basic.vp], Y
+        STA Basic.opAH
+        LDY Basic.tp
     }
 
     // ---- The operators: opA = opB operator opA ---------------------------------------------------
 
-    // A comparison, or -. Input: X = the comparison's token, or 2 * the token -
-    compare()
+    // A comparison, or -. Input: X = its token
+    Compare() fast
     {
         SEC
         LDA Basic.opBL
@@ -245,71 +174,48 @@ unit Eval
         STA Basic.opAL
         LDA Basic.opBH
         SBC Basic.opAH
-        CPX # Basic.Token.Step              // (V stays)
+        CPX # Basic.Token.Minus             // (V stays)
         if (C) { Checked(); return; }
         if (V)
         {
             EOR #0x80
             ORA #1                          // (not 0)
         }
-        CMP #0x80
-        if (C)
-        {
-            LDA #1
-        }
-        else
-        {
-            ORA Basic.opAL
-            if (NZ) { LDA #2 }
-            INC A
-            INC A
-        }
+        CMP #0x80                           // C set: less
+        compared();
+    }
+
+    // Input: A and opAL = 0 if they are equal, else C = less. X = the comparison
+    compared() fast
+    {
+        ORA Basic.opAL
+        if (NZ) { LDA #0xFD }
+        ADC #4
         Relate();
     }
 
-    // opA = 1 if comparison X is true for A (1 = less, 2 = equal, 4 = greater), else 0
-    Relate()
+    // opA = 1 if comparison X is true for A (1 = greater, 2 = less, 4 = equal), else 0
+    Relate() fast
     {
-        AND Basic.Priorities, X
+        AND Basic.Binding - 9, X
         truth();
     }
 
     // opA = 1 if A is not 0 (its flags are set), else 0
-    truth()
+    truth() fast
     {
         if (NZ) { LDA #1 }
         Byte();
     }
 
-    // opA = A. Preserves: A, X
-    Byte()
+    // opA = A. Preserves: X
+    Byte() fast
     {
         STA Basic.opAL
         STZ Basic.opAH
     }
 
-    and()
-    {
-        LDA Basic.opAL
-        ORA Basic.opAH
-        if (NZ)
-        {
-            LDA Basic.opBL
-            ORA Basic.opBH
-        }
-        truth();
-    }
-
-    or()
-    {
-        LDA Basic.opAL
-        ORA Basic.opAH
-        ORA Basic.opBL
-        ORA Basic.opBH
-        truth();
-    }
-
-    add()
+    Add() fast
     {
         CLC
         LDA Basic.opBL
@@ -320,23 +226,17 @@ unit Eval
         Checked();
     }
 
-    // The high byte of a sum is in A, and V says if it passed 16 bits. -32768 is outside too.
-    Checked()
+    // The high byte of a sum is in A, and V says if it passed 16 bits.
+    Checked() fast
     {
         if (V) { Console.Range32Error(); return; }
         STA Basic.opAH
-        CMP #0x80
-        if (NZ) { return; }
-        LDA Basic.opAL
-        if (NZ) { return; }
-        Console.Range32Error();
     }
 
-    divide()
+    Quotient()
     {
         Divide();
         LDA Basic.opBL
-        LDX Basic.opBH
         signed();
     }
 
@@ -344,52 +244,45 @@ unit Eval
     Modulo()
     {
         Divide();
-        remainder();
+        LDA Basic.restL
+        LDX Basic.restH
+        signed();
     }
 
-    // One of the two must be under 256, or the product passes 32767. Past that, too, the sum's
-    // bit 15 is set, or opB's while there are bits of opA to come.
-    Multiply()
+    // Past 32767, the sum's bit 15 is set, or opB's while there are bits of opA to come.
+    Multiply() fast
     {
         magnitudes();
-        LDA Basic.opAH
-        if (NZ)                             // opA is to be the one under 256
-        {
-            LDX Basic.opBH
-            if (NZ) { Console.Range32Error(); return; }
-            STA Basic.opBH
-            LDA Basic.opAL
-            LDX Basic.opBL
-            STA Basic.opBL
-            STX Basic.opAL
-        }
-        STZ Basic.restL
-        STZ Basic.restH
+        LDX #0                              // the sum: X and Basic.restL
+        STX Basic.restL
         loop
         {
-            LSR Basic.opAL
+            LSR Basic.opAH
+            ROR Basic.opAL
             if (C)
             {
                 CLC
                 LDA Basic.restL
                 ADC Basic.opBL
                 STA Basic.restL
-                LDA Basic.restH
+                TXA
                 ADC Basic.opBH
-                STA Basic.restH
+                TAX
                 if (MI) { Console.Range32Error(); return; }
             }
             LDA Basic.opAL
+            ORA Basic.opAH
             if (Z) { break; }
             ASL Basic.opBL
             ROL Basic.opBH
             if (MI) { Console.Range32Error(); return; }
         }
-        remainder();
+        LDA Basic.restL
+        signed();
     }
 
     // opB ^ opA: 0 for opA below 0, 1 for 0, else opB * opB ... (opA times)
-    power()
+    Power()
     {
         LDX #3                              // times = opA, base = opB
         loop
@@ -406,34 +299,33 @@ unit Eval
         loop
         {
             LDA Basic.timesL
-            ORA Basic.timesH
-            if (Z) { break; }
+            if (Z)
+            {
+                DEC Basic.timesH
+                if (MI) { break; }
+            }
+            DEC Basic.timesL
             LDA Basic.baseL
             STA Basic.opBL
             LDA Basic.baseH
             STA Basic.opBH
             Multiply();
-            LDA Basic.timesL
-            if (Z) { DEC Basic.timesH }
-            DEC Basic.timesL
         }
     }
 
     // ---- Arithmetic ------------------------------------------------------------------------------
 
-    // opA = the remainder, or the product, with Basic.sign
-    remainder()
-    {
-        LDA Basic.restL
-        LDX Basic.restH
-        signed();
-    }
-
     // opA = A (low), X (high), with Basic.sign
-    signed()
+    signed() fast
     {
         STA Basic.opAL
         STX Basic.opAH
+        Signed();
+    }
+
+    // Negates opA if Basic.sign's bit 7 is set.
+    Signed() fast
+    {
         LDA Basic.sign
         if (PL) { return; }
         Negate();
@@ -442,120 +334,119 @@ unit Eval
     // opA = -opA. Munts: X
     Negate()
     {
-        LDX #0
+        LDX # Basic.opA
         negateX();
     }
 
-    // Negates opA (X = 0) or opB (X = 2).
+    // Negates the number at X. -32768 has no positive number: *** >32767 ERR
     negateX()
     {
         SEC
         LDA #0
-        SBC Basic.opAL, X
-        STA Basic.opAL, X
+        SBC 0x00, X
+        STA 0x00, X
         LDA #0
-        SBC Basic.opAH, X
-        STA Basic.opAH, X
+        SBC 0x01, X
+        STA 0x01, X
+        if (V) { Console.Range32Error(); }
     }
 
-    // Makes opA and opB positive; Basic.sign's bit 7 = their signs differed.
-    magnitudes()
+    // Makes opA and opB positive; Basic.sign's bit 7 = their signs differed. Output: A = Basic.opAH
+    magnitudes() fast
     {
         LDA Basic.opAH
         EOR Basic.opBH
         STA Basic.sign
-        LDA Basic.opAH
-        if (MI) { Negate(); }
         LDA Basic.opBH
-        if (PL) { return; }
-        LDX #(Basic.opB - Basic.opA)
-        negateX();
+        if (MI)
+        {
+            LDX # Basic.opB
+            negateX();
+        }
+        Abs();
     }
 
     // opB = opB / opA, both made positive, and the remainder in Basic.rest. A divisor of 0 is
-    // *** >32767 ERR.
-    Divide()
+    // *** >32767 ERR. Preserves: Y. Output: X = Basic.opBH
+    Divide() fast
     {
+        PHY
         magnitudes();
-        STZ Basic.restH
-        LDA Basic.opAH
-        if (Z)                              // by a byte: the remainder stays in A
+        LDX #0
+        STX Basic.restH
+        TAY                                 // (opAH)
+        if (Z)                              // up to 255: the remainder is A, and each byte of opB gets its bits of the quotient
         {
-            LDA Basic.opAL
-            if (Z) { Console.Range32Error(); return; }
-            LDA Basic.opBH                  // a quotient under 256: half the steps
+            LDA Basic.opBH
             CMP Basic.opAL
-            if (NC)
+            if (C)
             {
-                LDX Basic.opBL
-                STX Basic.opBH
-                STZ Basic.opBL
-                LDX #8
+                TXA
+                INX
             }
-            else
+            else { STX Basic.opBH }         // the high byte is 0
+            loop
             {
-                LDX #16
-                LDA #0
+                LDY #8
+                loop
+                {
+                    ASL Basic.opB, X
+                    ROL A
+                    if (NC) { CMP Basic.opAL }
+                    if (C)
+                    {
+                        SBC Basic.opAL
+                        INC Basic.opB, X
+                    }
+                    DEY
+                    if (Z) { break; }
+                }
+                DEX
+                if (MI) { break; }
             }
+        }
+        else                                // and else the quotient has 7 bits at the most
+        {
+            LDA Basic.opBH
+            STX Basic.opBH
+            LDX #8
             loop
             {
                 ASL Basic.opBL
-                ROL Basic.opBH
                 ROL A
-                if (NC)
+                ROL Basic.restH
+                TAY                         // the remainder's low byte
+                CMP Basic.opAL
+                LDA Basic.restH
+                SBC Basic.opAH
+                if (C)
                 {
-                    CMP Basic.opAL
-                    if (NC) { DEX if (NZ) { continue; } break; }
+                    STA Basic.restH
+                    INC Basic.opBL
+                    TYA
+                    SBC Basic.opAL
+                    TAY
                 }
-                SBC Basic.opAL              // C is set
-                INC Basic.opBL
+                TYA
                 DEX
                 if (Z) { break; }
             }
-            STA Basic.restL
-            return;
         }
-        LDX #8
-        LDA Basic.opBH                      // by more: the quotient is a byte
         STA Basic.restL
-        STZ Basic.opBH
-        loop
-        {
-            ASL Basic.opBL
-            ROL Basic.restL
-            ROL Basic.restH
-            LDA Basic.restL
-            SEC
-            SBC Basic.opAL
-            STA Basic.temp
-            LDA Basic.restH
-            SBC Basic.opAH
-            if (C)
-            {
-                STA Basic.restH
-                LDA Basic.temp
-                STA Basic.restL
-                INC Basic.opBL
-            }
-            DEX
-            if (Z) { break; }
-        }
+        PLY
+        LDX Basic.opBH                      // (all ones after a division by 0)
+        if (MI) { Console.Range32Error(); return; }
     }
 
     // ---- What an operand may start with: from Interp.Handlers. The number in brackets is in opA --
 
     Not()
     {
-        LDA # Basic.Unary
-        Prefix();
-        STZ Basic.opBL                      // 0 = it
-        STZ Basic.opBH
-        LDX # Basic.Token.Eq
-        compare();
-    }
-
-    Bracket()
-    {
+        LDX # Basic.Unary
+        Operand();
+        LDX # Basic.Token.Eq                // is it 0?
+        LDA Basic.opAH
+        compared();
     }
 
     Abs()
@@ -568,91 +459,63 @@ unit Eval
     Sgn()
     {
         LDA Basic.opAH
-        if (MI)
-        {
-            LDA #0xFF
-            STA Basic.opAL
-            STA Basic.opAH
-            return;
-        }
+        STA Basic.sign
         ORA Basic.opAL
         truth();
+        Signed();
     }
 
-    // RND(n): the next number of a 16-bit xorshift (shifts 7, 3, 4: Ken's), its low 15 bits
+    // RND(n): the next number of a 16-bit xorshift (shifts 7, 9, 8), its low 15 bits
     // MOD n. So 0 to n-1 for n above 0, n+1 to 0 below 0, and *** >32767 ERR for 0.
     Rnd()
     {
+        LDA Basic.rndH                      // x ^= x << 7, its high byte
+        LSR A
         LDA Basic.rndL
-        ORA Basic.rndH
-        if (Z) { INC Basic.rndL }           // the seed
-        LDX #7                              // x ^= x << 7
-        shiftLeft();
-        copy();                             // x ^= x >> 3
-        LDX #3
-        loop
-        {
-            LSR Basic.restH
-            ROR Basic.restL
-            DEX
-            if (Z) { break; }
-        }
-        mix();
-        LDX #4                              // x ^= x << 4
-        shiftLeft();
-        LDA Basic.rndL
+        ROR A
+        EOR Basic.rndH
+        STA Basic.rndH
+        ROR A                               // x ^= x >> 9, and x ^= x << 7's low byte
+        EOR Basic.rndL
+        STA Basic.rndL
         STA Basic.opBL
-        LDA Basic.rndH
+        EOR Basic.rndH                      // x ^= x << 8
+        STA Basic.rndH
         AND #0x7F
         STA Basic.opBH
         Modulo();
     }
 
-    // x ^= x << X
-    shiftLeft()
-    {
-        copy();
-        loop
-        {
-            ASL Basic.restL
-            ROL Basic.restH
-            DEX
-            if (Z) { break; }
-        }
-        mix();
-    }
-
-    copy()
-    {
-        LDA Basic.rndL
-        STA Basic.restL
-        LDA Basic.rndH
-        STA Basic.restH
-    }
-
-    mix()
-    {
-        LDA Basic.restL
-        EOR Basic.rndL
-        STA Basic.rndL
-        LDA Basic.restH
-        EOR Basic.rndH
-        STA Basic.rndH
-    }
-
-    // PEEK(address): the byte there (-1 is 0xFFFF)
+    // PEEK(address): the byte there (-1 is 0xFFFF). With APPLE_IO, from the page of the Apple II's keyboard, -16384 and
+    // up, it is the last key, a capital and with bit 7 set, until POKE -16368,0.
     Peek()
     {
         LDA [Basic.opA]
+#ifdef APPLE_IO
+        LDX Basic.opAH
+        CPX # Basic.appleIO
+        if (Z)
+        {
+            LDX ZP.SerialInReadPointer      // (not SerialIsAvailable: a Ctrl+C is Interp.Run's)
+            CPX ZP.SerialInWritePointer
+            if (NZ)
+            {
+                Console.Key();
+                CMP #0x60
+                if (C) { AND #0x5F }
+                ORA #0x80
+                STA Basic.key
+            }
+            LDA Basic.key
+        }
+#endif
         Byte();
     }
 
     // PINS(n): pin n (0 to 15, else *** RANGE ERR) of the VIA's ports, 1 or 0
     Pins()
     {
-        LDA Basic.opAH
-        if (NZ) { Console.RangeError(); return; }
-        LDA Basic.opAL
+        Strings.AsByte();
         CMP #16
         if (C) { Console.RangeError(); return; }
         LDX # SysCall.PinRead
@@ -669,13 +532,14 @@ unit Eval
         Byte();
     }
 
-    // ASC( string ): its first character's code (0 for an empty string)
+    // ASC( string ): its first character's code, with bit 7 set, as the Apple II's were: 193 for A (0 for
+    // an empty string)
     Asc()
     {
         Len();
+        LDA Basic.opAL
         if (Z) { return; }
         LDA [Basic.sPtr]
-        AND #0x7F
         Byte();
     }
 }

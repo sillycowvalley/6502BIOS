@@ -321,9 +321,10 @@ public sealed class DeclarationParser
         cursor.Expect("(");
         if (!cursor.Current.Is(")")) throw new AsmException(cursor.Current, "methods take no arguments in assembly: pass values in registers or zero page");
         cursor.Advance();
-        bool isInline = false, noOpt = false;
+        bool isInline = false, noOpt = false, isFast = false;
         if (cursor.Current.IsWord("inline")) { isInline = true; cursor.Advance(); }
         else if (cursor.Current.IsWord("noopt")) { noOpt = true; cursor.Advance(); }
+        else if (cursor.Current.IsWord("fast")) { isFast = true; cursor.Advance(); }
         if (!cursor.Current.Is("{")) throw new AsmException(cursor.Current, "'{' expected (methods have no return type in assembly)");
         int bodyStart = cursor.Position;
         // skip the balanced body
@@ -348,6 +349,8 @@ public sealed class DeclarationParser
             BodyStart = bodyStart,
             IsInline = isInline,
             NoOptimise = noOpt,
+            IsFast = isFast,
+            BodyEnd = cursor.Position - 1,
             Overlay = overlay,
         };
         model.AddShortName(name.Text, fullName);

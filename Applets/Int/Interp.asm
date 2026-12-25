@@ -3,32 +3,51 @@ unit Interp
     // The prompt and the run loop. A run is a place: Basic.lp, the record of a line, and Y, the
     // next token in it, kept in Y all through. The typed line is a record too, of length 0.
 
+    // Where int starts, and what SYSTEM returns from.
+    Start()
+    {
+        LDX #(Basic.lastZP - Basic.firstZP + 1)     // the zero page holds what the last program left
+        loop
+        {
+            STZ Basic.firstZP - 1, X
+            DEX
+            if (Z) { break; }
+        }
+        TSX
+        STX Basic.savedSP
+        LDA ZP.HEAPSTART                    // the workspace: the page after the program, and up
+        STA Basic.lomemH
+        LDA #(Basic.Top / 256 - 1)
+        STA Basic.valuesH
+        Store.New();
+        Store.First();                      // (the end: *** NO FILE ERR is not STOPPED AT)
+        LDA #1
+        LDX # SysCall.ArgGet
+        Console.System();
+        if (C)                              // int NAME
+        {
+            ROR Basic.leaving               // (C is set)
+            Disk.LoadNamed();
+            Flow.First();
+            Interp.Run();
+            return;
+        }
+        Interp.Ready();
+    }
+
     // Where everything ends up: the prompt. Drops whatever was running.
     //   >        a numbered line is entered, any other is run
     //   under AUTO the prompt is the next line's number, and what is typed is that line
-    // It leaves int after SYSTEM, Ctrl+D or int NAME: the stack is as int started, so it
-    // returns to the shell.
+    // After int NAME it leaves int.
     Ready()
     {
+        if (BBS7, Basic.leaving) { Leave(); return; }
         LDX Basic.savedSP
         TXS
-        STZ Basic.min
-        LDA Basic.flags
-        AND # Basic.KeepFlags
-        STA Basic.flags
-        if (BBS3, Basic.flags)
-        {
-            STZ ZP.LastError
-            return;
-        }
-        LDA Basic.tokH                      // the other buffer, if CON would go on in this one
-        CMP Basic.PlaceH + Basic.cont
-        if (Z)
-        {
-            EOR #1
-            STA Basic.tokH
-        }
-        if (BBR6, Basic.flags)
+        Store.Unlink();                     // (Basic.lp is the end: an error in a typed line is not STOPPED AT)
+        LDA Basic.autoLineH                 // the number of a line without one; not under AUTO: none
+        STA Basic.lineNoH
+        if (PL)
         {
             LDA #'>'
             Console.Char();
@@ -37,32 +56,27 @@ unit Interp
         {
             LDX Basic.autoLineL
             STX Basic.lineNoL
-            LDA Basic.autoLineH
-            STA Basic.lineNoH
             Console.Number();
             Console.Space();
         }
         Console.ReadLine();
-        LDA Basic.lastKey
-        CMP #0x03
-        if (Z) { RMB6 Basic.flags }                   // Ctrl+C ends AUTO
+        if (Z) { Man(); Ready(); return; }  // Ctrl+C ends AUTO
+        PHA                                 // as deep as LOAD calls it: what can be typed can be loaded
+        PHA
+        PHA
+        PHA
+        PHA
         Tokens.Tokenize();
-        if (BBR6, Basic.flags)
+        loop
         {
-            LDA Basic.lastKey
-            CMP #0x04
-            if (Z) { system(); return; }    // Ctrl+D
-        }
-        else
-        {
-            LDY #3
-            LDA [Basic.tok], Y
+            LDA Basic.lineNoH
+            if (PL) { break; }              // no number
+            LDA Basic.autoLineH
+            if (PL) { Store.Enter(); Ready(); return; }
+            LDA Basic.Line + 3
             if (Z) { Ready(); return; }     // nothing on it
             CMP # Basic.Token.Man
-            if (NZ) { SMB5 Basic.flags }
-        }
-        if (BBS5, Basic.flags)
-        {
+            if (Z) { break; }
             Store.Enter();
             CLC                             // AUTO's next number; past 32767, it ends
             LDA Basic.autoLineL
@@ -71,90 +85,140 @@ unit Interp
             LDA Basic.autoLineH
             ADC Basic.autoStepH
             STA Basic.autoLineH
-            if (MI) { RMB6 Basic.flags }
             Ready();
             return;
         }
         Flow.ForgetTyped();                 // run it, as a record of length 0
-        STZ Basic.lpL
-        LDA Basic.tokH
-        STA Basic.lpH
+        LDA Basic.tokLen
+        CMP #(Basic.InBuf % 256 + 1)        // (INPUT's replies go after it)
+        if (C) { Console.TooLongError(); return; }
         LDY #2
-        TYA                                 // (not 0: Run goes on after it)
-        STA [Basic.lp], Y
-        LDA #0
-        STA [Basic.lp]
+        STZ Basic.Line
+        LDA #(Basic.Line / 256)
+        STA Basic.lpH
+        STZ Basic.lpL
         Run();
     }
 
     // Runs from the byte after Y (a ':', or the high byte of the line's number) until the
     // typed line ends, or something goes to Ready.
-    Run()
+    Run() fast
     {
-        loop
+        INY
+        if (BBS0, ZP.FLAGS)                 // Ctrl+C
         {
-            INY
-            if (BBS0, ZP.FLAGS) { Flow.Stopped(); return; }     // Ctrl+C
-            Statement();
-            LDA [Basic.lp], Y
-            if (NZ) { continue; }
-            LDA [Basic.lp]                  // the next line
-            if (Z) { Ready(); return; }
-            CLC
-            ADC Basic.lpL
-            STA Basic.lpL
-            if (C) { INC Basic.lpH }
-            LDY #2
-            if (BBS4, Basic.flags) { Flow.Trace(); }
+            DEC ZP.FLAGS                    // (it is bit 0)
+            Flow.Stopped();
+            return;
         }
+        statement();
     }
 
-    // Runs the statement at Y. Output: Y at the ':' or EOL after it (IF's, FOR's: at THEN, TO)
-    Statement()
+    // Runs from the statement at Y.
+    statement() fast
     {
         LDA [Basic.lp], Y
-        INY
-        TAX
-        if (PL)
+        if (MI)                             // name = expression
         {
-            ASL A
-            CMP #(2 * Basic.Token.Comma)
-            if (NC) { DEY return; }         // nothing
-            CMP #(2 * Basic.Token.List)
-            if (NC)                         // its number comes first
+            if (BBS7, Basic.watching) { SetPlace(); }
+            else
             {
+                ASL A
                 PHA
-                Eval.Expression();
-                PLA
+                INY
+                Eval.Next();
+                STY Basic.tp
+                PLY
+                LDA Basic.opAL
+                STA [Basic.values], Y
+                INY
+                LDA Basic.opAH
+                STA [Basic.values], Y
+                LDY Basic.tp
             }
-            TAX
-            JMP [Handlers - 2 * Basic.Token.Len, X]
         }
-        PHX                                 // variable = expression
-        Eval.Next();
-        PLX
-        Set();
+        else { do(); }
+        LDA [Basic.lp], Y                   // the ':' or EOL after it
+        if (NZ) { Run(); return; }
+        LDA [Basic.lp]                      // the next line
+        if (Z) { Ready(); return; }
+        CLC
+        ADC Basic.lpL
+        STA Basic.lpL
+        if (C) { INC Basic.lpH }
+        if (BBS7, Basic.tracing) { Flow.Trace(); }
+        LDY #2
+        Run();
     }
 
-    // Each token's method from Len on: for Len to PinsFn, Eval's (Y past the token, or past
+    // IF's statement, or LET's: at Y. (Statements return to where statement called do.)
+    Again() fast
+    {
+        PLA
+        PLA
+        statement();
+    }
+
+    // Runs the statement at Y, not an assignment. Output: Y at the ':' or EOL after it
+    do() fast
+    {
+        CMP # Basic.Token.Comma
+        if (NC) { return; }                 // nothing
+        INY
+        Do();
+    }
+
+    // The method of a token from LParen on, that starts an operand or is a statement; up to Sleep, the
+    // number after it is worked out first, into Basic.opA. Input: A = the token, Y past it
+    Do() fast
+    {
+        CMP # Basic.Token.Goto
+        if (NC)
+        {
+            PHA
+            Eval.Expression();
+            PLA
+            CMP # Basic.Token.If
+            if (Z) { Flow.If(); return; }   // (the most used)
+            if (NC)
+            {
+                INY                         // ')'
+                CMP # Basic.Token.LParen
+                if (Z) { return; }          // (a number in brackets)
+            }
+        }
+        Go();
+    }
+
+    // The method of token A, from Mul on. X = 2 * the token
+    Go() fast
+    {
+        ASL A
+        TAX
+        JMP [Handlers - 2 * Basic.Token.Mul, X]
+    }
+
+    // Each token's method from Mul on: the operators, Eval's from Len to PinsFn (Y past the token, or at
     // the ')' of a number, which is in Basic.opA), then the statements' (Y past the token, or
-    // for Goto to Sleep past the number after it, which is in Basic.opA).
+    // for If to Sleep past the number after it, which is in Basic.opA). Do needs none for LParen: Abs is in its place.
     const uint[] Handlers = {
-        Eval.Len, Eval.Asc, Eval.Not, Eval.Bracket, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins,
-        Flow.Goto, Flow.Gosub, Flow.If, tab, Board.Poke, Board.Call, Board.Pins, Board.Auto,
-        Board.Pins, Store.Del, Store.Himem, Store.Lomem, Board.Sleep,
-        Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, system,
-        print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, trace, noTrace,
-        Vars.Dim, Flow.Input, dsp, dsp, Man, Flow.SkipStatement, Ready, Statement,
-        thenLine, setElement, Strings.Assign, noEnd
+        Eval.Multiply, Eval.Quotient, Eval.Modulo, Eval.Power,
+        Eval.Len, Eval.Asc, Eval.Not, Eval.Abs, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins,
+        Flow.If, tab, Board.Poke, Board.Call, Store.Himem, Store.Lomem, Board.Pins, Board.Auto,
+        Board.Pins, Store.Del, vtab, Board.Sleep, Flow.Goto, Flow.Gosub,
+        Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, Leave,
+        print, Vars.Clear, Flow.Return, Flow.Pop, Flow.Con, Man, Vars.Dim, trace, dsp, Flow.Next, dsp, Flow.Input, trace, Flow.For,
+        rem, Ready, Again, text,
+        Flow.GotoNumber, setElement, Strings.Assign, noEnd
     };
 
-    // IF ... THEN line
-    thenLine()
+    // REM: to the line's end
+    rem()
     {
+        LDA [Basic.lp]
+        if (Z) { Ready(); return; }         // (the typed line's)
+        TAY
         DEY
-        Eval.Expression();
-        Flow.Goto();
     }
 
     noEnd()
@@ -163,111 +227,158 @@ unit Interp
         Console.Error();
     }
 
-    system()
+    // Back to the shell, for SYSTEM, Ctrl+D on an empty line and the end of int NAME: the stack is
+    // as int started, so this returns there.
+    Leave()
     {
-        SMB3 Basic.flags
-        Ready();
+        LDX Basic.savedSP
+        TXS
+        STZ ZP.LastError
     }
 
+    // TRACE and NOTRACE. Input: X = 2 * the token: 128 for TRACE, which is bit 7
     trace()
     {
-        SMB4 Basic.flags
-    }
-
-    noTrace()
-    {
-        RMB4 Basic.flags
+        STX Basic.tracing
     }
 
     // MAN: AUTO ends. Preserves: A, X, Y
     Man()
     {
-        RMB6 Basic.flags
+        LSR Basic.autoLineH
     }
 
     // name(i) = expression
     setElement()
     {
-        Eval.Element();
+        Vars.Element();
+        setAt();
+    }
+
+    // name(i) = expression, or name = expression with DSP or in FOR. Input: Y at the variable
+    SetPlace() fast
+    {
+        Vars.Where();
+        setAt();
+    }
+
+    // The place at Basic.vp = expression. Input: Basic.tp = the '='
+    setAt() fast
+    {
+        LDY Basic.tp
         LDA Basic.vpL
         PHA
         LDA Basic.vpH
         PHA
         Eval.Next();
+        STY Basic.tp
         PLA
         STA Basic.vpH
         PLA
         STA Basic.vpL
-        SetElement();
+        Set();
     }
 
-    // The element Eval.Element found = Basic.opA.
-    SetElement()
+    // The value at Basic.vp = Basic.opA; if DSP watches it, and a program line sets it, its
+    // report: #line NAME=value. Output: Y = Basic.tp
+    Set() fast
     {
-        LDA Basic.opAH
-        STA [Basic.vp]
-        RMB0 Basic.vpL
+        LDY #0
         LDA Basic.opAL
-        STA [Basic.vp]
-    }
-
-    // The number variable X = Basic.opA; if DSP watches it, and a program line sets it, its
-    // report: #line NAME=value
-    Set()
-    {
-        LDA Basic.opAL
-        STA Basic.ValuesL, X
+        STA [Basic.vp], Y
+        INY
         LDA Basic.opAH
-        STA Basic.ValuesH, X
-        LDA Basic.Watched, X
-        if (Z) { return; }
+        STA [Basic.vp], Y
+        LDY Basic.tp
+        if (BBR7, Basic.watching) { return; }
+        LDA Basic.nmL                       // an element of an array: it is before the names
+        CMP Basic.vpL
+        LDA Basic.nmH
+        SBC Basic.vpH
+        if (C) { return; }
         LDA [Basic.lp]
         if (Z) { return; }
-        PHX
-        Flow.LineTag();
-        PLX
-        PHX
+        LDA Basic.vpL
+        SEC
+        ROR A
+        TAX
         Vars.SeekName();
-        Console.Rest();
+        LDY Basic.tp
+        TAX
+        if (Z) { return; }
+        Flow.LineTag();
+        Console.Name();
         LDA #'='
         Console.Char();
-        PLX
-        LDA Basic.ValuesL, X
-        STA Basic.opAL
-        LDA Basic.ValuesH, X
-        STA Basic.opAH
+        Eval.Fetch();
         Console.SignedNumber();
         Console.NewLine();
     }
 
     // DSP name: report every change to it while a program runs. NODSP name: no more.
-    // Input: A = 2 * the token
+    // Input: X = 2 * the token
     dsp()
     {
-        EOR #(2 * Basic.Token.NoDsp)
+        TXA
+        AND #4                              // (set in twice Dsp, and clear in twice NoDsp)
         PHA
         LDA [Basic.lp], Y
-        INY
         TAX
+        INY
+        STY Basic.tp
+        Vars.SeekName();
         PLA
-        STA Basic.Watched, X
+        STA [Basic.kw]
+        LDY Basic.tp
+        SEC
+        ROR Basic.watching                  // (or NODSP: it is only slower)
     }
 
-    // TAB n: blanks up to column n (1 to 255; nothing if the line is there already).
+    // TEXT: the terminal shows nothing else.
+    text()
+    {
+    }
+
+    // TAB n: to column n (1 to 255) of the line, over what is there. (ESC [ n G)
     tab()
     {
-        LDA Basic.opAH
-        if (MI) { Console.RangeError(); return; }
         Strings.AsByte();
+        SEC
+        SBC #1
+        LDX #'G'
+        moveTo();
+    }
+
+    // VTAB n: to line n (1 to 24) of the screen, in the same column. (ESC [ n d)
+    vtab()
+    {
+        Strings.AsByte();
+        CMP #25
+        if (C) { Console.RangeError(); return; }
+        LDA Basic.column
+        LDX #'d'
+        moveTo();
+    }
+
+    // Moves the terminal's cursor. Input: Basic.opA = where (0 is *** RANGE ERR), X = the letter that says how,
+    // A = the column it is in then
+    moveTo()
+    {
+        PHA
+        PHX
+        LDA Basic.opAL
         if (Z) { Console.RangeError(); return; }
-        loop
-        {
-            LDA Basic.column
-            INC A
-            CMP Basic.opAL
-            if (C) { break; }
-            Console.Space();
-        }
+        LDA #0x1B
+        Console.Char();
+        LDA #'['
+        Console.Char();
+        LDX Basic.opAL
+        LDA #0
+        Console.Number();
+        PLA
+        Console.Char();
+        PLA
+        STA Basic.column
     }
 
     // PRINT: strings and numbers; ',' tabs to the next column of 8; a ';' or ',' at the end
@@ -277,8 +388,15 @@ unit Interp
         loop
         {
             LDA [Basic.lp], Y
-            CMP # Basic.Token.RParen
-            if (C) { item(); }
+            if (MI)
+            {
+                number();
+            }
+            else
+            {
+                CMP # Basic.Token.RParen
+                if (C) { item(); }
+            }
             LDA [Basic.lp], Y
             CMP # Basic.Token.Comma
             if (NC) { break; }
@@ -303,17 +421,14 @@ unit Interp
     // Input: A = PRINT's item's first token
     item()
     {
-        CMP # Basic.Token.Quote
-        if (NZ)
-        {
-            CMP # Basic.Token.Str
-            if (NZ)
-            {
-                Eval.Expression();
-                Console.SignedNumber();
-                return;
-            }
-        }
-        Strings.Print();
+        CMP # Basic.Token.Str
+        if (C) { Strings.Print(); return; }
+        number();
+    }
+
+    number()
+    {
+        Eval.Expression();
+        Console.SignedNumber();
     }
 }

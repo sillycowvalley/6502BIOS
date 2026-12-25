@@ -8,13 +8,15 @@ unit Disk
     // SAVE name
     Save()
     {
+        Strings.Operand();
         Name();
         LDX # SysCall.FileStartSave
         Console.System();
         if (NC) { Error(); return; }
-        SMB0 Basic.flags                    // the listing goes to the file
+        ROR Basic.saving                    // (C is set) the listing goes to the file
+        STZ Basic.column
         Store.ListAll();
-        RMB0 Basic.flags
+        LSR Basic.saving
         LDA # File.Flags.Data
         LDX # SysCall.FileEndSave
         Console.System();
@@ -31,16 +33,19 @@ unit Disk
     // LOAD name
     Load()
     {
-        Name();
+        Strings.Operand();
+        LDX Basic.savedSP                   // (it ends at Ready)
+        TXS
         LoadNamed();
         Interp.Ready();
     }
 
-    // Loads the file whose name is at ZP.STR: *** NO FILE ERR if there is none. The program
-    // is replaced, and every line of the file is entered as if it were typed: a line that is
-    // not numbered is *** SYNTAX ERR.
+    // Loads the file whose name is at ZP.STR (see Name): *** NO FILE ERR if there is none.
+    // The program is replaced, and every line of the file is entered as if it were typed: a line
+    // that is not numbered is *** SYNTAX ERR.
     LoadNamed()
     {
+        Name();
         LDA # File.FileType.Any
         LDX # SysCall.FileStartLoad
         Console.System();
@@ -50,15 +55,16 @@ unit Disk
             Console.Error();
             return;
         }
+        ROR Basic.loading                   // (C is set) bit 7: on
+        STZ ZP.LastError
         Store.New();
-        SMB1 Basic.flags
-        LDX #0                              // characters of the line so far
+        STZ Basic.scan                      // characters of the line so far
+        STZ Basic.lineNoL                   // and no line number (Flow.StoppedAt)
+        STZ Basic.lineNoH
         loop
         {
-            PHX
             LDX # SysCall.FileNextStream
             Console.System();
-            PLX
             if (NC) { break; }
             LDY #0
             loop
@@ -76,7 +82,6 @@ unit Disk
                     Console.Keep();
                     if (C)
                     {
-                        STZ Basic.InBuf, X
                         Console.TooLongError();
                         return;
                     }
@@ -87,69 +92,72 @@ unit Disk
             }
         }
         line();
-        RMB1 Basic.flags
+        LDA ZP.LastError                    // not the file's end: the disk could not be read
+        if (NZ) { Error(); return; }
+        ASL Basic.loading                   // 0: off
     }
 
-    // Enters the line of X characters in InBuf, if there is one. Output: X = 0
+    // Enters the line of Basic.scan characters in InBuf, if there is one. Output: Basic.scan = 0
     line()
     {
-        STZ Basic.InBuf, X
+        Console.End();
+        ASL Basic.lineNoH                   // no number yet (bit 7), but keep the last one for Flow.StoppedAt
+        LSR Basic.lineNoH
         Tokens.Tokenize();
-        if (BBS5, Basic.flags)
+        LDA Basic.lineNoH
+        if (MI)
         {
             Store.Enter();
         }
         else
         {
-            LDA Basic.tokLen
-            CMP #4                          // blanks
-            if (NZ) { Console.SyntaxError(); return; }
+            LDA Basic.Line + 3
+            if (NZ) { Console.SyntaxError(); return; }  // not blanks
         }
-        LDX #0
+        STZ Basic.scan
     }
 
-    // Copies the name after Basic.lp, Y (up to a 0, or a token) to Basic.Path, with ".int" if
-    // its last part has no '.', and points ZP.STR at it. A name typed in BASIC has bit 7 set, and
-    // goes into lower case. Output: Y past it
+    // Copies the name at ZP.STR (up to a 0, or a token) to Basic.InBuf (the typed line is not
+    // wanted now), without blanks and quotes, and with ".int" if its last part has no '.', and
+    // points ZP.STR at it. A name typed in BASIC has bit 7 set, and goes into lower case.
+    // Preserves: Y
     Name()
     {
-        LDX #0
-        STZ Basic.temp                      // 0: no '.' yet
+        PHY
+        LDX #1
+        STX Basic.temp                      // 1: no '.' yet
+        DEX
+        LDY #0xFF
         loop
         {
             INY
-            LDA [Basic.lp], Y
+            LDA [ZP.STR], Y
             CMP #('A' | 0x80)
             if (C) { ORA #0x20 }
             AND #0x7F
             CMP #' '
             if (NC) { break; }
-            STA Basic.Path, X
+            CMP #('"' + 1)
+            if (NC) { continue; }           // no blanks or quotes
+            STA Basic.InBuf, X
             INX
-            CMP #'.'
-            if (Z)
-            {
-                LDA #4
-                STA Basic.temp
-            }
-            CMP #'/'
-            if (Z) { STZ Basic.temp }
+            EOR #'.'                        // 0; '/' is 1
+            LSR A
+            if (NZ) { continue; }
+            ROL A
+            STA Basic.temp
         }
-        PHY
         LDY Basic.temp
         loop
         {
-            LDA extension, Y
-            STA Basic.Path, X
+            LDA Basic.Endings, Y
+            STA Basic.InBuf, X
             if (Z) { break; }
             INX
             INY
         }
         PLY
-        STZ ZP.STRL
-        LDA #(Basic.Path / 256)
-        STA ZP.STRH
+        Strings.InBuf();
     }
 
-    const byte[] extension = { ".int", 0 };
 }

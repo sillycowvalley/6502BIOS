@@ -9,13 +9,49 @@ unit Board
     {
         second();
         Strings.AsByte();
-        STA [Basic.opB]
+        LDX Basic.lineNoH                   // zero page is the BIOS's and int's, but for the VIA: it stays as it is
+        if (Z)
+        {
+            LDX Basic.lineNoL
+            CPX #0xF0
+            if (NC) { return; }
+        }
+#ifdef APPLE_IO
+        CPX # Basic.appleIO                 // POKE -16368,0: the key has been read
+        if (Z) { STA Basic.key return; }
+#endif
+        STA [Basic.lineNo]
     }
 
-    // CALL address: runs the machine code there, which returns with RTS.
+    // CALL address: runs the machine code there, which returns with RTS. The Apple's monitor was where
+    // the BIOS is, and programs' own routines often in what is the BIOS's zero page: a CALL there does nothing.
+    // (With APPLE_IO, CALL -936 clears the screen.)
     Call()
     {
-        PHY
+#ifdef APPLE_IO
+        LDA Basic.opAL
+        CMP #0x58
+        if (Z)
+        {
+            LDX Basic.opAH
+            CPX #0xFC
+            if (Z)
+            {
+                LDA #0x1B                   // ESC c
+                Console.Char();
+                LDA #'c'
+                Console.Char();
+                STZ Basic.column
+                return;
+            }
+        }
+#endif
+        LDX Basic.opAH                      // (page 0, and the BIOS from 0xE000)
+        DEX
+        CPX #0xDF
+        if (C) { return; }
+        TYA
+        PHA
         callIt();
         PLY
     }
@@ -25,46 +61,41 @@ unit Board
         JMP [Basic.opA]
     }
 
-    // , expression: Basic.opB is what was in opA, and opA the expression
+    // , expression: Basic.lineNo = the number before it, and Basic.opA = the expression
     second()
     {
-        LDA Basic.opAL
-        PHA
-        LDA Basic.opAH
-        PHA
+        LDX # Basic.lineNoL
+        Store.Set();
         Eval.Next();                        // ','
-        PLA
-        STA Basic.opBH
-        PLA
-        STA Basic.opBL
     }
 
     // PINS mask, bits: each pin (0 to 15) whose bit is set in mask is written its bit of bits.
     // PINMODE mask, outputs: each pin in mask is made an output (its bit set) or an input.
     // Pins the BIOS keeps (the I2C pins 8 and 9 as outputs, 15) are left as they are.
-    // Input: A = the BIOS call for each pin: 2 * the token
+    // Input: X = the BIOS call for each pin: 2 * the token
     Pins()
     {
-        STA Basic.pinCall
+        STX Basic.pinCall
         second();
         PHY
-        STZ Basic.pin
+        LDA #15
+        STA Basic.pin
         loop
         {
-            LDY #0                          // the bits' next bit
-            LSR Basic.opAH
-            ROR Basic.opAL
+            LDY #0                          // the bits' next bit, from the highest
+            ASL Basic.opAL
+            ROL Basic.opAH
             if (C) { INY }
-            LSR Basic.opBH                  // the mask's
-            ROR Basic.opBL
+            ASL Basic.lineNoL               // the mask's
+            ROL Basic.lineNoH
             if (C)
             {
                 LDX Basic.pinCall
                 LDA Basic.pin
                 Console.System();
             }
-            INC Basic.pin
-            if (BBS4, Basic.pin) { break; }
+            DEC Basic.pin
+            if (MI) { break; }
         }
         PLY
     }
@@ -78,13 +109,13 @@ unit Board
         STZ ZP.TOP2
         STZ ZP.TOP3
         LDA #10                             // n milliseconds, ten times
+        STA Basic.pin
         loop
         {
-            PHA
             LDX # SysCall.TimeDelay         // leaves ZP.TOP as it was
             Console.System();
-            PLA
-            DEC A
+            if (BBS0, ZP.FLAGS) { break; }  // Ctrl+C: Interp.Run sees it too
+            DEC Basic.pin
             if (Z) { break; }
         }
     }
@@ -94,22 +125,14 @@ unit Board
     Auto()
     {
         LDX # Basic.autoLineL
-        Store.Set();
+        LDA Basic.opAH
         if (MI) { Console.RangeError(); return; }
+        Store.Set();                        // (it is not on yet: there may be an error in the step)
         LDA #10
         Eval.Byte();
-        LDA [Basic.lp], Y
-        CMP # Basic.Token.Comma
-        if (Z)
-        {
-            Eval.Next();
-            LDA Basic.opAH
-            if (MI) { Console.RangeError(); return; }
-            ORA Basic.opAL
-            if (Z) { Console.RangeError(); return; }
-        }
+        Eval.Another();
         LDX # Basic.autoStepL
         Store.Set();
-        SMB6 Basic.flags
+        SMB7 Basic.autoLineH
     }
 }

@@ -27,6 +27,7 @@ leaves.
 Ctrl-C stops a running program;
 .B CON
 carries on.
+A line holds up to 178 characters.
 .PP
 The statements are those of the Apple II's Integer BASIC
 .RB ( PRINT ,
@@ -35,9 +36,11 @@ The statements are those of the Apple II's Integer BASIC
 .BR FOR ,
 .BR GOSUB ,
 .BR DIM ,
+.BR TAB ,
+.BR VTAB ,
 .BR PEEK ,
 .B POKE
-and the rest), with
+and the rest, but not its graphics, paddles and slots), with
 .BR LIST ,
 .BR RUN ,
 .BR SAVE ,
@@ -48,6 +51,22 @@ and Ken's
 and
 .BR SLEEP .
 Numbers are 16-bit integers, from \-32767 to 32767.
+.B RND
+gives other numbers at each
+.BR RUN .
+.B SAVE
+and
+.B LOAD
+keep a program as text, in
+.IR name .int.
+.PP
+Programs written for the Apple II run unchanged if they do not draw.
+.B PEEK(\-16384)
+is the last key typed, until
+.BR "POKE \-16368,0" ,
+and
+.B CALL \-936
+clears the screen.
 The benchmarks are in
 .BR /usr/src/int .
 .SH DIAGNOSTICS
@@ -55,4 +74,12 @@ The benchmarks are in
 and a bell, such as
 .B "*** SYNTAX ERR"
 or
-.BR "*** NO FILE ERR" .
+.BR "*** NO FILE ERR" ;
+then
+.BI "STOPPED AT " line
+if a program was running, or if
+.B LOAD
+came to a line it cannot take: the lines before it are kept.
+.SH BUGS
+A program that pokes characters into the Apple's screen memory (1024 to 2047)
+writes in the BIOS's memory, and can stop the board.
