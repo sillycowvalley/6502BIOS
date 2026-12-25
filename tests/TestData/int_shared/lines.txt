@@ -1,0 +1,34 @@
+Lines typed out of order list in order. RUN over REM and END prints
+nothing; a program that runs off its last line is NO END.
+
+   |>30 END
+   |>10 REM ONE
+   |>20 REM TWO
+   |>LIST
+  L|   10 REM ONE
+  L|   20 REM TWO
+  L|   30 END 
+   |>RUN
+   |>30 REM THREE
+   |>RUN
+   |*** NO END ERR
+   |\a>NEW
+   |>LIST
+   |>10 FOO
+   |*** SYNTAX ERR
+   |\a>50 PRINT "OPEN
+   |*** SYNTAX ERR
+   |\a>32768 END
+   |*** >32767 ERR
+   |\a>20 rem lower case
+   |>40 END: REM AFTER: COLONS
+   |>LIST
+  L|   20 REM LOWER CASE
+  L|   40 END : REM AFTER: COLONS
+   |>20
+   |>LIST
+  L|   40 END : REM AFTER: COLONS
+   |>30
+   |>list
+  L|   40 END : REM AFTER: COLONS
+   |>

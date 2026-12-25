@@ -1,0 +1,41 @@
+INPUT into an array element (its index worked out first), several
+replies on a line, a prompt, a string after a number.
+
+   |>10 DIM A(5): DIM B$(5)
+   |>20 INPUT A(1)
+   |>30 INPUT "TWO, THREE", A(2), A(3)
+   |>40 I = 4: INPUT A(I), A(I + 1)
+   |>50 FOR I = 1 TO 5: PRINT A(I);" ";: NEXT I: PRINT
+   |>60 INPUT A(ABS(-6))
+   |>70 END
+   |>LIST
+  L|   10 DIM A(5): DIM B$(5)
+  L|   20 INPUT A(1)
+  L|   30 INPUT "TWO, THREE",A(2),A(3)
+  L|   40 I=4: INPUT A(I),A(I+1)
+  L|   50 FOR I=1 TO 5: PRINT A(I);" ";: NEXT I: PRINT 
+  L|   60 INPUT A( ABS(-6))
+  L|   70 END 
+   |>RUN
+   |?\iX
+   |*** SYNTAX ERR
+   |\aRETYPE LINE
+   |?\i11
+   |TWO, THREE?\i22,33
+   |?\i44
+   |?\i55
+   |11 22 33 44 55 
+   |*** RANGE ERR
+   |\aSTOPPED AT 60
+   |>INPUT B(1)
+   |*** RANGE ERR
+   |\a>DIM C(3): INPUT "C2", C(2): PRINT C(2) * 2
+   |C2?\i21
+   |42
+   |>INPUT X, B$
+   |?\i7
+   |\iHI
+   |>PRINT X;B$
+   |7HI
+   |>REM ANYTHING
+   |>

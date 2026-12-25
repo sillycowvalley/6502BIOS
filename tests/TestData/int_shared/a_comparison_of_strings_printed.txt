@@ -1,0 +1,13 @@
+A comparison of strings is 1 or 0. Ken's int prints one that starts a
+PRINT item; the 6502 wants it in brackets there, because an item that
+starts with a string is that string.
+
+   |>DIM A$(10)
+   |>A$ = "HELLO"
+   |>PRINT (A$ = "HELLO");(A$ # "HELLO");1 + (A$(2,3) = "EL")
+   |102
+   |>PRINT A$ = "HELLO"
+6  |*** SYNTAX ERR
+6  |\a>
+K  |1
+K  |>

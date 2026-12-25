@@ -1,0 +1,23 @@
+The 6502 reads and writes its memory and calls machine code. Ken
+protects memory, so its int has none of the three: PEEK( is an array
+there.
+
+6  |>POKE 1792, 77: PRINT PEEK(1792)
+6  |77
+6  |>POKE 1792, 256
+6  |*** >255 ERR
+6  |\a>10 POKE 1792, 169: POKE 1793, 42: POKE 1794, 141: POKE 1795, 16: POKE 1796, 7: POKE 1797, 96
+6  |>20 CALL 1792: PRINT PEEK(1808)
+6  |>30 END
+6  |>RUN
+6  |42
+6  |>PRINT 1
+K  |>POKE 1792, 77
+K  |*** SYNTAX ERR
+K  |\a>PRINT PEEK(1792)
+K  |*** RANGE ERR
+K  |\a>CALL 1792
+K  |*** SYNTAX ERR
+K  |\a>PRINT 1
+   |1
+   |>

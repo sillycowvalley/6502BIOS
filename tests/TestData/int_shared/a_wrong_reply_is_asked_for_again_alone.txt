@@ -1,0 +1,18 @@
+The numbers that were given on the lines before stay, and so does the
+prompt.
+
+   |>10 INPUT "TWO ",A,B: PRINT A;" ";B: END
+   |>RUN
+   |TWO ?\i1
+   |?\iX
+   |*** SYNTAX ERR
+   |\aRETYPE LINE
+   |?\i2
+   |1 2
+   |>RUN
+   |TWO ?\i- 
+   |*** SYNTAX ERR
+   |\aRETYPE LINE
+   |?\i5,6
+   |5 6
+   |>

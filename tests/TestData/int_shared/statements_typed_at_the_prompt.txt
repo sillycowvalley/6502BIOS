@@ -1,0 +1,36 @@
+IF, FOR, NEXT, GOSUB, RETURN, POP and END typed with no line number run
+as a line of the program does; a FOR typed earlier is forgotten by the
+next line.
+
+   |>10 PRINT "IN"
+   |>20 RETURN
+   |>30 PRINT "THIRTY": END
+   |>40 X = 7: END
+   |>FOR I = 1 TO 3: PRINT I;: NEXT I: PRINT
+   |123
+   |>GOSUB 10: PRINT "BACK"
+   |IN
+   |BACK
+   |>IF 1 THEN PRINT "YES"
+   |YES
+   |>IF 0 THEN PRINT "NO": PRINT "AFTER"
+   |AFTER
+   |>IF 1 THEN 30
+   |THIRTY
+   |>PRINT 1: END: PRINT 2
+   |1
+   |>RETURN
+   |*** BAD RETURN ERR
+   |\a>POP
+   |*** BAD RETURN ERR
+   |\a>NEXT J
+   |*** BAD NEXT ERR
+   |\a>FOR K = 1 TO 2
+   |>NEXT K
+   |*** BAD NEXT ERR
+   |\a>TRACE
+   |>FOR I = 1 TO 2: NEXT I: GOSUB 10: PRINT I
+   |#10 IN
+   |#20 3
+   |>NOTRACE
+   |>

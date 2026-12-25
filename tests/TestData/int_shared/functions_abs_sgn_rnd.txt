@@ -1,0 +1,25 @@
+ABS(, SGN( and RND( (the parenthesis is part of the keyword, so ABS
+alone is a name); RND(0) is >32767.
+
+   |>20 PRINT ABS(-5);" ";ABS(7);" ";ABS(0);" ";ABS(-32767)
+   |>30 PRINT SGN(-3);" ";SGN(0);" ";SGN(9);" ";2*ABS(SGN(-4)*3)^2
+   |>110 END
+   |>LIST
+  L|   20 PRINT ABS(-5);" "; ABS(7);" "; ABS(0);" "; ABS(-32767)
+  L|   30 PRINT SGN(-3);" "; SGN(0);" "; SGN(9);" ";2* ABS( SGN(-4)*3)^2
+  L|  110 END 
+   |>RUN
+   |5 7 0 32767
+   |-1 0 1 18
+   |>CLR
+   |>PRINT RND(0)
+   |*** >32767 ERR
+   |\a>PRINT ABS("A")
+   |*** SYNTAX ERR
+   |\a>PRINT SGN(1
+   |*** SYNTAX ERR
+   |\a>ABS = -3: PRINT ABS;" ";ABS(ABS)
+   |-3 3
+   |>PRINT RND(1);RND(-1)
+   |00
+   |>

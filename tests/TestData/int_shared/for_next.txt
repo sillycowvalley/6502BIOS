@@ -1,0 +1,50 @@
+FOR, TO, STEP, NEXT; a seventeenth variable's loop is 16 FORS; a NEXT
+with no FOR is BAD NEXT.
+
+   |>10 FOR I = 1 TO 3
+   |>20 FOR J = 1 TO 2
+   |>30 PRINT I*10+J
+   |>40 NEXT J
+   |>50 NEXT I
+   |>60 END
+   |>RUN
+   |11
+   |12
+   |21
+   |22
+   |31
+   |32
+   |>NEW
+   |>10 FOR K = 5 TO 1 STEP -2
+   |>20 PRINT K
+   |>30 NEXT K
+   |>40 END
+   |>RUN
+   |5
+   |3
+   |1
+   |>NEW
+   |>1 FOR A=1 TO 1:FOR B=1 TO 1:FOR C=1 TO 1:FOR D=1 TO 1:FOR E=1 TO 1:FOR F=1 TO 1:FOR G=1 TO 1:FOR H=1 TO 1
+   |>2 FOR I=1 TO 1:FOR J=1 TO 1:FOR K=1 TO 1:FOR L=1 TO 1:FOR M=1 TO 1:FOR N=1 TO 1:FOR O=1 TO 1:FOR P=1 TO 1
+   |>3 PRINT "SIXTEEN"
+   |>4 FOR Q=1 TO 1
+   |>5 END
+   |>RUN
+   |SIXTEEN
+   |*** 16 FORS ERR
+   |\aSTOPPED AT 4
+   |>NEW
+   |>10 N = 0
+   |>20 FOR I = 1 TO 5: FOR J = 1 TO 5: N = N + 1
+   |>30 IF N < 40 THEN 20
+   |>40 PRINT N
+   |>50 END
+   |>RUN
+   |40
+   |>NEW
+   |>10 NEXT Z
+   |>20 END
+   |>RUN
+   |*** BAD NEXT ERR
+   |\aSTOPPED AT 10
+   |>

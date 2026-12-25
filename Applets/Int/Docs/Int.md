@@ -355,5 +355,6 @@ BIOS's:
 console. Its sessions follow Ken's `int_` sessions (TTLSim, `Ida/Samples`), written as Ken
 writes them: the console as it should read, every line after a `>` being typed, and an INPUT reply after a `«`
 (`?«42`: the `?`, then 42 typed). Left out are `int_o25`'s `PRINT 4: SAVE X` and `int_imm`'s `NEXT I: LIST`, which Ken
-refuses after a `:` and `int` runs. Both builds run every session. Neither may be as large as the original's 5,157 bytes, and the
+refuses after a `:` and `int` runs. What this `int` and Ken's both do is in the sessions the two repositories
+share, `tests/TestData/int_shared` (its README has the format), played by `IntSharedTests.cs`. Both builds run every session. Neither may be as large as the original's 5,157 bytes, and the
 five benchmarks, run from the shell, have a 10% cycle guard.

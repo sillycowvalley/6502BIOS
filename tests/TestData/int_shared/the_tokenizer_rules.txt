@@ -1,0 +1,25 @@
+A digit continues a name; MOD may stand in a name, so it separates two
+numbers with no blanks; REM eats one blank; PRINT is a whole word, so
+PRINTX is a name; LET is a prefix, so LETB is LET B.
+
+   |>10 A1=1
+   |>20 IF A1<=2 THEN 40
+   |>30 PRINT 1MOD2
+   |>40 REM  TWO SPACES
+   |>50 PRINTX=3
+   |>60 LETB=4
+   |>70 END
+   |>LIST
+  L|   10 A1=1
+  L|   20 IF A1<=2 THEN 40
+  L|   30 PRINT 1 MOD 2
+  L|   40 REM  TWO SPACES
+  L|   50 PRINTX=3
+  L|   60 LET B=4
+  L|   70 END 
+   |>RUN
+   |>PRINT A1;PRINTX;B
+   |134
+   |>PRINT 40000
+   |*** >32767 ERR
+   |\a>

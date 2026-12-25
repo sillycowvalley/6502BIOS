@@ -1,0 +1,44 @@
+RUN, GOTO at the prompt and TRACE all report an error the run stops on
+once; GOTO and RUN to a missing line are BAD BRANCH. RUN 210 forgets I,
+so its NEXT has no loop.
+
+   |>10 PRINT 32767+1
+   |>RUN
+   |*** >32767 ERR
+   |\aSTOPPED AT 10
+   |>GOTO 10
+   |*** >32767 ERR
+   |\aSTOPPED AT 10
+   |>NEW
+   |>100 PRINT 1
+   |>110 PRINT 32767+1
+   |>120 PRINT 2
+   |>130 END
+   |>GOTO 100
+   |1
+   |*** >32767 ERR
+   |\aSTOPPED AT 110
+   |>GOTO 130
+   |>GOTO 999
+   |*** BAD BRANCH ERR
+   |\a>RUN 999
+   |*** BAD BRANCH ERR
+   |\a>NEW
+   |>200 FOR I = 1 TO 3
+   |>210 PRINT 32766+I
+   |>220 NEXT I
+   |>230 END
+   |>GOTO 200
+   |32767
+   |*** >32767 ERR
+   |\aSTOPPED AT 210
+   |>TRACE
+   |>GOTO 210
+   |#210 *** >32767 ERR
+   |\aSTOPPED AT 210
+   |>NOTRACE
+   |>RUN 210
+   |32766
+   |*** BAD NEXT ERR
+   |\aSTOPPED AT 220
+   |>

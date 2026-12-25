@@ -1,0 +1,14 @@
+PRINT takes a separator before the first item, and several together.
+NOT YET ON KEN: step 3, repeated commas and semicolons
+
+   |>PRINT 1;;2
+   |12
+   |>PRINT 1,,2
+   |1               2
+   |>PRINT 1;,2
+   |1       2
+   |>PRINT ,1
+   |        1
+   |>PRINT ;1
+   |1
+   |>

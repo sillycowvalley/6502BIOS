@@ -1,0 +1,30 @@
+Both move the terminal's cursor, back too, over what is there. VTAB
+keeps the column, which ',' goes on from.
+NOT YET ON KEN: step 3, TAB to the left, VTAB and TEXT
+
+   |>PRINT 12;:TAB 40:PRINT 3,4
+   |12\e[40G3        4
+   |>PRINT 12;:VTAB 3:PRINT 3,4:VTAB 24: PRINT
+   |12\e[3d3     4
+   |\e[24d
+   |>TAB 255: PRINT
+   |\e[255G
+   |>TAB 0
+   |*** RANGE ERR
+   |\a>TAB 256
+   |*** >255 ERR
+   |\a>VTAB 0
+   |*** RANGE ERR
+   |\a>VTAB 25
+   |*** RANGE ERR
+   |\a>VTAB -1
+   |*** >255 ERR
+   |\a>10 VTAB 2+1:PRINT "X"
+   |>15 TEXT
+   |>LIST
+  L|   10 VTAB 2+1: PRINT "X"
+  L|   15 TEXT 
+   |>20 END
+   |>RUN
+   |\e[3dX
+   |>

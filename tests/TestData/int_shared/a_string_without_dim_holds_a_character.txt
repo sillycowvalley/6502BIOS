@@ -1,0 +1,13 @@
+A string never dimensioned holds one character.
+
+   |>10 PRINT "AGAIN";: INPUT Y$: IF Y$="Y" THEN 10
+   |>20 PRINT LEN(Y$): END
+   |>RUN
+   |AGAIN\iY
+   |AGAIN\iN
+   |1
+   |>RUN
+   |AGAIN\iNO
+   |*** STR OVFL ERR
+   |\aSTOPPED AT 10
+   |>

@@ -1,0 +1,93 @@
+A line that is wrong is refused whole as it is typed: it is not stored,
+it leaves the line that had its number, and no part of a typed line
+runs. A string where a number goes is refused; a comparison of strings
+is a number. A part of a string may be empty. Numbers equal to a word's
+token are numbers.
+
+   |>10 PRINT "OLD": END
+   |>10 FOO BAR
+   |*** SYNTAX ERR
+   |\a>20 PRINT 1 +
+   |*** SYNTAX ERR
+   |\a>30 GOTO
+   |*** SYNTAX ERR
+   |\a>40 IF 1 PRINT 2
+   |*** SYNTAX ERR
+   |\a>50 FOR I = 1
+   |*** SYNTAX ERR
+   |\a>60 NEXT
+   |*** SYNTAX ERR
+   |\a>70 PRINT (1
+   |*** SYNTAX ERR
+   |\a>LIST
+  L|   10 PRINT "OLD":END
+   |>PRINT 1: FOO BAR
+   |*** SYNTAX ERR
+   |\a>5+5
+   |*** SYNTAX ERR
+   |\a>PRINT A$+1
+   |*** SYNTAX ERR
+   |\a>PRINT -A$
+   |*** SYNTAX ERR
+   |\a>A$ = 5
+   |*** SYNTAX ERR
+   |\a>A = "X"
+   |*** SYNTAX ERR
+   |\a>PRINT 1 + ("X")
+   |*** SYNTAX ERR
+   |\a>PRINT LEN(5)
+   |*** SYNTAX ERR
+   |\a>IF "X" THEN PRINT 1
+   |*** SYNTAX ERR
+   |\a>DSP A$
+   |*** SYNTAX ERR
+   |\a>PRINT A(1,2)
+   |*** SYNTAX ERR
+   |\a>U$ = "J": PRINT U$
+   |J
+   |>U$ = "JK"
+   |*** STR OVFL ERR
+   |\a>PRINT U$
+   |J
+   |>CLR
+   |>DIM A$(10)
+   |>A$ = "HELLO"
+   |>PRINT A$(1,0);"/";A$(6);"/";A$(3,2);"/";A$(2,3);"/";A$(5,5)
+   |///EL/O
+   |>PRINT A$(1,6)
+   |*** STRING ERR
+   |\a>PRINT A$(7)
+   |*** STRING ERR
+   |\a>PRINT A$(4,2)
+   |*** STRING ERR
+   |\a>PRINT A$(0,1)
+   |*** STRING ERR
+   |\a>PRINT A$(1,256)
+   |*** >255 ERR
+   |\a>PRINT NOT A$ = "HELLO";1 + (A$ = "HELLO");7 + LEN(A$(2));"/";(A$(2,3) = "EL");(A$(1,1) # "X");(A$ <> "HELLO")
+   |0211/110
+   |>IF NOT A$ = "X" AND LEN(A$) = 5 THEN PRINT "YES"
+   |YES
+   |>A = 276: IF A = 276 THEN PRINT A
+   |276
+   |>FOR I = 281 TO 282 STEP 282: PRINT I: NEXT I
+   |281
+   |>NEW
+   |>AUTO 44,41
+   |44 \iPRINT 1 / 0
+   |85 \iPRNT 2
+   |*** SYNTAX ERR
+   |\a85 \iGOTO 44
+   |126 \iMAN
+   |>LIST
+  L|   44 PRINT 1/0
+  L|   85 GOTO 44
+   |>RUN
+   |*** >32767 ERR
+   |\aSTOPPED AT 44
+   |>GOTO 85
+   |*** >32767 ERR
+   |\aSTOPPED AT 44
+   |>GOTO 999
+   |*** BAD BRANCH ERR
+   |\a>

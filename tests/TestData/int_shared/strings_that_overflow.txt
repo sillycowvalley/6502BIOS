@@ -1,0 +1,11 @@
+A string too long for its room is STR OVFL. Ken's int keeps the part
+that fits, as the Apple II's does; the 6502's keeps what was there.
+
+   |>DIM A$(5)
+   |>A$ = "HELLO"
+   |>A$ = "GOODBYE"
+   |*** STR OVFL ERR
+   |\a>PRINT A$
+6  |HELLO
+K  |GOODB
+   |>

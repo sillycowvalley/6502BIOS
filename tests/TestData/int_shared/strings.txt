@@ -1,0 +1,76 @@
+Strings: DIM A$(n), assignment, A$(i) and A$(i,j), A$(1) = "J" ending
+the string there, = and #, LEN( and ASC(. A character's code has bit 7
+set on the 6502, as on the Apple II, and is plain ASCII on Ken.
+
+   |>10 PRINT 1
+   |>20 DIM A$(10)
+   |>30 PRINT 2
+   |>31 PRINT LEN(A$)
+   |>32 PRINT 21
+   |>33 IF "A" = "A" THEN PRINT 22
+   |>34 PRINT 23
+   |>35 B = LEN("XY")
+   |>36 PRINT B
+   |>37 PRINT 24
+   |>38 PRINT "Z"
+   |>39 PRINT 25
+   |>40 A$ = "HELLO"
+   |>50 PRINT 3
+   |>60 PRINT A$
+   |>70 PRINT 4
+   |>80 PRINT LEN(A$)
+   |>90 PRINT 5
+   |>100 PRINT ASC(A$)
+   |>110 PRINT 6
+   |>120 PRINT A$(2)
+   |>130 PRINT 7
+   |>140 PRINT A$(2,3)
+   |>150 PRINT 8
+   |>160 A$(1) = "J"
+   |>170 PRINT 9
+   |>180 PRINT A$
+   |>190 PRINT 10
+   |>200 IF A$ = "JELLO" THEN PRINT 11
+   |>210 PRINT 12
+   |>220 IF A$ # "X" THEN PRINT 13
+   |>230 PRINT 14
+   |>240 PRINT 15;16
+   |>250 PRINT 17,18
+   |>260 PRINT "A";"B"
+   |>270 PRINT 19;
+   |>280 PRINT 20
+   |>290 END
+   |>RUN
+   |1
+   |2
+   |0
+   |21
+   |22
+   |23
+   |2
+   |24
+   |Z
+   |25
+   |3
+   |HELLO
+   |4
+   |5
+   |5
+6  |200
+K  |72
+   |6
+   |ELLO
+   |7
+   |EL
+   |8
+   |9
+   |J
+   |10
+   |12
+   |13
+   |14
+   |1516
+   |17      18
+   |AB
+   |1920
+   |>

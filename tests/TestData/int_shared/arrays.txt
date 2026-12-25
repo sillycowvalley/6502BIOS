@@ -1,0 +1,49 @@
+DIM and one-dimensional arrays, A and A( being two variables; an index
+past the size, or an array not DIMmed, is RANGE; DIM of a name made
+already is DIM.
+
+   |>10 PRINT 1
+   |>20 DIM A(5)
+   |>30 PRINT 2
+   |>40 A(1) = 3
+   |>50 PRINT 3
+   |>60 PRINT A(1)
+   |>70 PRINT 4
+   |>80 A = 7
+   |>90 PRINT A
+   |>100 PRINT 5
+   |>110 PRINT A(1)
+   |>120 PRINT 6
+   |>130 END
+   |>RUN
+   |1
+   |2
+   |3
+   |3
+   |4
+   |7
+   |5
+   |3
+   |6
+   |>NEW
+   |>200 DIM A(3)
+   |>210 PRINT A(4)
+   |>220 END
+   |>RUN
+   |*** RANGE ERR
+   |\aSTOPPED AT 210
+   |>NEW
+   |>400 PRINT B(1)
+   |>410 END
+   |>RUN
+   |*** RANGE ERR
+   |\aSTOPPED AT 400
+   |>NEW
+   |>500 DIM D(3)
+   |>505 DIM E(1)
+   |>510 DIM D(4)
+   |>520 END
+   |>RUN
+   |*** DIM ERR
+   |\aSTOPPED AT 510
+   |>

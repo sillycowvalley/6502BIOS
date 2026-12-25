@@ -1,0 +1,53 @@
+ABS(, SGN(, RND( with arrays and loops.
+
+   |>10 DIM A(50)
+   |>20 PRINT ABS(-5);" ";ABS(7);" ";ABS(0);" ";ABS(-32767)
+   |>30 PRINT SGN(-3);" ";SGN(0);" ";SGN(9);" ";2*ABS(SGN(-4)*3)^2
+   |>40 FOR I = 1 TO 99: R = RND(10): IF R < 0 OR R > 9 THEN PRINT "NO": NEXT I
+   |>50 FOR I = 1 TO 600: K = RND(6) + 1: A(K) = A(K) + 1: NEXT I
+   |>60 FOR I = 1 TO 6: PRINT A(I) > 60 AND A(I) < 145;" ";: NEXT I: PRINT
+   |>70 L = 0: H = -5: FOR I = 1 TO 200: R = RND(-3): IF R < L THEN L = R: IF R > H THEN H = R: NEXT I
+   |>80 PRINT L;" ";H
+   |>90 A(ABS(-2)) = 77: A(LEN("ABC")) = A(ABS(-2)) + 1: PRINT A(2);" ";A(3)
+   |>100 PRINT RND(1)
+   |>110 END
+   |>LIST
+  L|   10 DIM A(50)
+  L|   20 PRINT ABS(-5);" "; ABS(7);" "; ABS(0);" "; ABS(-32767)
+  L|   30 PRINT SGN(-3);" "; SGN(0);" "; SGN(9);" ";2* ABS( SGN(-4)*3)^2
+  L|   40 FOR I=1 TO 99:R= RND(10): IF R<0 OR R>9 THEN PRINT "NO": NEXT I
+  L|   50 FOR I=1 TO 600:K= RND(6)+1:A(K)=A(K)+1: NEXT I
+  L|   60 FOR I=1 TO 6: PRINT A(I)>60 AND A(I)<145;" ";: NEXT I: PRINT 
+  L|   70 L=0:H=-5: FOR I=1 TO 200:R= RND(-3): IF R<L THEN L=R: IF R>H THEN H=R: NEXT I
+  L|   80 PRINT L;" ";H
+  L|   90 A( ABS(-2))=77:A( LEN("ABC"))=A( ABS(-2))+1: PRINT A(2);" ";A(3)
+  L|  100 PRINT RND(1)
+  L|  110 END 
+   |>RUN
+   |5 7 0 32767
+   |-1 0 1 18
+   |1 1 1 1 1 1 
+   |-2 0
+   |77 78
+   |0
+   |>105 PRINT "AGAIN"
+   |>RUN
+   |5 7 0 32767
+   |-1 0 1 18
+   |1 1 1 1 1 1 
+   |-2 0
+   |77 78
+   |0
+   |AGAIN
+   |>CLR
+   |>PRINT RND(0)
+   |*** >32767 ERR
+   |\a>PRINT ABS("A")
+   |*** SYNTAX ERR
+   |\a>PRINT SGN(1
+   |*** SYNTAX ERR
+   |\a>ABS = -3: PRINT ABS;" ";ABS(ABS)
+   |-3 3
+   |>DIM Z(50): Z(41) = 9: Z(40) = 8: PRINT Z(41);" ";Z(40)
+   |9 8
+   |>

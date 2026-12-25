@@ -1,0 +1,19 @@
+The two words Ken added: what PINS and SLEEP refuse. SLEEP waits
+hundredths of a second.
+
+   |>SLEEP 5: PRINT "A"
+   |A
+   |>SLEEP 0
+   |>SLEEP -1
+   |*** RANGE ERR
+   |\a>SLEEP "A"
+   |*** SYNTAX ERR
+   |\a>PRINT PINS(16)
+   |*** RANGE ERR
+   |\a>PINS 1
+   |*** SYNTAX ERR
+   |\a>PINS "A", 0
+   |*** SYNTAX ERR
+   |\a>PINS 32768, 0
+   |*** >32767 ERR
+   |\a>

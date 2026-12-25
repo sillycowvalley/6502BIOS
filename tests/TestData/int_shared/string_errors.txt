@@ -1,0 +1,65 @@
+STR OVFL past the room, STRING for a bad index, >255 and STRING for DIM
+A$(256) and DIM A$(0).
+
+   |>10 PRINT 1
+   |>20 DIM B$(2)
+   |>30 PRINT 2
+   |>40 B$ = "ABC"
+   |>50 END
+   |>RUN
+   |1
+   |2
+   |*** STR OVFL ERR
+   |\aSTOPPED AT 40
+   |>NEW
+   |>100 PRINT 1
+   |>110 DIM C$(5)
+   |>120 C$ = "ABC"
+   |>130 PRINT 2
+   |>140 PRINT C$(0)
+   |>150 END
+   |>RUN
+   |1
+   |2
+   |*** STRING ERR
+   |\aSTOPPED AT 140
+   |>NEW
+   |>200 PRINT 1
+   |>210 DIM D$(256)
+   |>220 END
+   |>RUN
+   |1
+   |*** >255 ERR
+   |\aSTOPPED AT 210
+   |>NEW
+   |>300 PRINT 1
+   |>310 DIM E$(0)
+   |>320 END
+   |>RUN
+   |1
+   |*** STRING ERR
+   |\aSTOPPED AT 310
+   |>NEW
+   |>400 PRINT 1
+   |>410 DIM F$(5)
+   |>420 F$ = "ABCDE"
+   |>430 PRINT 2
+   |>440 PRINT F$(3,2)
+   |>450 END
+   |>RUN
+   |1
+   |2
+   |
+   |>NEW
+   |>500 PRINT 1
+   |>510 DIM G$(5)
+   |>520 G$ = "AB"
+   |>530 PRINT 2
+   |>540 PRINT G$(4)
+   |>550 END
+   |>RUN
+   |1
+   |2
+   |*** STRING ERR
+   |\aSTOPPED AT 540
+   |>

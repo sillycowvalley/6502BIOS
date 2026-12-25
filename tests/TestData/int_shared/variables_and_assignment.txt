@@ -1,0 +1,26 @@
+The first program that computes anything. A variable is made on its
+first mention, worth 0; LET is optional; LIST shows an assignment with
+no blanks.
+
+   |>A = 6
+   |>PRINT A
+   |6
+   |>PRINT Z
+   |0
+   |>LET B = 7
+   |>PRINT A*B
+   |42
+   |>10 A = 3
+   |>20 B = 4
+   |>30 PRINT A*A+B*B
+   |>40 END
+   |>LIST
+  L|   10 A=3
+  L|   20 B=4
+  L|   30 PRINT A*A+B*B
+  L|   40 END 
+   |>RUN
+   |25
+   |>PRINT A
+   |3
+   |>

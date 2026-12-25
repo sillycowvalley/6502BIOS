@@ -1,0 +1,26 @@
+IF... THEN line, IF... THEN statement, GOTO; a missing line is BAD
+BRANCH and the variables stay.
+
+   |>10 I = 1
+   |>20 PRINT I
+   |>30 I = I+1
+   |>40 IF I<=3 THEN 20
+   |>50 IF I=4 THEN PRINT 99
+   |>60 GOTO 999
+   |>LIST
+  L|   10 I=1
+  L|   20 PRINT I
+  L|   30 I=I+1
+  L|   40 IF I<=3 THEN 20
+  L|   50 IF I=4 THEN PRINT 99
+  L|   60 GOTO 999
+   |>RUN
+   |1
+   |2
+   |3
+   |99
+   |*** BAD BRANCH ERR
+   |\aSTOPPED AT 60
+   |>PRINT I
+   |4
+   |>

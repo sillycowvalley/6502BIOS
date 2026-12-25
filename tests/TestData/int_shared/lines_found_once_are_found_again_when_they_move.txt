@@ -1,0 +1,35 @@
+Int keeps where the lines GOTO went to are, and must forget it when
+lines move: a line edited in place, lines put in front of a GOTO's
+target. CLR, and a DIM that resizes an array (what the array held is
+gone on the 6502 and stays on Ken).
+
+   |>10 A = 1: B = 2
+   |>20 GOTO 40
+   |>30 PRINT "NO"
+   |>40 PRINT A;B
+   |>50 END
+   |>RUN
+   |12
+   |>10 B = 5
+   |>RUN
+   |05
+   |>15 C = 3: D = 4
+   |>16 PRINT C;D
+   |>RUN
+   |34
+   |05
+   |>GOTO 40
+   |05
+   |>CLR
+   |>GOTO 40
+   |00
+   |>NEW
+   |>10 I = 0: DIM A(5)
+   |>20 FOR I = 1 TO 5: A(I) = I: NEXT I
+   |>30 DIM A(10)
+   |>40 A(8) = 8: PRINT A(5);A(8)
+   |>50 END
+   |>RUN
+6  |08
+K  |58
+   |>

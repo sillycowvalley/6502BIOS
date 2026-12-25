@@ -1,0 +1,8 @@
+An error in AUTO's step leaves AUTO off.
+
+   |>10 PRINT 1
+   |>AUTO 10,1/0
+   |*** >32767 ERR
+   |\a>LIST
+  L|   10 PRINT 1
+   |>

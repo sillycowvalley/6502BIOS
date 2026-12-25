@@ -1,0 +1,34 @@
+>32767 raised by a reduction an arriving operator forces, then the
+evaluator is whole again.
+
+   |>100 PRINT 1
+   |>110 PRINT 32767 + 1 + 1
+   |>120 END
+   |>RUN
+   |1
+   |*** >32767 ERR
+   |\aSTOPPED AT 110
+   |>NEW
+   |>200 PRINT 1
+   |>210 PRINT 2 * 20000 - 1
+   |>220 END
+   |>RUN
+   |1
+   |*** >32767 ERR
+   |\aSTOPPED AT 210
+   |>NEW
+   |>300 PRINT 1
+   |>310 PRINT 1 / 0 + 1
+   |>320 END
+   |>RUN
+   |1
+   |*** >32767 ERR
+   |\aSTOPPED AT 310
+   |>NEW
+   |>400 PRINT 1
+   |>410 PRINT (2 + 3) * 4 - 1
+   |>420 END
+   |>RUN
+   |1
+   |19
+   |>

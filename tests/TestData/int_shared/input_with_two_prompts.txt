@@ -1,0 +1,8 @@
+A prompt may stand before any variable of an INPUT.
+NOT YET ON KEN: step 3, a prompt after the first
+
+   |>INPUT "ONE", X, "TWO", Y: PRINT X * Y
+   |ONE?\i6
+   |TWO?\i7
+   |42
+   |>

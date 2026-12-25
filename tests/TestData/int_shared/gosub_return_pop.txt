@@ -1,0 +1,32 @@
+GOSUB, RETURN, POP; RETURN with no GOSUB is BAD RETURN; 16 GOSUBS deep
+is an error.
+
+   |>10 GOSUB 100
+   |>20 GOSUB 100
+   |>30 GOTO 200
+   |>100 PRINT 7
+   |>110 RETURN
+   |>200 END
+   |>RUN
+   |7
+   |7
+   |>NEW
+   |>10 GOSUB 100
+   |>20 PRINT 8
+   |>30 END
+   |>100 POP
+   |>110 GOTO 20
+   |>RUN
+   |8
+   |>NEW
+   |>10 RETURN
+   |>20 END
+   |>RUN
+   |*** BAD RETURN ERR
+   |\aSTOPPED AT 10
+   |>NEW
+   |>10 GOSUB 10
+   |>RUN
+   |*** 16 GOSUBS ERR
+   |\aSTOPPED AT 10
+   |>

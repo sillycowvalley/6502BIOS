@@ -1,0 +1,29 @@
+INPUT: "?" and a reply; a prompt goes before the "?"; a string takes a
+line with no "?"; a reply that is not a number is SYNTAX, and RETYPE
+LINE.
+
+   |>10 PRINT 1
+   |>20 INPUT A
+   |>30 PRINT A
+   |>40 PRINT 2
+   |>50 DIM B$(10)
+   |>60 INPUT "NAME", B$
+   |>70 PRINT B$
+   |>80 PRINT 3
+   |>90 INPUT C
+   |>100 PRINT C
+   |>110 END
+   |>RUN
+   |1
+   |?\i42
+   |42
+   |2
+   |NAME\iSAM
+   |SAM
+   |3
+   |?\iXY
+   |*** SYNTAX ERR
+   |\aRETYPE LINE
+   |?\i7
+   |7
+   |>
