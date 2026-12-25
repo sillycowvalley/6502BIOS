@@ -32,14 +32,19 @@ unit Tokens
 
     // ---- Statements and their syntax --------------------------------------------------------------
 
-    // One statement: a word and what its codes say, or an assignment.
+    // One statement: a word and what its codes say, or an assignment. A word may be a name too, or how
+    // one starts: DEL=1, MODE=1.
     statement()
     {
         Find();
-        CMP # Basic.Token.Num               // no word
+        LDX Basic.after
+        LDY Basic.InBuf, X
+        CPY #'='
         if (Z) { assign(); return; }
-        CMP # Basic.Token.If                // an operator or a function is not a statement
-        if (NC) { Console.SyntaxError(); return; }
+        SEC
+        SBC # Basic.Token.If                // an operator or a function is not a statement
+        CMP #(Basic.Token.Num - Basic.Token.If)     // Num is no word
+        if (C) { assign(); return; }
         accept();
     }
 
@@ -356,16 +361,20 @@ unit Tokens
         else
         {
             Find();
-            CMP # Basic.Token.Num
-            if (Z)                          // no word
+            SEC
+            SBC # Basic.Token.Minus
+            CMP #(Basic.Token.Plus - Basic.Token.Minus + 1)
+            if (C)                          // not a sign
             {
-                variable();
-                CMP # Basic.Token.Str
-                return;
+                SBC #(Basic.Token.Len - Basic.Token.Minus)
+                CMP #(Basic.Token.If - Basic.Token.Len)
+                if (C)                      // no word, or not one for here: it is a name
+                {
+                    variable();
+                    CMP # Basic.Token.Str
+                    return;
+                }
             }
-            SBC #(Basic.Token.Minus - 1)    // (C is clear)
-            CMP #(Basic.Token.If - Basic.Token.Minus)
-            if (C) { Console.SyntaxError(); return; }
             accept();
         }
         LDA #1                              // a number

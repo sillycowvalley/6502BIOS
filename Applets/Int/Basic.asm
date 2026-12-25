@@ -121,20 +121,21 @@ unit Basic
     const uint Line         = 0xDE00;   // the typed line, as a record; it is made from
     const uint InBuf        = 0xDE99;   // the line in upper case, ending with 0: its tokens never
                                         // pass the character read
-    const byte maxLine      = 149;      // characters in a typed line
-    // The open loops: eight tables of 16 bytes, one after the other (Flow.shut goes through them all).
-    const uint PlaceL       = 0xDF2F - 1;   // places in the program: where FOR (1-16) and
-    const uint PlaceH       = 0xDF3F - 1;   // GOSUB (129-144) go back to, and CON (177): the
-    const uint PlaceY       = 0xDF4F - 1;   // record, less nm, and the token (0: nowhere)
-    const uint LimitL       = 0xDF5F - 1;   // FOR's (1-16)
-    const uint LimitH       = 0xDF6F - 1;
-    const uint StepL        = 0xDF7F - 1;
-    const uint StepH        = 0xDF8F - 1;
-    const uint ForVar       = 0xDF9F - 1;   // its variable
+    const byte maxLine      = 179;      // characters in a typed line
+    // The open loops: FOR's own five tables, 1 to 16 in each, then the places in the program: FOR's (1 to 16),
+    // GOSUB's (17 to 32) and CON's (33). (Flow.shut goes through them all.)
+    const uint LimitL       = 0xDF4D - 1;
+    const uint LimitH       = LimitL + maxFors;
+    const uint StepL        = LimitH + maxFors;
+    const uint StepH        = StepL + maxFors;
+    const uint ForVar       = StepH + maxFors;  // its variable
+    const uint PlaceL       = ForVar + maxFors; // the record, less nm, and the token (0: nowhere)
+    const uint PlaceH       = PlaceL + cont;
+    const uint PlaceY       = PlaceH + cont;
     const byte maxFors      = 16;
-    const byte noGosubs     = 128;      // gosubSp's first,
-    const byte maxGosubs    = 144;      // and its last
-    const byte cont         = 177;      // CON's place
+    const byte noGosubs     = 16;       // gosubSp's first,
+    const byte maxGosubs    = 32;       // and its last
+    const byte cont         = 33;       // CON's place
     const byte stackFloor   = 0x40;     // nested parentheses stop here, *** TOO LONG ERR: what comes after takes 36 bytes
                                         // at the most, and the BIOS's interrupts 22
 
@@ -259,7 +260,7 @@ unit Basic
         "STE", 'P'+Last, "THE", 'N'+Last, "O", 'R'+Last, "AN", 'D'+Last,
         '='+Last, '#'+Last, '<', '>'+Last, '<', '='+Last, '>', '='+Last, '<'+Last, '>'+Last,
         '-'+Last, Code.Operand, '+'+Last, Code.Operand,
-        '*'+Last, 0, '/'+Last, 0, "MO", 'D'+Last, 0, '^'+Last, 0,       // (0: they do not start an operand)
+        '*'+Last, '/'+Last, "MO", 'D'+Last, '^'+Last,
         "LEN", '('+Last, Code.Str, Token.RParen,
         "ASC", '('+Last, Code.Str, Token.RParen,
         "NO", 'T'+Last, Code.Operand,

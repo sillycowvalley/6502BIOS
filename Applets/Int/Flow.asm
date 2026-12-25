@@ -3,7 +3,7 @@ unit Flow
     // The statements that move the run: GOTO, GOSUB, RETURN, POP, IF, FOR, NEXT, RUN, CON; and
     // INPUT, which Ctrl+C can stop.
     // A place is a record and an index in it, kept in Basic.PlaceL, PlaceH and PlaceY: FOR's (1
-    // to 16) and GOSUB's (129 to 144) are always at the ':' or EOL after the statement.
+    // to 16) and GOSUB's (17 to 32) are always at the ':' or EOL after the statement.
 
     // RUN: no variables, nothing for CON, the first line. RUN line: from that line.
     Run()
@@ -297,24 +297,25 @@ unit Flow
     // Takes loop X out of the open ones: those after it move down. Preserves: Y
     shut()
     {
-        STX Basic.temp
         loop
         {
             CPX Basic.forSp
             if (Z) { break; }
-            loop                            // the rest of a table: from X to its 15th
+            PHX
+            loop                            // the next one's byte of each table, into X's
             {
-                LDA Basic.PlaceL + 1, X
-                STA Basic.PlaceL, X
-                INX
+                LDA Basic.LimitL + 1, X
+                STA Basic.LimitL, X
                 TXA
-                AND #0x0F
-                if (Z) { break; }
+                CMP #(Basic.PlaceL - Basic.LimitL + 1)
+                if (C) { ADC #(Basic.cont - Basic.maxFors - 1) }    // C is set, and then clear
+                ADC # Basic.maxFors
+                TAX
+                CMP #(Basic.PlaceY - Basic.LimitL + Basic.cont + 1)
+                if (C) { break; }
             }
-            TXA                             // and the next one
-            ORA Basic.temp
-            TAX
-            if (MI) { break; }
+            PLX
+            INX
         }
         DEC Basic.forSp
     }
@@ -431,8 +432,6 @@ unit Flow
             if (NC) { STZ Basic.PlaceY, X }
             DEX
             if (Z) { break; }
-            CPX # Basic.noGosubs
-            if (Z) { LDX # Basic.maxFors }
         }
     }
 
