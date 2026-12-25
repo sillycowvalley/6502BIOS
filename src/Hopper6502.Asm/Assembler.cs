@@ -186,7 +186,7 @@ public static class Assembler
         if (!result.Success) return result;
         if (spell)
         {
-            if (!packed) messages.Add(new AsmMessage(path, 1, 1, "CPU_6502 writes 65C02 code for the 6502: it needs SMALLCODE, and no reserved areas or overlays"));
+            if (!packed) messages.Add(new AsmMessage(path, 1, 1, "CPU_6502 writes 65C02 code for the 6502: it needs SMALLCODE, and no overlays, or reserved areas past the start"));
             if (!result.Success) return result;
             context.Cpu = cpu = CpuKind.Nmos6502;
         }

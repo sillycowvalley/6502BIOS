@@ -29,7 +29,7 @@ public static class BoardRelease
         if (biosPath == null) errors.Add("BIOS/BIOS.asm is not there.");
         else
         {
-            bios = BuildService.Build(biosPath, Text);
+            bios = BuiltPrograms.Build(biosPath, Text);
             if (!bios.Success) errors.Add($"BIOS.asm: {bios.Messages.FirstOrDefault(m => !m.IsWarning)}");
         }
 

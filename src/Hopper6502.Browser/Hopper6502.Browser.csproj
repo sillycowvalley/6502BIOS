@@ -51,9 +51,9 @@
     <EmbeddedResource Include="..\..\Docs\Man\**\*.*" LogicalName="files/Docs/Man/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- The programs for /bin and Hopper's VMs, built from those (Hopper6502.BoardImage): packing them takes a browser too long. -->
+  <!-- The programs for /bin and Hopper's VMs, and the BIOS, built from those (Hopper6502.BoardImage): packing them takes a browser too long. -->
   <ItemGroup>
-    <ProgramsInput Include="..\..\Interface\**\*.asm;..\..\Applets\**\*.asm;..\Hopper6502.Asm\**\*.cs;..\Hopper6502.Ui\Core\*.cs;..\Hopper6502.BoardImage\*.cs"
+    <ProgramsInput Include="..\..\BIOS\*.asm;..\..\Interface\**\*.asm;..\..\Applets\**\*.asm;..\Hopper6502.Asm\**\*.cs;..\Hopper6502.Ui\Core\*.cs;..\Hopper6502.BoardImage\*.cs"
                    Exclude="..\**\bin\**;..\**\obj\**" />
     <EmbeddedResource Include="$(ProgramsFolder)programs.bin" LogicalName="release/programs.bin" />
   </ItemGroup>

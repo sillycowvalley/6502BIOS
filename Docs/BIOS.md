@@ -9,16 +9,18 @@ repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")` with
 if it stops fitting. Its first 32 bytes, `0xE000`-`0xE01F`, are empty: on the v3 board they are the
 cards' window ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)), so one BIOS serves both boards.
 
+It is packed (`SMALLCODE`, [Assembler.md](Assembler.md#small-code)): 460 bytes smaller than as written, and as fast.
+
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,176 bytes | 10 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,716 bytes | 470 bytes |
 
-**Version.** The v2 BIOS is version **1.13**, shown at boot as `system ready 1.13`. The version is
+**Version.** The v2 BIOS is version **1.14**, shown at boot as `system ready 1.14`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
-(0xE020-0xFFFF) and prints what follows it (`BIOS 1.13`). The IDE's Real Board Console shows the
-version the repository would build (`Repository BIOS 1.13`), and before Install /bin or Install
+(0xE020-0xFFFF) and prints what follows it (`BIOS 1.14`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.14`), and before Install /bin or Install
 /usr it runs `ver` on the board and stops if the board's BIOS is older.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
@@ -27,22 +29,23 @@ folder calls), the shell in [Shell.md](Shell.md) and the file system with folder
 `Applets/System/Long.asm` and `Applets/System/Float.asm` are native code that an applet carries
 only if it uses them ([API.md](API.md#32-bit-integer-maths)).
 
-What the ROM holds (bytes, code and data):
+What the ROM holds (bytes, code and data; code that several units share is counted where it is kept):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,609 |
-| `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,305 |
-| `Heap` | 741 |
+| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,072 |
+| `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,199 |
 | `CFile` | 494 |
 | `Messages` | 426 |
-| `CompactFlash` (with its read loop, copied to RAM) | 343 |
-| `Shell` (its own methods and data) | 221 |
-| `SysCalls` (with a break's delivery at a call's return) | 190 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 705 |
-| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 110 |
+| `CompactFlash` (with its read loop, copied to RAM) | 357 |
+| `SysCalls` (with a break's delivery at a call's return) | 308 |
+| `Heap` | 291 |
+| `Shell` (its own methods and data) | 219 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 984 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 84 |
+| Runs of code that the packer made subroutines | 250 |
 | The card window, empty | 32 |
-| **Total** | **8,176** (10 bytes left below the vectors) |
+| **Total** | **7,716** (470 bytes left below the vectors) |
 
 ## Source
 
@@ -65,7 +68,7 @@ What the ROM holds (bytes, code and data):
 | `Args.asm` | `Args` | Command-line arguments, `Chain` |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
-Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K` and `HOPPER_BIOS` (the reset code seeds
+Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K`, `SMALLCODE` and `HOPPER_BIOS` (the reset code seeds
 the dispatch vector). Every feature is always built in: there are no optional parts to switch off.
 The assembler's board symbols `CPU_14MHZ`, `CPU_10MHZ` or `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set
 the timer period; `CPU_10MHZ` also sets the CF time-out's poll count. The board page offers the

@@ -6,21 +6,29 @@ internal static class Linker
     /// <summary>One past the RAM a program may use: the BIOS starts here.</summary>
     private const int RamEnd = 0xE000;
 
-    public static void Link(CompileContext context, AssemblyResult result, Model model)
+    /// <summary>The address of the image's first byte.</summary>
+    private static int OriginOf(CompileContext context)
     {
         var defines = context.Defines;
-        int origin;
-        if (context.IsApplet) origin = context.Origin ?? Assembler.AppletOrigin;
-        else if (defines.Contains("ROM_1K")) origin = 0xFC00;
-        else if (defines.Contains("ROM_4K")) origin = 0xF000;
-        else if (defines.Contains("ROM_8K")) origin = 0xE000;
-        else if (defines.Contains("ROM_16K")) origin = 0xC000;
-        else if (defines.Contains("ROM_48K")) origin = 0x4000;
-        else origin = 0x8000;
+        if (context.IsApplet) return context.Origin ?? Assembler.AppletOrigin;
+        if (defines.Contains("ROM_1K")) return 0xFC00;
+        if (defines.Contains("ROM_4K")) return 0xF000;
+        if (defines.Contains("ROM_8K")) return 0xE000;
+        if (defines.Contains("ROM_16K")) return 0xC000;
+        if (defines.Contains("ROM_48K")) return 0x4000;
+        return 0x8000;
+    }
+
+    /// <summary>The address of the first byte of code: the origin, or past the areas reserved there.</summary>
+    public static int FirstCode(CompileContext context) => SkipReserved(context.Model, OriginOf(context), 1);
+
+    public static void Link(CompileContext context, AssemblyResult result, Model model)
+    {
+        int origin = OriginOf(context);
         result.Origin = origin;
 
         int limit = context.IsApplet ? 0x10000 : 0xFFFA;
-        int address = origin;
+        int address = FirstCode(context);
         foreach (var method in context.Used.Where(m => m.Overlay == 0))
         {
             int size = method.Code!.Sum(n => n.Size);

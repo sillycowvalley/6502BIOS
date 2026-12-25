@@ -45,15 +45,18 @@ internal sealed class Packer
 
     /// <summary>
     /// Packs the program, and returns true; or false, with the methods as they were, if it cannot be: for an NMOS
-    /// 6502 (no BRA), or with reserved areas or overlays. <c>noopt</c> methods, and those with named labels or
-    /// jump tables, stay in one piece after the others; so do those that the program writes to.
+    /// 6502 (no BRA), or with overlays or a reserved area, but for one where the program starts (its code is after it).
+    /// <c>noopt</c> methods, and those with named labels or jump tables, stay in one piece after the others; so do those
+    /// that the program writes to.
     /// </summary>
     /// <param name="context">The program.</param>
     /// <param name="messages">Gets what is wrong.</param>
     /// <param name="starts">Where execution comes from outside: Hopper() first, then the interrupt handlers and what the program exports.</param>
     public static bool Pack(CompileContext context, List<AsmMessage> messages, List<MethodInfo> starts)
     {
-        if (context.Cpu == CpuKind.Nmos6502 || context.Model.Reserved.Count > 0 || context.Model.LastOverlay > 0) return false;
+        if (context.Cpu == CpuKind.Nmos6502 || context.Model.LastOverlay > 0) return false;
+        int first = Linker.FirstCode(context);
+        if (context.Model.Reserved.Any(r => r.start + r.length > first)) return false;
         var changed = context.Used.SelectMany(m => m.Code!).OfType<InstructionNode>().Where(i => i.Operand != null && ProgramFlow.Writes(i.Mnemonic, i.Mode))
             .SelectMany(i => Methods(context, i.Operand!, i.Unit)).ToHashSet();
         bool Movable(MethodInfo m) => !m.NoOptimise && !changed.Contains(m) && !m.Code!.Any(n => n is SwitchTableNode or LabelNode { Name: not null }
@@ -61,7 +64,7 @@ internal sealed class Packer
         if (context.Used.Count == 0 || !Movable(context.Used[0])) return false;
         SingleCalls.Copy(context, starts, Movable);
         SharedData.Find(context);
-        if (context.IsApplet && SharedData.First(context)) context.DataEnd = Linker.PlaceData(context, context.Model, (context.Origin ?? Assembler.AppletOrigin) + 3);
+        if (context.IsApplet && SharedData.First(context)) context.DataEnd = Linker.PlaceData(context, context.Model, first + 3);
         foreach (var e in new Packer(context, context.Used.Where(Movable).ToList(), starts).Run()) Assembler.Report(messages, e);
         return true;
     }

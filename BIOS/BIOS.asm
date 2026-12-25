@@ -10,6 +10,7 @@ program BIOS
     #define CPU_65C02S
     #define ROM_8K
     #define HOPPER_BIOS
+    #define SMALLCODE                   // packed: Docs/Assembler.md, Small code
 
     reserve 0xE000, 32                  // the v3 board's cards (Boards/HopperSBCv3): never read or written
 

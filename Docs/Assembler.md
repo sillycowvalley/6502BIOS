@@ -579,10 +579,10 @@ cannot go on, after each jump and `RTS`, and the pieces are laid out again. What
 
 It follows the whole program to know what each register and flag holds, and who looks at it, so a method may count on what the one
 before it left. It is the same search each time, so a program always builds to the same bytes. It takes some 3 seconds for 5K of
-code, and 10 for 20K. The IDE keeps the programs it builds for `/bin`, and Hopper's VMs, until a file they are made from changes (`BuiltPrograms`), and the
+code, and 10 for 20K. The IDE keeps the programs it builds for `/bin`, Hopper's VMs and the BIOS, until a file they are made from changes (`BuiltPrograms`), and the
 IDE in the browser carries them built.
 
-The board's packed programs, in bytes:
+The packed BIOS and the board's packed programs, in bytes:
 
 | Program | As written | Packed | Smaller by |
 |---|---:|---:|---:|
@@ -594,6 +594,7 @@ The board's packed programs, in bytes:
 | `edit` | 10,719 | 9,072 | 15% |
 | `vasm` | 5,836 | 4,949 | 15% |
 | `int` | 5,564 | 5,011 | 10% |
+| the BIOS (without the 32 bytes it reserves) | 8,144 | 7,684 | 6% |
 | `turbo` | 4,069 | 3,449 | 15% |
 | `man` | 1,716 | 1,555 | 9% |
 
@@ -622,7 +623,7 @@ Where no register is free it is an error at that line, which says where the valu
 
 What `SMALLCODE` asks:
 
-- **a 65C02, or `CPU_6502`**, and no overlays or `reserve`d areas: other programs are built as if it were not defined;
+- **a 65C02, or `CPU_6502`**, and no overlays; a `reserve`d area only where the program starts, as the BIOS has: other programs are built as if it were not defined;
 - a method that must stay in one piece, because it counts cycles or changes itself, is `noopt`. So is one with labels
   written in the source or a jump table, and one the program writes to, without being told;
 - the way the BIOS is called: `X` = the call's number, then `JMP [ZP.BIOSDISPATCH]`. What a call takes in `A` and `Y`, and what it gives back in the

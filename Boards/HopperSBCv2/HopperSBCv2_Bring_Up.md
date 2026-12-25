@@ -18,7 +18,7 @@ one-page summary is `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`.
 | 4 | the 8 MHz can, the CPU, both GALs, the VIA; **Blink** ROM; no RAM | D2 blinks; faster with SW3 held | 500 mA |
 | 5 | both RAMs; **BlinkStack** ROM | 4 slow blinks, a pause, then fast blinking | 750 mA |
 | 6 | the UART, the FTDI cable; **Echo** ROM | the banner, and each key echoed | 750 mA |
-| 7 | the BIOS (8 MHz build) | `system ready 1.13`, `mem` | 750 mA |
+| 7 | the BIOS (8 MHz build) | `system ready 1.14`, `mem` | 750 mA |
 | 8 | a CompactFlash card | `format`, `mem`; then [fill the card](#fill-the-card) | 750 mA |
 | 9 | BENCH on the card | the user LED and button; the I2C header | 750 mA |
 | 10 | the 14.7456 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
@@ -356,7 +356,7 @@ save swapping back and forth.
    read:
 
    ```
-   00 E0
+   20 E0
    ```
 
 8. Label it **BIOS 8 MHz** (or **BIOS 14 MHz**).
@@ -524,7 +524,7 @@ Paste back: the console's screen, and the current.
 4. Press SW1. The screen clears and shows:
 
    ```
-   system ready 1.13
+   system ready 1.14
    memory 54526 bytes free
    disk not found
     $
@@ -564,7 +564,7 @@ CF-to-IDE-44 adapter.
 3. Press SW1. The screen shows:
 
    ```
-   system ready 1.13
+   system ready 1.14
    memory 54526 bytes free
    disk not formatted
     $
@@ -728,7 +728,7 @@ duty is too lopsided. Stop, and paste it.
 **10b. The BIOS at 14.7456 MHz.** Cable in, **Connect**, SW1:
 
 ```
-system ready 1.13
+system ready 1.14
 memory 54526 bytes free
 disk 32385024 bytes free
 / $
@@ -753,7 +753,7 @@ ver
 ```
 
 ```
-BIOS 1.13
+BIOS 1.14
 / $
 ```
 

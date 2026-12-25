@@ -39,9 +39,7 @@ public sealed class RomImage
             var (image, origin) = ParseIntelHex(HostFiles.Current.ReadText(path));
             return new RomImage(image, origin, null, path);
         }
-        var options = new AssemblerOptions { ReadFile = textOf ?? HostFiles.TryReadText, ListFolder = HostFiles.ListFolder };
-        if (defines != null) options.Defines = new(defines);
-        var result = Assembler.Assemble(path, options);
+        var result = BuiltPrograms.Build(path, textOf ?? HostFiles.TryReadText, defines);
         if (!result.Success)
         {
             var first = result.Messages.First(m => !m.IsWarning);
