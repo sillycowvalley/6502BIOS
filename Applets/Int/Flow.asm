@@ -438,7 +438,7 @@ unit Flow
     // ---- INPUT -----------------------------------------------------------------------------------
 
     // INPUT ["prompt",] variable [, variable]...: a number takes the next reply on the line,
-    // or a new line after '?'; replies are separated by commas. A reply that is not a number is RETYPE LINE, and the whole statement again. A
+    // or a new line after '?'; replies are separated by commas. A reply that is not a number is *** SYNTAX ERR and RETYPE LINE, and the whole statement again. A
     // string takes a line of its own, with no '?'.
     Input()
     {
@@ -475,6 +475,10 @@ unit Flow
                 reply();
                 if (NZ)                     // from its first variable
                 {
+                    LDX # Basic.Message.Syntax
+                    Tokens.IsDigit();       // (the digit that takes it past 32767)
+                    if (NC) { INX }         // Range32
+                    Console.Report();
                     LDX # Basic.Message.Retype
                     Console.Word();
                     LDY Basic.inputY
@@ -490,7 +494,7 @@ unit Flow
     }
 
     // The next number: [blanks][+ or -]digits[blanks], then ',' or the end of the line.
-    // Output: Z set and Basic.opA; or Z clear: it is not that
+    // Output: Z set and Basic.opA; or Z clear: it is not that, and A = the character that is wrong
     reply()
     {
         Tokens.Peek();
@@ -514,7 +518,7 @@ unit Flow
         EOR Basic.scan
         if (Z)                              // no digits
         {
-            LDA #1
+            LDA #1                          // (no digit)
             return;
         }
         Eval.Signed();

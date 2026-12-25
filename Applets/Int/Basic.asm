@@ -219,11 +219,12 @@ unit Basic
         Rem     = 66,
         End     = 67,
         Let     = 68,
-        Num     = 69,       // no word: in a statement's place, IF ... THEN line
-        NoEnd   = 70,
+        TextOn  = 69,       // TEXT
+        Num     = 70,       // no word: in a statement's place, IF ... THEN line
         Arr     = 71,       // (odd, and Str even: Vars.item)
         Str     = 72,
-        Quote   = 73,
+        NoEnd   = 73,
+        Quote   = 74,
         Text    = 0x60,     // (and no character of InBuf: Tokens.remark)
     }
 
@@ -308,6 +309,7 @@ unit Basic
         "RE", 'M'+Last, Code.Text,
         "EN", 'D'+Last,
         "LE", 'T'+Last, Code.Assign,
+        "TEX", 'T'+Last,
         // the messages: Integer BASIC's own, from Apple's manual (NO FILE and DISK are ours)
         "SYNTA", 'X'+Last,
         ">3276", '7'+Last,
@@ -333,25 +335,25 @@ unit Basic
     // The messages' places in Words.
     enum Message
     {
-        Syntax  = 69,
-        Range32 = 70,
-        NoEnd   = 71,
-        MemFull = 72,
-        TooLong = 73,
-        NoFile  = 74,
-        Disk    = 75,
-        Branch  = 76,
-        Gosubs  = 77,
-        Fors    = 78,
-        Range   = 79,
-        String  = 80,
-        StrOvfl = 81,
-        Over255 = 82,
-        Retype  = 83,
-        Stars   = 84,
-        Bad     = 85,
-        Err     = 86,
-        Stopped = 87,
+        Syntax  = 70,
+        Range32 = 71,
+        NoEnd   = 72,
+        MemFull = 73,
+        TooLong = 74,
+        NoFile  = 75,
+        Disk    = 76,
+        Branch  = 77,
+        Gosubs  = 78,
+        Fors    = 79,
+        Range   = 80,
+        String  = 81,
+        StrOvfl = 82,
+        Over255 = 83,
+        Retype  = 84,
+        Stars   = 85,
+        Bad     = 86,
+        Err     = 87,
+        Stopped = 88,
         Dim     = 61,       // these are the words themselves
         Return  = 54,       // (Console.Bad)
         Next    = 57,

@@ -667,16 +667,14 @@ unit Tokens
         Console.Range32Error();
     }
 
-    // Reads the digits at Basic.scan. Output: Basic.opA; C clear if it passes 32767. Munts: X, Y
+    // Reads the digits at Basic.scan, past blanks between them too. Output: Basic.opA; C clear if it passes 32767. Munts: X, Y
     Number()
     {
         STZ Basic.opAL
         STZ Basic.opAH
         loop
         {
-            LDX Basic.scan
-            LDA Basic.InBuf, X
-            IsDigit();
+            digit();
             if (C) { return; }
             TAY                             // the digit, and ten times the number: Y and restH
             STZ Basic.restH

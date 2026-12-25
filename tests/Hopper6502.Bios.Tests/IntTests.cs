@@ -492,8 +492,13 @@ public abstract class IntTests
             "\a>VTAB -1\n" +
             "*** >255 ERR\n" +
             "\a>10 VTAB 2+1:PRINT \"X\"\n" +
+            ">15 TEXT\n" +
             ">LIST\n" +
-            "   10 VTAB 2+1: PRINT \"X\"\n");
+            "   10 VTAB 2+1: PRINT \"X\"\n" +
+            "   15 TEXT \n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "\u001b[3dX\n");
     }
 
     [Fact]
@@ -1219,7 +1224,7 @@ public abstract class IntTests
     [Fact]
     public void Input()
     {
-        // int_i5b: INPUT: "?" and a reply; a prompt replaces the "?"; a string takes a line with no "?"; a reply that is not a number is RETYPE LINE.
+        // int_i5b: INPUT: "?" and a reply; a prompt goes before the "?"; a string takes a line with no "?"; a reply that is not a number is SYNTAX, and RETYPE LINE.
         Transcript(
             ">10 PRINT 1\n" +
             ">20 INPUT A\n" +
@@ -1241,7 +1246,8 @@ public abstract class IntTests
             "SAM\n" +
             "3\n" +
             "?«XY\n" +
-            "RETYPE LINE\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
             "?«7\n" +
             "7\n");
     }
@@ -1349,7 +1355,8 @@ public abstract class IntTests
             "   70 END \n" +
             ">RUN\n" +
             "?«X\n" +
-            "RETYPE LINE\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
             "?«11\n" +
             "TWO, THREE?«22,33\n" +
             "?«44\n" +
@@ -1431,7 +1438,7 @@ public abstract class IntTests
     [Fact]
     public void SeveralRepliesOnALine()
     {
-        // int_o24: one INPUT line may hold several numeric replies separated by commas; what is left over is dropped; blanks around a reply are fine, between two they are not.
+        // int_o24: one INPUT line may hold several numeric replies separated by commas; what is left over is dropped; blanks do not count, not even in a number; a number past 32767 says so.
         Transcript(
             ">10 INPUT A, B, C\n" +
             ">20 PRINT A + B + C\n" +
@@ -1448,10 +1455,14 @@ public abstract class IntTests
             "?«4,5,6\n" +
             "4\n" +
             "5\n" +
-            "?«7 8\n" +
-            "RETYPE LINE\n" +
-            "?« -9 \n" +
-            "-9\n");
+            "?«7X\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?«32768\n" +
+            "*** >32767 ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?« - 9 8\n" +
+            "-98\n");
     }
 
     [Fact]

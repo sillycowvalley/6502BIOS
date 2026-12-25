@@ -192,7 +192,7 @@ unit Console
     // Input:  X = the message
     Error()
     {
-        PHX
+        STX Basic.quote
         ASL Basic.loading
         if (C)                              // LOAD: it ends here, at the line it could not take
         {
@@ -208,20 +208,33 @@ unit Console
     // As Error, for "*** BAD <word> ERR". Input: X = the word
     Bad()
     {
-        PHX
+        STX Basic.quote
         LDX # Basic.Message.Bad
         JMP tell
     }
 
-    // Input: X = the first word; on the stack: the second
+    // Input: X = the first word, Basic.quote = the second
     tell()
     {
+        words();
+        Flow.StoppedAt();
+    }
+
+    // Prints "*** <message> ERR" and a bell. Input: X = the message
+    Report()
+    {
+        STX Basic.quote
+        LDX # Basic.Message.Stars
+        words();
+    }
+
+    words()
+    {
         Word();
-        PLX
+        LDX Basic.quote
         Word();
         LDX # Basic.Message.Err
         Word();
-        Flow.StoppedAt();
     }
 
     // ---- The line reader ------------------------------------------------------------------------

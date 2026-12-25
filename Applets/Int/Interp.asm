@@ -207,8 +207,8 @@ unit Interp
         Board.Pins, Store.Del, vtab, Board.Sleep, Flow.Goto, Flow.Gosub,
         Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, Leave,
         print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, Man, trace,
-        Vars.Dim, Flow.Input, dsp, trace, dsp, rem, Ready, Again,
-        Flow.GotoNumber, noEnd, setElement, Strings.Assign
+        Vars.Dim, Flow.Input, dsp, trace, dsp, rem, Ready, Again, text,
+        Flow.GotoNumber, setElement, Strings.Assign, noEnd
     };
 
     // REM: to the line's end
@@ -328,6 +328,11 @@ unit Interp
         STA [Basic.kw]
         LDY Basic.tp
         SMB7 Basic.watching                 // (or NODSP: it is only slower)
+    }
+
+    // TEXT: the terminal shows nothing else.
+    text()
+    {
     }
 
     // TAB n: to column n (1 to 255) of the line, over what is there. (ESC [ n G)
