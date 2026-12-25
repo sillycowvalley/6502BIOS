@@ -5,199 +5,167 @@ unit Disk
     // SAVE PROG writes prog.int (names typed in BASIC are kept in lower case). A name on the
     // shell's command line (int name) keeps its case.
 
-    const byte nameLen  = 0x94;
-    const byte hasDot   = 0x95;
-    const byte fileIdx  = 0x96;     // the next byte of FileDataBuffer
-    const byte fileLenL = 0x97;     // bytes in FileDataBuffer (256: 0 and 1)
-    const byte fileLenH = 0x98;
-
-    // SAVE name: the name follows the token at Basic.lp, Basic.tp.
+    // SAVE name
     Save()
     {
-        nameFromTokens();
-        LDA Basic.nameBufL
-        STA ZP.STRL
-        LDA Basic.nameBufH
-        STA ZP.STRH
+        name();
         File.StartSave();
-        if (NC) { diskError(); }
-        STZ Basic.outCount
-        LDA Basic.flags
-        ORA # Basic.Flags.ToFile
-        STA Basic.flags
-        STZ Basic.listFromL                 // every line
-        STZ Basic.listFromH
-        LDA #0xFF
-        STA Basic.listToL
-        LDA #0x7F
-        STA Basic.listToH
-        Store.List();
-        Console.Flush();
-        LDA Basic.flags
-        AND #(~Basic.Flags.ToFile & 0xFF)
-        STA Basic.flags
+        if (NC) { Error(); }
+        SMB0 Basic.flags                    // the listing goes to the file
+        Store.ListAll();
+        RMB0 Basic.flags
         LDA # File.Flags.Data
         File.EndSave();
-        if (NC) { diskError(); }
+        if (NC) { Error(); }
     }
 
-    // LOAD name: the name follows the token at Basic.lp, Basic.tp.
+    Error()
+    {
+        LDX # Basic.Message.Disk
+        Console.Error();
+    }
+
+    // LOAD name
     Load()
     {
-        nameFromTokens();
+        name();
         LoadNamed();
+        Interp.Ready();
     }
 
-    // Loads the file named in Basic.nameBuf: *** NO FILE ERR if there is none. The program
+    // Loads the file whose name is at ZP.STR: *** NO FILE ERR if there is none. The program
     // is replaced, and every line of the file is entered as if it were typed: a line that is
     // not numbered is *** SYNTAX ERR.
     LoadNamed()
     {
-        LDA Basic.nameBufL
-        STA ZP.STRL
-        LDA Basic.nameBufH
-        STA ZP.STRH
         LDA # File.FileType.Any
         File.StartLoad();
         if (NC)
         {
-            LDA #(Basic.msgNoFile % 256)
-            LDY #(Basic.msgNoFile / 256)
+            LDX # Basic.Message.NoFile
             Console.Error();
         }
         Store.New();
-        STZ Basic.inLen
-        LDA Basic.flags
-        ORA # Basic.Flags.Loading
-        STA Basic.flags
+        SMB1 Basic.flags
+        LDX #0                              // characters of the line so far
         loop
         {
+            PHX
             File.NextStream();
+            PLX
             if (NC) { break; }
-            STZ fileIdx
-            LDA File.TransferLengthL
-            STA fileLenL
-            LDA File.TransferLengthH
-            STA fileLenH
+            LDY #0
             loop
             {
-                LDA fileLenH
-                if (Z)
+                LDA File.FileDataBuffer, Y
+                CMP #0x0E                   // a new line (LF or CR; a tab too)
+                if (NC)
                 {
-                    LDA fileIdx
-                    CMP fileLenL
-                    if (Z) { break; }       // this piece is done
+                    PHY
+                    line();
+                    PLY
                 }
-                LDX fileIdx
-                LDA File.FileDataBuffer, X
-                INC fileIdx
-                if (Z) { STZ fileLenH }     // all 256
-                CMP #0x0A
-                if (Z) { fileLine(); continue; }
-                CMP #0x0D
-                if (Z) { fileLine(); continue; }
-                LDY Basic.inLen
-                CPY # Basic.maxLine
-                if (C) { Console.TooLongError(); }
-                STA [Basic.inBuf], Y
-                INC Basic.inLen
+                else
+                {
+                    Console.Keep();
+                    if (NC)
+                    {
+                        STZ Basic.InBuf, X
+                        Console.TooLongError();
+                    }
+                }
+                INY
+                CPY File.TransferLengthL    // 0: all 256
+                if (Z) { break; }
             }
         }
-        fileLine();
-        LDA Basic.flags
-        AND #(~Basic.Flags.Loading & 0xFF)
-        STA Basic.flags
+        line();
+        RMB1 Basic.flags
         STZ ZP.LastError
     }
 
-    // Enters the line gathered in inBuf, if there is one.
-    fileLine()
+    // Enters the line of X characters in InBuf, if there is one. Output: X = 0
+    line()
     {
-        LDA Basic.inLen
+        STZ Basic.InBuf, X
+        TXA
         if (Z) { return; }
         Tokens.Tokenize();
-        STZ Basic.inLen
-        LDA Basic.flags
-        AND # Basic.Flags.Numbered
-        if (NZ)
+        if (BBS5, Basic.flags)
         {
             Store.Enter();
-            return;
         }
-        LDA [Basic.tokBuf]
-        CMP #4
-        if (Z) { return; }                  // blanks
-        Console.SyntaxError();
+        else
+        {
+            LDA Basic.tokLen
+            CMP #4                          // blanks
+            if (NZ) { Console.SyntaxError(); }
+        }
+        LDX #0
     }
 
-    // The file name that follows a SAVE or LOAD token, into nameBuf.
-    nameFromTokens()
+    // The file name after a SAVE or LOAD token, as Name does.
+    name()
     {
-        StartName();
+        INY                                 // Text
+        TYA
+        CLC
+        ADC Basic.lpL
+        STA ZP.STRL
+        LDA Basic.lpH
+        ADC #0
+        STA ZP.STRH
+        PHY
+        Name();
+        PLA
+        CLC
+        ADC Basic.temp
+        TAY
+    }
+
+    // Copies the name at ZP.STR (up to a 0, or a token) to Basic.Path, with ".int" if its last
+    // part has no '.', and points ZP.STR at it. *** TOO LONG ERR past 63 characters.
+    // Output: Basic.temp = its length
+    Name()
+    {
+        LDY #0
+        LDX #0                              // not 0: there is a '.'
         loop
         {
-            LDY Basic.tp
-            LDA [Basic.lp], Y
-            if (PL) { break; }
-            INC Basic.tp
+            LDA [ZP.STR], Y
             AND #0x7F
-            NameChar();
+            CMP #' '
+            if (NC) { break; }
+            STA Basic.Path, Y
+            CMP #'.'
+            if (Z) { TAX }
+            CMP #'/'
+            if (Z) { LDX #0 }
+            INY
+            CPY # 64
+            if (Z) { Console.TooLongError(); }
         }
-        EndName();
-    }
-
-    // Starts a name in nameBuf.
-    StartName()
-    {
-        STZ nameLen
-        STZ hasDot
-    }
-
-    // Adds a character to the name: *** TOO LONG ERR past Basic.maxName.
-    // Input: A
-    NameChar()
-    {
-        LDY nameLen
-        CPY # Basic.maxName
-        if (C) { Console.TooLongError(); }
-        STA [Basic.nameBuf], Y
-        INC nameLen
-        CMP #'/'
-        if (Z) { STZ hasDot }
-        CMP #'.'
+        STY Basic.temp
+        TXA
         if (Z)
         {
-            LDA #1
-            STA hasDot
-        }
-    }
-
-    // Ends the name: ".INT" if its last part has no '.', then the null.
-    EndName()
-    {
-        LDA hasDot
-        if (Z)
-        {
-            LDX #0
             loop
             {
-                LDA Basic.extension, X
-                if (Z) { break; }
-                LDY nameLen
-                STA [Basic.nameBuf], Y
-                INC nameLen
+                LDA extension, X
+                STA Basic.Path, Y
+                INY
                 INX
+                CPX #4
+                if (Z) { break; }
             }
         }
-        LDY nameLen
         LDA #0
-        STA [Basic.nameBuf], Y
+        STA Basic.Path, Y
+        LDA #(Basic.Path % 256)
+        STA ZP.STRL
+        LDA #(Basic.Path / 256)
+        STA ZP.STRH
     }
 
-    diskError()
-    {
-        LDA #(Basic.msgDisk % 256)
-        LDY #(Basic.msgDisk / 256)
-        Console.Error();
-    }
+    const byte[] extension = { ".int" };
 }
