@@ -41,9 +41,9 @@ internal sealed class Surroundings
 /// <summary>A set of zero page addresses.</summary>
 internal struct ZeroPageSet
 {
-    private UInt128 low, high;
+    private ulong w0, w1, w2, w3;
 
-    public static readonly ZeroPageSet Everything = new() { low = UInt128.MaxValue, high = UInt128.MaxValue };
+    public static readonly ZeroPageSet Everything = new() { w0 = ulong.MaxValue, w1 = ulong.MaxValue, w2 = ulong.MaxValue, w3 = ulong.MaxValue };
 
     /// <summary>What is an applet's own: the BIOS leaves it alone.</summary>
     public static readonly ZeroPageSet Applets = Range(0x59, 0xDF);
@@ -56,27 +56,33 @@ internal struct ZeroPageSet
         return set;
     }
 
-    public readonly bool Has(int at) => ((at < 128 ? low >> at : high >> (at - 128)) & 1) != 0;
+    /// <summary>One bit for each address of a quarter of the page.</summary>
+    public readonly ulong Quarter(int number) => number switch { 0 => w0, 1 => w1, 2 => w2, _ => w3 };
 
-    public void Add(int at)
+    public readonly bool Has(int at) => (Quarter(at >> 6) >> (at & 63) & 1) != 0;
+
+    public void Add(int at) => Add(at >> 6, 1UL << (at & 63));
+
+    public void Add(int quarter, ulong bits)
     {
-        if (at < 128) low |= UInt128.One << at; else high |= UInt128.One << (at - 128);
+        switch (quarter) { case 0: w0 |= bits; break; case 1: w1 |= bits; break; case 2: w2 |= bits; break; default: w3 |= bits; break; }
     }
 
     public void Remove(int at)
     {
-        if (at < 128) low &= ~(UInt128.One << at); else high &= ~(UInt128.One << (at - 128));
+        ulong bit = 1UL << (at & 63);
+        switch (at >> 6) { case 0: w0 &= ~bit; break; case 1: w1 &= ~bit; break; case 2: w2 &= ~bit; break; default: w3 &= ~bit; break; }
     }
 
-    public readonly bool IsEmpty => low == 0 && high == 0;
+    public readonly bool IsEmpty => (w0 | w1 | w2 | w3) == 0;
 
-    public static ZeroPageSet operator &(ZeroPageSet a, ZeroPageSet b) => new() { low = a.low & b.low, high = a.high & b.high };
+    public static ZeroPageSet operator &(in ZeroPageSet a, in ZeroPageSet b) => new() { w0 = a.w0 & b.w0, w1 = a.w1 & b.w1, w2 = a.w2 & b.w2, w3 = a.w3 & b.w3 };
 
-    public static ZeroPageSet operator |(ZeroPageSet a, ZeroPageSet b) => new() { low = a.low | b.low, high = a.high | b.high };
+    public static ZeroPageSet operator |(in ZeroPageSet a, in ZeroPageSet b) => new() { w0 = a.w0 | b.w0, w1 = a.w1 | b.w1, w2 = a.w2 | b.w2, w3 = a.w3 | b.w3 };
 
-    public static ZeroPageSet operator -(ZeroPageSet a, ZeroPageSet b) => new() { low = a.low & ~b.low, high = a.high & ~b.high };
+    public static ZeroPageSet operator -(in ZeroPageSet a, in ZeroPageSet b) => new() { w0 = a.w0 & ~b.w0, w1 = a.w1 & ~b.w1, w2 = a.w2 & ~b.w2, w3 = a.w3 & ~b.w3 };
 
-    public readonly bool Same(ZeroPageSet b) => low == b.low && high == b.high;
+    public readonly bool Same(in ZeroPageSet b) => w0 == b.w0 && w1 == b.w1 && w2 == b.w2 && w3 == b.w3;
 }
 
 /// <summary>
@@ -141,7 +147,15 @@ internal sealed class Facts
             if (!both.Same(Copies[r])) { Copies[r] = both; changed = true; }
             if (Tested[r] && !o.Tested[r]) { Tested[r] = false; changed = true; }
         }
-        for (int i = 0; i < 256; i++) if (Memory[i] >= 0 && Memory[i] != o.Memory[i]) { Memory[i] = -1; changed = true; }
+        // (many bytes at once: -1 is all ones)
+        for (int i = 0; i < 256; i += Vector<short>.Count)
+        {
+            var mine = new Vector<short>(Memory, i);
+            var both = mine | ~Vector.Equals(mine, new Vector<short>(o.Memory, i));
+            if (both == mine) continue;
+            both.CopyTo(Memory, i);
+            changed = true;
+        }
         if (AisX && !o.AisX) { AisX = false; changed = true; }
         if (AisY && !o.AisY) { AisY = false; changed = true; }
         if (XisY && !o.XisY) { XisY = false; changed = true; }
@@ -164,7 +178,11 @@ internal sealed class Facts
             Copies[r] |= o.Copies[r];
             Tested[r] |= o.Tested[r];
         }
-        for (int i = 0; i < 256; i++) if (Memory[i] < 0) Memory[i] = o.Memory[i];
+        for (int i = 0; i < 256; i += Vector<short>.Count)
+        {
+            var mine = new Vector<short>(Memory, i);
+            Vector.ConditionalSelect(Vector.LessThan(mine, Vector<short>.Zero), new Vector<short>(o.Memory, i), mine).CopyTo(Memory, i);
+        }
         AisX |= o.AisX;
         AisY |= o.AisY;
         XisY |= o.XisY;
@@ -189,7 +207,13 @@ internal sealed class Facts
 
     public void ForgetMemory(ZeroPageSet set)
     {
-        for (int i = 0; i < 256; i++) if (Memory[i] >= 0 && set.Has(i)) Memory[i] = -1;
+        if (set.IsEmpty) return;
+        for (int q = 0; q < 4; q++)
+        {
+            ulong bits = set.Quarter(q);
+            if (bits == ulong.MaxValue) { Array.Fill(Memory, (short)-1, q * 64, 64); continue; }
+            for (; bits != 0; bits &= bits - 1) Memory[q * 64 + BitOperations.TrailingZeroCount(bits)] = -1;
+        }
         for (int r = 0; r < 3; r++) Copies[r] -= set;
         TestedMemory -= set;
     }
@@ -226,7 +250,13 @@ internal sealed class Facts
         Value[register] = (short)value;
         if (value < 0) return;
         for (int r = 0; r < 3; r++) if (r != register && Value[r] == value) SetEqual(r, register, true);
-        for (int i = 0; i < 256; i++) if (Memory[i] == value) Copies[register].Add(i);
+        // (few bytes are known to hold it, most often none: looked at many at once)
+        var wanted = new Vector<short>((short)value);
+        for (int i = 0; i < 256; i += Vector<short>.Count)
+        {
+            if (!Vector.EqualsAny(new Vector<short>(Memory, i), wanted)) continue;
+            for (int k = i; k < i + Vector<short>.Count; k++) if (Memory[k] == value) Copies[register].Add(k);
+        }
     }
 
     /// <summary>A register gets another's value.</summary>
@@ -375,6 +405,18 @@ internal sealed class ProgramFlow
         return more;
     }
 
+    /// <summary>Where a node goes next; a call, where it goes on after it.</summary>
+    public IReadOnlyList<int> Next(int i) => after[i];
+
+    /// <summary>The start of the method that a node calls, or -1.</summary>
+    public int CallAt(int i) => calls[i];
+
+    /// <summary>Whether a node calls the BIOS.</summary>
+    public bool IsBiosCall(int i) => dispatches[i];
+
+    /// <summary>Where a label is.</summary>
+    public int Place(int label) => labels[label];
+
     // ---- The code -----------------------------------------------------------------------------------
 
     private void Connect(int i)
@@ -472,7 +514,11 @@ internal sealed class ProgramFlow
         return IsDispatch(Code[i]);
     }
 
-    private bool IsDispatch(Node n) => context.IsApplet && n is InstructionNode { Mnemonic: "JMP", Mode: Mode.Indirect } jump && Operand(jump) == Dispatch;
+    private bool IsDispatch(Node n) => IsDispatch(context, n);
+
+    /// <summary>Whether a node is JMP [ZP.BIOSDISPATCH].</summary>
+    public static bool IsDispatch(CompileContext context, Node n) =>
+        context.IsApplet && n is InstructionNode { Mnemonic: "JMP", Mode: Mode.Indirect } jump && Operand(context, jump) == Dispatch;
 
     private const int Dispatch = 0x22;
 
@@ -635,7 +681,9 @@ internal sealed class ProgramFlow
     }
 
     /// <summary>The value of an operand, or -1 if it is an address not known yet (never in the zero page).</summary>
-    public int Operand(InstructionNode i)
+    public int Operand(InstructionNode i) => Operand(context, i);
+
+    private static int Operand(CompileContext context, InstructionNode i)
     {
         try { return (int)i.Operand!.Evaluate(context.ResolverFor(i.Unit)); }
         catch (DeferredValueException) { return -1; }
@@ -802,7 +850,8 @@ internal sealed class ProgramFlow
     /// <summary>What an instruction puts on the stack: 1, -1 or 0 bytes.</summary>
     private int Pushes(int i) => Code[i] is InstructionNode n ? Pushes(n) : 0;
 
-    private static int Pushes(InstructionNode n) => n.Mnemonic switch
+    /// <summary>What an instruction puts on the stack: 1, -1 or 0 bytes.</summary>
+    public static int Pushes(InstructionNode n) => n.Mnemonic switch
     {
         "PHA" or "PHX" or "PHY" or "PHP" => 1,
         "PLA" or "PLX" or "PLY" or "PLP" => -1,
@@ -1284,7 +1333,8 @@ internal sealed class ProgramFlow
         }
     }
 
-    private Regs LiveBefore(int i) => usedFirst[i] | (wanted[i] & ~setAlways[i]);
+    /// <summary>The registers and flags whose values just before node <paramref name="i"/> may be used.</summary>
+    public Regs LiveBefore(int i) => usedFirst[i] | (wanted[i] & ~setAlways[i]);
 
     /// <summary>The registers and flags whose values just after node <paramref name="i"/> may be used.</summary>
     public Regs LiveAfter(int i)
@@ -1332,6 +1382,15 @@ internal sealed class ProgramFlow
         return null;
     }
 
+    /// <summary>What a node may change, with all that it calls.</summary>
+    public Regs MayChange(int i)
+    {
+        if (calls[i] < 0) return maySet[i];
+        Regs may = Regs.None;
+        foreach (int k in From(new[] { calls[i] })) may |= maySet[k];
+        return may;
+    }
+
     /// <summary>Works out <see cref="Before"/>.</summary>
     public void FindFacts()
     {
@@ -1375,12 +1434,13 @@ internal sealed class ProgramFlow
             }
         }
         callers.Clear();
+        var returnsOf = new Dictionary<int, int[]>();      // a method's code -> the returns it may come to
         for (int i = 0; i < n; i++)
         {
             if (calls[i] < 0) continue;
-            foreach (int r in returns)
+            if (!returnsOf.TryGetValue(calls[i], out var its)) returnsOf[calls[i]] = its = returns.Where(r => ((comes[calls[i]] >> number[r]) & 1) != 0).ToArray();
+            foreach (int r in its)
             {
-                if (((comes[calls[i]] >> number[r]) & 1) == 0) continue;
                 if (!callers.TryGetValue(r, out var list)) callers[r] = list = new List<int>();
                 list.Add(i);
             }
@@ -1402,7 +1462,7 @@ internal sealed class ProgramFlow
         }
         Come(0, new Facts());
         foreach (var m in around.Callers) if (entries.TryGetValue(m, out int id)) Come(labels[id], new Facts());
-        var state = new Facts();
+        Facts state = new(), taken = new(), atReturns = new(), left = new();         // (made once: this is done for every node, many times)
         while (work.Count > 0)
         {
             int i = work.Dequeue();
@@ -1413,14 +1473,12 @@ internal sealed class ProgramFlow
                 Come(calls[i], state);
                 Facts? known = null;                        // what is known at every return
                 bool returned = false;
-                foreach (int r in returns)
+                foreach (int r in returnsOf[calls[i]])
                 {
-                    if (((comes[calls[i]] >> number[r]) & 1) == 0) continue;
-                    if (before[r] == null) continue;
+                    if (before[r] is not Facts then) continue;
                     returned = true;
-                    var then = before[r]!.Clone();
-                    if (unknown[r]) Leave(r, then);
-                    if (known == null) known = then; else known.Meet(then);
+                    if (unknown[r]) { left.Set(then); Leave(r, left); then = left; }
+                    if (known == null) (known = atReturns).Set(then); else known.Meet(then);
                 }
                 if (escapes[calls[i]] || back[i]) { returned = true; known = new Facts(); }
                 if (!returned) continue;                    // (when it does, this comes again)
@@ -1435,7 +1493,7 @@ internal sealed class ProgramFlow
             else Step(state, Code[i]);
             if (Code[i] is BranchNode b)
             {
-                var taken = state.Clone();
+                taken.Set(state);
                 if (Assume(taken, b.Mnemonic, true)) Come(after[i][1], taken);
                 if (Assume(state, b.Mnemonic, false)) Come(i + 1, state);
                 continue;

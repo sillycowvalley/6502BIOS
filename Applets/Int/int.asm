@@ -8,6 +8,7 @@ program Int
     //   int NAME     loads NAME (NAME.int if it has no '.'), runs it and leaves
 
     #define CPU_65C02S
+    #define APPLE_IO        // the Apple II's keyboard and CALL -936 (Board, Eval.Peek)
     #define SMALLCODE
 
     uses "../System/Definitions"

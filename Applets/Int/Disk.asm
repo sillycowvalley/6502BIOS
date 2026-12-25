@@ -13,10 +13,10 @@ unit Disk
         LDX # SysCall.FileStartSave
         Console.System();
         if (NC) { Error(); return; }
-        SMB7 Basic.saving                   // the listing goes to the file
+        ROR Basic.saving                    // (C is set) the listing goes to the file
         STZ Basic.column
         Store.ListAll();
-        RMB7 Basic.saving
+        LSR Basic.saving
         LDA # File.Flags.Data
         LDX # SysCall.FileEndSave
         Console.System();
@@ -56,8 +56,11 @@ unit Disk
             return;
         }
         ROR Basic.loading                   // (C is set) bit 7: on
+        STZ ZP.LastError
         Store.New();
         STZ Basic.scan                      // characters of the line so far
+        STZ Basic.lineNoL                   // and no line number (Flow.StoppedAt)
+        STZ Basic.lineNoH
         loop
         {
             LDX # SysCall.FileNextStream
@@ -79,7 +82,6 @@ unit Disk
                     Console.Keep();
                     if (C)
                     {
-                        Console.End();
                         Console.TooLongError();
                         return;
                     }
@@ -90,6 +92,8 @@ unit Disk
             }
         }
         line();
+        LDA ZP.LastError                    // not the file's end: the disk could not be read
+        if (NZ) { Error(); return; }
         ASL Basic.loading                   // 0: off
     }
 
@@ -97,7 +101,8 @@ unit Disk
     line()
     {
         Console.End();
-        LSR Basic.lineNoH                   // no number yet
+        ASL Basic.lineNoH                   // no number yet (bit 7), but keep the last one for Flow.StoppedAt
+        LSR Basic.lineNoH
         Tokens.Tokenize();
         LDA Basic.lineNoH
         if (MI)

@@ -398,6 +398,13 @@ unit Flow
     // "STOPPED AT <line>", if a program is running, then the prompt.
     StoppedAt()
     {
+        ASL Basic.loading
+        if (C)                              // LOAD: tokLen and lineNo are a record's start
+        {
+            LDX # Basic.tokLen
+            STX Basic.lpL
+            STZ Basic.lpH
+        }
         LDA [Basic.lp]
         if (NZ)                             // (0: the typed line, or the program's end)
         {
@@ -416,7 +423,9 @@ unit Flow
         STZ Basic.PlaceY + Basic.cont
         LDA # Basic.noGosubs
         STA Basic.gosubSp
-        STA Basic.rndL                      // (not 0)
+        LDA ZP.TICK0                        // RND starts anywhere
+        ORA #1                              // (but not at 0)
+        STA Basic.rndL
     }
 
     // A new typed line goes where the one before was: places in that are nowhere now, so NEXT K typed
@@ -438,7 +447,8 @@ unit Flow
     // ---- INPUT -----------------------------------------------------------------------------------
 
     // INPUT ["prompt",] variable [, variable]...: a number takes the next reply on the line,
-    // or a new line after '?'; replies are separated by commas. A reply that is not a number is *** SYNTAX ERR and RETYPE LINE, and the whole statement again. A
+    // or a new line after '?'; replies are separated by commas. A reply that is not a number is
+    // *** SYNTAX ERR and RETYPE LINE, and that line again. A
     // string takes a line of its own, with no '?'.
     Input()
     {
@@ -464,6 +474,8 @@ unit Flow
             else
             {
                 DEY
+                LDA Basic.replies
+                if (Z) { STY Basic.replyY }
                 Vars.Where();
                 LDA Basic.replies
                 if (Z)
@@ -473,7 +485,7 @@ unit Flow
                     ReadReply();
                 }
                 reply();
-                if (NZ)                     // from its first variable
+                if (NZ)                     // from the first variable on that line
                 {
                     LDX # Basic.Message.Syntax
                     Tokens.IsDigit();       // (the digit that takes it past 32767)
@@ -481,8 +493,9 @@ unit Flow
                     Console.Report();
                     LDX # Basic.Message.Retype
                     Console.Word();
-                    LDY Basic.inputY
-                    JMP Input
+                    LDY Basic.replyY
+                    STZ Basic.replies
+                    continue;
                 }
                 Interp.Set();
             }
@@ -511,16 +524,13 @@ unit Flow
             INC Basic.scan
             break;
         }
-        LDA Basic.scan
-        PHA
-        Tokens.Number();
-        PLA
-        EOR Basic.scan
-        if (Z)                              // no digits
+        Tokens.Digit();
+        if (C)
         {
             LDA #1                          // (no digit)
             return;
         }
+        Tokens.Number();
         Eval.Signed();
         Tokens.Peek();                      // (a digit, past 32767)
         STA Basic.replies

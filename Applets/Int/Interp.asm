@@ -20,12 +20,13 @@ unit Interp
         LDA #(Basic.Top / 256 - 1)
         STA Basic.valuesH
         Store.New();
+        Store.First();                      // (the end: *** NO FILE ERR is not STOPPED AT)
         LDA #1
         LDX # SysCall.ArgGet
         Console.System();
         if (C)                              // int NAME
         {
-            SMB7 Basic.leaving
+            ROR Basic.leaving               // (C is set)
             Disk.LoadNamed();
             Flow.First();
             Interp.Run();
@@ -206,8 +207,8 @@ unit Interp
         Flow.If, tab, Board.Poke, Board.Call, Store.Himem, Store.Lomem, Board.Pins, Board.Auto,
         Board.Pins, Store.Del, vtab, Board.Sleep, Flow.Goto, Flow.Gosub,
         Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, Leave,
-        print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, Man, trace,
-        Vars.Dim, Flow.Input, dsp, trace, dsp, rem, Ready, Again, text,
+        print, Vars.Clear, Flow.Return, Flow.Pop, Flow.Con, Man, Vars.Dim, trace, dsp, Flow.Next, dsp, Flow.Input, trace, Flow.For,
+        rem, Ready, Again, text,
         Flow.GotoNumber, setElement, Strings.Assign, noEnd
     };
 
@@ -290,9 +291,11 @@ unit Interp
         STA [Basic.vp], Y
         LDY Basic.tp
         if (BBR7, Basic.watching) { return; }
-        LDA Basic.vpH
-        CMP Basic.valuesH
-        if (NZ) { return; }                 // an element of an array
+        LDA Basic.nmL                       // an element of an array: it is before the names
+        CMP Basic.vpL
+        LDA Basic.nmH
+        SBC Basic.vpH
+        if (C) { return; }
         LDA [Basic.lp]
         if (Z) { return; }
         LDA Basic.vpL
@@ -327,7 +330,8 @@ unit Interp
         PLA
         STA [Basic.kw]
         LDY Basic.tp
-        SMB7 Basic.watching                 // (or NODSP: it is only slower)
+        SEC
+        ROR Basic.watching                  // (or NODSP: it is only slower)
     }
 
     // TEXT: the terminal shows nothing else.

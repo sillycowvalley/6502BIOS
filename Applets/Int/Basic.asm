@@ -81,25 +81,26 @@ unit Basic
     const byte rndL         = 0x95;     // RND's last number (never 0)
     const byte rndH         = 0x96;
 
-    const byte vp           = 0x97;     // a value's high byte (its low one is before it)
-    const byte vpL          = 0x97;
-    const byte vpH          = 0x98;
+    const byte vp           = 0x1B;     // a value's high byte (its low one is before it)
+    const byte vpL          = 0x1B;
+    const byte vpH          = 0x1C;
     const byte sPtr         = ZP.STR;   // a string operand: its first character. It is where the BIOS wants
     const byte sPtrL        = ZP.STRL;  // a file's name, and printing and reading keys leave it alone
     const byte sPtrH        = ZP.STRH;
     const byte sLen         = 0x9B;     // and its length
-    const byte sFirst       = 0x9C;     // A$(i,j): i - 1
+    const byte sFirst       = 0x1D;     // A$(i,j): i - 1
     const byte lastDim      = 0x9D;     // the last variable DIM made: its place in Values
 
     const byte tp           = 0x9E;     // Y, kept while it is used for something else
     const byte forSp        = 0x9F;     // open FOR loops: 0-16
     const byte gosubSp      = 0xA0;     // open GOSUBs: 128-144
     const byte inputY       = 0xA1;     // INPUT: after its word
+    const byte replyY       = 0xA2;     // INPUT: the first variable for the reply line
     const byte replies      = 0xA3;     // INPUT: 0: no reply left on the line
     const byte pin          = 0xA4;
     const byte pinCall      = 0xA5;
     const byte quote        = 0xA6;     // the character that ends a text, in the tokenizer
-    const byte sLast        = 0xA8;     // A$(i,j): j (0: to the end)
+    const byte sLast        = 0xA8;     // A$(i,j): j (255: to the end)
     const byte from         = 0xA9;     // GOTO: where its number's high byte is, if it can be an address
     const byte autoLineL    = 0xAA;     // AUTO: the next line's number, as lineNo: bit 7 of autoLineH is AUTO itself
     const byte autoLineH    = 0xAB;
@@ -112,8 +113,10 @@ unit Basic
     const byte toPtrH       = 0xB0;
     const byte watching     = 0xB1;     // DSP has been used
     const byte shift        = 0xB2;     // an address in a line is this many pages up, so that its bit 15 is set
+    const byte key          = 0xB3;     // PEEK(-16384): the last key, with bit 7 set, until POKE -16368,0
     const byte firstZP      = 0x59;
-    const byte lastZP       = 0xB2;
+    const byte lastZP       = 0xB3;
+    const byte appleIO      = 0xC0;     // the page of the Apple II's keyboard
 
     // ---- Fixed memory: the last two pages before 0xE000 -------------------------------------------
 
@@ -183,7 +186,7 @@ unit Basic
         Peek    = 30,
         PinsFn  = 31,
         If      = 32,       // the statements that start with a number
-        Tab     = 33,
+        Tab     = 33,       // (Tab to NoDsp end where the letters do: see Tokens.Find)
         Poke    = 34,
         Call    = 35,
         Himem   = 36,
@@ -206,16 +209,16 @@ unit Basic
         Clr     = 53,
         Return  = 54,
         Pop     = 55,
-        For     = 56,
-        Next    = 57,
-        Con     = 58,
-        Man     = 59,
-        NoTrace = 60,       // (Interp.trace: bit 7 of twice the token is clear, and of twice Trace set)
-        Dim     = 61,
-        Input   = 62,
-        Dsp     = 63,
+        Con     = 56,
+        Man     = 57,
+        Dim     = 58,
+        NoTrace = 59,       // (Interp.trace: bit 7 of twice the token is clear, and of twice Trace set)
+        NoDsp   = 60,       // (Interp.dsp: bit 1 is clear, and set in Dsp)
+        Next    = 61,
+        Dsp     = 62,
+        Input   = 63,
         Trace   = 64,
-        NoDsp   = 65,
+        For     = 65,
         Rem     = 66,
         End     = 67,
         Let     = 68,
@@ -296,16 +299,16 @@ unit Basic
         "CL", 'R'+Last,
         "RETUR", 'N'+Last,
         "PO", 'P'+Last,
-        "FO", 'R'+Last, Code.Number, Token.Eq, Code.Expr, Token.To, Code.Expr, Code.Step, Code.Expr,
-        "NEX", 'T'+Last, Code.Number, Code.More, Code.Loop3,
         "CO", 'N'+Last,
         "MA", 'N'+Last,
-        "NOTRAC", 'E'+Last,
         "DI", 'M'+Last, Code.DimVar, Code.More, Code.Loop3,
-        "INPU", 'T'+Last, Code.Prompt, Code.Var, Code.More, Code.Loop4,
-        "DS", 'P'+Last, Code.Number,
-        "TRAC", 'E'+Last,
+        "NOTRAC", 'E'+Last,
         "NODS", 'P'+Last, Code.Number,
+        "NEX", 'T'+Last, Code.Number, Code.More, Code.Loop3,
+        "DS", 'P'+Last, Code.Number,
+        "INPU", 'T'+Last, Code.Prompt, Code.Var, Code.More, Code.Loop4,
+        "TRAC", 'E'+Last,
+        "FO", 'R'+Last, Code.Number, Token.Eq, Code.Expr, Token.To, Code.Expr, Code.Step, Code.Expr,
         "RE", 'M'+Last, Code.Text,
         "EN", 'D'+Last,
         "LE", 'T'+Last, Code.Assign,
@@ -354,9 +357,9 @@ unit Basic
         Bad     = 86,
         Err     = 87,
         Stopped = 88,
-        Dim     = 61,       // these are the words themselves
+        Dim     = 58,       // these are the words themselves
         Return  = 54,       // (Console.Bad)
-        Next    = 57,
+        Next    = 61,
     }
 
     // How tightly each operator binds, at its token: the last token that does not bind tighter, so an operand after it

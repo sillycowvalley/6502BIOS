@@ -192,17 +192,8 @@ unit Console
     // Input:  X = the message
     Error()
     {
-        STX Basic.quote
-        ASL Basic.loading
-        if (C)                              // LOAD: it ends here, at the line it could not take
-        {
-            LDX # SysCall.PrintString       // the line: ZP.STR is InBuf from Disk.Name on
-            System();
-            NewLine();
-            Store.Unlink();                 // (Basic.lp is the end: no STOPPED AT)
-        }
-        LDX # Basic.Message.Stars
-        JMP tell
+        Report();
+        Flow.StoppedAt();
     }
 
     // As Error, for "*** BAD <word> ERR". Input: X = the word
@@ -210,12 +201,6 @@ unit Console
     {
         STX Basic.quote
         LDX # Basic.Message.Bad
-        JMP tell
-    }
-
-    // Input: X = the first word, Basic.quote = the second
-    tell()
-    {
         words();
         Flow.StoppedAt();
     }
@@ -240,7 +225,7 @@ unit Console
     // ---- The line reader ------------------------------------------------------------------------
 
     // Output: A = the next key
-    key()
+    Key()
     {
         LDX # SysCall.SerialWaitForChar
         System();
@@ -256,7 +241,7 @@ unit Console
         STZ Basic.scan
         loop
         {
-            key();
+            Key();
             CMP #0x0D
             if (Z) { break; }
             CMP #0x03
@@ -287,10 +272,10 @@ unit Console
         {
             case 0x1B:                      // an arrow key ...: ESC [ ... final, or ESC O final
             {
-                key();
+                Key();
                 loop
                 {
-                    key();
+                    Key();
                     CMP #0x40
                     if (C) { break; }
                 }
@@ -328,6 +313,7 @@ unit Console
     // LOAD: C set if there was no room. Preserves: Y
     Keep()
     {
+        AND #0x7F                           // (Tokens.match counts on it)
         CMP #'{'                            // (not { | } ~)
         if (NC)
         {

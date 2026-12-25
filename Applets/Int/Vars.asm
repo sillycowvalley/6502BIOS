@@ -9,7 +9,7 @@ unit Vars
     //   an array: the address, always even, of its size; after it, elements 0 to size, 2 bytes each
     //   a string: the address, always even, of the room DIM gave it, a byte; after it, its length, a byte,
     //             and the characters, with bit 7 set
-    // An array or a string not DIMmed is 0, and that itself is a string of length 0 with no room. Arrays and strings lie from LOMEM up to VAREND.
+    // An array or a string not DIMmed is 0. The string gets room for one character when it is used. Arrays and strings lie from LOMEM up to VAREND.
 
     // CLR, RUN: every variable is 0 or not DIMmed, no DSP, no loops or GOSUBs, and RND starts
     // again. Preserves: Y
@@ -43,7 +43,6 @@ unit Vars
             STA [Basic.kw]
             PLX
         }
-        STX Basic.rndH
         STX Basic.varEndL
         LDA Basic.lomemH
         STA Basic.varEndH
@@ -119,27 +118,31 @@ unit Vars
         STA Basic.vpH
     }
 
-    // Basic.vp = the length of string A: in the block DIM made for it, or its value, 0, if there is none.
-    // Preserves: Y
+    // Basic.vp = the length of string A, in the block DIM made for it. One not DIMmed is DIMmed here, for one
+    // character, as in Integer BASIC. Preserves: Y
     Block()
     {
         STY Basic.tp
+        TAX
         ASL A
         TAY
+        INY
+        loop
+        {
+            LDA [Basic.values], Y
+            if (NZ) { break; }
+            LDA #1
+            Eval.Byte();
+            CLC
+            sized();
+            LDY Basic.lastDim
+        }
+        STA Basic.vpH
+        DEY
         LDA [Basic.values], Y
         TAX
-        INY
-        LDA [Basic.values], Y
-        if (Z)
-        {
-            DEY
-            TYA
-            TAX
-            LDA Basic.valuesH
-        }
-        INX
+        INX                                 // (it is even)
         STX Basic.vpL
-        STA Basic.vpH
         LDY Basic.tp
     }
 
@@ -174,11 +177,19 @@ unit Vars
         if (NZ) { JMP Console.SyntaxError } // A$(i,j)
         INY
         STY Basic.tp
-        LDX Basic.opAL                      // its size, or its room and its length, 0
-        LDA Basic.opAH
-        STX Basic.restL
-        STA Basic.restH
         PLP
+        PLA
+        TAX
+        sized();
+    }
+
+    // Makes the block of variable X, of size Basic.opA. Input: C set for an array, clear for a string. Output: Y = Basic.tp
+    sized()
+    {
+        LDA Basic.opAL                      // its size, or its room and its length, 0
+        STA Basic.restL
+        LDA Basic.opAH
+        STA Basic.restH
         if (NC)                             // how many times two bytes: a string's
         {
             Strings.Check();                // 1 to 255 characters
@@ -187,14 +198,13 @@ unit Vars
         }
         else                                // and an array's
         {
-            LDA Basic.opAH
             if (MI) { JMP Console.RangeError }
-            TXA
+            LDA Basic.opAL
             ADC #1                          // (C is set)
             if (C) { INC Basic.opAH }
         }
         STA Basic.opAL
-        PLA                                 // its place in Values
+        TXA                                 // its place in Values
         SEC
         ROL A
         TAY
@@ -208,12 +218,13 @@ unit Vars
                 JMP Console.Error
             }
             STA Basic.varEndH
-            LDA #0                          // (if there is no room, it is gone)
-            STA [Basic.values], Y
             DEY
             LDA [Basic.values], Y
             STA Basic.varEndL
+            LDA #0                          // (if there is no room, it is gone: both bytes, as a string's
+            STA [Basic.values], Y           // room is in the low one then)
             INY
+            STA [Basic.values], Y
         }
         SEC                                 // (PP - VAREND) / 2 >= opA
         LDA Basic.ppL

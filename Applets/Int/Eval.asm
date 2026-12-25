@@ -182,6 +182,12 @@ unit Eval
             ORA #1                          // (not 0)
         }
         CMP #0x80                           // C set: less
+        compared();
+    }
+
+    // Input: A and opAL = 0 if they are equal, else C = less. X = the comparison
+    compared() fast
+    {
         ORA Basic.opAL
         if (NZ) { LDA #0xFD }
         ADC #4
@@ -438,10 +444,9 @@ unit Eval
     {
         LDX # Basic.Unary
         Operand();
-        STZ Basic.opBL                      // 0 = it
-        STZ Basic.opBH
-        LDX # Basic.Token.Eq
-        Compare();
+        LDX # Basic.Token.Eq                // is it 0?
+        LDA Basic.opAH
+        compared();
     }
 
     Abs()
@@ -481,10 +486,29 @@ unit Eval
         Modulo();
     }
 
-    // PEEK(address): the byte there (-1 is 0xFFFF)
+    // PEEK(address): the byte there (-1 is 0xFFFF). With APPLE_IO, from the page of the Apple II's keyboard, -16384 and
+    // up, it is the last key, a capital and with bit 7 set, until POKE -16368,0.
     Peek()
     {
         LDA [Basic.opA]
+#ifdef APPLE_IO
+        LDX Basic.opAH
+        CPX # Basic.appleIO
+        if (Z)
+        {
+            LDX ZP.SerialInReadPointer      // (not SerialIsAvailable: a Ctrl+C is Interp.Run's)
+            CPX ZP.SerialInWritePointer
+            if (NZ)
+            {
+                Console.Key();
+                CMP #0x60
+                if (C) { AND #0x5F }
+                ORA #0x80
+                STA Basic.key
+            }
+            LDA Basic.key
+        }
+#endif
         Byte();
     }
 

@@ -39,19 +39,20 @@ internal sealed class SpareCode
         // kind: one may count on a flag that another leaves different.
         var kinds = new Action<int, Facts, Regs>[] { Same, SameUntested, NoTest, Unused, Pairs };
         bool any = false, changed = true;
+        looked = false;                         // (the program is not what it was the last time)
         while (changed)
         {
             changed = Unreached() | Thread();
             foreach (var kind in kinds)
             {
-                Look(true);
+                Look();
                 for (int i = 0; i < flow.Count; i++)
                 {
                     if (flow.Before(i) is Facts f) kind(i, f, flow.LiveAfter(i));
                 }
                 changed |= Apply();
             }
-            Look(true);
+            Look();
             foreach (int i in flow.NeedlessSaves()) changes[flow.Code[i]] = null;
             changed |= Apply();
             any |= changed;
@@ -59,15 +60,21 @@ internal sealed class SpareCode
         return any;
     }
 
-    private void Look(bool facts)
+    /// <summary>Follows the program again, if it has changed since the last time.</summary>
+    private void Look()
     {
+        if (looked) return;
         flow = new ProgramFlow(context, chunks, entries, anyReturn, around);
-        if (facts) flow.FindFacts();
+        flow.FindFacts();
+        looked = true;
     }
+
+    private bool looked;
 
     private bool Apply()
     {
         if (changes.Count == 0) return false;
+        looked = false;
         foreach (var c in chunks)
         {
             var nodes = c.Nodes.ToList();
@@ -220,10 +227,10 @@ internal sealed class SpareCode
 
     // ---- The ways through the code -------------------------------------------------------------------------
 
-    /// <summary>Drops code that is never reached: after a call that does not come back, or a branch that is always taken.</summary>
+    /// <summary>Drops code that is never reached: after a call that does not come back, or a branch that is always taken, and where nothing goes.</summary>
     private bool Unreached()
     {
-        Look(true);
+        Look();
         bool changed = false, stack = flow.ReadsTheStack();
         int at = 0;
         var result = new List<Chunk>();
@@ -235,12 +242,16 @@ internal sealed class SpareCode
             if (n is BranchNode b) return ProgramFlow.Taken(f, b.Mnemonic) == 1 ? b.Target : -1;
             return n is CallNode call && entries.TryGetValue(call.Method, out int id) && flow.Before(i + 1) == null && !flow.Takes(i) && !stack ? id : -1;
         }
-        // where code goes that stays although nothing comes there: that at the start of a chunk, and that after what is not made a jump
-        var stays = flow.From(Enumerable.Range(0, flow.Count).Where(i => flow.Before(i) == null && (flow.Where[i].Index == 0 || (flow.Before(i - 1) != null && Always(i - 1) < 0))));
+        // the chunks that start at no label, or at one nothing goes to: a branch that is there because of one before it that has gone
+        var goes = chunks.SelectMany(c => c.Nodes).Select(n => n switch { BranchNode b => b.Target, JumpNode j => j.Target, _ => -1 }).Concat(entries.Values).ToHashSet();
+        var lost = chunks.Where(c => c.Nodes.TakeWhile(n => n is LabelNode).All(n => !goes.Contains(((LabelNode)n).Id))).ToHashSet();
+        // where code goes that stays although nothing comes there: that at the start of another chunk, and that after what is not made a jump
+        var stays = flow.From(Enumerable.Range(0, flow.Count).Where(i => flow.Before(i) == null
+            && (flow.Where[i].Index == 0 ? !lost.Contains(flow.Where[i].Chunk) : flow.Before(i - 1) != null && Always(i - 1) < 0)));
         foreach (var c in chunks)
         {
             var nodes = new List<Node>();
-            bool dead = false;
+            bool dead = lost.Contains(c) && flow.Before(at) == null;
             void End()
             {
                 if (nodes.Any(n => n is not LabelNode)) result.Add(new Chunk { Nodes = nodes });
@@ -267,9 +278,11 @@ internal sealed class SpareCode
             }
             End();
         }
+        if (!changed) return false;
+        looked = false;
         chunks.Clear();
         chunks.AddRange(result);
-        return changed;
+        return true;
     }
 
     /// <summary>
@@ -277,7 +290,7 @@ internal sealed class SpareCode
     /// </summary>
     private bool Thread()
     {
-        Look(true);
+        Look();
         var places = new Dictionary<int, (Chunk Chunk, int Index)>();
         foreach (var c in chunks) for (int i = 0; i < c.Nodes.Count; i++) if (c.Nodes[i] is LabelNode l) places[l.Id] = (c, i);
         var inserts = new List<(Chunk Chunk, Node Before, LabelNode Label)>();
@@ -331,6 +344,7 @@ internal sealed class SpareCode
         }
         foreach (var (chunk, next, label) in inserts) chunk.Nodes.Insert(chunk.Nodes.IndexOf(next), label);
         Apply();
+        if (changed || inserts.Count > 0) looked = false;
         return changed;
     }
 }

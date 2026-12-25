@@ -12,7 +12,7 @@ unit Tokens
     {
         LDA #3
         STA Basic.tokLen
-        digit();
+        Digit();
         if (NC)
         {
             literalNumber();
@@ -37,10 +37,14 @@ unit Tokens
     statement()
     {
         Find();
-        LDX Basic.after
-        LDY Basic.InBuf, X
-        CPY #'='
-        if (Z) { assign(); return; }
+        CMP # Basic.Token.Rem               // (REM=== is a remark)
+        if (NZ)
+        {
+            LDX Basic.after
+            LDY Basic.InBuf, X
+            CPY #'='
+            if (Z) { assign(); return; }
+        }
         SEC
         SBC # Basic.Token.If                // an operator or a function is not a statement
         CMP #(Basic.Token.Num - Basic.Token.If)     // Num is no word
@@ -164,7 +168,7 @@ unit Tokens
     {
         LDA # Basic.Token.Then
         expect();
-        digit();
+        Digit();
         if (NC) { expression(); return; }
         statement();
     }
@@ -509,9 +513,9 @@ unit Tokens
 
     // ---- Words and characters -----------------------------------------------------------------
 
-    // Finds the word at Basic.scan, past blanks. A word that ends with a letter must not run on
-    // into a letter (PRINTX is a name, PRINT1 is not), except MOD, AND, OR, STEP and THEN, and REM,
-    // END and LET (REMARK is REM ARK, LETB=4 is LET B=4).
+    // Finds the word at Basic.scan, past blanks. TO to '^', IF, NEXT, INPUT, FOR, REM, END, LET ... may run on into
+    // a letter, as in Integer BASIC (FORI=1TON, IFA=BTHENC=0, REMARK: REM ARK). NOT and TAB to NODSP must not:
+    // NOTE, TABLE, DELAY, PRINTER, CONE, POPULATION and DIME are names.
     // Output: A and Basic.token = the word, Basic.after = the index after it, Basic.kw = its
     //         last character; Token.Num: there is none
     Find()
@@ -533,11 +537,13 @@ unit Tokens
             CMP #('A' | 0x80)
             if (NC) { break; }
             LDA Basic.token
-            CMP # Basic.Token.Rem
-            if (C) { break; }
-            SBC #(Basic.Token.Step - 1)     // C is clear: token - Step ('^' is above the letters)
-            CMP #(Basic.Token.Pow - Basic.Token.Step + 1)
-            if (NC) { break; }
+            CMP # Basic.Token.Not
+            if (NZ)
+            {
+                SBC # Basic.Token.Tab       // (TO to '^', and IF, come out above too)
+                CMP #(Basic.Token.NoDsp - Basic.Token.Tab + 1)
+                if (C) { break; }
+            }
             LDA Basic.InBuf, X
             CMP #'A'
             if (NC) { break; }
@@ -631,9 +637,10 @@ unit Tokens
     emit()
     {
         LDY Basic.tokLen
-        STA Basic.Line, Y
-        INC Basic.tokLen
-        if (Z) { Console.TooLongError(); }
+        INY
+        if (Z) { Console.TooLongError(); }  // (tokLen is not 0 then: Flow.StoppedAt)
+        STY Basic.tokLen
+        STA Basic.Line - 1, Y
     }
 
     // Moves past blanks. Output: X = Basic.scan, A = the character there (Z set at the end). Munts: Y
@@ -674,7 +681,7 @@ unit Tokens
         STZ Basic.opAH
         loop
         {
-            digit();
+            Digit();
             if (C) { return; }
             TAY                             // the digit, and ten times the number: Y and restH
             STZ Basic.restH
@@ -699,7 +706,7 @@ unit Tokens
     }
 
     // Is there a digit at Basic.scan, past blanks? Output: as IsDigit
-    digit()
+    Digit()
     {
         Peek();
         IsDigit();

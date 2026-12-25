@@ -42,11 +42,12 @@ unit Strings
         }
         part();
         LDX Basic.sLast
-        if (NZ)                             // (i,j): i - 1 <= j <= the length
+        INX
+        if (NZ)                             // (i,j): i - 1 <= j <= the length. (j may be 0: A$(1,0) is empty)
         {
             CMP Basic.sLast
             if (NC) { Console.StringError(); return; }
-            TXA
+            LDA Basic.sLast
         }
         SBC Basic.sFirst                    // (C is set)
         if (NC) { Console.StringError(); return; }
@@ -55,30 +56,31 @@ unit Strings
 
     // name$, name$(i) or name$(i,j), at Basic.lp, Y.
     // Output: Basic.vp = its length's address; Basic.sFirst = i - 1 (0 without one), at most the length;
-    //         Basic.sPtr = the address of character i; Basic.sLast = j (0 without one); Y past it;
+    //         Basic.sPtr = the address of character i; Basic.sLast = j (255 without one, and 255
+    //         is to the end); Y past it;
     //         A = the length, and C set
     part()
     {
         LDA [Basic.lp], Y                   // the variable
         PHA
         INY
-        LDX #0
-        STZ Basic.sLast
+        LDX #0xFF
+        STX Basic.sLast
+        INX
         LDA [Basic.lp], Y
         CMP # Basic.Token.LParen
         if (Z)
         {
             index();
-#ifdef CPU_6502
-            SBC #0                          // C is clear: Eval.Expression ends so
-#else
-            DEC A
-#endif
+            SBC #0                          // less 1: C is clear, Eval.Expression ends so. (0 is 255 then: past the end)
             PHA
             LDA [Basic.lp], Y
-            AND # Basic.Token.Comma         // 0 for the ')'
-            if (NZ) { index(); }
-            STA Basic.sLast
+            CMP # Basic.Token.Comma
+            if (Z)                          // (not the ')')
+            {
+                index();
+                STA Basic.sLast
+            }
             INY
             PLX
         }
@@ -98,15 +100,15 @@ unit Strings
         Console.StringError();
     }
 
-    // A string index: 1 to 255. 0 is *** STRING ERR; below 0 or over 255, *** >255 ERR.
-    // Input: Y at the token before it. Output: A = the index; Y at the token after it
+    // A string index: 0 to 255, else *** >255 ERR.
+    // Input: Y at the token before it. Output: A = the index, and C clear; Y at the token after it
     index()
     {
         Eval.Next();
-        Check();
+        AsByte();
     }
 
-    // As index, for the value in Basic.opA. Preserves: X
+    // DIM's size, 1 to 255, for the value in Basic.opA: 0 is *** STRING ERR. Preserves: X
     Check()
     {
         AsByte();
@@ -156,17 +158,18 @@ unit Strings
     target()
     {
         part();
-        LDX Basic.vpL                       // (odd: the room is before the length)
-        DEX
-        STX Basic.toL
-        LDX Basic.vpH
-        STX Basic.toH
-        LDX Basic.sFirst
-        STX Basic.toFirst
-        LDX Basic.sPtrL
-        STX Basic.toPtrL
-        LDX Basic.sPtrH
-        STX Basic.toPtrH
+        LDX Basic.sLast                     // A$(i,j) = is nothing
+        INX
+        if (NZ) { JMP Console.SyntaxError }
+        LDX #4
+        loop
+        {
+            LDA Basic.vp, X
+            STA Basic.to, X
+            DEX
+            if (MI) { break; }
+        }
+        DEC Basic.toL                       // (odd: the room is before the length)
     }
 
     // Copies the operand there.

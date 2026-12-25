@@ -661,6 +661,12 @@ internal sealed class CompileContext
     /// <summary>Data addresses once laid out.</summary>
     public Dictionary<ConstInfo, int> DataAddresses { get; } = new();
 
+    /// <summary>The strings that are part of another: that, and where in it (<see cref="SharedData"/>).</summary>
+    public Dictionary<ConstInfo, (ConstInfo Data, int At)> Inside { get; } = new();
+
+    /// <summary>The address after the strings and tables, when they are placed first, after a JMP to the program (<see cref="SharedData"/>).</summary>
+    public int? DataEnd { get; set; }
+
     /// <summary>
     /// A program assembled `at` an exporting program's symbols (Docs/Assembler.md, overlays): the
     /// methods and data that program has, by <c>Unit_Name</c>, and their addresses. They are not

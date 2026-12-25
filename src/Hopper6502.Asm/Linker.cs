@@ -33,7 +33,7 @@ internal static class Linker
                 n.Address = a;
                 a += n.Size;
             }
-            address = at + size;
+            address = method == context.Used[0] && context.DataEnd is int end ? end : at + size;
         }
 
         // data may refer to other data (a table of string addresses): find it all first
@@ -48,12 +48,7 @@ internal static class Linker
                 catch (DeferredValueException) { }
             }
         }
-        foreach (var data in context.DataUsedList.Where(d => d.Overlay == 0))
-        {
-            int at = SkipReserved(model, address, data.DataSize);
-            context.DataAddresses[data] = at;
-            address = at + data.DataSize;
-        }
+        if (context.DataEnd == null) address = PlaceData(context, model, address);
         result.End = address;
         if (address > limit)
         {
@@ -165,6 +160,19 @@ internal static class Linker
             }
             catch (Exception e) when (e is AsmException or DeferredValueException) { }
         }
+    }
+
+    /// <summary>Places the program's strings and tables, and returns the address after them.</summary>
+    public static int PlaceData(CompileContext context, Model model, int address)
+    {
+        foreach (var data in context.DataUsedList.Where(d => d.Overlay == 0 && !context.Inside.ContainsKey(d)))
+        {
+            int at = SkipReserved(model, address, data.DataSize);
+            context.DataAddresses[data] = at;
+            address = at + data.DataSize;
+        }
+        foreach (var (data, (other, offset)) in context.Inside) context.DataAddresses[data] = context.DataAddresses[other] + offset;
+        return address;
     }
 
     /// <summary>

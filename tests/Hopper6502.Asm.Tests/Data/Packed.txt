@@ -982,3 +982,328 @@ operand()
     LDX # 1
     JMP operand
 }
+
+=== string_in_another
+const string hello = "HELLO";
+const string lo = "LO";
+const string again = "HELLO";
+const string high = "HE";
+show() { STA 0x74 STY 0x75 LDY # 0 loop { LDA [0x74], Y STA 0x4000 if (Z) { break; } INY } STZ 0x74 STZ 0x75 }
+Hopper()
+{
+    LDA # (hello % 256) LDY # (hello / 256) show();
+    LDA # (lo % 256) LDY # (lo / 256) show();
+    LDA # (again % 256) LDY # (again / 256) show();
+    LDA # (high % 256) LDY # (high / 256) show();
+    LDA lo + 2 STA 0x4001
+}
+
+=== string_written
+const string hello = "HELLO";
+const string lo = "LO";
+Hopper()
+{
+    LDX # 1
+    LDA # 'X'
+    STA lo, X
+    LDY # 0
+    loop { LDA hello, Y STA 0x4000 if (Z) { break; } INY }
+    LDY # 0
+    loop { LDA lo, Y STA 0x4000 if (Z) { break; } INY }
+}
+
+=== table_not_shared
+const byte[] all = { 1, 2, 3, 4, 5, 6 };
+const byte[] part = { 3, 4 };
+Hopper()
+{
+    LDA # (part % 256) STA 0x74 LDA # (part / 256) STA 0x75
+    LDA # 9
+    STA [0x74]
+    LDX # 5
+    loop { LDA all, X STA 0x4000 DEX if (MI) { break; } }
+    LDA part STA 0x4001
+    STZ 0x74 STZ 0x75
+}
+
+=== data_first
+const string s0 = "ONE"; const string s1 = "TWO"; const string s2 = "THREE"; const string s3 = "FOUR"; const string s4 = "FIVE"; const string s5 = "SIX"; const string s6 = "SEVEN";
+const byte[] table = { 7, 6, 5 };
+show() { STA 0x74 STY 0x75 LDY # 0 loop { LDA [0x74], Y STA 0x4000 if (Z) { break; } INY } STZ 0x74 STZ 0x75 }
+one() { LDA # (s0 % 256) LDY # (s0 / 256) show(); LDA # (s1 % 256) LDY # (s1 / 256) show(); }
+two() { LDA # (s2 % 256) LDY # (s2 / 256) show(); LDA # (s3 % 256) LDY # (s3 / 256) show(); INC 0x61 }
+Hopper()
+{
+    one(); two(); one(); two();
+    LDA # (s4 % 256) LDY # (s4 / 256) show(); LDA # (s5 % 256) LDY # (s5 / 256) show(); LDA # (s6 % 256) LDY # (s6 / 256) show();
+    LDX # 2
+    loop { LDA table, X STA 0x4001 INC table, X LDA table, X STA 0x4002 DEX if (MI) { break; } }
+}
+
+=== bios_calls
+char() { LDX # 0x12 JMP [0x0022] }
+line() { LDX # 0x14 JMP [0x0022] }
+time() { LDX # 0x16 JMP [0x0022] }
+Hopper()
+{
+    LDA # 'A' char(); time(); STA 0x60 LDA # 'B' char(); line(); time(); STA 0x61 LDA 0x3000 if (Z) { LDA # 'C' char(); } else { line(); }
+    LDX # 0x12 LDA # 'D' JSR char
+}
+
+=== called_once_pushes
+once() { PHA LDA 0x3000 if (Z) { PLA STA 0x4000 return; } STA 0x4001 INC 0x60 PLA STA 0x4002 }
+Hopper() { LDA 0x3001 once(); STA 0x4003 }
+
+=== called_once_takes_return
+once() { PHA LDA 0x3000 if (Z) { PLA STA 0x4000 return; } PLA PLA PLA LDA # 7 }
+user() { LDA 0x3001 once(); STA 0x4003 INC 0x60 LDA # 1 }
+Hopper() { user(); STA 0x4001 user(); STA 0x4001 }
+
+=== called_once_looks
+once() { TSX LDA 0x0103, X PHA if (Z) { PLA STA 0x4000 return; } PLA STA 0x4001 LDX # 0 }
+Hopper() { LDA 0x3000 PHA once(); PLA STA 0x4002 }
+
+=== called_once_unwinds
+once() { PHA LDA 0x3000 if (NZ) { LDX 0x76 TXS LDA # 0 LDX # 0 return; } PLA }
+user() { LDA 0x3001 once(); STA 0x4000 LDA # 3 STA 0x4001 LDX # 1 }
+catches() { TSX STX 0x76 user(); STX 0x4002 LDX # 0 }
+Hopper() { catches(); LDA # 5 STA 0x4003 STZ 0x76 }
+
+=== run_loop
+one() { LDA 0x3000 STA 0x60 LDX # 3 loop { LDA 0x3000, X STA 0x60, X DEX if (MI) { break; } } INC 0x64 LDA # 1 STA 0x4000 STX 0x3001 }
+two() { LDA 0x3010 STA 0x61 LDX # 3 loop { LDA 0x3000, X STA 0x60, X DEX if (MI) { break; } } INC 0x64 LDA # 2 STA 0x4001 STX 0x3002 }
+three() { LDA 0x3020 STA 0x62 LDX # 3 loop { LDA 0x3000, X STA 0x60, X DEX if (MI) { break; } } INC 0x64 LDA # 3 STA 0x4002 STX 0x3003 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_branch_past
+one() { LDA 0x3000 STA 0x60 LDA 0x3001 if (NZ) { STA 0x3010 STA 0x3011 INC 0x61 LDA # 1 STA 0x4000 } STA 0x4001 }
+two() { LDA 0x3002 STA 0x62 LDA 0x3001 if (NZ) { STA 0x3010 STA 0x3011 INC 0x61 LDA # 2 STA 0x4000 } STA 0x4002 }
+three() { LDA 0x3003 STA 0x63 LDA 0x3001 if (NZ) { STA 0x3010 STA 0x3011 INC 0x61 LDA # 3 STA 0x4000 } STA 0x4003 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_into_the_middle
+one() { LDX 0x3000 LDA # 3 STA 0x78 loop { LDA 0x3001, X STA 0x3010 INC 0x60 INX DEC 0x78 if (Z) { break; } } STX 0x4000 }
+two() { LDX 0x3002 LDA 0x3001, X STA 0x3010 INC 0x60 INX STX 0x4001 }
+three() { LDX 0x3003 LDA 0x3001, X STA 0x3010 INC 0x60 INX STX 0x4002 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_half_a_push
+one() { LDA 0x3000 PHA INC 0x60 INC 0x61 INC 0x62 STA 0x4000 PLA STA 0x4001 }
+two() { LDA 0x3001 PHA INC 0x60 INC 0x61 INC 0x62 STA 0x4002 PLA STA 0x4001 }
+three() { LDA 0x3002 PHA INC 0x60 INC 0x61 INC 0x62 STA 0x4003 PLA STA 0x3003 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_other_load_stored
+work() { INC 0x60 LDA 0x60 STA 0x3010 }
+one() { work(); LDA # 1 STA 0x61 work(); STA 0x4000 LDX # 0 LDY # 0 }
+two() { work(); LDA # 2 STA 0x61 work(); STA 0x4001 LDX # 0 LDY # 0 }
+three() { work(); LDA 0x63 STA 0x61 work(); STA 0x4002 LDX # 0 LDY # 0 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_other_load_added
+work() { INC 0x60 LDA 0x60 STA 0x3010 }
+one() { work(); LDA # 1 CLC ADC 0x61 STA 0x61 work(); STA 0x4000 LDX # 0 LDY # 0 }
+two() { work(); LDA # 2 CLC ADC 0x61 STA 0x61 work(); STA 0x4001 LDX # 0 LDY # 0 }
+three() { work(); LDA # 7 CLC ADC 0x61 STA 0x61 work(); STA 0x4002 LDX # 0 LDY # 0 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_other_load_of_what_it_writes
+work() { INC 0x62 STY 0x3011 }
+one() { LDX 0x3000 INC 0x60 INC 0x3010 LDA 0x60 STA 0x61 work(); STX 0x4000 LDA 0x61 STA 0x4000 }
+two() { LDX 0x3001 INC 0x60 INC 0x3010 LDA 0x3010 STA 0x61 work(); STX 0x4001 LDA 0x61 STA 0x4001 }
+three() { LDX 0x3002 INC 0x60 INC 0x3010 LDA 0x64 STA 0x61 work(); STX 0x4002 LDA 0x61 STA 0x4002 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_other_load_tested
+work() { INC 0x60 STY 0x3010 }
+one() { LDA 0x3000 PHP LDX # 1 STX 0x61 work(); PLP if (Z) { INC 0x62 } STA 0x4000 }
+two() { LDA 0x3001 PHP LDX # 2 STX 0x61 work(); PLP if (Z) { INC 0x62 } STA 0x4001 }
+three() { LDA 0x3002 PHP LDX # 5 STX 0x61 work(); PLP if (Z) { INC 0x62 } STA 0x4002 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_other_load_registers_used
+work() { STX 0x3010 STY 0x3011 INX INY EOR # 0x55 }
+one() { INC 0x60 work(); STA 0x3012 LDA # 1 STA 0x61 work(); STA 0x4000 }
+two() { INC 0x60 work(); STA 0x3012 LDA # 2 STA 0x61 work(); STA 0x4001 }
+three() { INC 0x60 work(); STA 0x3012 LDA # 3 STA 0x61 work(); STA 0x4002 }
+Hopper() { LDA 0x3000 LDX 0x3001 LDY 0x3002 one(); two(); three(); one(); two(); three(); STX 0x4001 STY 0x4001 }
+
+=== run_other_load_of_hardware
+work() { INC 0x60 STY 0x3010 }
+one() { STA 0xE3 LDA 0xE8 STA 0x61 STX 0x3011 INC 0x62 work(); STA 0x4000 }
+two() { STA 0xE3 LDA 0xE9 STA 0x61 STX 0x3011 INC 0x62 work(); STA 0x4001 }
+three() { STA 0xE3 LDA 0xEA STA 0x61 STX 0x3011 INC 0x62 work(); STA 0x4002 }
+Hopper() { one(); two(); three(); one(); two(); three(); }
+
+=== run_takes_return
+away() { LDA 0x61 if (Z) { PLA PLA LDA # 9 return; } DEC 0x61 }
+work() { STX 0x3011 INC 0x62 }
+one() { LDX 0x3000 INC 0x60 away(); INC 0x3010 work(); STA 0x4000 }
+two() { LDX 0x3001 INC 0x60 away(); INC 0x3010 work(); STA 0x4001 }
+three() { LDX 0x3002 INC 0x60 away(); INC 0x3010 work(); STA 0x4002 }
+Hopper() { LDA # 2 STA 0x61 one(); two(); three(); one(); two(); three(); work(); STA 0x4003 }
+
+=== run_ends_in_a_call
+last() { STA 0x3010 STA 0x3011 STX 0x4000 }
+one() { LDX 0x3000 INC 0x60 LDA # 5 last(); INX STX 0x4001 }
+two() { LDX 0x3001 INC 0x60 LDA # 5 last(); DEX STX 0x4001 }
+three() { LDX 0x3002 INC 0x60 LDA # 5 last(); INY STY 0x4001 }
+Hopper() { LDY 0x3003 one(); two(); three(); one(); two(); three(); LDA # 6 last(); }
+
+=== short_bits
+Hopper()
+{
+    LDA 0x60 ORA # 0x10 STA 0x60
+    LDA 0x61 AND # 0xF7 STA 0x61
+    LDA 0x62 AND # 0x04 if (Z) { LDA # 1 STA 0x4000 }
+    LDA 0x62 AND # 0x20 if (NZ) { LDA # 2 STA 0x4000 }
+    LDA 0x63 if (MI) { LDA # 3 STA 0x4000 }
+    BIT 0x64 if (PL) { LDA # 4 STA 0x4000 }
+    LDA 0x3000 AND # 1 if (NZ) { LDA # 5 STA 0x4000 }
+    LDA 0x3001 CMP # 1 if (Z) { LDA # 6 STA 0x4000 }
+    LDX 0x3002 CPX # 0xFF if (Z) { LDX # 7 STX 0x4000 }
+    LDY 0x3003 CPY # 1 if (MI) { LDY # 8 STY 0x4000 }
+    LDX 0x3004 TXA STA 0x65 LDA # 0 CLC
+}
+
+=== short_bits_used
+Hopper()
+{
+    LDA 0x60 ORA # 0x10 STA 0x60 STA 0x4000
+    LDA 0x61 AND # 0xF7 STA 0x61 if (Z) { INC 0x66 }
+    LDA 0x62 AND # 0x04 if (Z) { STA 0x4000 } STA 0x4001
+    LDA 0x63 if (MI) { STA 0x4000 } else { STA 0x4001 }
+    BIT 0x64 if (PL) { if (V) { LDA # 4 STA 0x4000 } }
+    LDA 0x3000 AND # 1 STA 0x4002 if (NZ) { STA 0x4000 }
+    SEC LDA 0x3000 AND # 1 if (NZ) { LDA # 5 STA 0x4000 } LDA # 0 ROL A STA 0x4000
+    LDA 0x3001 CMP # 1 if (C) { LDA # 6 STA 0x4000 }
+    LDX 0x3002 CPX # 0xFF if (Z) { LDA # 7 STA 0x4000 } STX 0x4001
+    LDX 0x3004 TXA STA 0x65 STA 0x4000 LDA # 0 CLC CLV
+}
+
+=== short_add
+Hopper()
+{
+    LDA 0x60 CLC ADC 0x3000 STA 0x60
+    LDA 0x61 ADC # 0 STA 0x61
+    LDA 0x62 SEC SBC 0x3001 STA 0x62
+    LDA 0x63 SBC # 0 STA 0x63
+    LDA 0x64 CLC ADC 0x3002 STA 0x64
+    LDA 0x65 ADC # 0 STA 0x65
+    LDA # 0 ROL A STA 0x66
+    LDA # 0 CLC CLV
+}
+
+=== short_add_decimal
+Hopper()
+{
+    SED
+    LDA 0x60 CLC ADC # 0x15 STA 0x60
+    LDA # 0x09 STA 0x61
+    LDA 0x61 ADC # 0 STA 0x61
+    CLD
+    LDA # 0 CLC CLV
+}
+
+=== short_of_hardware
+Hopper()
+{
+    LDA 0xE3 ORA # 0x10 STA 0xE3
+    LDA 0xE4 AND # 0x04 if (Z) { LDA # 1 STA 0x4000 }
+    LDA 0xE5 if (MI) { LDA # 3 STA 0x4000 }
+    BIT 0xE6 if (PL) { LDA # 4 STA 0x4000 }
+    CLC LDA 0xE8 ADC # 0 STA 0xE8
+    LDA # 0 CLC CLV
+}
+
+=== run_number_of_a_letter
+Hopper()
+{
+    INC 0x80
+    INC 0x81
+    INC 0x82
+    INC 0x83
+    INC 0x84
+    INC 0x85
+    INC 0x86
+    INC 0x87
+    INC 0x88
+    INC 0x89
+    INC 0x8A
+    INC 0x8B
+    INC 0x8C
+    INC 0x8D
+    INC 0x8E
+    INC 0x8F
+    INC 0x90
+    INC 0x91
+    INC 0x92
+    INC 0x93
+    INC 0x94
+    INC 0x95
+    INC 0x96
+    INC 0x97
+    INC 0x98
+    INC 0x99
+    INC 0x9A
+    INC 0x9B
+    INC 0x9C
+    INC 0x9D
+    INC 0x9E
+    INC 0x9F
+    INC 0xA0
+    INC 0xA1
+    INC 0xA2
+    INC 0xA3
+    INC 0xA4
+    INC 0xA5
+    INC 0xA6
+    INC 0xA7
+    INC 0xA8
+    INC 0xA9
+    INC 0xAA
+    INC 0xAB
+    INC 0xAC
+    INC 0xAD
+    INC 0xAE
+    LDA # 0x10
+    STA 0x74
+    LDA # 0x30
+    STA 0x75
+    LDY # 5
+    LDA [0x74], Y
+    STA 0x4000
+    STY 0x4001
+    DEC 0x80
+    DEC 0x81
+    DEC 0x82
+    DEC 0x83
+    DEC 0x84
+    DEC 0x85
+    DEC 0x86
+    DEC 0x87
+    DEC 0x88
+    DEC 0x89
+    DEC 0x8A
+    DEC 0x8B
+    DEC 0x8C
+    DEC 0x8D
+    DEC 0x8E
+    other();
+    STA 0x4000
+    STY 0x4001
+    other();
+    LDA # 0
+    TAX
+    TAY
+    CLC
+}
+other()
+{
+    LDA # 0x18
+    STA 0x74
+    LDA # 0x31
+    STA 0x75
+    LDY # 2
+    LDA [0x74], Y
+}

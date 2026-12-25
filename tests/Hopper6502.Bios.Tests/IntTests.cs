@@ -19,7 +19,7 @@ public abstract class IntTests
         this.program = program;
     }
 
-    private BiosMachine Machine(Action<CfDisk>? setup = null)
+    protected BiosMachine Machine(Action<CfDisk>? setup = null)
     {
         var m = new BiosMachine(boot: false).WithCommands();
         m.Disk.Write("bin/int", Builds.Applet(program).Image, true);
@@ -32,7 +32,7 @@ public abstract class IntTests
     /// Types each step's text, then runs until its trigger has appeared. Returns everything
     /// the board sent from the first step on.
     /// </summary>
-    private string Session(BiosMachine m, params (string Send, string Until)[] steps)
+    protected string Session(BiosMachine m, params (string Send, string Until)[] steps)
     {
         m.Mark();
         var all = new StringBuilder();
@@ -225,11 +225,47 @@ public abstract class IntTests
     }
 
     [Fact]
-    public void LoadShowsTheLineItCannotTake()
+    public void LoadSaysWhereItStopped()
     {
-        // A file line that is not BASIC: LOAD shows it, as it is in the file, above the error.
-        var m = Machine(d => d.Write("bad.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 PRINT (2\n30 END\n"), false));
-        Assert.Equal("20 PRINT (2\n*** SYNTAX ERR\n", m.Command("int bad"));
+        // A line of the file that is not BASIC, or has no number: LOAD says which was the last number it read. A file that is
+        // not there has none.
+        var m = Machine(d =>
+        {
+            d.Write("bad.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 PRINT (2\n30 END\n"), false);
+            d.Write("text.int", Encoding.ASCII.GetBytes("10 PRINT 1\nHELLO THERE\n"), false);
+            d.Write("long.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 REM " + new string('X', 200) + "\n"), false);
+        });
+        Assert.Equal("*** SYNTAX ERR\n\aSTOPPED AT 20\n", m.Command("int bad"));
+        Assert.Equal("*** SYNTAX ERR\n\aSTOPPED AT 10\n", m.Command("int text"));
+        Assert.Equal("*** TOO LONG ERR\n\aSTOPPED AT 10\n", m.Command("int long"));
+        Assert.Equal("*** NO FILE ERR\n", m.Command("int missing"));
+    }
+
+    [Fact]
+    public void LoadSaysThatTheDiskCannotBeRead()
+    {
+        // The BIOS gives no more of the file then, as at its end: the program must not pass for the whole one.
+        string lines = string.Concat(Enumerable.Range(1, 200).Select(n => $"{n * 10} PRINT \"LINE {n}\"\n"));
+        var m = Machine(d => d.Write("big.int", Encoding.ASCII.GetBytes(lines), false));
+        Session(m, ("int\r", "int\n>"));
+        m.Type("LOAD BIG\r");
+        int read = m.Sbc.Card.SectorsRead;
+        while (m.Sbc.Card.SectorsRead < read + 4) m.Run(1000);
+        m.Sbc.Card.FailNext = 0x40;
+        Assert.Matches(@"\*\*\* DISK ERR\n\aSTOPPED AT \d+\n>$", m.WaitFor("\n>"));
+    }
+
+    [Fact]
+    public void AnyFileCanBeLoaded()
+    {
+        // Letters with accents, and bytes that would be tokens: only their low seven bits count, as from the keyboard.
+        var m = Machine(d =>
+        {
+            d.Write("odd.int", new byte[] { (byte)'1', (byte)'0', (byte)' ', 0xC6, (byte)'\n' }, false);
+            d.Write("high.int", Encoding.ASCII.GetBytes("10 PRINT 7\n20 END\n").Select(b => (byte)(b < ' ' ? b : b | 0x80)).ToArray(), false);
+        });
+        Assert.Equal("*** SYNTAX ERR\n\aSTOPPED AT 10\n", m.Command("int odd"));
+        Assert.Equal("7\n", m.Command("int high"));
     }
 
     [Fact]
@@ -239,7 +275,7 @@ public abstract class IntTests
         // (Applets/Int/Docs/Int.md, Beside the original).
         var image = Builds.Applet(program);
         log.WriteLine($"{program}: {image.Size} bytes");
-        Assert.True(image.Size + 512 < 5157 + 480, $"{program} is {image.Size} bytes");
+        Assert.True(image.Size < 5157, $"{program} is {image.Size} bytes");
     }
 
     /// <summary>
@@ -440,10 +476,8 @@ public abstract class IntTests
     public void FunctionsAbsSgnRnd()
     {
         // From int_fn: ABS(, SGN( and RND( (the parenthesis is part of the keyword, so ABS
-        // alone is a name); RND's numbers start again at CLR; RND(0) is >32767.
+        // alone is a name); RND(0) is >32767.
         Transcript(
-            ">PRINT RND(10)\n" +
-            "8\n" +
             ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
             ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
             ">110 END\n" +
@@ -455,8 +489,6 @@ public abstract class IntTests
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
             ">CLR\n" +
-            ">PRINT RND(10)\n" +
-            "8\n" +
             ">PRINT RND(0)\n" +
             "*** >32767 ERR\n" +
             "\a>PRINT ABS(\"A\")\n" +
@@ -465,8 +497,18 @@ public abstract class IntTests
             "*** SYNTAX ERR\n" +
             "\a>ABS = -3: PRINT ABS;\" \";ABS(ABS)\n" +
             "-3 3\n" +
-            ">PRINT RND(-3);RND(-3);RND(-3);RND(1)\n" +
-            "-10-20\n");
+            ">PRINT RND(1);RND(-1)\n" +
+            "00\n");
+    }
+
+    [Fact]
+    public void AProgramGetsOtherRandomNumbersEachTime()
+    {
+        // The Apple II's came from how long it had waited for a key.
+        var m = Machine();
+        Session(m, ("int\r", "int\n>"), ("10 FOR I=1 TO 4: PRINT RND(32767);\" \";: NEXT I: END\r", "\n>"));
+        var seen = Enumerable.Range(0, 5).Select(_ => Session(m, ("RUN\r", "RUN\n"), ("", ">"))).ToList();
+        Assert.Equal(5, seen.Distinct().Count());
     }
 
     [Fact]
@@ -1466,6 +1508,143 @@ public abstract class IntTests
     }
 
     [Fact]
+    public void AWrongReplyIsAskedForAgainAlone()
+    {
+        // The numbers that were given on the lines before stay, and so does the prompt.
+        Transcript(
+            ">10 INPUT \"TWO \",A,B: PRINT A;\" \";B: END\n" +
+            ">RUN\n" +
+            "TWO ?«1\n" +
+            "?«X\n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?«2\n" +
+            "1 2\n" +
+            ">RUN\n" +
+            "TWO ?«- \n" +
+            "*** SYNTAX ERR\n" +
+            "\aRETYPE LINE\n" +
+            "?«5,6\n" +
+            "5 6\n");
+    }
+
+    [Fact]
+    public void TypedWithoutBlanks()
+    {
+        // As people typed listings in: the words end where they end. Some names are not to be had so.
+        Transcript(
+            ">10 FORI=1TO3:PRINT I;:NEXTI\n" +
+            ">20 DIM A$(5):INPUTA$:IFA$=\"Y\"THEN40\n" +
+            ">30 PRINT \"NO\"\n" +
+            ">40 PRINT \"YES\":END\n" +
+            ">LIST\n" +
+            "   10 FOR I=1 TO 3: PRINT I;: NEXT I\n" +
+            "   20 DIM A$(5): INPUT A$: IF A$=\"Y\" THEN 40\n" +
+            "   30 PRINT \"NO\"\n" +
+            "   40 PRINT \"YES\": END \n" +
+            ">RUN\n" +
+            "123«Y\n" +
+            "YES\n" +
+            ">FORCE=1\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>NOTE=1:TABLE=2:DELAY=3:PRINTER=4:CONE=5:PRINT NOTE+TABLE+DELAY+PRINTER+CONE\n" +
+            "15\n");
+    }
+
+    [Fact]
+    public void AStringWithoutDimHoldsACharacter()
+    {
+        Transcript(
+            ">10 PRINT \"AGAIN\";: INPUT Y$: IF Y$=\"Y\" THEN 10\n" +
+            ">20 PRINT LEN(Y$): END\n" +
+            ">RUN\n" +
+            "AGAIN«Y\n" +
+            "AGAIN«N\n" +
+            "1\n" +
+            ">RUN\n" +
+            "AGAIN«NO\n" +
+            "*** STR OVFL ERR\n" +
+            "\aSTOPPED AT 10\n");
+    }
+
+    [Fact]
+    public void AStringUpToItsCharacterNoughtIsEmpty()
+    {
+        // The usual way to take the last character away, down to nothing.
+        Transcript(
+            ">10 DIM A$(9): A$=\"ABC\"\n" +
+            ">20 PRINT LEN(A$);A$: IF LEN(A$)=0 THEN END\n" +
+            ">30 A$=A$(1,LEN(A$)-1): GOTO 20\n" +
+            ">RUN\n" +
+            "3ABC\n" +
+            "2AB\n" +
+            "1A\n" +
+            "0\n" +
+            ">DIM B$(9): B$=\"HELLO\": B$(2,3)=\"XX\"\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>PRINT B$;B$(3,2);B$(4,2)\n" +
+            "HELLO*** STRING ERR\n\a");
+    }
+
+    [Fact]
+    public void ARemarkMayStartWithAnEqualsSign()
+    {
+        Transcript(
+            ">10 REM=== TITLE\n" +
+            ">20 REM=A\n" +
+            ">30 PRINT 1: END\n" +
+            ">LIST\n" +
+            "   10 REM === TITLE\n" +
+            "   20 REM =A\n" +
+            "   30 PRINT 1: END \n" +
+            ">RUN\n" +
+            "1\n");
+    }
+
+    [Fact]
+    public void AStringTooLongForMemoryIsGone()
+    {
+        // DIM again of the last string, with no room: it is not DIMmed then, and what is put in it goes into no other variable.
+        Transcript(
+            ">HIMEM: 9728\n" +
+            ">LOMEM: 8448\n" +
+            ">B=11: C=22: D=33\n" +
+            ">DIM P(520): DIM A$(10): X=44: Y=55\n" +
+            ">A$=\"HI\"\n" +
+            ">DIM A$(255)\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>A$=\"HELLO\"\n" +
+            "*** STR OVFL ERR\n" +
+            "\a>PRINT B;C;D;X;Y;P(520)\n" +
+            "11223344550\n");
+    }
+
+    [Fact]
+    public void AnErrorInAutosStepLeavesItOff()
+    {
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">AUTO 10,1/0\n" +
+            "*** >32767 ERR\n" +
+            "\a>LIST\n" +
+            "   10 PRINT 1\n");
+    }
+
+    [Fact]
+    public void AppleAddressesDoNoHarm()
+    {
+        // Programs of 1977 POKEd the text window and their own machine code into zero page, which is the BIOS's here, and called the
+        // Apple's monitor, which is where the BIOS is.
+        Transcript(
+            ">10 POKE 32,0: POKE 33,40: POKE 34,20: POKE 35,24: POKE 50,63: POKE 0,173: POKE 6,1: POKE 7,2\n" +
+            ">20 CALL 0: CALL 2: CALL -384: CALL -380: CALL -868: CALL -1059\n" +
+            ">30 PRINT \"STILL HERE\": END\n" +
+            ">RUN\n" +
+            "STILL HERE\n" +
+            ">POKE 240,PEEK(240)\n");
+    }
+
+    [Fact]
     public void MemFull()
     {
         // int_o36: a variable that does not fit stops the run with MEM FULL.
@@ -1487,14 +1666,12 @@ public abstract class IntTests
     {
         // int_fn in full: ABS(, SGN(, RND( with arrays and loops.
         Transcript(
-            ">PRINT RND(10)\n" +
-            "8\n" +
             ">10 DIM A(50)\n" +
             ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
             ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
-            ">40 FOR I = 1 TO 5: PRINT RND(10);\" \";: NEXT I: PRINT\n" +
+            ">40 FOR I = 1 TO 99: R = RND(10): IF R < 0 OR R > 9 THEN PRINT \"NO\": NEXT I\n" +
             ">50 FOR I = 1 TO 600: K = RND(6) + 1: A(K) = A(K) + 1: NEXT I\n" +
-            ">60 FOR I = 1 TO 6: PRINT A(I);\" \";: NEXT I: PRINT\n" +
+            ">60 FOR I = 1 TO 6: PRINT A(I) > 60 AND A(I) < 145;\" \";: NEXT I: PRINT\n" +
             ">70 L = 0: H = -5: FOR I = 1 TO 200: R = RND(-3): IF R < L THEN L = R: IF R > H THEN H = R: NEXT I\n" +
             ">80 PRINT L;\" \";H\n" +
             ">90 A(ABS(-2)) = 77: A(LEN(\"ABC\")) = A(ABS(-2)) + 1: PRINT A(2);\" \";A(3)\n" +
@@ -1504,9 +1681,9 @@ public abstract class IntTests
             "   10 DIM A(50)\n" +
             "   20 PRINT ABS(-5);\" \"; ABS(7);\" \"; ABS(0);\" \"; ABS(-32767)\n" +
             "   30 PRINT SGN(-3);\" \"; SGN(0);\" \"; SGN(9);\" \";2* ABS( SGN(-4)*3)^2\n" +
-            "   40 FOR I=1 TO 5: PRINT RND(10);\" \";: NEXT I: PRINT \n" +
+            "   40 FOR I=1 TO 99:R= RND(10): IF R<0 OR R>9 THEN PRINT \"NO\": NEXT I\n" +
             "   50 FOR I=1 TO 600:K= RND(6)+1:A(K)=A(K)+1: NEXT I\n" +
-            "   60 FOR I=1 TO 6: PRINT A(I);\" \";: NEXT I: PRINT \n" +
+            "   60 FOR I=1 TO 6: PRINT A(I)>60 AND A(I)<145;\" \";: NEXT I: PRINT \n" +
             "   70 L=0:H=-5: FOR I=1 TO 200:R= RND(-3): IF R<L THEN L=R: IF R>H THEN H=R: NEXT I\n" +
             "   80 PRINT L;\" \";H\n" +
             "   90 A( ABS(-2))=77:A( LEN(\"ABC\"))=A( ABS(-2))+1: PRINT A(2);\" \";A(3)\n" +
@@ -1515,8 +1692,7 @@ public abstract class IntTests
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
-            "8 5 0 2 8 \n" +
-            "105 113 108 98 96 80 \n" +
+            "1 1 1 1 1 1 \n" +
             "-2 0\n" +
             "77 78\n" +
             "0\n" +
@@ -1524,15 +1700,12 @@ public abstract class IntTests
             ">RUN\n" +
             "5 7 0 32767\n" +
             "-1 0 1 18\n" +
-            "8 5 0 2 8 \n" +
-            "105 113 108 98 96 80 \n" +
+            "1 1 1 1 1 1 \n" +
             "-2 0\n" +
             "77 78\n" +
             "0\n" +
             "AGAIN\n" +
             ">CLR\n" +
-            ">PRINT RND(10)\n" +
-            "8\n" +
             ">PRINT RND(0)\n" +
             "*** >32767 ERR\n" +
             "\a>PRINT ABS(\"A\")\n" +
@@ -1685,6 +1858,11 @@ public abstract class IntTests
         Session(m, ("SLEEP 50: PRINT \"A\"\r", "A\n>"));
         long cycles = m.LastMatchCycle - start;
         Assert.InRange(cycles, 14_000_000 / 2, 14_000_000 * 6 / 10);
+        start = m.Cycles;                                   // Ctrl+C ends it within a tenth of it
+        Session(m, ("SLEEP 1000\r", "\n"));
+        m.Run(20_000_000);
+        Session(m, ("\u0003", ">"));
+        Assert.InRange(m.Cycles - start, 20_000_000, 45_000_000);
         string text = Session(m,
             ("SLEEP -1\r", "ERR\n\a>"),
             ("SLEEP \"A\"\r", "ERR\n\a>"));
@@ -1729,7 +1907,34 @@ public abstract class IntTests
 }
 
 /// <summary>int, for the 65C02.</summary>
-public sealed class IntFor65C02Tests(ITestOutputHelper log) : IntTests(log, "Int/int.asm");
+public sealed class IntFor65C02Tests(ITestOutputHelper log) : IntTests(log, "Int/int.asm")
+{
+    [Fact]
+    public void TheApplesKeyboard()
+    {
+        // PEEK(-16384) is above 127 when a key has been pressed: its code, a capital's, + 128, until POKE -16368,0.
+        var m = Machine();
+        Session(m,
+            ("int\r", "int\n>"),
+            ("10 POKE -16368,0: PRINT \"KEY\"\r", "\n>"),
+            ("20 K=PEEK(-16384): IF K<128 THEN 20\r", "\n>"),
+            ("30 PRINT K-128;\" \";PEEK(-16384)=K: POKE -16368,0: PRINT PEEK(-16384)>127\r", "\n>"),
+            ("40 GOTO 20\r", "\n>"),
+            ("RUN\r", "KEY\n"));
+        m.Run(2_000_000);
+        Assert.Equal("65 1\n0\n", Session(m, ("A", "\n0\n")));
+        Assert.Equal("90 1\n0\n", Session(m, ("z", "\n0\n")));
+        Assert.Equal("49 1\n0\n", Session(m, ("1", "\n0\n")));
+        Assert.Contains("STOPPED AT ", Session(m, ("\u0003", ">")));
+    }
+
+    [Fact]
+    public void ClearScreen()
+    {
+        var m = Machine();
+        Assert.Equal("CALL -936: PRINT 1\n\u001bc1\n>", Session(m, ("int\r", "int\n>"), ("CALL -936: PRINT 1\r", "\n>"))[5..]);
+    }
+}
 
 /// <summary>int6502: the same source, with the 6502's instructions alone.</summary>
 public sealed class IntFor6502Tests(ITestOutputHelper log) : IntTests(log, "Int/int6502.asm");

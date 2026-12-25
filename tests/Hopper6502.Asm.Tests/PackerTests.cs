@@ -110,6 +110,117 @@ public class PackerTests
         Assert.Equal(2, Count(Source.ImageHex("one(); two(); one(); two(); NOP", declarations: methods), "8E 01 30 8E 02 30 8E 03 30 60"));
     }
 
+    [Fact]
+    public void AStringInAnotherIsNotPlacedAgain()
+    {
+        const string methods = """
+            const string hello = "HELLO"; const string lo = "LO"; const string same = "HELLO";
+            const byte[] all = { 1, 2, 3, 4 }; const byte[] part = { 2, 3 };
+            """;
+        const string body = "LDX 0x3000 LDA hello, X STA 0x3001 LDA lo, X STA 0x3002 LDA same, X STA 0x3003 LDA all, X STA 0x3004 LDA part, X STA 0x3005";
+        var result = Source.Applet(body, declarations: Small + methods);
+        string packed = Source.Hex(Source.Bytes(result));
+        Assert.Equal(1, Count(packed, "4C 4F 00"));
+        Assert.Equal(result.Symbols["Test.hello"] + 3, result.Symbols["Test.lo"]);
+        Assert.Equal(result.Symbols["Test.hello"], result.Symbols["Test.same"]);
+        Assert.Equal(2, Count(packed, "02 03"));               // a table is
+    }
+
+    [Fact]
+    public void AStringThatIsWrittenIsItsOwn()
+    {
+        var result = Source.Applet("LDX 0x3000 LDA hello, X STA 0x3001 STA lo, X LDA lo + 1 STA 0x3002",
+            declarations: Small + "const string hello = \"HELLO\"; const string lo = \"LO\";");
+        Assert.Equal(2, Count(Source.Hex(Source.Bytes(result)), "4C 4F 00"));
+    }
+
+    [Fact]
+    public void ManyStringsStandBeforeTheCode()
+    {
+        // each LDA #low; LDY #high; JSR show: the strings are on one page, and LDY #0x0B is there once
+        string methods = string.Concat(Enumerable.Range(0, 8).Select(i => $"const string s{i} = \"STRING {i}\";\n"))
+            + "show() { STA 0x60 STY 0x61 STA 0x3000 STY 0x3001 }\n";
+        string body = string.Concat(Enumerable.Range(0, 8).Select(i => $"LDA #(s{i} % 256) LDY #(s{i} / 256) show();\n")) + "STX 0x3002";
+        var result = Source.Applet(body, declarations: Small + methods);
+        string packed = Source.Hex(Source.Bytes(result));
+        Assert.StartsWith("4C", packed);
+        Assert.Equal(result.Origin + 3, result.Symbols["Test.s0"]);
+        Assert.Equal(result.Symbols["Test.Hopper"], result.Memory[result.Origin + 1] | result.Memory[result.Origin + 2] << 8);
+        Assert.Equal(1, Count(packed, "A0 0B"));
+    }
+
+    [Fact]
+    public void TheBiosIsCalledFromOnePlace()
+    {
+        const string methods = """
+            one() { LDX #0x12 JMP [0x0022] }
+            two() { LDX #0x14 JMP [0x0022] }
+            three() { LDX #0x16 JMP [0x0022] }
+            """;
+        Assert.Equal(1, Count(Pack("one(); two(); three(); one(); two(); three(); STA 0x3000", methods), "6C 22 00"));
+    }
+
+    [Fact]
+    public void AMethodCalledOnceGoesToItsCall()
+    {
+        // it pulls more often than it pushes, but has the stack level at each return
+        const string once = "once() { PHA LDA 0x3000 if (Z) { PLA STA 0x3001 return; } STA 0x3002 PLA STA 0x3003 }";
+        Assert.DoesNotContain("20 ", Pack("LDA 0x3004 once(); STA 0x3005", once));
+        // this one takes the address it was to go back to
+        const string takes = "once() { PHA LDA 0x3000 if (Z) { PLA STA 0x3001 return; } PLA PLA PLA }";
+        Assert.Contains(" 20 ", Pack("LDA 0x3004 once(); STA 0x3005", takes));
+    }
+
+    [Fact]
+    public void ARunWithALoopOfItsOwnIsKeptOnce()
+    {
+        string methods = string.Concat(Enumerable.Range(1, 3).Select(i =>
+            $"m{i}() {{ LDY 0x300{i} LDX #7 loop {{ LDA 0x3010, X STA 0x60, X DEX if (MI) {{ break; }} }} INC 0x70 STY 0x302{i} }}\n"));
+        Assert.Equal(1, Count(Pack("m1(); m2(); m3(); m1(); m2(); m3();", methods), "CA 10"));
+    }
+
+    [Fact]
+    public void ARunMayHaveOneLoadThatDiffers()
+    {
+        // the load is made first, in X, which is free: the method has STX for STA
+        const string work = "work() { INC 0x60 LDA 0x60 STA 0x3010 }\n";
+        string methods = work + string.Concat(Enumerable.Range(1, 3).Select(i => $"m{i}() {{ work(); LDA #{i + 4} STA 0x61 work(); STA 0x302{i} LDX #0 }}\n"));
+        string packed = Pack("m1(); m2(); m3(); m1(); m2(); m3();", methods);
+        Assert.Equal(1, Count(packed, "86 61"));
+        Assert.Equal(0, Count(packed, "85 61"));
+        // but not where the work before it uses X
+        methods = methods.Replace("LDA 0x60", "STX 0x3011 INX LDA 0x60").Replace(" LDX #0", "");
+        Assert.Equal(0, Count(Pack("m1(); m2(); m3(); m1(); m2(); m3();", methods), "86 61"));
+    }
+
+    [Theory]
+    [InlineData("LDA 0x60 AND #4 if (Z) { LDX #1 STX 0x3000 } LDA #0", "AF 60")]            // BBS2
+    [InlineData("LDA 0x60 AND #4 if (NZ) { STA 0x3000 } LDA #0", null)]                     // (A is used)
+    [InlineData("BIT 0x60 if (PL) { LDA #1 STA 0x3000 } LDA #0 CLV", "FF 60")]               // BBS7
+    [InlineData("BIT 0x60 if (PL) { if (V) { LDA #1 STA 0x3000 } } LDA #0", null)]           // (V is used)
+    [InlineData("LDA 0x60 ORA #0x10 STA 0x60 LDA #0", "C7 60")]                              // SMB4
+    [InlineData("LDA 0x60 ORA #0x10 STA 0x60 STA 0x3000", null)]
+    [InlineData("LDA 0xE3 ORA #0x10 STA 0xE3 LDA #0", null)]                                  // (hardware)
+    [InlineData("LDX 0x3000 CPX #1 if (Z) { LDX #5 STX 0x3001 } LDX #0 CLC", "CA D0")]       // DEX
+    [InlineData("LDX 0x3000 CPX #1 if (C) { LDX #5 STX 0x3001 } LDX #0 CLC", null)]          // (the carry is used)
+    [InlineData("CLC LDA 0x60 ADC 0x61 STA 0x60 LDA 0x62 ADC #0 STA 0x62 LDA #0 CLC CLV", "90 02 E6 62")]
+    [InlineData("CLC LDA 0x60 ADC 0x61 STA 0x60 LDA 0x62 ADC #0 STA 0x62 LDA #0 ROL A", null)]
+    public void AShorterInstructionWhereNothingUsesTheDifference(string body, string? shorter)
+    {
+        string packed = Pack(body + " STA 0x3005", "");
+        if (shorter != null) Assert.Contains(shorter, packed);
+        else foreach (string form in new[] { "2F 60", "AF 60", "7F 60", "FF 60", "C7 60", "C7 E3", "CA D0", "E6 62" }) Assert.DoesNotContain(form, packed);
+    }
+
+    [Fact]
+    public void AnExportingProgramsMethodsGiveBackAllTheyDid()
+    {
+        // nothing here uses the Y that Next gives back, but an overlay built by itself may
+        var result = Source.Assemble("program Main exports\n{\n#define CPU_65C02S\n#define HOPPER_BIOS_APPLET\n#define SMALLCODE\nuses \"Lib\"\n"
+            + "Hopper() { LDA 0x60 Lib.Next(); STA 0x60 LDA 0x61 Lib.Next(); STA 0x61 LDY 0x60 }\n}\n", ("Lib", "unit Lib\n{\nNext() { CLC ADC #1 LDY #0 }\n}\n"));
+        Assert.Contains("A0 00 60", Source.Hex(Source.Bytes(result)));
+    }
+
     private static int Count(string text, string part)
     {
         int count = 0;

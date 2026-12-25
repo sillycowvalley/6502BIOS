@@ -8,11 +8,14 @@ namespace Hopper6502.Asm;
 /// jump between them when the one is placed before the other.</item>
 /// <item>Code that ends the same way in several places is kept once (<see cref="ShareTails"/>); so are the same instructions in another
 /// order, where the order does not matter (<see cref="ShareMoved"/>), and what is the same in the middle, as a method
-/// of its own (<see cref="ShareRuns"/>).</item>
+/// of its own (<see cref="SharedRuns"/>).</item>
 /// <item>A branch to an RTS takes any RTS in reach, whichever method it is in.</item>
 /// <item>LDX #a; JMP L and LDX #b; JMP L, one after the other, share the jump: the opcode of BIT abs between
 /// them skips the second load (<see cref="SkipNode"/>).</item>
 /// <item>An instruction whose work is not used, or has been done, goes (<see cref="SpareCode"/>).</item>
+/// <item>A string that is part of another is not placed again, and where the program gives many to its routines they stand before the
+/// code, so that their addresses are known (<see cref="SharedData"/>).</item>
+/// <item>What a shorter instruction can do is written so (<see cref="ShortForms"/>).</item>
 /// <item><see cref="ChunkLayout"/> looks for the order that gives the smallest program.</item>
 /// </list>
 /// With <c>CPU_6502</c> it also writes the 65C02's instructions as the 6502's (<see cref="Spelled"/>), and a jump as a branch where a
@@ -56,6 +59,9 @@ internal sealed class Packer
         bool Movable(MethodInfo m) => !m.NoOptimise && !changed.Contains(m) && !m.Code!.Any(n => n is SwitchTableNode or LabelNode { Name: not null }
             or InstructionNode { Mode: Mode.Relative or Mode.ZeroPageRelative });
         if (context.Used.Count == 0 || !Movable(context.Used[0])) return false;
+        SingleCalls.Copy(context, starts, Movable);
+        SharedData.Find(context);
+        if (context.IsApplet && SharedData.First(context)) context.DataEnd = Linker.PlaceData(context, context.Model, (context.Origin ?? Assembler.AppletOrigin) + 3);
         foreach (var e in new Packer(context, context.Used.Where(Movable).ToList(), starts).Run()) Assembler.Report(messages, e);
         return true;
     }
@@ -73,7 +79,8 @@ internal sealed class Packer
         }
     }
 
-    private int NewLabel() => context.NextLabelId++;
+    /// <summary>A label's number.</summary>
+    public int NewLabel() => context.NextLabelId++;
 
     /// <summary>Packs, and returns what is wrong.</summary>
     private List<AsmException> Run()
@@ -92,14 +99,22 @@ internal sealed class Packer
         }
         SpareCode spare = new(context, chunks, entries, anyReturn, around, NewLabel);
         spare.Remove();                         // (before a push is shared with one that is needed)
+        int size;
         do
         {
-            MergeReturns();
-            ShareTails();
+            size = Size();
+            do
+            {
+                MergeReturns();
+                ShareTails();
+            }
+            while (spare.Remove());
+            while (ShareMoved(around)) ShareTails();
+            new SharedRuns(this, chunks, entries, anyReturn, new ProgramFlow(context, chunks, entries, anyReturn, around), FastMethods(), context.Used.Where(m => !entries.ContainsKey(m)).SelectMany(m => m.Code!).OfType<CallNode>().Select(c => c.Method)).Share();
         }
-        while (spare.Remove());
-        while (ShareMoved(around)) ShareTails();
-        ShareRuns(around);
+        while (Size() < size);                  // what a call now does may end other code, or be needless there
+        ShortForms.Write(context, chunks, new ProgramFlow(context, chunks, entries, anyReturn, around), NewLabel);
+        ShareTails();
         if (context.SpellFor6502) FindAlways(around);
         var nodes = new ChunkLayout(chunks, anyReturn, CanSkip(around), !context.SpellFor6502, FastJumps()).Best(Tries);
         int rts = nodes.FindIndex(IsRts);
@@ -113,8 +128,19 @@ internal sealed class Packer
         if (CopyEnds(nodes)) Optimiser.Relax(nodes, !context.SpellFor6502, null, packed: true);
         if (OwnReturns(nodes)) Optimiser.Relax(nodes, !context.SpellFor6502, null, packed: true);
         GiveBack(nodes);
+        if (context.DataEnd != null)
+        {
+            // the program starts with a JMP past the data
+            var first = nodes[0];
+            var start = new MethodInfo { FullName = "start", Name = "start", Unit = first.Unit, Token = first.Source, Tokens = new List<Token>() };
+            start.Code = new List<Node> { new JumpNode { Source = first.Source, Unit = first.Unit, Target = entries[starts[0]], Long = true } };
+            context.Used.Insert(0, start);
+        }
         return new List<AsmException>();
     }
+
+    /// <summary>The program's bytes, but for the jumps that <see cref="ChunkLayout"/> adds or takes away.</summary>
+    private int Size() => chunks.Sum(c => c.Nodes.Sum(n => n.Size));
 
     /// <summary>
     /// For the 6502, which has no BRA: the branch each jump can be, because a flag is known there. Only the carry, and the
@@ -193,7 +219,7 @@ internal sealed class Packer
         return found;
     }
 
-    private static bool IsRts(Node n) => n is ReturnNode { Mnemonic: "RTS" };
+    public static bool IsRts(Node n) => n is ReturnNode { Mnemonic: "RTS" };
 
     /// <summary>Cuts a method into chunks. A call that ends it, and a JMP to a method, are jumps.</summary>
     private void Cut(MethodInfo method)
@@ -268,7 +294,7 @@ internal sealed class Packer
     {
         var found = starts.Skip(1).ToHashSet();
         var written = Written();
-        if (context.Model.Exports) found.Add(starts[0]);
+        if (context.Model.Exports) found.UnionWith(methods);         // (an overlay built by itself calls any of them by its address)
         var seen = new HashSet<ConstInfo>();
         void Name(Token name, UnitInfo unit, bool jump)
         {
@@ -568,7 +594,7 @@ internal sealed class Packer
     /// Whether two instructions may use the same memory, and one writes it; or both may be hardware, or something an interrupt handler uses too
     /// (in a program with its own, all memory).
     /// </summary>
-    private bool Touch(InstructionNode a, InstructionNode b)
+    public bool Touch(InstructionNode a, InstructionNode b)
     {
         bool Uses(InstructionNode n) => n.Mode is not (Mode.Implied or Mode.Accumulator or Mode.Immediate);
         if (!Uses(a) || !Uses(b)) return false;
@@ -585,130 +611,7 @@ internal sealed class Packer
         return (ProgramFlow.Writes(a.Mnemonic, a.Mode) || ProgramFlow.Writes(b.Mnemonic, b.Mode)) && (!One(a) || !One(b) || x < 0 || y < 0 || x == y);
     }
 
-    // ---- Code that is the same in the middle ------------------------------------------------------
-
-    /// <summary>The most instructions a run has.</summary>
-    private const int LongestRun = 24;
-
-    /// <summary>Some instructions one after the other, from Nodes[Start]. Ending: they are followed by RTS, or the last is a jump to a method.</summary>
-    private readonly record struct CodeRun(Chunk Chunk, int Start, int Count, bool Ending);
-
-    /// <summary>
-    /// A run of instructions that is there more than once becomes a method, and the others call it. Best is one that ends
-    /// a method already: nothing is added. It costs 12 cycles each time, so a <c>fast</c> method calls none.
-    /// </summary>
-    private void ShareRuns(Surroundings around)
-    {
-        // a call that takes something from its caller's stack, or looks at it, must be made from there
-        var flow = new ProgramFlow(context, chunks, entries, anyReturn, around);
-        var stackCalls = new HashSet<Node>();
-        for (int i = 0; i < flow.Count; i++) if (flow.Code[i] is CallNode && (flow.Takes(i) || (flow.ReadsTheStack() && flow.Looks(i)))) stackCalls.Add(flow.Code[i]);
-        var fast = FastMethods();
-        bool Fast(CodeRun r) => r.Chunk.Nodes.Skip(r.Start).Take(r.Count).Any(n => fast(n) != null);
-        var numbers = new Dictionary<string, int>();
-        int Number(string key) => numbers.TryGetValue(key, out int n) ? n : numbers[key] = numbers.Count + 1;
-        var starts = entries.ToDictionary(e => e.Value, e => e.Key);
-        while (true)
-        {
-            var runs = new Dictionary<UInt128, List<CodeRun>>();
-            foreach (var c in chunks)
-            {
-                for (int i = 0; i < c.Nodes.Count; i++)
-                {
-                    UInt128 hash = 0;
-                    int depth = 0;
-                    for (int k = i; k < c.Nodes.Count && k - i < LongestRun; k++)
-                    {
-                        var n = c.Nodes[k];
-                        bool ending = false;
-                        string key;
-                        if (n is CallNode { Tail: false } && !stackCalls.Contains(n)) key = Key(n);
-                        else if (n is JumpNode j && starts.TryGetValue(j.Target, out var to)) { key = "JSR " + to.FullName; ending = true; }
-                        else if (n is InstructionNode ins && !n.IsTerminator && ins.Mnemonic is not ("TSX" or "TXS" or "JSR"))
-                        {
-                            key = Key(n);
-                            if (ins.Mnemonic is "PHA" or "PHX" or "PHY" or "PHP") depth++;
-                            if (ins.Mnemonic is "PLA" or "PLX" or "PLY" or "PLP") depth--;
-                            if (depth < 0) break;
-                        }
-                        else break;
-                        hash = hash * 1_000_003 + (UInt128)Number(key) + (hash >> 97);
-                        if (!ending && depth == 0 && IsRts(c.Nodes[k + 1])) ending = true;
-                        if (depth != 0 || k == i) { if (ending) break; continue; }
-                        if (!runs.TryGetValue(hash, out var list)) runs[hash] = list = new List<CodeRun>();
-                        list.Add(new CodeRun(c, i, k - i + 1, ending));
-                        if (n is JumpNode) break;
-                    }
-                }
-            }
-            int best = 0;
-            List<CodeRun>? chosen = null;
-            foreach (var list in runs.Values)
-            {
-                if (list.Count < 2) continue;
-                var apart = Apart(list);
-                if (apart.Count > 1)
-                {
-                    // one that ends a fast method may be where it stays
-                    var slow = apart.Where(r => !Fast(r)).ToList();
-                    if (slow.Count < apart.Count) apart = apart.Where(r => r.Ending && Fast(r)).Take(1).Concat(slow).ToList();
-                }
-                if (apart.Count < 2) continue;
-                int size = Bytes(apart[0]);
-                bool there = apart.Any(r => r.Ending);
-                int gain = there ? (apart.Count - 1) * (size - 3) : apart.Count * (size - 3) - size - (Last(apart[0]) is CallNode ? 0 : 1);
-                if (gain > best) { best = gain; chosen = apart; }
-            }
-            if (chosen == null) return;
-            Call(chosen);
-        }
-    }
-
-    private static Node Last(CodeRun r) => r.Chunk.Nodes[r.Start + r.Count - 1];
-
-    private static int Bytes(CodeRun r) => r.Chunk.Nodes.Skip(r.Start).Take(r.Count).Sum(n => n is JumpNode ? 3 : n.Size);
-
-    /// <summary>The runs that do not overlap: one that ends a method first.</summary>
-    private static List<CodeRun> Apart(List<CodeRun> runs)
-    {
-        var apart = new List<CodeRun>();
-        foreach (var r in runs.OrderByDescending(r => r.Ending))
-            if (!apart.Any(a => a.Chunk == r.Chunk && a.Start < r.Start + r.Count && r.Start < a.Start + a.Count)) apart.Add(r);
-        return apart;
-    }
-
-    private void Call(List<CodeRun> runs)
-    {
-        var body = runs[0];
-        var first = body.Chunk.Nodes[body.Start];
-        var method = new MethodInfo { FullName = "shared" + entries.Count, Name = "shared" + entries.Count, Unit = first.Unit, Token = first.Source, Tokens = new List<Token>() };
-        entries[method] = NewLabel();
-        var label = new LabelNode { Source = first.Source, Unit = first.Unit, Id = entries[method] };
-        var changes = runs.Skip(body.Ending ? 1 : 0).ToList();
-        if (!body.Ending)
-        {
-            var nodes = new List<Node> { label };
-            nodes.AddRange(body.Chunk.Nodes.Skip(body.Start).Take(body.Count));
-            var last = nodes[^1];
-            if (last is CallNode call && entries.TryGetValue(call.Method, out int id))
-                nodes[^1] = new JumpNode { Source = last.Source, Unit = last.Unit, Inlined = last.Inlined, Target = id };
-            else nodes.Add(new ReturnNode { Source = last.Source, Unit = last.Unit, Mnemonic = "RTS" });
-            chunks.Add(new Chunk { Nodes = nodes });
-        }
-        Node Jsr(Node at) => new CallNode { Source = at.Source, Unit = at.Unit, Inlined = at.Inlined, Method = method };
-        foreach (var group in changes.GroupBy(r => r.Chunk))
-        {
-            foreach (var r in group.OrderByDescending(r => r.Start))
-            {
-                bool jump = r.Chunk.Nodes[r.Start + r.Count - 1] is JumpNode;
-                r.Chunk.Nodes.RemoveRange(r.Start, r.Count);
-                r.Chunk.Nodes.Insert(r.Start, jump ? new JumpNode { Source = first.Source, Unit = first.Unit, Target = label.Id } : Jsr(first));
-            }
-        }
-        if (body.Ending) body.Chunk.Nodes.Insert(body.Chunk.Nodes.IndexOf(first), label);
-    }
-
-    private string Key(Node n)
+    public string Key(Node n)
     {
         if (n is BranchNode turned) return turned.Mnemonic + (turned.ZeroPage == null ? "" : Value(turned.ZeroPage, turned.Unit));       // (MergeReturns may turn it round)
         if (keys.TryGetValue(n, out var key)) return key;

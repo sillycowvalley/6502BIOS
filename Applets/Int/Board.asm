@@ -9,12 +9,47 @@ unit Board
     {
         second();
         Strings.AsByte();
+        LDX Basic.lineNoH                   // zero page is the BIOS's and int's, but for the VIA: it stays as it is
+        if (Z)
+        {
+            LDX Basic.lineNoL
+            CPX #0xF0
+            if (NC) { return; }
+        }
+#ifdef APPLE_IO
+        CPX # Basic.appleIO                 // POKE -16368,0: the key has been read
+        if (Z) { STA Basic.key return; }
+#endif
         STA [Basic.lineNo]
     }
 
-    // CALL address: runs the machine code there, which returns with RTS.
+    // CALL address: runs the machine code there, which returns with RTS. The Apple's monitor was where
+    // the BIOS is, and programs' own routines often in what is the BIOS's zero page: a CALL there does nothing.
+    // (With APPLE_IO, CALL -936 clears the screen.)
     Call()
     {
+#ifdef APPLE_IO
+        LDA Basic.opAL
+        CMP #0x58
+        if (Z)
+        {
+            LDX Basic.opAH
+            CPX #0xFC
+            if (Z)
+            {
+                LDA #0x1B                   // ESC c
+                Console.Char();
+                LDA #'c'
+                Console.Char();
+                STZ Basic.column
+                return;
+            }
+        }
+#endif
+        LDX Basic.opAH                      // (page 0, and the BIOS from 0xE000)
+        DEX
+        CPX #0xDF
+        if (C) { return; }
         TYA
         PHA
         callIt();
@@ -79,6 +114,7 @@ unit Board
         {
             LDX # SysCall.TimeDelay         // leaves ZP.TOP as it was
             Console.System();
+            if (BBS0, ZP.FLAGS) { break; }  // Ctrl+C: Interp.Run sees it too
             DEC Basic.pin
             if (Z) { break; }
         }
@@ -89,12 +125,14 @@ unit Board
     Auto()
     {
         LDX # Basic.autoLineL
-        Store.SetLine();
-        if (PL) { Console.RangeError(); return; }
+        LDA Basic.opAH
+        if (MI) { Console.RangeError(); return; }
+        Store.Set();                        // (it is not on yet: there may be an error in the step)
         LDA #10
         Eval.Byte();
         Eval.Another();
         LDX # Basic.autoStepL
         Store.Set();
+        SMB7 Basic.autoLineH
     }
 }
