@@ -23,7 +23,7 @@ unit Interp
             return;
         }
         LDA Basic.tokH                      // the other buffer, if CON would go on in this one
-        CMP Basic.contLpH
+        CMP Basic.PlaceH + Basic.cont
         if (Z)
         {
             EOR #1
@@ -35,12 +35,6 @@ unit Interp
         {
             LDA #'>'
             Console.Char();
-            readLine();
-            if (BBS5, Basic.flags)
-            {
-                Store.Enter();
-                Ready();
-            }
         }
         else
         {
@@ -50,58 +44,52 @@ unit Interp
             STA Basic.lineNoH
             Console.Number();
             Console.Space();
-            readLine();
-            LDY #3
-            LDA [Basic.tok], Y
-            if (Z) { Ready(); }             // nothing on it
-            CMP # Basic.Token.Man
-            if (NZ)
-            {
-                Store.Enter();
-                CLC                         // the next number; past 32767, AUTO ends
-                LDA Basic.autoLineL
-                ADC Basic.autoStepL
-                STA Basic.autoLineL
-                LDA Basic.autoLineH
-                ADC Basic.autoStepH
-                STA Basic.autoLineH
-                if (MI) { Man(); }
-                Ready();
-            }
         }
-        Flow.ForgetTyped();                 // run it, as a record of length 0
-        LDA Basic.tokL
-        STA Basic.lpL
-        LDA Basic.tokH
-        STA Basic.lpH
-        LDA #0
-        STA [Basic.lp]
-        LDY #2
-        DEC A
-        STA [Basic.lp], Y
-        Run();
-    }
-
-    // Reads a line and tokenizes it; back to the prompt if it is empty.
-    readLine()
-    {
         Console.ReadLine();
-        LDX Basic.lastKey
-        CPX #0x03
+        LDA Basic.lastKey
+        CMP #0x03
         if (Z) { Man(); }                   // Ctrl+C ends AUTO
-        LDA Basic.InBuf
+        Tokens.Tokenize();
+        LDA Basic.autoStepL
+        ORA Basic.autoStepH
         if (Z)
         {
-            CPX #0x04                       // Ctrl+D leaves; under AUTO it is only an empty line
-            if (Z)
-            {
-                LDA Basic.autoStepL
-                ORA Basic.autoStepH
-                if (Z) { SMB3 Basic.flags }
-            }
-            Ready();
+            LDA Basic.lastKey
+            CMP #0x04
+            if (Z) { system(); return; }    // Ctrl+D
         }
-        Tokens.Tokenize();
+        else
+        {
+            LDY #3
+            LDA [Basic.tok], Y
+            if (Z) { Ready(); return; }     // nothing on it
+            CMP # Basic.Token.Man
+            if (NZ) { SMB5 Basic.flags }
+        }
+        if (BBS5, Basic.flags)
+        {
+            Store.Enter();
+            CLC                             // AUTO's next number; past 32767, it ends
+            LDA Basic.autoLineL
+            ADC Basic.autoStepL
+            STA Basic.autoLineL
+            LDA Basic.autoLineH
+            ADC Basic.autoStepH
+            STA Basic.autoLineH
+            if (MI) { Man(); }
+            Ready();
+            return;
+        }
+        Flow.ForgetTyped();                 // run it, as a record of length 0
+        STZ Basic.lpL
+        LDA Basic.tokH
+        STA Basic.lpH
+        LDY #2
+        TYA                                 // (not 0: Run goes on after it)
+        STA [Basic.lp], Y
+        LDA #0
+        STA [Basic.lp]
+        Run();
     }
 
     // Runs from the byte after Y (a ':', or the high byte of the line's number) until the
@@ -111,26 +99,22 @@ unit Interp
         loop
         {
             INY
-            if (BBS0, ZP.FLAGS)             // Ctrl+C
-            {
-                DEY
-                Flow.Stopped();
-            }
+            if (BBS0, ZP.FLAGS) { Flow.Stopped(); return; }     // Ctrl+C
             Statement();
             LDA [Basic.lp], Y
             if (NZ) { continue; }
             LDA [Basic.lp]                  // the next line
-            if (Z) { Ready(); }
+            if (Z) { Ready(); return; }
             CLC
             ADC Basic.lpL
             STA Basic.lpL
             if (C) { INC Basic.lpH }
             LDY #2
-            Flow.Trace();
+            if (BBS4, Basic.flags) { Flow.Trace(); }
         }
     }
 
-    // Runs the statement at Y. Output: Y at the ':' or EOL after it
+    // Runs the statement at Y. Output: Y at the ':' or EOL after it (IF's, FOR's: at THEN, TO)
     Statement()
     {
         LDA [Basic.lp], Y
@@ -138,11 +122,18 @@ unit Interp
         TAX
         if (PL)
         {
-            CMP # Basic.Token.Rem
-            if (NC) { DEY return; }         // nothing
             ASL A
+            CMP #(2 * Basic.Token.Comma)
+            if (NC) { DEY return; }         // nothing
+            CMP #(2 * Basic.Token.List)
+            if (NC)                         // its number comes first
+            {
+                PHA
+                Eval.Expression();
+                PLA
+            }
             TAX
-            JMP [Handlers - 2 * Basic.Token.Rem, X]
+            JMP [Handlers - 2 * Basic.Token.LParen, X]
         }
         PHX                                 // variable = expression
         INY
@@ -151,16 +142,16 @@ unit Interp
         Set();
     }
 
-    // Each token's method from Rem on: a statement's, or for Not to Asc, Eval's.
-    // Input: Y past the token
+    // Each token's method from LParen on: for LParen to Not, Eval's (Y past the token, or past
+    // the ')' of a number, which is in Basic.opA), then the statements' (Y past the token, or
+    // for Goto to Sleep past the number after it, which is in Basic.opA).
     const uint[] Handlers = {
-        Flow.SkipStatement, Ready, Statement,
-        Eval.Not, Eval.Bracket, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins, Eval.Len, Eval.Asc,
+        Eval.Bracket, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins, Eval.Len, Eval.Asc, Eval.Not,
+        Flow.Goto, Flow.Gosub, Flow.If, tab, Board.Poke, Board.Call, Board.Pins, Board.PinMode,
+        Board.Auto, Store.Del, Store.Himem, Store.Lomem, Board.Sleep,
         Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, system,
-        print, Vars.Clear, Flow.Goto, Flow.Gosub, Flow.Return, Flow.Pop, Flow.If, Flow.For, Flow.Next,
-        Flow.Con, trace, noTrace, Vars.Dim, Flow.Input, tab, dsp, noDsp,
-        Board.Poke, Board.Call, Board.Pins, Board.PinMode, Board.Auto, Man,
-        Store.Del, Store.Himem, Store.Lomem, Board.Sleep,
+        print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, trace, noTrace,
+        Vars.Dim, Flow.Input, dsp, noDsp, Man, Flow.SkipStatement, Ready, Statement,
         thenLine, 0, 0, setElement, Strings.Assign, noEnd
     };
 
@@ -168,6 +159,7 @@ unit Interp
     thenLine()
     {
         DEY
+        Eval.Expression();
         Flow.Goto();
     }
 
@@ -193,7 +185,7 @@ unit Interp
         RMB4 Basic.flags
     }
 
-    // MAN: AUTO ends
+    // MAN: AUTO ends. Preserves: A, X, Y
     Man()
     {
         STZ Basic.autoStepL
@@ -277,16 +269,14 @@ unit Interp
     // TAB n: blanks up to column n (1 to 255; nothing if the line is there already).
     tab()
     {
-        Eval.Expression();
         LDA Basic.opAH
-        if (MI) { Console.RangeError(); }
-        if (NZ) { Console.Over255Error(); }
-        LDA Basic.opAL
-        if (Z) { Console.RangeError(); }
-        DEC Basic.opAL
+        if (MI) { Console.RangeError(); return; }
+        Strings.AsByte();
+        if (Z) { Console.RangeError(); return; }
         loop
         {
             LDA Basic.column
+            INC A
             CMP Basic.opAL
             if (C) { break; }
             Console.Space();

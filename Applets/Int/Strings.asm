@@ -40,27 +40,27 @@ unit Strings
             return;
         }
         part();
+        LDA Basic.Lengths, X
         LDX Basic.sLast
         if (NZ)                             // (i,j): i <= j <= the length
         {
             CMP Basic.sLast
-            if (NC) { Console.StringError(); }
+            if (NC) { Console.StringError(); return; }
             TXA
             CMP Basic.sFirst
-            if (Z) { Console.StringError(); }
+            if (Z) { Console.StringError(); return; }
         }
         SEC                                 // (i): i - 1 <= the length
         SBC Basic.sFirst
-        if (NC) { Console.StringError(); }
+        if (NC) { Console.StringError(); return; }
         STA Basic.sLen
+        LDX # Basic.sPtr
         place();
-        STX Basic.sPtrL
-        STA Basic.sPtrH
     }
 
     // name$, name$(i) or name$(i,j), at Basic.lp, Y.
-    // Output: Basic.vp = the string; Basic.sFirst = i - 1 (0 without one); Basic.sLast = j (0
-    //         without one); A = its length; Y past it
+    // Output: X = the variable; Basic.vp = where it is; Basic.sFirst = i - 1 (0 without one);
+    //         Basic.sLast = j (0 without one); Y past it
     part()
     {
         LDA [Basic.lp], Y                   // the variable
@@ -89,14 +89,7 @@ unit Strings
         }
         STX Basic.sFirst
         PLX
-        LDA Basic.ValuesL, X
-        STA Basic.vpL
-        LDA Basic.ValuesH, X
-        if (Z) { LDA #(Basic.ValuesL / 256) }   // not DIMmed: no room, no length
-        STA Basic.vpH
-        SMB0 Basic.vpL
-        LDA [Basic.vp]
-        RMB0 Basic.vpL
+        Vars.Locate();
     }
 
     // A string index: 1 to 255. 0 is *** STRING ERR; below 0 or over 255, *** >255 ERR.
@@ -111,22 +104,30 @@ unit Strings
     // As index, for the value in Basic.opA. Preserves: X
     Check()
     {
-        LDA Basic.opAH
-        if (NZ) { Console.Over255Error(); }
-        LDA Basic.opAL
-        if (Z) { Console.StringError(); }
+        AsByte();
+        if (NZ) { return; }
+        Console.StringError();
     }
 
-    // Output: X (low), A (high) = the address of character Basic.sFirst + 1 of the string
+    // A = the value in Basic.opA, and its flags: *** >255 ERR if it is not a byte. Preserves: X
+    AsByte()
+    {
+        LDA Basic.opAH
+        if (NZ) { Console.Over255Error(); return; }
+        LDA Basic.opAL
+    }
+
+    // The pointer at X = the address of character Basic.sFirst + 1 of the string at Basic.vp.
     place()
     {
         LDA Basic.vpL                       // even, so vp + 2 + sFirst
         ORA #1
         SEC
         ADC Basic.sFirst
-        TAX
+        STA 0x00, X
         LDA Basic.vpH
         ADC #0
+        STA 0x01, X
     }
 
     // name$ = string, name$(i) = string: the copy starts at character i (1 without one) and
@@ -135,58 +136,63 @@ unit Strings
     Assign()
     {
         target();
-        LDA Basic.vpL
-        PHA
-        LDA Basic.vpH
-        PHA
-        LDA Basic.sFirst
-        PHA
+        PHX
+        LDX Basic.sFirst
+        PHX
         INY                                 // '='
         Operand();
-        PLA
-        STA Basic.sFirst
-        PLA
-        STA Basic.vpH
-        PLA
-        STA Basic.vpL
-        copy();
+        JMP copy
     }
 
-    // INPUT name$: a line of its own, with no '?'.
+    // INPUT name$: a line of its own, with no '?'. Y is past its Token.Str
     Input()
     {
         target();
+        PHX
+        LDX Basic.sFirst
+        PHX
         Flow.ReadReply();
         STX Basic.sLen
-        LDA #(Basic.InBuf % 256)
-        STA Basic.sPtrL
+        STZ Basic.sPtrL
         LDA #(Basic.InBuf / 256)
         STA Basic.sPtrH
-        copy();
+        JMP copy
     }
 
-    // The string to assign to, and where in it: as part, with i checked.
+    // The string to assign to, as part, with i checked.
     target()
     {
         part();
+        LDA Basic.Lengths, X
         CMP Basic.sFirst
-        if (NC) { Console.StringError(); }
+        if (C) { return; }
+        Console.StringError();
     }
 
-    // Copies the operand into the string at Basic.vp, from character Basic.sFirst + 1.
+    // Copies the operand into the string on the stack: i - 1, and the variable below it.
     copy()
     {
-        STY Basic.tp
+        PLA
+        STA Basic.sFirst
+        PLX
+        PHY
+        Vars.Locate();
         CLC                                 // the new length, within the room
         LDA Basic.sFirst
         ADC Basic.sLen
-        if (C) { overflow(); }
-        CMP [Basic.vp]
-        if (C) { if (NZ) { overflow(); } }
-        PHA
+        if (C) { overflow(); return; }
+        if (NZ)
+        {
+            LDY Basic.vpH                   // not DIMmed: no room
+            if (Z) { overflow(); return; }
+            DEC A
+            CMP [Basic.vp]
+            if (C) { overflow(); return; }
+            INC A
+        }
+        STA Basic.Lengths, X
+        LDX # Basic.dst
         place();
-        STX Basic.dstL
-        STA Basic.dstH
         LDY #0
         loop
         {
@@ -197,10 +203,7 @@ unit Strings
             STA [Basic.dst], Y
             INY
         }
-        PLA
-        LDY #1
-        STA [Basic.vp], Y
-        LDY Basic.tp
+        PLY
     }
 
     overflow()
@@ -226,35 +229,31 @@ unit Strings
         Operand();
         STY Basic.tp
         PLA
-        EOR # Basic.Token.Eq                // 0: =
         STA Basic.temp
+        PLA
         PLX
-        PLA
-        STA Basic.dstH
-        PLA
-        STA Basic.dstL
-        LDY Basic.sLen
-        CPX Basic.sLen
+        STX Basic.dstH
+        PLX
+        STX Basic.dstL
+        LDX #1                              // different
+        CMP Basic.sLen
         if (Z)
         {
-            loop                            // Z: the same so far
+            TAY
+            loop
             {
-                TYA
-                if (Z) { break; }
+                if (Z) { INX break; }       // the same
                 DEY
                 LDA [Basic.dst], Y
-                EOR [Basic.sPtr], Y
+                CMP [Basic.sPtr], Y
                 if (NZ) { break; }
+                TYA
             }
         }
-        PHP
         LDY Basic.tp
-        LDA #0
-        PLP
-        if (Z) { INC A }                    // 1: they are the same
+        TXA
         LDX Basic.temp
-        if (NZ) { EOR #1 }
-        JMP Eval.ByteValue
+        Eval.Relate();
     }
 
     // PRINT's string item.
@@ -268,7 +267,6 @@ unit Strings
             CPY Basic.sLen
             if (Z) { break; }
             LDA [Basic.sPtr], Y
-            AND #0x7F
             Console.Char();
             INY
         }

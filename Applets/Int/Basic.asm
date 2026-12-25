@@ -15,7 +15,7 @@ unit Basic
     const byte autoLineH    = 0x5F;
 
     // The workspace: arrays and strings grow up from LOMEM to VAREND; the program is at the
-    // top, its lines in order from PP to HIMEM, and the names of the variables below it from NP.
+    // top, its lines in order from PP to HIMEM.
     const byte lomemL       = 0x60;
     const byte lomemH       = 0x61;
     const byte varEnd       = 0x62;
@@ -27,13 +27,8 @@ unit Basic
     const byte himem        = 0x66;
     const byte himemL       = 0x66;
     const byte himemH       = 0x67;
-    const byte np           = 0x68;
-    const byte npL          = 0x68;
-    const byte npH          = 0x69;
-    const byte names        = 0x6A;     // how many names there are (at most 128)
-    const byte oldNpL       = 0x6B;     // np and names before the line being tokenized
-    const byte oldNpH       = 0x6C;
-    const byte oldNames     = 0x6D;
+    const byte names        = 0x68;     // the next name's number: 0x80 and up (0: no more)
+    const byte oldNames     = 0x69;     // as names, before the line being tokenized
     const byte autoStepL    = 0x6E;     // AUTO's step: 0 when it is off
     const byte autoStepH    = 0x6F;
 
@@ -79,10 +74,11 @@ unit Basic
     const byte sign         = 0x8E;     // a result's sign (bit 7)
     const byte restL        = 0x8F;     // a division's remainder, a multiplication's sum
     const byte restH        = 0x90;
-    const byte baseL        = 0x91;     // ^: what is multiplied, and how many times
-    const byte baseH        = 0x92;
-    const byte timesL       = 0x93;
-    const byte timesH       = 0x94;
+    const byte times        = 0x91;     // ^: how many times, and what is multiplied (as opA, opB)
+    const byte timesL       = 0x91;
+    const byte timesH       = 0x92;
+    const byte baseL        = 0x93;
+    const byte baseH        = 0x94;
     const byte rndL         = 0x95;     // RND's last number (0: start from 1)
     const byte rndH         = 0x96;
 
@@ -99,56 +95,57 @@ unit Basic
     const byte tp           = 0x9E;     // Y, kept while it is used for something else
     const byte forSp        = 0x9F;     // open FOR loops: 0-16
     const byte gosubSp      = 0xA0;     // open GOSUBs: 16-32
-    const byte contLpL      = 0xA1;     // where Ctrl+C stopped, for CON (contLpH 0: nowhere)
-    const byte contLpH      = 0xA2;
-    const byte contY        = 0xA3;
-    const byte inputY       = 0xA4;     // INPUT: where its statement starts
-    const byte question     = 0xA5;     // INPUT: '?' or 0, printed before a line is read
-    const byte replies      = 0xA6;     // INPUT: not 0 when the line read has another reply
-    const byte pin          = 0xA7;
-    const byte pinCall      = 0xA8;
-    const byte claimL       = 0xA9;     // LOMEM's lowest
-    const byte claimH       = 0xAA;
-    const byte fileIndex    = 0xAB;     // LOAD: the next byte of FileDataBuffer
-    const byte quote        = 0xAC;     // the character that ends a file name
-    const byte sLast        = 0xAD;     // A$(i,j): j (0: to the end)
+    const byte inputY       = 0xA1;     // INPUT: after its word
+    const byte question     = 0xA2;     // INPUT: '?' or 0, printed before a line is read
+    const byte replies      = 0xA3;     // INPUT: not 0 when the line read has another reply
+    const byte pin          = 0xA4;
+    const byte pinCall      = 0xA5;
+    const byte quote        = 0xA6;     // the characters that end a text, in the tokenizer
+    const byte stop         = 0xA7;
+    const byte deleting     = 0xA8;     // DEL (not 0) or LIST
+    const byte sLast        = 0xA9;     // A$(i,j): j (0: to the end)
+    const byte firstZP      = 0x59;
+    const byte lastZP       = 0xA9;
 
     // The bits of flags, by number.
     //   0  output goes to the file SAVE is writing
     //   1  LOAD is entering a file's lines: an error shows the line
-    //   2  a line is being tokenized: an error forgets the names it made
     //   3  int NAME: leave when the program ends
     //   4  TRACE
     //   5  the line tokenized has a number
     const byte KeepFlags    = 0b00011000;
 
-    // ---- The tables at the top of memory (0xD700-0xDFFF) ----------------------------------------
+    // ---- The tables at the top of memory (0xD300-0xDFFF) ----------------------------------------
     // Fixed places, so they are indexed directly; the program's file holds none of them. A
     // variable is a number from 0x80 to 0xFF, so the lower halves of its pages are free.
 
-    const uint Top          = 0xD700;   // HIMEM's highest: the workspace ends here
-    const uint PlaceL       = 0xD700 - 1;   // where FOR (1-16) and GOSUB (17-32) go back to:
-    const uint PlaceH       = 0xD720 - 1;   // the record
-    const uint PlaceY       = 0xD740 - 1;   // and the token
-    const uint ForVar       = 0xD760 - 1;   // FOR's (1-16): the variable
-    const uint LimitL       = 0xD770 - 1;
-    const uint LimitH       = 0xD780 - 1;
-    const uint StepL        = 0xD790 - 1;
-    const uint StepH        = 0xD7A0 - 1;
+    const uint Top          = 0xD300;   // HIMEM's highest: the workspace ends here
+    const uint Names        = 0xD300;   // the variables' names in the order of their numbers,
+    const uint NamesFull    = 0xD600;   // each one's last character with bit 7 set
+    const uint PlaceL       = 0xD700 - 1;   // places in the program: where FOR (1-16) and
+    const uint PlaceH       = 0xD721 - 1;   // GOSUB (17-32) go back to, and CON (33): the
+    const uint PlaceY       = 0xD742 - 1;   // record (0: nowhere), and the token in it
+    const uint ForVar       = 0xD763 - 1;   // FOR's (1-16): the variable
+    const uint LimitL       = 0xD773 - 1;
+    const uint LimitH       = 0xD783 - 1;
+    const uint StepL        = 0xD793 - 1;
+    const uint StepH        = 0xD7A3 - 1;
     const uint LineCacheH   = 0xD800;   // the line cache, by a line number's low byte: its high
     const uint LineCacheL   = 0xD900;   // byte (0: empty) and its record's address (low, high)
     const uint LineCacheP   = 0xDA00;
     const uint LineA        = 0xDC00;   // the typed line, tokenized into one or the other
     const uint LineB        = 0xDD00;
-    const uint Watched      = 0xDB00;   // DSP: not 0 for a variable it reports
+    const uint Watched      = 0xDB00;   // DSP: not 0 for a number variable it reports
+    const uint Lengths      = 0xDB00;   // the length of a string variable
     const uint Path         = 0xDB00;   // (lower half) the path SAVE and LOAD use
     const uint ValuesH      = 0xDE00;   // the variables: a number, or where an array or a string is
     const uint InBuf        = 0xDE00;   // (lower half) the typed line in upper case, ending with 0
-    const uint ValuesL      = 0xDF00;   // (its lower half stays 0: the string of a name not DIMmed)
+    const uint ValuesL      = 0xDF00;
 
     const byte maxLine      = 127;      // characters in a typed line
     const byte maxFors      = 16;
     const byte maxGosubs    = 32;       // gosubSp's last
+    const byte cont         = 33;       // CON's place
     const byte stackFloor   = 0x48;     // nested parentheses stop here: *** TOO LONG ERR
 
     // ---- Tokens --------------------------------------------------------------------------------
@@ -185,51 +182,51 @@ unit Basic
         Or      = 20,
         Step    = 21,
         Then    = 22,
-        Rem     = 23,       // the run loop's table starts here
-        End     = 24,
-        Let     = 25,
-        Not     = 26,       // what an operand may start with
-        LParen  = 27,
-        Abs     = 28,
-        Sgn     = 29,
-        Rnd     = 30,
-        Peek    = 31,
-        PinsFn  = 32,
-        Len     = 33,
-        Asc     = 34,
-        List    = 35,       // the other statements
-        Run     = 36,
-        New     = 37,
-        Save    = 38,
-        Load    = 39,
-        System  = 40,
-        Print   = 41,
-        Clr     = 42,
-        Goto    = 43,
-        Gosub   = 44,
-        Return  = 45,
-        Pop     = 46,
-        If      = 47,
-        For     = 48,
-        Next    = 49,
-        Con     = 50,
-        Trace   = 51,
-        NoTrace = 52,
-        Dim     = 53,
-        Input   = 54,
-        Tab     = 55,
-        Dsp     = 56,
-        NoDsp   = 57,
-        Poke    = 58,
-        Call    = 59,
-        Pins    = 60,
-        PinMode = 61,
-        Auto    = 62,
-        Man     = 63,
-        Del     = 64,
-        Himem   = 65,
-        Lomem   = 66,
-        Sleep   = 67,
+        LParen  = 23,       // what an operand may start with: a number in brackets
+        Abs     = 24,
+        Sgn     = 25,
+        Rnd     = 26,
+        Peek    = 27,
+        PinsFn  = 28,
+        Len     = 29,       // a string in brackets
+        Asc     = 30,
+        Not     = 31,       // an operand
+        Goto    = 32,       // the statements that start with an expression
+        Gosub   = 33,
+        If      = 34,
+        Tab     = 35,
+        Poke    = 36,
+        Call    = 37,
+        Pins    = 38,
+        PinMode = 39,
+        Auto    = 40,
+        Del     = 41,
+        Himem   = 42,
+        Lomem   = 43,
+        Sleep   = 44,
+        List    = 45,       // the other statements
+        Run     = 46,
+        New     = 47,
+        Save    = 48,
+        Load    = 49,
+        System  = 50,
+        Print   = 51,
+        Clr     = 52,
+        Return  = 53,
+        Pop     = 54,
+        For     = 55,
+        Next    = 56,
+        Con     = 57,
+        Trace   = 58,
+        NoTrace = 59,
+        Dim     = 60,
+        Input   = 61,
+        Dsp     = 62,
+        NoDsp   = 63,
+        Man     = 64,
+        Rem     = 65,
+        End     = 66,
+        Let     = 67,
         Num     = 68,       // no word: in a statement's place, IF ... THEN line
         Quote   = 69,
         Text    = 70,
@@ -269,10 +266,6 @@ unit Basic
         '='+Last, '#'+Last, '<', '>'+Last, '<', '='+Last, '>', '='+Last, '<'+Last, '>'+Last,
         '+'+Last, Code.Operand, '-'+Last, Code.Operand, '*'+Last, '/'+Last, '^'+Last,
         "MO", 'D'+Last, "AN", 'D'+Last, "O", 'R'+Last, "STE", 'P'+Last, "THE", 'N'+Last,
-        "RE", 'M'+Last, Code.Text,
-        "EN", 'D'+Last,
-        "LE", 'T'+Last, Code.Assign,
-        "NO", 'T'+Last, Code.Operand,
         '('+Last, Code.Expr, Token.RParen,
         "ABS", '('+Last, Code.Expr, Token.RParen,
         "SGN", '('+Last, Code.Expr, Token.RParen,
@@ -281,6 +274,20 @@ unit Basic
         "PINS", '('+Last, Code.Expr, Token.RParen,
         "LEN", '('+Last, Code.Str, Token.RParen,
         "ASC", '('+Last, Code.Str, Token.RParen,
+        "NO", 'T'+Last, Code.Operand,
+        "GOT", 'O'+Last, Code.Expr,
+        "GOSU", 'B'+Last, Code.Expr,
+        "I", 'F'+Last, Code.Expr, Code.Then,
+        "TA", 'B'+Last, Code.Expr,
+        "POK", 'E'+Last, Code.Expr, Token.Comma, Code.Expr,
+        "CAL", 'L'+Last, Code.Expr,
+        "PIN", 'S'+Last, Code.Expr, Token.Comma, Code.Expr,
+        "PINMOD", 'E'+Last, Code.Expr, Token.Comma, Code.Expr,
+        "AUT", 'O'+Last, Code.Expr, Code.More, Code.Expr,
+        "DE", 'L'+Last, Code.Expr, Code.More, Code.Expr,
+        "HIMEM", ':'+Last, Code.Expr,
+        "LOMEM", ':'+Last, Code.Expr,
+        "SLEE", 'P'+Last, Code.Expr,
         "LIS", 'T'+Last, Code.AtEnd, Code.Expr, Code.More, Code.Expr,
         "RU", 'N'+Last, Code.AtEnd, Code.Expr,
         "NE", 'W'+Last,
@@ -289,11 +296,8 @@ unit Basic
         "SYSTE", 'M'+Last,
         "PRIN", 'T'+Last, Code.AtEnd, Code.Item, Code.AtEnd, Code.Sep, Code.Loop,
         "CL", 'R'+Last,
-        "GOT", 'O'+Last, Code.Expr,
-        "GOSU", 'B'+Last, Code.Expr,
         "RETUR", 'N'+Last,
         "PO", 'P'+Last,
-        "I", 'F'+Last, Code.Expr, Code.Then,
         "FO", 'R'+Last, Code.Number, Token.Eq, Code.Expr, Token.To, Code.Expr, Code.Step, Code.Expr,
         "NEX", 'T'+Last, Code.Number,
         "CO", 'N'+Last,
@@ -301,19 +305,12 @@ unit Basic
         "NOTRAC", 'E'+Last,
         "DI", 'M'+Last, Code.DimVar, Code.More, Code.Loop,
         "INPU", 'T'+Last, Code.Prompt, Code.Var, Code.More, Code.Loop,
-        "TA", 'B'+Last, Code.Expr,
         "DS", 'P'+Last, Code.Number,
         "NODS", 'P'+Last, Code.Number,
-        "POK", 'E'+Last, Code.Expr, Token.Comma, Code.Expr,
-        "CAL", 'L'+Last, Code.Expr,
-        "PIN", 'S'+Last, Code.Expr, Token.Comma, Code.Expr,
-        "PINMOD", 'E'+Last, Code.Expr, Token.Comma, Code.Expr,
-        "AUT", 'O'+Last, Code.Expr, Code.More, Code.Expr,
         "MA", 'N'+Last,
-        "DE", 'L'+Last, Code.Expr, Code.More, Code.Expr,
-        "HIMEM", ':'+Last, Code.Expr,
-        "LOMEM", ':'+Last, Code.Expr,
-        "SLEE", 'P'+Last, Code.Expr,
+        "RE", 'M'+Last, Code.Text,
+        "EN", 'D'+Last,
+        "LE", 'T'+Last, Code.Assign,
         // the messages: Integer BASIC's own, from Apple's manual (NO FILE and DISK are ours)
         "SYNTA", 'X'+Last,
         ">3276", '7'+Last,
@@ -327,14 +324,13 @@ unit Basic
         "BAD NEX", 'T'+Last,
         "16 GOSUB", 'S'+Last,
         "16 FOR", 'S'+Last,
-        "DI", 'M'+Last,
         "RANG", 'E'+Last,
         "STRIN", 'G'+Last,
         "STR OVF", 'L'+Last,
         ">25", '5'+Last,
-        "RETYPE LIN", 'E'+Last,
+        "RETYPE LINE", '\n'+Last,
         "***", ' '+Last,
-        " ER", 'R'+Last,
+        " ERR\n", 0x07+Last,
         "STOPPE", 'D'+Last,
         " AT", ' '+Last
     };
@@ -354,16 +350,16 @@ unit Basic
         BadNext = 77,
         Gosubs  = 78,
         Fors    = 79,
-        Dim     = 80,
-        Range   = 81,
-        String  = 82,
-        StrOvfl = 83,
-        Over255 = 84,
-        Retype  = 85,
-        Stars   = 86,
-        Err     = 87,
-        Stopped = 88,
-        At      = 89,
+        Range   = 80,
+        String  = 81,
+        StrOvfl = 82,
+        Over255 = 83,
+        Retype  = 84,
+        Stars   = 85,
+        Err     = 86,
+        Stopped = 87,
+        At      = 88,
+        Dim     = 60,       // DIM's own word
     }
 
     // Each token's priority as an operator, up to THEN (0: not one, so it ends an expression).
@@ -375,5 +371,10 @@ unit Basic
         3, 3, 3, 3, 3, 3, 3,            // = # <> <= >= < >
         4, 4, 5, 5, 6, 5, 2, 1,         // + - * / ^ MOD AND OR
         0, 0                            // STEP THEN
+    };
+
+    // What each comparison is true for: 1 = less, 2 = equal, 4 = greater, added up.
+    const byte[] Relations = {
+        2, 5, 5, 3, 6, 1, 4             // = # <> <= >= < >
     };
 }

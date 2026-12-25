@@ -9,15 +9,6 @@ unit Tokens
     //         and Basic.lineNo when the line starts with a number (0-32767)
     Tokenize()
     {
-        LDX #2                              // an error forgets the names this line makes
-        loop
-        {
-            LDA Basic.npL, X
-            STA Basic.oldNpL, X
-            DEX
-            if (MI) { break; }
-        }
-        SMB2 Basic.flags
         RMB5 Basic.flags
         LDA #3
         STA Basic.tokLen
@@ -35,24 +26,19 @@ unit Tokens
         }
         loop
         {
-            Peek();
+            ended();                        // an empty statement is allowed
+            if (NZ) { statement(); }
+            ended();
+            if (NZ) { Console.SyntaxError(); return; }
+            CMP #0
             if (Z) { break; }
-            CMP #':'                        // an empty statement is allowed
-            if (NZ)
-            {
-                statement();
-                Peek();
-                if (Z) { break; }
-                CMP #':'
-                if (NZ) { Console.SyntaxError(); }
-            }
             INC Basic.scan
             LDA # Basic.Token.Colon
             emit();
         }
-        LDA # Basic.Token.EOL
-        emit();
-        RMB2 Basic.flags
+        emit();                             // EOL
+        LDA Basic.names                     // the line's new names stay
+        STA Basic.oldNames
     }
 
     // ---- Statements and their syntax --------------------------------------------------------------
@@ -60,22 +46,11 @@ unit Tokens
     // One statement: a word and what its codes say, or an assignment.
     statement()
     {
-        Peek();
         Find();
-        if (C)
-        {
-            assign();
-            return;
-        }
-        LDA Basic.token
-        CMP # Basic.Token.Rem               // an operator or a function is not a statement
-        if (NC) { Console.SyntaxError(); }
-        CMP # Basic.Token.Not
-        if (C)
-        {
-            CMP # Basic.Token.List
-            if (NC) { Console.SyntaxError(); }
-        }
+        CMP # Basic.Token.Num               // no word
+        if (Z) { assign(); return; }
+        CMP # Basic.Token.Goto              // an operator or a function is not a statement
+        if (NC) { Console.SyntaxError(); return; }
         accept();
     }
 
@@ -139,26 +114,25 @@ unit Tokens
 
     atEnd()
     {
-        Peek();
-        if (NZ)
-        {
-            CMP #':'
-            if (NZ) { return; }
-        }
+        ended();
+        if (NZ) { return; }
         JMP quit
     }
 
     more()
     {
         LDA # Basic.Token.Comma
-        maybe();
-        if (Z) { return; }
-        JMP quit
+        optional();
     }
 
     step()
     {
         LDA # Basic.Token.Step
+        optional();
+    }
+
+    optional()
+    {
         maybe();
         if (Z) { return; }
         JMP quit
@@ -168,27 +142,20 @@ unit Tokens
     expect()
     {
         maybe();
-        if (NZ) { Console.SyntaxError(); }
+        if (Z) { return; }
+        Console.SyntaxError();
     }
 
     // Takes a word if it is next. Input: A = its token. Output: Z set if it was
     maybe()
     {
         PHA
-        Peek();
         Find();
         PLA
-        if (NC)
-        {
-            CMP Basic.token
-            if (Z)
-            {
-                take();
-                LDA #0
-                return;
-            }
-        }
-        LDA #1
+        CMP Basic.token
+        if (NZ) { return; }
+        take();
+        LDA #0
     }
 
     // THEN line, or THEN statement
@@ -219,7 +186,8 @@ unit Tokens
     numberName()
     {
         variable();
-        if (NZ) { Console.SyntaxError(); }
+        if (Z) { return; }
+        Console.SyntaxError();
     }
 
     // DIM's: whatever it is, it must end with its ')'.
@@ -230,7 +198,8 @@ unit Tokens
         DEY
         LDA [Basic.tok], Y
         CMP # Basic.Token.RParen
-        if (NZ) { Console.SyntaxError(); }
+        if (Z) { return; }
+        Console.SyntaxError();
     }
 
     // INPUT's "prompt",
@@ -262,8 +231,7 @@ unit Tokens
                 IsAlphaNumeric();
                 if (C) { break; }
             }
-            LDA Basic.InBuf - 1, X
-            CMP #'$'
+            CMP #(('$' - 'A') & 0xFF)       // (it is less 'A' now)
             if (NZ) { expression(); return; }
         }
         stringOperand();
@@ -284,49 +252,32 @@ unit Tokens
     {
         LDX Basic.scan
         LDA Basic.InBuf, X
+        if (Z) { return; }
         CMP #' '
         if (Z) { INX }
-        LDA Basic.InBuf, X
-        if (Z) { STX Basic.scan return; }
+        STZ Basic.quote
+        STZ Basic.stop
         LDA # Basic.Token.Text
-        emit();
-        loop
-        {
-            LDA Basic.InBuf, X
-            if (Z) { break; }
-            ORA #0x80
-            emit();
-            INX
-        }
-        STX Basic.scan
+        text();
     }
 
-    // "text": a quote not closed on the line is a syntax error.
+    // "text": a quote not closed on the line is a syntax error. Input: X = Basic.scan
     literal()
     {
-        LDX Basic.scan
-        LDA # Basic.Token.Quote
-        emit();
-        loop
-        {
-            INX
-            LDA Basic.InBuf, X
-            if (Z) { Console.SyntaxError(); }
-            CMP #'"'
-            if (Z) { break; }
-            ORA #0x80
-            emit();
-        }
         INX
-        STX Basic.scan
+        STA Basic.quote
+        STA Basic.stop
+        LDA # Basic.Token.Quote
+        text();
+        if (Z) { Console.SyntaxError(); return; }
+        INC Basic.scan
     }
 
     // A file name or path: up to a blank, a colon or the end, or in quotes. One is required.
-    // It is kept in lower case, the board's names: what is typed shows in upper case, as on the
-    // Apple II, so its case could not be seen. LOAD SIEVE reads sieve.int.
     fileName()
     {
-        Peek();
+        ended();
+        if (Z) { Console.SyntaxError(); return; }
         LDY #' '
         CMP #'"'
         if (Z)
@@ -335,30 +286,34 @@ unit Tokens
             INX
         }
         STY Basic.quote
+        LDA #':'
+        STA Basic.stop
         LDA # Basic.Token.Text
+        text();
+        CMP #'"'
+        if (NZ) { return; }
+        INC Basic.scan
+    }
+
+    // Emits a token, then the characters from X up to Basic.quote, Basic.stop or the end, with
+    // bit 7 set. Input: A = the token. Output: Basic.scan at the character that ended it; A = it
+    text()
+    {
         emit();
-        LDA Basic.InBuf, X
         loop
         {
-            if (Z) { break; }
-            CMP #':'
+            LDA Basic.InBuf, X
             if (Z) { break; }
             CMP Basic.quote
-            if (Z) { INX break; }
-            PHA
-            IsLetter();
-            PLA
-            if (NC) { ORA #0x20 }           // lower case
+            if (Z) { break; }
+            CMP Basic.stop
+            if (Z) { break; }
             ORA #0x80
             emit();
             INX
-            LDA Basic.InBuf, X
         }
         STX Basic.scan
-        LDY Basic.tokLen
-        DEY
-        LDA [Basic.tok], Y
-        if (PL) { Console.SyntaxError(); }  // no name
+        TAX
     }
 
     // ---- Expressions ------------------------------------------------------------------------
@@ -369,16 +324,14 @@ unit Tokens
     {
         TSX
         CPX # Basic.stackFloor
-        if (NC) { Console.TooLongError(); }
+        if (NC) { Console.TooLongError(); return; }
         loop
         {
             operand();
-            Peek();
             Find();
+            CMP #(Basic.Token.Then + 1)
             if (C) { return; }
-            LDX Basic.token
-            CPX #(Basic.Token.Or + 1)
-            if (C) { return; }
+            TAX
             LDA Basic.Priorities, X
             if (Z) { return; }
             take();
@@ -409,44 +362,34 @@ unit Tokens
             return;
         }
         Find();
-        if (C)
+        CMP # Basic.Token.Num
+        if (Z)                              // no word
         {
             variable();
             CMP # Basic.Token.Str
             if (Z) { comparison(); }
             return;
         }
-        LDA Basic.token
-        CMP # Basic.Token.List
-        if (NC)
-        {
-            CMP # Basic.Token.Not
-            if (C) { accept(); return; }
-            SBC #(Basic.Token.Plus - 1)     // C is clear: token - Plus
-            CMP #2
-            if (NC) { accept(); return; }
-        }
+        CMP # Basic.Token.Goto
+        if (C) { Console.SyntaxError(); return; }
+        CMP # Basic.Token.LParen
+        if (C) { accept(); return; }
+        SBC #(Basic.Token.Plus - 1)         // C is clear: token - Plus
+        CMP #2
+        if (NC) { accept(); return; }
         Console.SyntaxError();
     }
 
     // After a string in an expression: = # or <>, then another string.
     comparison()
     {
-        Peek();
         Find();
-        if (NC)
-        {
-            LDA Basic.token
-            SBC #(Basic.Token.Eq - 1)       // C is clear: token - Eq
-            CMP #3
-            if (NC)
-            {
-                take();
-                stringOperand();
-                return;
-            }
-        }
-        Console.SyntaxError();
+        SEC
+        SBC # Basic.Token.Eq
+        CMP #3
+        if (C) { Console.SyntaxError(); return; }
+        take();
+        stringOperand();
     }
 
     // A string: "text", name$ or name$(i[,j]).
@@ -457,7 +400,8 @@ unit Tokens
         if (Z) { literal(); return; }
         variable();
         CMP # Basic.Token.Str
-        if (NZ) { Console.SyntaxError(); }
+        if (Z) { return; }
+        Console.SyntaxError();
     }
 
     // A variable: name (a number), name(i) (an element of an array), name$ or name$(i[,j]) (a
@@ -469,17 +413,14 @@ unit Tokens
         Peek();
         STX Basic.nameStart
         IsLetter();
-        if (C) { Console.SyntaxError(); }
+        if (C) { Console.SyntaxError(); return; }
         loop
         {
             Find();
-            if (NC)
-            {
-                LDA Basic.token
-                SBC #(Basic.Token.Mod - 1)  // C is clear: token - Mod
-                CMP #5
-                if (NC) { break; }
-            }
+            SEC
+            SBC # Basic.Token.Mod
+            CMP #5
+            if (NC) { break; }
             INC Basic.scan
             LDX Basic.scan
             LDA Basic.InBuf, X
@@ -488,7 +429,7 @@ unit Tokens
         }
         LDX Basic.scan
         CPX Basic.nameStart
-        if (Z) { Console.SyntaxError(); }
+        if (Z) { Console.SyntaxError(); return; }
         LDA Basic.InBuf, X
         LDX #0
         CMP #'$'
@@ -505,46 +446,37 @@ unit Tokens
         name();
         PLA
         PHA
-        CMP # Basic.Token.Arr
-        if (Z)
+        if (NZ)
         {
-            expression();
-            LDA # Basic.Token.RParen
-            expect();
-        }
-        else if (C)                         // a string: the '(' must follow its '$'
-        {
-            LDX Basic.scan
-            LDA Basic.InBuf, X
-            CMP #'('
-            if (Z)
+            CMP # Basic.Token.Arr
+            if (NZ)
             {
-                INC Basic.scan
                 LDA # Basic.Token.LParen
-                emit();
+                maybe();
+                if (NZ) { PLA return; }
                 expression();
                 LDA # Basic.Token.Comma
                 maybe();
-                if (Z) { expression(); }
-                LDA # Basic.Token.RParen
-                expect();
             }
+            if (Z) { expression(); }
+            LDA # Basic.Token.RParen
+            expect();
         }
         PLA
     }
 
     // The number of the name in InBuf from Basic.nameStart to Basic.scan, a new one if it is
-    // not there: emitted with bit 7 set. The names lie from NP up, the newest first, each with
-    // bit 7 set in its last character.
+    // not there: emitted.
     name()
     {
-        LDX Basic.npL
-        LDA Basic.npH
-        At();
-        LDA Basic.names
+        FirstName();
+        LDA #0x7F
+        STA Basic.temp
         loop
         {
-            STA Basic.temp
+            INC Basic.temp
+            LDA Basic.temp
+            CMP Basic.names
             if (Z) { newName(); break; }
             LDX Basic.nameStart
             match();
@@ -553,49 +485,43 @@ unit Tokens
                 CPX Basic.scan
                 if (Z) { break; }
             }
-            LDA Basic.temp
-            DEC A
         }
-        LDA Basic.temp                      // counted from 1
-        ADC #(0x80 - 2)                     // C is set
+        LDA Basic.temp
         emit();
     }
 
-    // Puts the name below the others. Output: Basic.temp = its number, from 1; C set
+    // Puts the name after the last one, at Basic.kw. *** MEM FULL ERR if there is no room.
     newName()
     {
-        LDA Basic.names
-        if (MI) { Console.MemFullError(); } // 128 already
-        Store.Room();
         INC Basic.names
-        LDA Basic.names
-        STA Basic.temp
-        LDX Basic.scan
-        LDY #0x80                           // the last character's bit
+        if (Z) { Console.MemFullError(); return; }
+        LDA Basic.kwH
+        CMP #(Basic.NamesFull / 256)
+        if (C) { Console.MemFullError(); return; }
+        LDX Basic.nameStart
         loop
         {
-            DEX
-            LDA Basic.npL
-            if (Z) { DEC Basic.npH }
-            DEC Basic.npL
-            TYA
-            ORA Basic.InBuf, X
-            STA [Basic.np]
-            LDY #0
-            CPX Basic.nameStart
+            Next();
+            LDA Basic.InBuf, X
+            INX
+            CPX Basic.scan
             if (Z) { break; }
+            STA [Basic.kw]
         }
+        ORA #0x80
+        STA [Basic.kw]
     }
 
     // ---- Words and characters -----------------------------------------------------------------
 
-    // Finds the word at Basic.scan. A word that ends with a letter must not run on into a
-    // letter or a digit (PRINTX is a name), except MOD, AND, OR, STEP and THEN, and REM, END
-    // and LET (REMARK is REM ARK, LETB=4 is LET B=4).
-    // Output: C clear: Basic.token, Basic.after = the index after it, Basic.kw = its last
-    //         character; C set: there is none
+    // Finds the word at Basic.scan, past blanks. A word that ends with a letter must not run on
+    // into a letter or a digit (PRINTX is a name), except MOD, AND, OR, STEP and THEN, and REM,
+    // END and LET (REMARK is REM ARK, LETB=4 is LET B=4).
+    // Output: A and Basic.token = the word, Basic.after = the index after it, Basic.kw = its
+    //         last character; Token.Num: there is none
     Find()
     {
+        Peek();
         First();
         STZ Basic.token
         loop
@@ -603,23 +529,25 @@ unit Tokens
             INC Basic.token
             LDA Basic.token
             CMP # Basic.Token.Num
-            if (C) { return; }              // past the last word
+            if (Z) { return; }              // past the last word
             LDX Basic.scan
             match();
             if (NZ) { continue; }
             STX Basic.after
             LDA [Basic.kw]
             CMP #('A' | 0x80)
-            if (NC) { return; }
+            if (NC) { break; }
             LDA Basic.token
-            SBC # Basic.Token.Pow           // C is set
-            CMP #(Basic.Token.Let + 1 - Basic.Token.Pow)
-            if (NC) { return; }
+            CMP # Basic.Token.Rem
+            if (C) { break; }
+            SBC #(Basic.Token.Pow - 1)      // C is clear: token - Pow ('^' is above the letters)
+            CMP #6
+            if (NC) { break; }
             LDA Basic.InBuf, X
             IsAlphaNumeric();
             if (C) { break; }
         }
-        CLC
+        LDA Basic.token
     }
 
     // Compares the next word of the table (or the next name) with InBuf at X.
@@ -650,21 +578,19 @@ unit Tokens
     // Basic.kw to before the first word.
     First()
     {
-        PHX
-        LDX #(Basic.Words % 256)
-        LDA #(Basic.Words / 256)
-        At();
-        PLX
+        LDA #((Basic.Words - 1) % 256)
+        STA Basic.kwL
+        LDA #((Basic.Words - 1) / 256)
+        STA Basic.kwH
     }
 
-    // Basic.kw = the byte before X (low), A (high).
-    At()
+    // Basic.kw to before the first name.
+    FirstName()
     {
+        LDA #((Basic.Names - 1) % 256)
+        STA Basic.kwL
+        LDA #((Basic.Names - 1) / 256)
         STA Basic.kwH
-        TXA
-        if (Z) { DEC Basic.kwH }
-        DEX
-        STX Basic.kwL
     }
 
     // Moves Basic.kw on. Output: A = the byte there, and its flags. Preserves: X, Y
@@ -691,7 +617,8 @@ unit Tokens
         LDY Basic.tokLen
         STA [Basic.tok], Y
         INC Basic.tokLen
-        if (Z) { Console.TooLongError(); }
+        if (NZ) { return; }
+        Console.TooLongError();
     }
 
     // Moves past blanks. Output: X = Basic.scan, A = the character there (Z set at the end)
@@ -708,14 +635,24 @@ unit Tokens
         CMP #0
     }
 
+    // Is the statement over? Output: as Peek, but Z set at a ':' too
+    ended()
+    {
+        Peek();
+        if (Z) { return; }
+        CMP #':'
+    }
+
     // Number, but one above 32767 is *** >32767 ERR.
     literalNumber()
     {
         Number();
-        if (C) { Console.Range32Error(); }
+        if (NC) { return; }
+        Console.Range32Error();
     }
 
-    // Reads the digits at Basic.scan. Output: Basic.opA; C set if it passes 32767. Munts: X
+    // Reads the digits at Basic.scan. Output: Basic.opA; C set if it passes 32767. Munts: X.
+    // Preserves: Y
     Number()
     {
         STZ Basic.opAL
@@ -765,7 +702,7 @@ unit Tokens
         CMP #26
     }
 
-    // Input: A. Output: C clear for a digit or 'A'-'Z', else C set. Preserves: X, Y
+    // Input: A. Output: C clear for a digit or 'A'-'Z', else C set and A less 'A'. Preserves: X, Y
     IsAlphaNumeric()
     {
         IsDigit();

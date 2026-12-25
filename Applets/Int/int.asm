@@ -10,13 +10,7 @@ program Int
     #define CPU_65C02S
 
     uses "../System/Definitions"
-    uses "../System/Args"
     uses "../System/File"
-    uses "../System/Memory"
-    uses "../System/Print"
-    uses "../System/Serial"
-    uses "../System/GPIO"
-    uses "../System/Time"
 
     uses "Basic"
     uses "Console"
@@ -32,42 +26,39 @@ program Int
 
     Hopper()
     {
-        LDX #0x59                           // the zero page holds what the last program left
+        LDX #(Basic.lastZP - Basic.firstZP + 1)     // the zero page holds what the last program left
         loop
         {
-            STZ 0x00, X
-            INX
-            CPX #0xDF
+            STZ Basic.firstZP - 1, X
+            DEX
             if (Z) { break; }
         }
-        STZ Basic.ValuesL                   // the string of a name not DIMmed: no room,
-        STZ Basic.ValuesL + 1               // no length
+        STZ Basic.PlaceH + Basic.cont
         TSX
         STX Basic.savedSP
-        Memory.Maximum();                   // all the heap, up to 0xE000
-        Memory.AllocateRaw();
-        LDA ZP.IDXL
-        STA Basic.lomemL
-        STA Basic.claimL
-        LDA ZP.IDXH
+        LDA ZP.HEAPSTART                    // the workspace: the page after the program, and up
         STA Basic.lomemH
-        STA Basic.claimH
         LDA #(Basic.Top / 256)
         STA Basic.himemH
         LDA #(Basic.LineA / 256)
         STA Basic.tokH
         Store.New();
-        Args.Count();
-        CMP #2
+        LDA #1
+        LDX # SysCall.ArgGet
+        Console.System();
         if (C)                              // int NAME
         {
             SMB3 Basic.flags
-            LDA #1
-            Args.GetArg();
+            LDA ZP.STRL
+            STA Basic.lpL
+            LDA ZP.STRH
+            STA Basic.lpH
+            LDY #0xFF
             Disk.Name();
             Disk.LoadNamed();
             Flow.First();
             Interp.Run();
+            return;
         }
         Interp.Ready();
     }

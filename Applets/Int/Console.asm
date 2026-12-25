@@ -3,32 +3,40 @@ unit Console
     // The console: characters, numbers, words, the line reader, and the errors, which end what
     // is running and go back to the prompt.
 
+    // A BIOS call. Input: X = its number (SysCall), the rest as the call wants. Preserves: Y
+    System()
+    {
+        JMP [ZP.BIOSDISPATCH]
+    }
+
     // ---- Output -------------------------------------------------------------------------------
 
     // Sends a character to the console, or to the file SAVE is writing.
-    // Input:  A = character
+    // Input:  A = character (its bit 7 does not count)
     // Preserves: X, Y
     Char()
     {
         PHX
-        STA Basic.ch
+        AND #0x7F
         if (BBS0, Basic.flags)              // SAVE: one byte, from zero page
         {
+            STA Basic.ch
             LDA # Basic.ch
             STA File.SectorSourceL
             STZ File.SectorSourceH
             LDA #1
             STA File.TransferLengthL
             STZ File.TransferLengthH
-            File.AppendStream();
-            if (NC) { Disk.Error(); }
+            LDX # SysCall.FileAppendStream
+            System();
+            if (NC) { Disk.Error(); return; }
         }
         else
         {
-            Print.Char();
+            LDX # SysCall.SerialWriteChar   // keeps A
+            System();
         }
         INC Basic.column
-        LDA Basic.ch
         CMP #' '
         if (NC) { STZ Basic.column }        // a new line (or the bell after one)
         PLX
@@ -62,29 +70,26 @@ unit Console
     }
 
     // Prints a number, 0-65535, right-aligned in Basic.pad columns.
-    // Input: X = low, A = high. Preserves: Y. Munts: opA, opB, temp
+    // Input: X = low, A = high. Preserves: Y. Munts: opA, opB, temp2
     Number()
     {
         STX Basic.opBL
         STA Basic.opBH
-        LDX #10
-        STX Basic.opAL
+        LDA #10
+        STA Basic.opAL
         STZ Basic.opAH
-        LDX #0                              // digits
+        STZ Basic.temp2                     // digits
         loop
         {
-            PHX
-            Eval.Divide();
-            PLX
-            LDA Basic.restL
+            Eval.Divide();                  // A = the remainder: the last digit first
             ORA #'0'
-            PHA                             // the last digit first
-            INX
+            PHA
+            INC Basic.temp2
             LDA Basic.opBL
             ORA Basic.opBH
             if (Z) { break; }
         }
-        STX Basic.temp
+        LDX Basic.temp2
         loop
         {
             CPX Basic.pad
@@ -96,7 +101,7 @@ unit Console
         {
             PLA
             Char();
-            DEC Basic.temp
+            DEC Basic.temp2
             if (Z) { break; }
         }
     }
@@ -109,7 +114,7 @@ unit Console
         Rest();
     }
 
-    // Finds the Xth word from Basic.kw. Output: Basic.kw at its first character, A = it
+    // Finds the Xth word (from 1) from Basic.kw. Output: Basic.kw at its first character, A = it
     Seek()
     {
         loop
@@ -130,13 +135,13 @@ unit Console
         }
     }
 
-    // Prints the word from Basic.kw on. Input: A = its first character
+    // Prints the word from Basic.kw on. Input: A = its first character. Output: A = its last,
+    // with bit 7 set
     Rest()
     {
         loop
         {
             PHA
-            AND #0x7F
             Char();
             PLA
             if (MI) { break; }
@@ -158,7 +163,7 @@ unit Console
         Number();
     }
 
-    // ---- The end of a run ----------------------------------------------------------------------
+    // ---- Errors --------------------------------------------------------------------------------
 
     // Each reports its error and goes back to the prompt.
     SyntaxError()  { LDX # Basic.Message.Syntax  Error(); }
@@ -175,18 +180,9 @@ unit Console
     Error()
     {
         PHX
+        LDA Basic.oldNames                  // a line not kept: nor are the names it made
+        STA Basic.names
         RMB0 Basic.flags                    // an error during SAVE goes to the console
-        if (BBS2, Basic.flags)              // the line is not kept: nor the names it made
-        {
-            LDX #2
-            loop
-            {
-                LDA Basic.oldNpL, X
-                STA Basic.npL, X
-                DEX
-                if (MI) { break; }
-            }
-        }
         if (BBS1, Basic.flags)              // LOAD: the line it could not take
         {
             LDX #0
@@ -205,18 +201,22 @@ unit Console
         Word();
         LDX # Basic.Message.Err
         Word();
-        NewLine();
-        LDA #0x07                           // the bell
-        Char();
         Interp.Ready();
     }
 
     // ---- The line reader ------------------------------------------------------------------------
 
+    // Output: A = the next key
+    key()
+    {
+        LDX # SysCall.SerialWaitForChar
+        System();
+    }
+
     // Reads a line into InBuf in upper case, echoing it so, as the Apple II showed it: up to
     // 127 characters, then a 0. Backspace or Delete removes a character, Ctrl+C abandons the
     // line, Ctrl+D on an empty line ends it.
-    // Output: Basic.lastKey = what ended it (3: Ctrl+C, 4: Ctrl+D). Preserves: Y
+    // Output: X = its length; Basic.lastKey = what ended it (3: Ctrl+C, 4: Ctrl+D). Preserves: Y
     ReadLine()
     {
         LDX #0
@@ -224,7 +224,7 @@ unit Console
         {
             STZ Basic.InBuf, X
             STX Basic.scan
-            Serial.WaitForChar();
+            key();
             CMP #0x0A
             if (Z)
             {
@@ -272,14 +272,14 @@ unit Console
                 }
                 case 0x1B:                  // an arrow key ...: ESC [ ... final, or ESC O final
                 {
-                    Serial.WaitForChar();
+                    key();
                     ORA #0x14               // '[' and 'O' are 0x5F now
                     CMP #0x5F
                     if (Z)
                     {
                         loop
                         {
-                            Serial.WaitForChar();
+                            key();
                             CMP #0x40
                             if (C) { break; }
                         }

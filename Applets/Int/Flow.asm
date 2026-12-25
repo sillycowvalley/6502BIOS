@@ -2,45 +2,41 @@ unit Flow
 {
     // The statements that move the run: GOTO, GOSUB, RETURN, POP, IF, FOR, NEXT, RUN, CON; and
     // INPUT, which Ctrl+C can stop.
-    // A place is a record and an index in it. FOR and GOSUB keep theirs in Basic.PlaceL, PlaceH
-    // and PlaceY (1 to 16 and 17 to 32), always at the ':' or EOL after the statement.
+    // A place is a record and an index in it, kept in Basic.PlaceL, PlaceH and PlaceY: FOR's (1
+    // to 16) and GOSUB's (17 to 32) are always at the ':' or EOL after the statement.
 
     // RUN: no variables, nothing for CON, the first line. RUN line: from that line.
     Run()
     {
         Vars.Clear();
-        STZ Basic.contLpH
+        STZ Basic.PlaceH + Basic.cont
         LDA [Basic.lp], Y
         CMP # Basic.Token.Comma
-        if (C) { Goto(); return; }
+        if (C)
+        {
+            Eval.Expression();
+            Goto();
+            return;
+        }
         First();
     }
 
     First()
     {
-        LDA Basic.ppL
-        STA Basic.lpL
-        LDA Basic.ppH
-        STA Basic.lpH
+        Store.First();
         LDY #2
         Trace();
     }
 
-    // GOTO expression: *** BAD BRANCH ERR if there is no such line. From the prompt it runs
-    // the program from there, keeping the variables.
-    Goto()
-    {
-        Eval.Expression();
-        jump();
-    }
-
-    // Goes to the line numbered Basic.opA: through the line cache, by its low byte.
+    // GOTO: to the line numbered Basic.opA, through the line cache, by its low byte. *** BAD
+    // BRANCH ERR if there is no such line. From the prompt it runs the program from there,
+    // keeping the variables.
     // Output: Y at the high byte of its number, which is never 0: the run loop goes on after it
-    jump()
+    Goto()
     {
         LDX Basic.opAL
         LDA Basic.opAH
-        if (MI) { badBranch(); }
+        if (MI) { badBranch(); return; }
         ORA #0x80
         CMP Basic.LineCacheH, X
         if (Z)
@@ -55,7 +51,9 @@ unit Flow
             STX Basic.lineNoL
             STA Basic.lineNoH
             Store.Find();
-            if (NC) { badBranch(); }
+            if (NZ) { badBranch(); return; }
+            LDA [Basic.lp]                  // (the last record's number is 32767's)
+            if (Z) { badBranch(); return; }
             LDX Basic.lineNoL               // remember it
             LDA Basic.lineNoH
             STA Basic.LineCacheH, X
@@ -92,21 +90,21 @@ unit Flow
         Console.Space();
     }
 
-    // GOSUB expression: as GOTO, keeping the place after it for RETURN (16 deep).
+    // GOSUB: as GOTO, keeping the place after it for RETURN (16 deep).
     Gosub()
     {
-        Eval.Expression();
         LDX Basic.gosubSp
         CPX # Basic.maxGosubs
         if (C)
         {
             LDX # Basic.Message.Gosubs
             Console.Error();
+            return;
         }
         INX
         STX Basic.gosubSp
         savePlace();
-        jump();
+        Goto();
     }
 
     // Input: X = which place
@@ -148,15 +146,24 @@ unit Flow
         {
             LDX # Basic.Message.BadReturn
             Console.Error();
+            return;
         }
         DEC Basic.gosubSp
+    }
+
+    // CON: carries on from where Ctrl+C stopped.
+    Con()
+    {
+        LDX # Basic.cont
+        LDA Basic.PlaceH, X
+        if (Z) { return; }
+        goBack();
     }
 
     // IF expression THEN ...: when it is 0, the statement after THEN is skipped (only that
     // statement: a ':' after it ends the IF).
     If()
     {
-        Eval.Expression();
         LDA Basic.opAL
         ORA Basic.opAH
         if (NZ)
@@ -187,15 +194,7 @@ unit Flow
     {
         LDA [Basic.lp], Y
         PHA
-        INY
-        INY                                 // '='
-        Eval.Expression();
-        PLX
-        PHX
-        LDA Basic.opAL
-        STA Basic.ValuesL, X
-        LDA Basic.opAH
-        STA Basic.ValuesH, X
+        Interp.Statement();                 // name = start
         INY                                 // TO
         Eval.Expression();
         LDA Basic.opAL
@@ -203,8 +202,7 @@ unit Flow
         LDA Basic.opAH
         PHA
         LDA #1                              // STEP 1 unless one is given
-        STA Basic.opAL
-        STZ Basic.opAH
+        Eval.Byte();
         CPX # Basic.Token.Step
         if (Z)
         {
@@ -217,6 +215,7 @@ unit Flow
         {
             LDX # Basic.Message.Fors
             Console.Error();
+            return;
         }
         INX
         STX Basic.forSp
@@ -248,6 +247,7 @@ unit Flow
             {
                 LDX # Basic.Message.BadNext
                 Console.Error();
+                return;
             }
             CMP Basic.ForVar, X
             if (Z) { break; }
@@ -261,46 +261,36 @@ unit Flow
         STA Basic.opAL
         LDA Basic.ValuesH, Y
         ADC Basic.StepH, X
-        if (V) { Console.Range32Error(); }
-        STA Basic.opAH
-        STA Basic.ValuesH, Y
+        Eval.Checked();
         LDA Basic.opAL
         STA Basic.ValuesL, Y
-        LDA Basic.StepH, X
-        if (MI)                             // counting down: is value - limit below 0?
-        {
-            LDA Basic.opAL
-            CMP Basic.LimitL, X
-            LDA Basic.opAH
-            SBC Basic.LimitH, X
-        }
-        else                                // counting up: is limit - value?
-        {
-            LDA Basic.LimitL, X
-            CMP Basic.opAL
-            LDA Basic.LimitH, X
-            SBC Basic.opAH
-        }
+        LDA Basic.opAH
+        STA Basic.ValuesH, Y
+        LDA Basic.StepH, X                  // up: is value - limit - 1 below 0?
+        ASL A                               // down: is value - limit not?
+        LDA Basic.opAL
+        SBC Basic.LimitL, X
+        LDA Basic.opAH
+        SBC Basic.LimitH, X
         if (V) { EOR #0x80 }
-        if (PL) { goBack(); return; }
+        EOR Basic.StepH, X
+        if (MI) { goBack(); return; }
         DEC Basic.forSp                     // past it: the loop is done
         LDY Basic.tp
     }
 
-    // ---- Ctrl+C and CON ------------------------------------------------------------------------
+    // ---- Ctrl+C --------------------------------------------------------------------------------
 
     // Ctrl+C, at a statement: "STOPPED AT <line>" (or "STOPPED" for the typed line), then the
     // prompt. CON can go on with the statement. The typed line stays in its buffer: the prompt
     // takes the other one.
-    // Input: Y = before the statement
+    // Input: Y = the statement
     Stopped()
     {
-        STY Basic.contY
-        LDA Basic.lpL
-        STA Basic.contLpL
-        LDA Basic.lpH
-        STA Basic.contLpH
-        Serial.IsBreak();                   // clears it
+        DEY
+        LDX # Basic.cont
+        savePlace();
+        RMB0 ZP.FLAGS
         Console.NewLine();
         LDX # Basic.Message.Stopped
         Console.Word();
@@ -315,42 +305,34 @@ unit Flow
         Interp.Ready();
     }
 
-    // CON: carries on from where Ctrl+C stopped.
-    Con()
-    {
-        LDA Basic.contLpH
-        if (Z) { return; }
-        STA Basic.lpH
-        LDA Basic.contLpL
-        STA Basic.lpL
-        LDY Basic.contY
-        Trace();
-    }
-
     // A new typed line goes where an earlier one was: the loops and GOSUBs that one opened go
     // (with any opened after them), so NEXT K typed after FOR K = 1 TO 2 is *** BAD NEXT ERR.
     ForgetTyped()
     {
+        LDY #0
         LDX #0
-        loop
-        {
-            CPX Basic.forSp
-            if (Z) { break; }
-            LDA Basic.PlaceH + 1, X
-            CMP Basic.tokH
-            if (Z) { STX Basic.forSp break; }
-            INX
-        }
+        forget();
+        INY
         LDX # Basic.maxFors
+        forget();
+    }
+
+    // Input: Y = 0: FOR's places, 1: GOSUB's; X = how many are before them
+    forget()
+    {
         loop
         {
-            CPX Basic.gosubSp
-            if (Z) { break; }
-            LDA Basic.PlaceH + 1, X
-            CMP Basic.tokH
-            if (Z) { STX Basic.gosubSp break; }
+            TXA
+            CMP Basic.forSp, Y
+            if (Z) { return; }
             INX
+            LDA Basic.PlaceH, X
+            CMP Basic.tokH
+            if (Z) { break; }
         }
+        DEX
+        TXA
+        STA Basic.forSp, Y
     }
 
     // ---- INPUT -----------------------------------------------------------------------------------
@@ -362,6 +344,7 @@ unit Flow
     Input()
     {
         STY Basic.inputY
+        STZ Basic.replies
         LDA #'?'
         STA Basic.question
         LDA [Basic.lp], Y
@@ -372,7 +355,6 @@ unit Flow
             INY                             // ','
             STZ Basic.question
         }
-        STZ Basic.replies
         loop
         {
             LDA [Basic.lp], Y
@@ -381,8 +363,6 @@ unit Flow
             if (Z)
             {
                 Strings.Input();
-                LDA #'?'
-                STA Basic.question
                 STZ Basic.replies
             }
             else
@@ -420,8 +400,6 @@ unit Flow
             {
                 LDA Basic.question
                 if (NZ) { Console.Char(); }
-                LDA #'?'
-                STA Basic.question
                 ReadReply();
                 STZ Basic.scan
             }
@@ -450,24 +428,25 @@ unit Flow
             }
             LDX # Basic.Message.Retype
             Console.Word();
-            Console.NewLine();
             STZ Basic.replies
         }
         LDA Basic.sign
         CMP #'-'
-        if (Z) { Eval.Negate(); }
+        if (NZ) { return; }
+        Eval.Negate();
     }
 
     // A line for INPUT: Ctrl+C stops the run, and CON comes back to the INPUT; Ctrl+D is only
     // an empty line. Output: X = its length
     ReadReply()
     {
+        LDA #'?'
+        STA Basic.question
         Console.ReadLine();
         LDA Basic.lastKey
         CMP #0x03
         if (NZ) { return; }
         LDY Basic.inputY
-        DEY
         DEY
         Stopped();
     }

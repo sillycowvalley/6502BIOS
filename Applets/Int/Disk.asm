@@ -8,15 +8,18 @@ unit Disk
     // SAVE name
     Save()
     {
-        name();
-        File.StartSave();
-        if (NC) { Error(); }
+        Name();
+        LDX # SysCall.FileStartSave
+        Console.System();
+        if (NC) { Error(); return; }
         SMB0 Basic.flags                    // the listing goes to the file
         Store.ListAll();
         RMB0 Basic.flags
         LDA # File.Flags.Data
-        File.EndSave();
-        if (NC) { Error(); }
+        LDX # SysCall.FileEndSave
+        Console.System();
+        if (C) { return; }
+        Error();
     }
 
     Error()
@@ -28,7 +31,7 @@ unit Disk
     // LOAD name
     Load()
     {
-        name();
+        Name();
         LoadNamed();
         Interp.Ready();
     }
@@ -39,11 +42,13 @@ unit Disk
     LoadNamed()
     {
         LDA # File.FileType.Any
-        File.StartLoad();
+        LDX # SysCall.FileStartLoad
+        Console.System();
         if (NC)
         {
             LDX # Basic.Message.NoFile
             Console.Error();
+            return;
         }
         Store.New();
         SMB1 Basic.flags
@@ -51,7 +56,8 @@ unit Disk
         loop
         {
             PHX
-            File.NextStream();
+            LDX # SysCall.FileNextStream
+            Console.System();
             PLX
             if (NC) { break; }
             LDY #0
@@ -72,6 +78,7 @@ unit Disk
                     {
                         STZ Basic.InBuf, X
                         Console.TooLongError();
+                        return;
                     }
                 }
                 INY
@@ -81,15 +88,12 @@ unit Disk
         }
         line();
         RMB1 Basic.flags
-        STZ ZP.LastError
     }
 
     // Enters the line of X characters in InBuf, if there is one. Output: X = 0
     line()
     {
         STZ Basic.InBuf, X
-        TXA
-        if (Z) { return; }
         Tokens.Tokenize();
         if (BBS5, Basic.flags)
         {
@@ -99,73 +103,53 @@ unit Disk
         {
             LDA Basic.tokLen
             CMP #4                          // blanks
-            if (NZ) { Console.SyntaxError(); }
+            if (NZ) { Console.SyntaxError(); return; }
         }
         LDX #0
     }
 
-    // The file name after a SAVE or LOAD token, as Name does.
-    name()
-    {
-        INY                                 // Text
-        TYA
-        CLC
-        ADC Basic.lpL
-        STA ZP.STRL
-        LDA Basic.lpH
-        ADC #0
-        STA ZP.STRH
-        PHY
-        Name();
-        PLA
-        CLC
-        ADC Basic.temp
-        TAY
-    }
-
-    // Copies the name at ZP.STR (up to a 0, or a token) to Basic.Path, with ".int" if its last
-    // part has no '.', and points ZP.STR at it. *** TOO LONG ERR past 63 characters.
-    // Output: Basic.temp = its length
+    // Copies the name after Basic.lp, Y (up to a 0, or a token) to Basic.Path, with ".int" if
+    // its last part has no '.', and points ZP.STR at it. A name typed in BASIC has bit 7 set, and
+    // goes into lower case. Output: Y past it
     Name()
     {
-        LDY #0
-        LDX #0                              // not 0: there is a '.'
+        LDX #0
+        STZ Basic.temp                      // 0: no '.' yet
         loop
         {
-            LDA [ZP.STR], Y
+            INY
+            LDA [Basic.lp], Y
+            CMP #('A' | 0x80)
+            if (C) { ORA #0x20 }
             AND #0x7F
             CMP #' '
             if (NC) { break; }
-            STA Basic.Path, Y
+            STA Basic.Path, X
+            INX
             CMP #'.'
-            if (Z) { TAX }
-            CMP #'/'
-            if (Z) { LDX #0 }
-            INY
-            CPY # 64
-            if (Z) { Console.TooLongError(); }
-        }
-        STY Basic.temp
-        TXA
-        if (Z)
-        {
-            loop
+            if (Z)
             {
-                LDA extension, X
-                STA Basic.Path, Y
-                INY
-                INX
-                CPX #4
-                if (Z) { break; }
+                LDA #4
+                STA Basic.temp
             }
+            CMP #'/'
+            if (Z) { STZ Basic.temp }
         }
-        LDA #0
-        STA Basic.Path, Y
-        LDA #(Basic.Path % 256)
-        STA ZP.STRL
+        PHY
+        LDY Basic.temp
+        loop
+        {
+            LDA extension, Y
+            STA Basic.Path, X
+            if (Z) { break; }
+            INX
+            INY
+        }
+        PLY
+        STZ ZP.STRL
         LDA #(Basic.Path / 256)
         STA ZP.STRH
     }
 
-    const byte[] extension = { ".int" };
+    const byte[] extension = { ".int", 0 };
 }

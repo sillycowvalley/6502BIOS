@@ -1,23 +1,20 @@
 unit Board
 {
     // The statements that reach the board: POKE, CALL, PINS, PINMODE, SLEEP (PEEK( and PINS( are
-    // in Eval), and AUTO.
+    // in Eval), and AUTO. The number after the word is in Basic.opA.
 
     // POKE address, value: value 0 to 255 (else *** >255 ERR) into that byte. An address
     // above 32767 is written as a negative number, as on the Apple II: -1 is 0xFFFF.
     Poke()
     {
-        two();
-        LDA Basic.opAH
-        if (NZ) { Console.Over255Error(); }
-        LDA Basic.opAL
+        second();
+        Strings.AsByte();
         STA [Basic.opB]
     }
 
     // CALL address: runs the machine code there, which returns with RTS.
     Call()
     {
-        Eval.Expression();
         PHY
         callIt();
         PLY
@@ -28,10 +25,9 @@ unit Board
         JMP [Basic.opA]
     }
 
-    // expression, expression: Basic.opB and Basic.opA
-    two()
+    // , expression: Basic.opB is what was in opA, and opA the expression
+    second()
     {
-        Eval.Expression();
         LDA Basic.opAL
         PHA
         LDA Basic.opAH
@@ -62,10 +58,8 @@ unit Board
     // Input: A = the system call for each pin
     each()
     {
-        PHA
-        two();
-        PLA
         STA Basic.pinCall
+        second();
         PHY
         STZ Basic.pin
         loop
@@ -80,66 +74,57 @@ unit Board
             {
                 LDX Basic.pinCall
                 LDA Basic.pin
-                system();
+                Console.System();
             }
             INC Basic.pin
             if (BBS4, Basic.pin) { break; }
         }
         PLY
-        STZ ZP.LastError
-    }
-
-    system()
-    {
-        JMP [ZP.BIOSDISPATCH]
     }
 
     // SLEEP n: waits n hundredths of a second (0 to 32767; below 0 is *** RANGE ERR).
     Sleep()
     {
-        positive();
+        LDA Basic.opAH
+        if (MI) { Console.RangeError(); return; }
         STA ZP.TOP1
         LDA Basic.opAL
         STA ZP.TOP0
         STZ ZP.TOP2
         STZ ZP.TOP3
-        LDX #10                             // n milliseconds, ten times
+        LDA #10                             // n milliseconds, ten times
         loop
         {
-            PHX
-            Time.Delay();                   // leaves ZP.TOP as it was
-            PLX
-            DEX
+            PHA
+            LDX # SysCall.TimeDelay         // leaves ZP.TOP as it was
+            Console.System();
+            PLA
+            DEC A
             if (Z) { break; }
         }
-    }
-
-    // An expression, *** RANGE ERR below 0. Output: Basic.opA, A = its high byte
-    positive()
-    {
-        Eval.Expression();
-        LDA Basic.opAH
-        if (MI) { Console.RangeError(); }
     }
 
     // AUTO n [, step]: the prompt becomes the next line's number (n, then every step; 10
     // without one), and what is typed is that line. MAN or Ctrl+C ends it.
     Auto()
     {
-        positive();
-        STA Basic.autoLineH
         LDA Basic.opAL
         STA Basic.autoLineL
+        LDA Basic.opAH
+        if (MI) { Console.RangeError(); return; }
+        STA Basic.autoLineH
         LDA #10
-        STA Basic.opAL
-        STZ Basic.opAH
-        CPX # Basic.Token.Comma
+        Eval.Byte();
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.Comma
         if (Z)
         {
             INY
-            positive();
+            Eval.Expression();
+            LDA Basic.opAH
+            if (MI) { Console.RangeError(); return; }
             ORA Basic.opAL
-            if (Z) { Console.RangeError(); }
+            if (Z) { Console.RangeError(); return; }
         }
         LDA Basic.opAL
         STA Basic.autoStepL
