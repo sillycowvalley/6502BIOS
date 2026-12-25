@@ -496,6 +496,7 @@ before the end of the method it opened in.
 | `HOPPER_BIOS` | Reset code also seeds the BIOS dispatch vector at `0x22` |
 | `RELEASE` | Every `BIT ZP.EmulatorPCL` (emulator trace hook) is dropped |
 | `SMALLCODE` | Prefer size: the program's code is packed as one piece ([Small code](#small-code)), and no `switch` jump tables |
+| `FAST_Name` | With `SMALLCODE`: every method of the unit `Name` is packed as a `fast` one ([Small code](#small-code)) |
 
 Other symbols are the programs' own. The assembler predefines the board's symbols
 (`AssemblerOptions.HopperSbcV2DefinesFor`): `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz),
@@ -577,14 +578,32 @@ cannot go on, after each jump and `RTS`, and the pieces are laid out again. What
 | Borrowed jumps | A branch that does not reach goes by way of another jump to the same place |
 
 It follows the whole program to know what each register and flag holds, and who looks at it, so a method may count on what the one
-before it left. It is the same search each time, so a program always builds to the same bytes. It takes a few seconds for 5K of
-code, and longer for more.
+before it left. It is the same search each time, so a program always builds to the same bytes. It takes some 3 seconds for 5K of
+code, and 10 for 20K. The IDE keeps the programs it builds for `/bin`, and Hopper's VMs, until a file they are made from changes (`BuiltPrograms`), and the
+IDE in the browser carries them built.
 
-`int` ([Int.md](../Applets/Int/Docs/Int.md)) is 10% smaller for it, and no slower. The board's larger programs, which do not define it, would be
-6% (`mku`) to 15% (`edit`, `vasm`, `turbo`) smaller, within 1% to 4% of their speed; Hopper's VM would run its benchmarks 3% to 15% slower, for want of `fast`.
+The board's packed programs, in bytes:
+
+| Program | As written | Packed | Smaller by |
+|---|---:|---:|---:|
+| `pas` (without its overlays, which are not packed) | 24,754 | 22,431 | 9% |
+| `mku` | 21,022 | 19,703 | 6% |
+| `hvmf` | 22,266 | 20,741 | 7% |
+| `folio` | 13,569 | 12,495 | 8% |
+| `cc` (its first half; `cc2` is not packed) | 12,654 | 11,232 | 11% |
+| `edit` | 10,719 | 9,072 | 15% |
+| `vasm` | 5,836 | 4,949 | 15% |
+| `int` | 5,564 | 5,011 | 10% |
+| `turbo` | 4,069 | 3,449 | 15% |
+| `man` | 1,716 | 1,555 | 9% |
+
+They run as fast, or up to 4% slower (`edit` typing, `mku`): a shared middle costs its call.
 
 **`fast` methods.** `Run() fast { ... }` keeps shared middles out of a method: it calls nothing its source does not. The search also lays out its
 pieces so that the way through it that comes first in the source has the fewest jumps, where that costs no bytes.
+`#define FAST_FloatMul` in the program does it for every method of the unit `FloatMul`: a unit that several programs share is `fast` only in those that need
+it, and the source needs no word that the board's own assembler does not know. `hvmf` has it for its floats and its integer maths: without, its
+`FMandelbrot` takes 15% longer; with it, 0.6%, for 320 bytes.
 
 **`CPU_6502`.** The source is written with the 65C02's instructions, and the program is made of the 6502's alone: one source, two builds.
 It needs `SMALLCODE`, because it is the packer that knows which register is free, or 0 already:

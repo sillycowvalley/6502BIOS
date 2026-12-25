@@ -1464,14 +1464,20 @@ public partial class MainView
     {
         if (!ReadyToCopy("install /bin")) return false;
         installing = true;
-        Report("Building the programs for /bin (a few seconds)…");
+        Report("Building the programs for /bin (up to half a minute after a change to them)…");
         SetStatus("Building the programs for /bin…");
         Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Wait);
-        // the build runs off the UI thread: open editors' text is taken now, the rest read from disk
-        var open = OpenPaths.OfType<string>().Distinct().ToDictionary(p => p, p => TextOf(p));
-        string? Read(string p) => open.TryGetValue(p, out string? t) ? t : HostFiles.TryReadText(p);
-        InstallBuild = InstallBuilt(Task.Run(() => BinPrograms.Build(Read)));
+        var read = TextNow();
+        InstallBuild = InstallBuilt(Task.Run(() => BinPrograms.Build(read)));
         return true;
+    }
+
+    /// <summary><see cref="TextOf"/> for a build that runs off the UI thread: open editors' text is taken now, the rest read from disk.</summary>
+    private Func<string, string?> TextNow()
+    {
+        var open = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (string p in OpenPaths.OfType<string>()) open[Path.GetFullPath(p)] = TextOf(p);
+        return p => open.TryGetValue(Path.GetFullPath(p), out string? t) ? t : HostFiles.TryReadText(p);
     }
 
     private async Task InstallBuilt(Task<(List<BinProgram> Programs, List<string> Errors)> build)
@@ -1594,7 +1600,7 @@ public partial class MainView
     /// </summary>
     private void FillBlankCard(EmulatorSession board)
     {
-        var (programs, errors) = BinPrograms.Build(TextOf);
+        var (programs, errors) = BinPrograms.Build(TextNow());
         foreach (string error in errors) Report($"Not put in /bin: {error}", MessageLevel.Warning);
         if (programs.Count == 0) return;
         try

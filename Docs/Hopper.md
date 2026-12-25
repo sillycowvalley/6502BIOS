@@ -287,7 +287,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 17,836 bytes (`hvmf` 21,849) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 18,253 bytes (`hvmf`, packed, 20,741) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 

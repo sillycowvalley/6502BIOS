@@ -564,11 +564,11 @@ public class FolioTests
     /// Folio.md (Compile speed), within 10%.
     /// </summary>
     [Theory]
-    [InlineData("sieve", 394_746)]
-    [InlineData("fibo", 241_330)]
-    [InlineData("mandel", 516_609)]
-    [InlineData("crunch", 353_813)]
-    [InlineData("tasks", 422_593)]
+    [InlineData("sieve", 384_051)]
+    [InlineData("fibo", 232_207)]
+    [InlineData("mandel", 510_115)]
+    [InlineData("crunch", 341_706)]
+    [InlineData("tasks", 412_303)]
     public void LoadIsQuick(string name, long recorded)
     {
         var m = UsrBoard();

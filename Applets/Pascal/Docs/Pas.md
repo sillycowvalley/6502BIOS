@@ -386,7 +386,7 @@ pas is in five parts, built together by the IDE from `pas.asm` and `pas.001.asm`
 
 | File | Holds | Bytes |
 |---|---|---:|
-| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data | 24,754 |
+| `pas` | `pas.asm`, `Fail`, `Scanner`, `Symbols`, `Types`, `Gen`, `Expr`, `Desig`, `AsmOut`, the small parts of `Parse` they call, and every unit's changing data; packed (`SMALLCODE`, [Assembler.md](../../../Docs/Assembler.md#small-code)) | 22,431 |
 | `pas.001` | The declarations: `Parse.Program` and the rest of `Parse`'s declaration part; the end, `Start.Finish` (the output closed, the chain to asm, what an earlier compile left deleted); `Deferred` | 8,905 |
 | `pas.002` | The statements: `Parse.Compound`, the rest of `Parse`'s statement part, `Loops`; `Parse.Run` (its second entry) | 9,409 |
 | `pas.003` | The start, run once: `Start.Begin` (the arguments, the source and its includes, the tables and the standard names, the output opened) | 2,501 |
@@ -403,9 +403,9 @@ the data they change, so that `pas` has them: changing data that `Keep()` misses
 that names it, and lost when another is loaded. An overlay is loaded while the `.asm` is being
 written: that needs BIOS 1.10 (a `FileLoad` keeps a save in progress, [API.md](../../../Docs/API.md)).
 
-pas takes 34,163 bytes (0x0B00-0x9072, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
+pas takes 31,939 bytes (0x0B00-0x87C3, its overlays' area included); the source (or the largest of it and its includes), its tables (2 KB of types, a 1,792-byte string pool, AsmOut's buffers)
 and the names are in the heap. The names take what is left: each is 21 bytes and its letters, so
-about 445 names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
+about 400 short names fit beside a 6 KB source (P4 has about 550). A pointer loop is only made for
 arrays among the first 256 names. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x8F`, `0x90`-`0xAF`, `0xB0`-`0xDE`.
 
@@ -549,7 +549,7 @@ need: P4 is the planned overlay showcase.
 | 23 | `byte`, type casts, `absolute`, `var` parameters without a type, `^G` characters, `GetMem`, `MemAvail` | medium | medium | no |
 | 24 | Typed constants of records, sets and pointers | low | small | no |
 | 19 | Range checks (`{$R+}`) and run-time errors that name the line (turbo's Find run-time error) | medium | medium | no |
-| 20 | Big programs: the names fill what the heap has left (about 445 beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
+| 20 | Big programs: the names fill what the heap has left (about 400 short ones beside a 6 KB source; P4 has 554), the largest file (the source or an include) in the heap, and asm's arena (about 36K; asm's big mode reads each method's body back from the card, so a program as big as a BIOS file assembles) | high | large | yes |
 | 22 | turbo: no Options menu (compile to memory), Find run-time error, eXecute or error column | low | medium | no |
 
 ### Code

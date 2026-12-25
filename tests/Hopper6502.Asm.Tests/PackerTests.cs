@@ -180,6 +180,17 @@ public class PackerTests
     }
 
     [Fact]
+    public void AFastUnitCallsNothingItsSourceDoesNot()
+    {
+        string methods = string.Concat(Enumerable.Range(1, 3).Select(i =>
+            $"m{i}() {{ LDA 0x300{i} STA 0x60 INC 0x3010 INC 0x3011 INC 0x3012 LDA 0x3010 ORA 0x3011 ORA 0x3012 STA 0x302{i} }}\n"));
+        const string body = "m1(); m2(); m3(); m1(); m2(); m3();";
+        Assert.Equal(1, Count(Pack(body, methods), "EE 10 30 EE 11 30 EE 12 30"));
+        Assert.Equal(1, Count(Pack(body, "#define FAST_Other\n" + methods), "EE 10 30 EE 11 30 EE 12 30"));
+        Assert.Equal(3, Count(Pack(body, "#define FAST_Test\n" + methods), "EE 10 30 EE 11 30 EE 12 30"));
+    }
+
+    [Fact]
     public void ARunMayHaveOneLoadThatDiffers()
     {
         // the load is made first, in X, which is free: the method has STX for STA

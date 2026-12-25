@@ -113,7 +113,7 @@ includes both starts.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against cc's fmandel |
 |---|---|---:|---:|---:|
-| fmandel | `FMandelbrot.hs` | 491,347,878 | 33.32 | 1.5 x (cc's also draws) |
+| fmandel | `FMandelbrot.hs` | 493,917,137 | 33.50 | 1.5 x (cc's also draws) |
 
 ## Pascal
 

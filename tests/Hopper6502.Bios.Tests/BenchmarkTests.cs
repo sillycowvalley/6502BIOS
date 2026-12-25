@@ -81,7 +81,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (11.5 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (11.0 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
         // others keep the card they were recorded on (ls and loads walk the whole directory)
@@ -217,19 +217,19 @@ public class BenchmarkTests
         public const long Ls20 = 465_061;
         public const long Ls100 = 2_171_215;
         public const long LsLong100 = 3_112_795;
-        public const long LoadCc = 257_404;
+        public const long LoadCc = 217_736;
         public const long Save32 = 632_386;
-        public const long CcHello = 3_187_922;
-        public const long CcHelloImages = 3_302_495;
+        public const long CcHello = 2_899_714;
+        public const long CcHelloImages = 3_043_567;
         public const long RunHello = 66_715;
-        public const long Vasm = 306_653;
-        public const long VasmSieve = 679_237;
+        public const long Vasm = 257_447;
+        public const long VasmSieve = 629_957;
         public const long Vm = 180_255;
         public const long Hvm = 389_582;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;
-        public const long EditOpen = 1_343_315;
-        public const long EditSave = 4_331_891;
+        public const long EditOpen = 1_349_486;
+        public const long EditSave = 4_387_053;
         public const long CFile = 486_353;
         public const long Hex = 25_136_670;
         public const long LoadVasm = 678_328;
@@ -239,10 +239,10 @@ public class BenchmarkTests
         public const long AsmSieveCImages = 5_171_810;
         public const long AsmSnakeCImages = 22_702_723;
         public const long AsmFmandelCImages = 27_969_383;
-        public const long CcHelloCompile = 3_302_495;
-        public const long CcSieve = 8_620_603;
-        public const long CcMandel = 12_513_913;
-        public const long CcFmandel = 33_254_348;
-        public const long CcSnake = 37_920_169;
+        public const long CcHelloCompile = 3_043_567;
+        public const long CcSieve = 8_294_430;
+        public const long CcMandel = 12_077_183;
+        public const long CcFmandel = 32_266_799;
+        public const long CcSnake = 37_133_811;
     }
 }

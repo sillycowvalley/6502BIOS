@@ -6,7 +6,7 @@ program is one file, the *image*: a VM program that `vm` runs, with the source, 
 globals after its code. The design is in
 [VMLanguage.md, section 7](../../../Docs/Research/VMLanguage.md#7-the-chosen-design-a-live-page-image-with-tasks).
 
-The compiler runs on the board only. It is `folio` in `/bin` (13,560 bytes).
+The compiler runs on the board only. It is `folio` in `/bin` (12,495 bytes).
 
 | File | What it is |
 |---|---|
@@ -231,11 +231,11 @@ saved once at the end):
 
 | Sample | Cycles | At 14.7456 MHz |
 |---|---:|---:|
-| `sieve.fol` | 394,746 | 27 ms |
-| `fibo.fol` | 241,330 | 16 ms |
-| `mandel.fol` | 516,609 | 35 ms |
-| `crunch.fol` | 353,813 | 24 ms |
-| `tasks.fol` | 422,593 | 29 ms |
+| `sieve.fol` | 384,051 | 26 ms |
+| `fibo.fol` | 232,207 | 16 ms |
+| `mandel.fol` | 510,115 | 35 ms |
+| `crunch.fol` | 341,706 | 23 ms |
+| `tasks.fol` | 412,303 | 28 ms |
 
 A name is looked up quickly: a keyword only among those with its first letter (lists made
 once, when `folio` starts), a variable or function by comparing from its first character. A

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Hopper6502.Asm;
 
 namespace Hopper6502;
@@ -44,15 +45,20 @@ public static class BinPrograms
 
     /// <summary>
     /// Builds every program for the v2 board. Returns the programs and, for each that does not
-    /// build, a message; nothing at all when the Applets folder is not found.
+    /// build, a message; nothing at all when the Applets folder is not found. Several are built at once, so
+    /// <paramref name="textOf"/> is called from other threads.
     /// </summary>
     public static (List<BinProgram> Programs, List<string> Errors) Build(Func<string, string?> textOf, string? startFolder = null)
     {
         var programs = new List<BinProgram>();
         var errors = new List<string>();
-        foreach (string source in Sources(startFolder))
+        var sources = Sources(startFolder);
+        var results = new AssemblyResult[sources.Count];
+        // (the browser has one thread)
+        if (OperatingSystem.IsBrowser()) for (int i = 0; i < results.Length; i++) results[i] = BuiltPrograms.Build(sources[i], textOf);
+        else Parallel.ForEach(Partitioner.Create(Enumerable.Range(0, results.Length), EnumerablePartitionerOptions.NoBuffering), i => results[i] = BuiltPrograms.Build(sources[i], textOf));
+        foreach (var (source, result) in sources.Zip(results))
         {
-            var result = BuildService.Build(source, textOf);
             if (!result.Success || !result.IsApplet)
             {
                 errors.Add($"{Path.GetFileName(source)}: {result.Messages.FirstOrDefault(m => !m.IsWarning)?.ToString() ?? "not a BIOS applet"}");

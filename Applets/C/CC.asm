@@ -8,6 +8,7 @@ program CC
     // cc2 chains asm with -d, so the .asm is deleted once the program is made; "cc -k" keeps it.
 
     #define CPU_65C02S
+    #define SMALLCODE       // packed: Docs/Assembler.md, Small code
 
     uses "../System/Definitions"
     uses "../System/Args"

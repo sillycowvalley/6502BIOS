@@ -300,6 +300,6 @@ public class RegularBenchmarkTests
         public const long MandelbrotHopper = 82_565_974;
         public const long InterfaceAgeHopper = 70_662_282;
         public const long NrlHopper = 2_707_724;
-        public const long FloatMandelbrotHopper = 491_347_878;
+        public const long FloatMandelbrotHopper = 493_917_137;
     }
 }
