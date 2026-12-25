@@ -1022,16 +1022,16 @@ public abstract class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 332_044_026)]
-    [InlineData("fibo.int", 9_020_651)]
-    [InlineData("mandelbrot.int", 127_908_746)]
-    [InlineData("nrl.int", 13_981_029)]
-    [InlineData("crunch.int", 140_629_525)]
+    [InlineData("sieve.int", 337_724_559)]
+    [InlineData("fibo.int", 8_720_619)]
+    [InlineData("mandelbrot.int", 125_268_785)]
+    [InlineData("nrl.int", 14_081_120)]
+    [InlineData("crunch.int", 139_269_575)]
     public void Benchmarks(string file, long recorded)
     {
         // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
         // "int file": their output, and no more than 10% slower than the cycles in
-        // Benchmarks/README.md.
+        // Benchmarks/README.md, which are int.asm's (int6502.asm is up to 6% slower).
         var m = Machine(d => d.Write(file, File.ReadAllBytes(TestPaths.Repo("Applets/Int/Samples/" + file)), false));
         long start = m.Cycles;
         string text = m.Command("int " + file, 40_000_000_000);

@@ -134,7 +134,7 @@ ul.rules li::marker { color: var(--accent); }
         <ul class="rules" style="margin-top:5px">
           <li>Each line is checked as it is typed: a wrong one is <code>*** SYNTAX ERR</code>, not stored.</li>
           <li>Keywords in either case; shown and listed in upper case.</li>
-          <li>Up to 127 characters a line. Join statements with <code>:</code>.</li>
+          <li>Up to 178 characters a line. Join statements with <code>:</code>.</li>
         </ul>
       </section>
 
@@ -151,7 +151,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>CON</code></td><td>carries on after Ctrl+C</td></tr>
           <tr><td class="k"><code>TRACE</code> · <code>NOTRACE</code></td><td>shows <code>#line </code> at each line run</td></tr>
           <tr><td class="k"><code>DSP v</code> · <code>NODSP v</code></td><td>shows <code>#50 A=1</code> when v changes</td></tr>
-          <tr><td class="k"><code>HIMEM: a</code></td><td>program's end; empties the program</td></tr>
+          <tr><td class="k"><code>HIMEM: a</code></td><td>program's end; before there is a program</td></tr>
           <tr><td class="k"><code>LOMEM: a</code></td><td>variables' start; forgets the variables</td></tr>
         </table>
         <div class="note" style="margin-top:4px">File names: kept in lower case, <code>.int</code> added if no dot: <code>LOAD SIEVE</code> reads <code>sieve.int</code>. Quotes allowed: <code>LOAD "SIEVE"</code>.</div>
@@ -188,7 +188,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>[LET] v = expr</code></td><td>assigns; <code>LET</code> may be left out</td></tr>
           <tr><td class="k"><code>PRINT items</code></td><td><code>;</code> joins · <code>,</code> next column of 8 · either at the end: no new line</td></tr>
           <tr><td class="k"><code>INPUT ["prompt",] v, …</code></td><td>numbers after <code>?</code> (or the prompt), several on one line with <code>,</code> · a string takes a line</td></tr>
-          <tr><td class="k"><code>TAB n</code></td><td>blanks up to column n (1 to 255)</td></tr>
+          <tr><td class="k"><code>TAB n</code> · <code>VTAB n</code></td><td>goes to column n (1 to 255) · to line n of the screen (1 to 24)</td></tr>
           <tr><td class="k"><code>GOTO expr</code></td><td>goes to that line</td></tr>
           <tr><td class="k"><code>GOSUB expr</code> · <code>RETURN</code></td><td>call and come back (16 deep)</td></tr>
           <tr><td class="k"><code>POP</code></td><td>forgets the last GOSUB</td></tr>
@@ -196,10 +196,10 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>IF expr THEN stmt</code></td><td>runs it if not 0; what follows a <code>:</code> runs either way</td></tr>
           <tr><td class="k"><code>FOR v = a TO b [STEP s]</code></td><td>a loop (16 deep); runs at least once</td></tr>
           <tr><td class="k"><code>NEXT v</code></td><td>adds the step; round again until past b</td></tr>
-          <tr><td class="k"><code>DIM A(n), B$(n)</code></td><td>n numbers (1 to n) · a string of n characters</td></tr>
+          <tr><td class="k"><code>DIM A(n), B$(n)</code></td><td>numbers 0 to n · a string of n characters</td></tr>
           <tr><td class="k"><code>END</code></td><td>ends the program: one is needed</td></tr>
         </table>
-        <div class="note" style="margin-top:4px"><code>REM</code> <code>END</code> <code>LET</code> work as prefixes (<code>LETB=4</code> is <code>LET B=4</code>); the others must be whole words (<code>PRINTX=3</code> sets <code>PRINTX</code>).</div>
+        <div class="note" style="margin-top:4px">Most words need no blank after them (<code>FORI=1TON</code>, <code>IFA=BTHENC=0</code>, <code>LETB=4</code>), but <code>PRINT</code>, <code>GOTO</code>, <code>DIM</code>, <code>TAB</code> and the like end where their letters do (<code>PRINTX=3</code> sets <code>PRINTX</code>).</div>
       </section>
 
       <section class="panel">
@@ -237,7 +237,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>PINS(n)</code></td><td>GPIO pin n (0 to 15): 1 or 0</td></tr>
           <tr><td class="k"><code>LEN(A$)</code> · <code>ASC(A$)</code></td><td>a string's length · its first character's code</td></tr>
         </table>
-        <div class="note" style="margin-top:4px">The <code>(</code> is part of the name: <code>ABS</code> alone is a variable. <code>RND</code> starts again at <code>RUN</code>, <code>CLR</code>.</div>
+        <div class="note" style="margin-top:4px">The <code>(</code> is part of the name: <code>ABS</code> alone is a variable. <code>RND</code> gives other numbers each <code>RUN</code>. <code>ASC("A")</code> is 193, as on the Apple.</div>
         <table class="tight" style="margin-top:5px">
           <tr><td class="k"><code>PRINT RND(6)+1</code></td><td>a dice throw, 1 to 6</td></tr>
           <tr><td class="k"><code>PRINT PEEK(-1)</code></td><td>the byte at <code>0xFFFF</code></td></tr>
@@ -252,7 +252,7 @@ ul.rules li::marker { color: var(--accent); }
         <table class="grp tight">
           <tr><td class="k"><b>Numbers</b></td><td>whole, <code>-32767</code> to <code>32767</code>; outside: <code>*** &gt;32767 ERR</code></td></tr>
           <tr><td class="k"><b>Names</b></td><td>a letter, then letters and digits; all count: <code>COUNT</code> <code>A1</code></td></tr>
-          <tr><td class="k"><b>Not in a name</b></td><td><code>AND</code> <code>MOD</code> <code>OR</code> <code>STEP</code> <code>THEN</code> anywhere · <code>END</code> <code>LET</code> <code>REM</code> at the start</td></tr>
+          <tr><td class="k"><b>Not in a name</b></td><td><code>AND</code> <code>MOD</code> <code>OR</code> <code>STEP</code> <code>THEN</code> anywhere · <code>FOR</code> <code>IF</code> <code>END</code> <code>LET</code> <code>REM</code> <code>NEXT</code> <code>INPUT</code> <code>DSP</code> <code>TEXT</code> <code>TRACE</code> at the start</td></tr>
           <tr><td class="k"><b>New</b></td><td>made when first used, worth 0</td></tr>
           <tr><td class="k"><b>Three kinds</b></td><td><code>A</code> a number · <code>A(</code> an array · <code>A$</code> a string: all different</td></tr>
         </table>
@@ -261,12 +261,12 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Arrays and strings</h2>
         <table class="grp tight">
-          <tr><td class="k"><b>Array</b></td><td><code>DIM A(10)</code>: <code>A(1)</code> to <code>A(10)</code>, all 0 · one dimension · DIM first</td></tr>
-          <tr><td class="k"><b>String</b></td><td><code>DIM A$(10)</code>: room for 10 (1 to 255) · <code>A$ = "HELLO"</code></td></tr>
+          <tr><td class="k"><b>Array</b></td><td><code>DIM A(10)</code>: <code>A(0)</code> to <code>A(10)</code>, all 0 · one dimension · DIM first</td></tr>
+          <tr><td class="k"><b>String</b></td><td><code>DIM A$(10)</code>: room for 10 (1 to 255; no DIM: 1) · <code>A$ = "HELLO"</code></td></tr>
           <tr><td class="k"><b>Part</b></td><td><code>A$(2)</code> from character 2 · <code>A$(2,3)</code> characters 2 to 3</td></tr>
           <tr><td class="k"><b>Put</b></td><td><code>A$(1) = "J"</code> writes from 1 and ends there: <code>J</code></td></tr>
           <tr><td class="k"><b>Compare</b></td><td><code>=</code> <code>#</code> <code>&lt;&gt;</code> give 1 or 0 · never in arithmetic</td></tr>
-          <tr><td class="k"><b>DIM again</b></td><td><code>*** DIM ERR</code>, except the last array or string made: resized</td></tr>
+          <tr><td class="k"><b>DIM again</b></td><td><code>*** DIM ERR</code>, except the last array or string made: made again, empty</td></tr>
         </table>
       </section>
 
@@ -277,8 +277,8 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>PINS m, b</code></td><td>each pin in mask m gets its bit of b · <code>PINS 1, 1</code>: pin 0 high</td></tr>
           <tr><td class="k"><code>PINS(n)</code></td><td>reads pin n, 1 or 0</td></tr>
           <tr><td class="k"><code>SLEEP n</code></td><td>waits n hundredths of a second</td></tr>
-          <tr><td class="k"><code>POKE a, v</code></td><td>writes v (0 to 255) to address a</td></tr>
-          <tr><td class="k"><code>CALL a</code></td><td>runs machine code at a; it ends with <code>RTS</code></td></tr>
+          <tr><td class="k"><code>POKE a, v</code></td><td>writes v (0 to 255) to address a (not in zero page below 240)</td></tr>
+          <tr><td class="k"><code>CALL a</code></td><td>runs machine code at a, which ends with <code>RTS</code> · <code>CALL -936</code> clears the screen</td></tr>
         </table>
         <ul class="rules" style="margin-top:4px">
           <li>Pins 0 to 15. The BIOS keeps 8 and 9 (I2C) and 15: left as they are.</li>
@@ -290,8 +290,8 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Limits</h2>
         <table class="tight">
           <tr><td class="k">FOR loops · GOSUBs open</td><td>16 · 16</td><td class="k">Variable names</td><td>127</td></tr>
-          <tr><td class="k">Typed line</td><td>127 chars</td><td class="k">Tokenized line</td><td>255 bytes</td></tr>
-          <tr><td class="k">Parentheses</td><td>about 7 to 20 deep</td><td class="k">Line numbers</td><td>to 32767</td></tr>
+          <tr><td class="k">Typed line</td><td>178 chars</td><td class="k">Tokenized line</td><td>255 bytes</td></tr>
+          <tr><td class="k">Parentheses</td><td>14 to 17 deep</td><td class="k">Line numbers</td><td>to 32767</td></tr>
         </table>
       </section>
 
@@ -304,20 +304,20 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>BAD BRANCH</code></td><td>GOTO, GOSUB, THEN, RUN to a missing line</td></tr>
           <tr><td class="k"><code>BAD RETURN</code> · <code>BAD NEXT</code></td><td>no GOSUB · no FOR for that variable</td></tr>
           <tr><td class="k"><code>16 GOSUBS</code> · <code>16 FORS</code></td><td>one too many</td></tr>
-          <tr><td class="k"><code>RANGE</code></td><td>index outside an array, no DIM, <code>TAB 0</code>, <code>PINS(16)</code>, <code>SLEEP -1</code></td></tr>
+          <tr><td class="k"><code>RANGE</code></td><td>index outside an array, no DIM, <code>TAB 0</code>, <code>VTAB 25</code>, <code>PINS(16)</code></td></tr>
           <tr><td class="k"><code>DIM</code> · <code>STRING</code></td><td>DIM again · string index 0 or outside</td></tr>
           <tr><td class="k"><code>STR OVFL</code> · <code>&gt;255</code></td><td>string too long · index, TAB, POKE over 255</td></tr>
-          <tr><td class="k"><code>RETYPE LINE</code></td><td>INPUT reply not a number (no <code>***</code>)</td></tr>
+          <tr><td class="k"><code>RETYPE LINE</code></td><td>after an INPUT reply that is not a number: type it again</td></tr>
           <tr><td class="k"><code>MEM FULL</code> · <code>TOO LONG</code></td><td>no room, or no more names · line or parentheses too long</td></tr>
-          <tr><td class="k"><code>NO FILE</code> · <code>DISK</code></td><td>LOAD: no such file · SAVE could not write</td></tr>
+          <tr><td class="k"><code>NO FILE</code> · <code>DISK</code></td><td>LOAD: no such file · SAVE or LOAD failed</td></tr>
         </table>
-        <div class="note" style="margin-top:4px">The message names no line; it follows what is on the line: <code>#210 *** &gt;32767 ERR</code> under TRACE. LOAD shows the line it cannot take above the error.</div>
+        <div class="note" style="margin-top:4px">A running program adds <code>STOPPED AT 210</code>, its line; LOAD adds the number of the last line it read, and keeps the lines before it.</div>
       </section>
     </div>
 </main>
 <footer>
   <span>The design: <span class="mono">Applets/Int/Docs/Int.md</span> and <span class="mono">Docs/Man/man1/int.1</span> · the code: <span class="mono">Applets/Int</span> · the benchmarks: <span class="mono">Applets/Int/Samples</span></span>
-  <span>Keywords and messages as <span class="mono">Basic.asm</span> sets them · not here: graphics and <span class="mono">PDL</span> (no screen)</span>
+  <span>Keywords and messages as <span class="mono">Basic.asm</span> sets them · not here: the Apple's graphics, <span class="mono">PDL</span>, <span class="mono">PR#</span> and <span class="mono">IN#</span></span>
 </footer>
 </body>
 </html>

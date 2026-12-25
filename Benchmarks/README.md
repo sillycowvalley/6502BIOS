@@ -73,15 +73,16 @@ included):
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| BYTE sieve | `sieve.int` | 332,044,026 | 22.52 | 31 x |
-| Fibo | `fibo.int` | 9,020,651 | 0.61 | 74 x |
-| Mandelbrot | `mandelbrot.int` | 127,908,746 | 8.67 | 3.0 x |
-| NRL | `nrl.int` | 13,981,029 | 0.95 | 9.7 x |
-| Interface Age | `crunch.int` | 140,629,525 | 9.54 | 5.0 x |
+| BYTE sieve | `sieve.int` | 337,724,559 | 22.90 | 32 x |
+| Fibo | `fibo.int` | 8,720,619 | 0.59 | 72 x |
+| Mandelbrot | `mandelbrot.int` | 125,268,785 | 8.50 | 2.9 x |
+| NRL | `nrl.int` | 14,081,120 | 0.95 | 9.8 x |
+| Interface Age | `crunch.int` | 139,269,575 | 9.44 | 5.0 x |
 
-The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 82 times longer. Clock for
-clock `int` is 4.6 to 8 times faster than the original on these five, and 43 bytes smaller
-([Int.md](../Applets/Int/Docs/Int.md#beside-the-original)). The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs`
+The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 81 times longer. Clock for
+clock `int` is 4.7 to 7.9 times faster than the original on these five, 146 bytes smaller, and its working memory is 512 bytes
+to the original's 480. The same source built for the Apple's own 6502 (`Applets/Int/int6502.asm`) is 4.5 to 7.5 times faster
+and the same size ([Int.md](../Applets/Int/Docs/Int.md#beside-the-original)). The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs`
 (10% guard, as for the others).
 
 ## Hopper

@@ -1,6 +1,6 @@
 unit Basic
 {
-    friend Console, Tokens, Store, Vars, Eval, Strings, Interp, Flow, Board, Disk, Int;
+    friend Console, Tokens, Store, Vars, Eval, Strings, Interp, Flow, Board, Disk, Int, Int6502;
     // Integer BASIC's state: its zero page, its tables at the top of memory, its tokens, and
     // the one table its keywords, symbols, syntax and messages are in (Applets/Int/Docs/Int.md).
 

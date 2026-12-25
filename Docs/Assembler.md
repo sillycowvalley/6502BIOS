@@ -567,7 +567,10 @@ cannot go on, after each jump and `RTS`, and the pieces are laid out again. What
 |---|---|
 | Order | A method that ends by calling another, or a piece that jumps to another, is put just before it, and needs no jump. Of the many orders the pieces may be in, a search takes the one with the smallest program |
 | Shared endings | Code that ends the same way in several places is kept once, and the others jump into it. Where two endings have the same instructions in another order, and the order does not matter, they are made the same first |
-| Shared middles | Instructions that are the same in the middle of several places become a method, and the places call it. It costs 12 cycles each time |
+| Shared middles | Instructions that are the same in the middle of several places become a method, and the places call it. They may have branches of their own, and one load that differs is made before the call. It costs 12 cycles each time, so it is not done in a short loop, where that would be more than 3% |
+| Single calls | A method called from one place goes there, and all calls of the BIOS go by one `JMP [ZP.BIOSDISPATCH]` |
+| Shared data | A string that is another one, or part of it, is not placed again. The strings and tables go before the code if that is smaller: two in the same page then share the `LDY #high` before a call |
+| Short forms | `LDA zp`, `AND #0x80`, `BEQ` is `BBR7`; `LDA zp`, `ORA #bit`, `STA zp` is `SMBn`; `CMP #1` is `DEC A`; `TXA`, `STA m` is `STX m`; adding a carry to a byte is a branch and an `INC`. Only where what they leave otherwise in a register or flag is not used, and none is slower |
 | Any `RTS` | A branch to an `RTS` takes any `RTS` in reach, in whichever method, so `if (Z) { return; }` is two bytes |
 | Skipped loads | `LDX #1` and `LDX #2`, each followed by a jump to the same place, share the jump: the byte `0x2C` between them makes the second load the operand of a `BIT`, which does nothing but set flags. It is done for any two-byte instruction (`0x24` for a one-byte one), only where the code jumped to sets the flags before it looks at them |
 | Spare code | A load of what the register holds already, a `CLC` with the carry clear, a `CMP #0` of a value just tested, a branch that is never taken, a value nobody uses: they go. A load becomes `INX` or `TXA` where that gives the same |
@@ -577,7 +580,8 @@ It follows the whole program to know what each register and flag holds, and who 
 before it left. It is the same search each time, so a program always builds to the same bytes. It takes a few seconds for 5K of
 code, and longer for more.
 
-`int` ([Int.md](../Applets/Int/Docs/Int.md)), which is written for it, is 10% smaller for it; other programs 1% to 9%.
+`int` ([Int.md](../Applets/Int/Docs/Int.md)) is 10% smaller for it, and no slower. The board's larger programs, which do not define it, would be
+6% (`mku`) to 15% (`edit`, `vasm`, `turbo`) smaller, within 1% to 4% of their speed; Hopper's VM would run its benchmarks 3% to 15% slower, for want of `fast`.
 
 **`fast` methods.** `Run() fast { ... }` keeps shared middles out of a method: it calls nothing its source does not. The search also lays out its
 pieces so that the way through it that comes first in the source has the fewest jumps, where that costs no bytes.
@@ -605,6 +609,7 @@ What `SMALLCODE` asks:
 - the way the BIOS is called: `X` = the call's number, then `JMP [ZP.BIOSDISPATCH]`. What a call takes in `A` and `Y`, and what it gives back in the
   carry, is as `Interface/BIOSInterface.asm` says; every call keeps `Y` and changes `X`. `PackedProgramTests` holds the packer's tables to that file;
 - an applet hands nothing back to the shell in registers;
+- a `const string` is never written to, as it may be part of another. A table (`const byte[]`) may be;
 - the stack is used as a stack: what a method pushes it pulls, or it leaves by `TXS`. A method may drop its own return address
   (`PLA PLA`) and return to its caller's caller. A loop that pushes is followed by one that pulls as much.
 
