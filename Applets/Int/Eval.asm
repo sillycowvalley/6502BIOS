@@ -22,16 +22,14 @@ unit Eval
         LDA [Basic.lp], Y
         INY
         TAX
-        if (MI)                             // a variable
+        if (MI)
         {
-            LDA Basic.ValuesL, X
-            STA Basic.opAL
-            LDA Basic.ValuesH, X
-            STA Basic.opAH
+            variable();
         }
         else
         {
-            operand();
+            CMP # Basic.Token.Num
+            if (Z) { number(); } else { operand(); }
         }
         loop
         {
@@ -41,25 +39,78 @@ unit Eval
             CMP Basic.Priorities, X
             if (C) { return; }
             INY
-            PHA
+            STX Basic.oper
+            STY Basic.right
+            LDA Basic.opAL
+            STA Basic.opBL
+            LDA Basic.opAH
+            STA Basic.opBH
+            LDA [Basic.lp], Y               // a variable or a number on its right, and nothing
+            INY                             // after that binds tighter: no need of the stack
+            TAX
+            if (MI)
+            {
+                variable();
+                tighter();
+                if (NC) { operate(); continue; }
+            }
+            else
+            {
+                EOR # Basic.Token.Num       // (C stays clear)
+                if (Z)
+                {
+                    number();
+                    tighter();
+                    if (NC) { operate(); continue; }
+                }
+            }
+            LDY Basic.right
+            LDX Basic.oper
             PHX
+            LDA Basic.opBH
+            PHA
+            LDA Basic.opBL
+            PHA
             LDA Basic.Priorities, X
             ORA #7                          // (without what it compares)
-            STA Basic.min
-            LDA Basic.opAH
-            PHA
-            LDA Basic.opAL
-            PHA
-            Expression();
+            Prefix();
             PLA
             STA Basic.opBL
             PLA
             STA Basic.opBH
             PLX
             operate();
-            PLA
-            STA Basic.min
         }
+    }
+
+    // opA = the variable X
+    variable() inline
+    {
+        LDA Basic.ValuesL, X
+        STA Basic.opAL
+        LDA Basic.ValuesH, X
+        STA Basic.opAH
+    }
+
+    // opA = the number at Y, Y past it
+    number() inline
+    {
+        LDA [Basic.lp], Y
+        STA Basic.opAL
+        INY
+        LDA [Basic.lp], Y
+        STA Basic.opAH
+        INY
+    }
+
+    // Input: C clear. Output: C set if the operator at Y binds tighter than Basic.oper, X = that
+    tighter() inline
+    {
+        LDA [Basic.lp], Y
+        TAX
+        LDA Basic.Priorities, X
+        LDX Basic.oper
+        SBC Basic.Priorities, X
     }
 
     // opA = opB operator opA. Input: X = the operator's token
@@ -73,23 +124,12 @@ unit Eval
         JMP [operators - 2 * Basic.Token.Mod, X]
     }
 
-    const uint[] operators = { Modulo, and, or, power, Multiply, divide, add, subtract };
+    const uint[] operators = { Modulo, and, or, power, Multiply, divide, add, compare };
 
-    // An operand that is not a number variable: a number, an element, a string comparison, + or
-    // -, or a word. Input: A = the token, Y past it
+    // An operand that is not a variable or a number: an element, a string comparison, + or -, or a
+    // word. Input: A = the token, C = it is above Num, Y past it
     operand()
     {
-        CMP # Basic.Token.Num
-        if (Z)
-        {
-            LDA [Basic.lp], Y
-            STA Basic.opAL
-            INY
-            LDA [Basic.lp], Y
-            STA Basic.opAH
-            INY
-            return;
-        }
         if (C)
         {
             CMP # Basic.Token.Arr
@@ -112,15 +152,15 @@ unit Eval
             return;
         }
         ASL A
-        CMP #(2 * Basic.Token.Len)
-        if (NC)                             // a number in brackets comes first
+        CMP #(2 * Basic.Token.LParen)
+        if (C)                             // a number in brackets comes first
         {
             PHA
             Nested();
             PLA
         }
         TAX
-        JMP [Interp.Handlers - 2 * Basic.Token.LParen, X]
+        JMP [Interp.Handlers - 2 * Basic.Token.Len, X]
     }
 
     // An expression inside another, up to its ')'. Output: Basic.opA; Y past the ')'
@@ -180,27 +220,30 @@ unit Eval
 
     // ---- The operators: opA = opB operator opA ---------------------------------------------------
 
-    // A comparison. Input: X = its token
+    // A comparison, or -. Input: X = the comparison's token, or 2 * the token -
     compare()
     {
         SEC
         LDA Basic.opBL
         SBC Basic.opAL
-        STA Basic.temp
+        STA Basic.opAL
         LDA Basic.opBH
         SBC Basic.opAH
+        CPX # Basic.Token.Step              // (V stays)
+        if (C) { Checked(); return; }
         if (V)
         {
             EOR #0x80
             ORA #1                          // (not 0)
         }
-        if (MI)
+        CMP #0x80
+        if (C)
         {
             LDA #1
         }
         else
         {
-            ORA Basic.temp
+            ORA Basic.opAL
             if (NZ) { LDA #2 }
             INC A
             INC A
@@ -248,12 +291,6 @@ unit Eval
         ORA Basic.opBL
         ORA Basic.opBH
         truth();
-    }
-
-    subtract()
-    {
-        Negate();
-        add();
     }
 
     add()

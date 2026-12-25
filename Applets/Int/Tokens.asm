@@ -18,10 +18,8 @@ unit Tokens
         if (NC)
         {
             literalNumber();
-            LDA Basic.opAL
-            STA Basic.lineNoL
-            LDA Basic.opAH
-            STA Basic.lineNoH
+            LDX # Basic.lineNoL
+            Store.Set();
             SMB5 Basic.flags
         }
         loop
@@ -56,23 +54,30 @@ unit Tokens
     accept()
     {
         take();
+        SEC
+        SBC # Basic.Token.LParen
+        CMP #(Basic.Token.List - Basic.Token.LParen)
         loop
         {
-            Next();
-            CMP #' '
-            if (C) { return; }              // the next word
-            CMP # Basic.Code.Loop
-            if (Z)
+            LDA # Basic.Code.Expr
+            if (C)
             {
-                loop                        // back to the word's last character
+                Next();
+                CMP #' '
+                if (C) { return; }          // the next word
+                CMP # Basic.Code.Loop
+                if (Z)
                 {
-                    LDA Basic.kwL
-                    if (Z) { DEC Basic.kwH }
-                    DEC Basic.kwL
-                    LDA [Basic.kw]
-                    if (MI) { break; }
+                    loop                    // back to the word's last character
+                    {
+                        LDA Basic.kwL
+                        if (Z) { DEC Basic.kwH }
+                        DEC Basic.kwL
+                        LDA [Basic.kw]
+                        if (MI) { break; }
+                    }
+                    continue;               // (C is still set)
                 }
-                continue;
             }
             LDX Basic.kwL                   // an element may look for words of its own
             PHX
@@ -83,6 +88,7 @@ unit Tokens
             STA Basic.kwH
             PLA
             STA Basic.kwL
+            SEC
         }
     }
 
@@ -327,7 +333,7 @@ unit Tokens
         {
             operand();
             Find();
-            CMP # Basic.Token.LParen
+            CMP # Basic.Token.Len
             if (C) { return; }
             TAX
             LDA Basic.Priorities, X
@@ -491,10 +497,10 @@ unit Tokens
     newName()
     {
         INC Basic.names
-        if (Z) { Console.MemFullError(); return; }
+        if (Z) { JMP Console.MemFullError }
         LDA Basic.kwH
         CMP #(Basic.NamesFull / 256)
-        if (C) { Console.MemFullError(); return; }
+        if (C) { JMP Console.MemFullError }
         LDX Basic.nameStart
         loop
         {

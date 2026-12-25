@@ -107,11 +107,9 @@ unit Board
     // without one), and what is typed is that line. MAN or Ctrl+C ends it.
     Auto()
     {
-        LDA Basic.opAL
-        STA Basic.autoLineL
-        LDA Basic.opAH
+        LDX # Basic.autoLineL
+        Store.Set();
         if (MI) { Console.RangeError(); return; }
-        STA Basic.autoLineH
         LDA #10
         Eval.Byte();
         LDA [Basic.lp], Y
@@ -124,9 +122,7 @@ unit Board
             ORA Basic.opAL
             if (Z) { Console.RangeError(); return; }
         }
-        LDA Basic.opAL
-        STA Basic.autoStepL
-        LDA Basic.opAH
-        STA Basic.autoStepH
+        LDX # Basic.autoStepL
+        Store.Set();
     }
 }

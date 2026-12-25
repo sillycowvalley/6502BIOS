@@ -313,6 +313,9 @@ internal static class Linker
             case ReturnNode r:
                 memory[a] = Op(r.Mnemonic, Mode.Implied, cpu, node);
                 return;
+            case SkipNode:
+                memory[a] = SkipNode.Opcode;
+                return;
             case SwitchTableNode t:
             {
                 int lsb = a + SwitchTableNode.CodeSize, msb = lsb + t.Methods.Count;

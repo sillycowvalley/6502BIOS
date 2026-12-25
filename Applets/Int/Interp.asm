@@ -133,7 +133,7 @@ unit Interp
                 PLA
             }
             TAX
-            JMP [Handlers - 2 * Basic.Token.LParen, X]
+            JMP [Handlers - 2 * Basic.Token.Len, X]
         }
         PHX                                 // variable = expression
         Eval.Next();
@@ -141,17 +141,17 @@ unit Interp
         Set();
     }
 
-    // Each token's method from LParen on: for LParen to Not, Eval's (Y past the token, or past
+    // Each token's method from Len on: for Len to PinsFn, Eval's (Y past the token, or past
     // the ')' of a number, which is in Basic.opA), then the statements' (Y past the token, or
     // for Goto to Sleep past the number after it, which is in Basic.opA).
     const uint[] Handlers = {
-        Eval.Bracket, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins, Eval.Len, Eval.Asc, Eval.Not,
+        Eval.Len, Eval.Asc, Eval.Not, Eval.Bracket, Eval.Abs, Eval.Sgn, Eval.Rnd, Eval.Peek, Eval.Pins,
         Flow.Goto, Flow.Gosub, Flow.If, tab, Board.Poke, Board.Call, Board.Pins, Board.PinMode,
         Board.Auto, Store.Del, Store.Himem, Store.Lomem, Board.Sleep,
         Store.ListStatement, Flow.Run, Store.NewStatement, Disk.Save, Disk.Load, system,
         print, Vars.Clear, Flow.Return, Flow.Pop, Flow.For, Flow.Next, Flow.Con, trace, noTrace,
-        Vars.Dim, Flow.Input, dsp, noDsp, Man, Flow.SkipStatement, Ready, Statement,
-        thenLine, 0, 0, setElement, Strings.Assign, noEnd
+        Vars.Dim, Flow.Input, dsp, dsp, Man, Flow.SkipStatement, Ready, Statement,
+        thenLine, setElement, Strings.Assign, noEnd
     };
 
     // IF ... THEN line
@@ -246,22 +246,17 @@ unit Interp
         Console.NewLine();
     }
 
-    // DSP name: report every change to it while a program runs.
+    // DSP name: report every change to it while a program runs. NODSP name: no more.
+    // Input: A = 2 * the token
     dsp()
     {
+        EOR #(2 * Basic.Token.NoDsp)
+        PHA
         LDA [Basic.lp], Y
         INY
         TAX
+        PLA
         STA Basic.Watched, X
-    }
-
-    // NODSP name
-    noDsp()
-    {
-        LDA [Basic.lp], Y
-        INY
-        TAX
-        STZ Basic.Watched, X
     }
 
     // TAB n: blanks up to column n (1 to 255; nothing if the line is there already).

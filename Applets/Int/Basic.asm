@@ -63,6 +63,8 @@ unit Basic
     const byte pad          = 0x86;     // Console.Number: the least columns
     const byte temp         = 0x87;
     const byte temp2        = 0x88;
+    const byte oper         = 0x87;     // Eval: the operator, and where its right side starts
+    const byte right        = 0x88;
 
     const byte opA          = 0x89;     // arithmetic: the value, and an operator's right side
     const byte opAL         = 0x89;
@@ -182,15 +184,15 @@ unit Basic
         Div     = 20,
         Plus    = 21,       // what an operand may start with: + and -
         Minus   = 22,
-        LParen  = 23,       // a number in brackets
-        Abs     = 24,
-        Sgn     = 25,
-        Rnd     = 26,
-        Peek    = 27,
-        PinsFn  = 28,
-        Len     = 29,       // a string in brackets
-        Asc     = 30,
-        Not     = 31,       // an operand
+        Len     = 23,       // a string in brackets
+        Asc     = 24,
+        Not     = 25,       // an operand
+        LParen  = 26,       // a number in brackets: from here to Sleep an expression comes first
+        Abs     = 27,
+        Sgn     = 28,
+        Rnd     = 29,
+        Peek    = 30,
+        PinsFn  = 31,
         Goto    = 32,       // the statements that start with an expression
         Gosub   = 33,
         If      = 34,
@@ -228,14 +230,15 @@ unit Basic
         End     = 66,
         Let     = 67,
         Num     = 68,       // no word: in a statement's place, IF ... THEN line
-        Quote   = 69,
-        Text    = 70,
-        Arr     = 71,
-        Str     = 72,
-        NoEnd   = 73,
+        Arr     = 69,
+        Str     = 70,
+        NoEnd   = 71,
+        Quote   = 72,
+        Text    = 73,
     }
 
-    // What may follow a word: codes after it in Words. A token below 7 stands for itself, and
+    // What may follow a word: codes after it in Words (and an expression before that, after the
+    // words from LParen to Sleep). A token below 7 stands for itself, and
     // must be there; the others are Tokens' elements.
     enum Code
     {
@@ -266,28 +269,28 @@ unit Basic
         '='+Last, '#'+Last, '<', '>'+Last, '<', '='+Last, '>', '='+Last, '<'+Last, '>'+Last,
         "STE", 'P'+Last, "THE", 'N'+Last, "MO", 'D'+Last, "AN", 'D'+Last, "O", 'R'+Last,
         '^'+Last, '*'+Last, '/'+Last, '+'+Last, Code.Operand, '-'+Last, Code.Operand,
-        '('+Last, Code.Expr, Token.RParen,
-        "ABS", '('+Last, Code.Expr, Token.RParen,
-        "SGN", '('+Last, Code.Expr, Token.RParen,
-        "RND", '('+Last, Code.Expr, Token.RParen,
-        "PEEK", '('+Last, Code.Expr, Token.RParen,
-        "PINS", '('+Last, Code.Expr, Token.RParen,
         "LEN", '('+Last, Code.Str, Token.RParen,
         "ASC", '('+Last, Code.Str, Token.RParen,
         "NO", 'T'+Last, Code.Operand,
-        "GOT", 'O'+Last, Code.Expr,
-        "GOSU", 'B'+Last, Code.Expr,
-        "I", 'F'+Last, Code.Expr, Code.Then,
-        "TA", 'B'+Last, Code.Expr,
-        "POK", 'E'+Last, Code.Expr, Token.Comma, Code.Expr,
-        "CAL", 'L'+Last, Code.Expr,
-        "PIN", 'S'+Last, Code.Expr, Token.Comma, Code.Expr,
-        "PINMOD", 'E'+Last, Code.Expr, Token.Comma, Code.Expr,
-        "AUT", 'O'+Last, Code.Expr, Code.More, Code.Expr,
-        "DE", 'L'+Last, Code.Expr, Code.More, Code.Expr,
-        "HIMEM", ':'+Last, Code.Expr,
-        "LOMEM", ':'+Last, Code.Expr,
-        "SLEE", 'P'+Last, Code.Expr,
+        '('+Last, Token.RParen,
+        "ABS", '('+Last, Token.RParen,
+        "SGN", '('+Last, Token.RParen,
+        "RND", '('+Last, Token.RParen,
+        "PEEK", '('+Last, Token.RParen,
+        "PINS", '('+Last, Token.RParen,
+        "GOT", 'O'+Last,
+        "GOSU", 'B'+Last,
+        "I", 'F'+Last, Code.Then,
+        "TA", 'B'+Last,
+        "POK", 'E'+Last, Token.Comma, Code.Expr,
+        "CAL", 'L'+Last,
+        "PIN", 'S'+Last, Token.Comma, Code.Expr,
+        "PINMOD", 'E'+Last, Token.Comma, Code.Expr,
+        "AUT", 'O'+Last, Code.More, Code.Expr,
+        "DE", 'L'+Last, Code.More, Code.Expr,
+        "HIMEM", ':'+Last,
+        "LOMEM", ':'+Last,
+        "SLEE", 'P'+Last,
         "LIS", 'T'+Last, Code.AtEnd, Code.Expr, Code.More, Code.Expr,
         "RU", 'N'+Last, Code.AtEnd, Code.Expr,
         "NE", 'W'+Last,

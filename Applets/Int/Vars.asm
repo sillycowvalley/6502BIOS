@@ -82,16 +82,16 @@ unit Vars
         if (NC) { INY }                     // a string's '('
         Eval.Expression();
         CPX # Basic.Token.RParen
-        if (NZ) { Console.SyntaxError(); return; }  // A$(i,j)
+        if (NZ) { JMP Console.SyntaxError }  // A$(i,j)
         INY
         STY Basic.tp
         PLX
         PLP
         if (NC) { Strings.Check(); }        // 1 to 255 characters
         LDA Basic.opAH
-        if (MI) { Console.RangeError(); return; }
+        if (MI) { JMP Console.RangeError }
         ORA Basic.opAL
-        if (Z) { Console.RangeError(); return; }
+        if (Z) { JMP Console.RangeError }
         LDA Basic.varEndL                   // where: a new one at VAREND
         STA Basic.vpL
         LDA Basic.varEndH
@@ -103,8 +103,7 @@ unit Vars
             if (NZ)
             {
                 LDX # Basic.Message.Dim
-                Console.Error();
-                return;
+                JMP Console.Error
             }
             Locate();
         }
@@ -122,12 +121,12 @@ unit Vars
         LDA Basic.vpH
         ADC Basic.distH
         STA Basic.distH
-        if (C) { Console.MemFullError(); return; }
+        if (C) { JMP Console.MemFullError }
         LDA Basic.ppL
         CMP Basic.distL
         LDA Basic.ppH
         SBC Basic.distH
-        if (NC) { Console.MemFullError(); return; }
+        if (NC) { JMP Console.MemFullError }
         STX Basic.lastDim
         LDA Basic.vpL
         STA Basic.ValuesL, X

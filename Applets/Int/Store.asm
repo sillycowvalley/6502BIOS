@@ -243,10 +243,8 @@ unit Store
         LDA Basic.varEndH                   // and its page is above VAREND's
         CMP Basic.opAH
         if (C) { Console.MemFullError(); return; }
-        LDA Basic.opAL
-        STA Basic.himemL
-        LDA Basic.opAH
-        STA Basic.himemH
+        LDX # Basic.himemL
+        Set();
         empty();
         Interp.Ready();
     }
@@ -311,26 +309,27 @@ unit Store
     // n is in Basic.opA, and there may be a ', m'. Output: Basic.lineNo = n, Basic.lastNo = m or n
     range()
     {
-        LDX #0
-        bound();
+        LDX # Basic.lineNoL
+        Set();
         LDA [Basic.lp], Y
         CMP # Basic.Token.Comma
         if (Z)
         {
             Eval.Next();
         }
-        LDX #(Basic.lastNoL - Basic.lineNoL)
-        bound();
+        LDX # Basic.lastNoL
+        Set();
+        SMB7 Basic.lineNoH                  // (as in a record)
+        SMB7 Basic.lastNoH
     }
 
-    // Basic.lineNo (X = 0) or Basic.lastNo = Basic.opA, with bit 15 set as in a record.
-    bound()
+    // The two bytes at X = Basic.opA. Output: the flags of its high byte
+    Set()
     {
         LDA Basic.opAL
-        STA Basic.lineNoL, X
+        STA 0x00, X
         LDA Basic.opAH
-        ORA #0x80
-        STA Basic.lineNoH, X
+        STA 0x01, X
     }
 
     // Lists the lines from Basic.lineNo to Basic.lastNo, to the console or to the file SAVE is
