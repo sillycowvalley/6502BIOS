@@ -226,7 +226,6 @@ lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 | No way out (it was the machine's system) | `SYSTEM` and Ctrl+D | The shell is there (Ken's rule) |
 | LIST wraps at 32 columns | No wrap | That was the Apple's screen (Ken's rule) |
 | A keyword's blanks set per keyword | A blank before a keyword that starts with a letter, after one that ends with one | Ken's rule |
-| The syntax checked by a table-driven parser | Checked by a hand-written one | Written fresh: the table is Apple's |
 | `A(0)` reads the word below the array | `*** RANGE ERR`: both ends are checked | Ken's rule: a missing check is a bug |
 
 ## Benchmarks
@@ -264,8 +263,9 @@ BIOS's:
   floating point, mini-assembler and Sweet 16 after it. Its graphics, paddle and cassette statements are in them; the
   Monitor's code that does their work is not, as the BIOS's is not in `int`'s. `int` has not those statements, and has
   files, `PINS`, `PINMODE`, `SLEEP`, `SYSTEM` and Ctrl+D.
-- **Not the same machine.** `int` uses the 65C02's instructions, which came after 1977, and 3.25K of RAM for its tables;
-  the original ran in an Apple II with as little as 4K for everything.
+- **Not the same machine.** `int` uses the 65C02's instructions, which came after 1977, in some 295 places; written out
+  for the 6502 it would be up to 520 bytes longer (an estimate, by counting them). It also uses 3.25K of RAM for its
+  tables, where an Apple II could have as little as 4K for everything.
 - **Size against speed.** Without the two short ways through an expression `int` is some 90 bytes smaller and 7% to 15%
   slower.
 
