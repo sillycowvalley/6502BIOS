@@ -19,7 +19,8 @@ namespace Hopper6502;
 /// the mouse into what a VT100 sends, or with the Reggie extensions on what the Reggie terminal sends
 /// (<see cref="ReggieKeys"/>). A status strip below the screen says the mode (VT100 or Reggie, and
 /// ^C BREAK) and the last message. With the extensions off, drag to select (copied as the button
-/// comes up) and the right button pastes; Shift+right button opens the menu; Ctrl+Shift+C copies,
+/// comes up); the right button copies the selection and clears it, or pastes when nothing is
+/// selected (<see cref="CopyOrPaste"/>); Shift+right button opens the menu; Ctrl+Shift+C copies,
 /// Ctrl+Shift+V pastes.
 /// </summary>
 public sealed class TerminalView : Control
@@ -64,7 +65,7 @@ public sealed class TerminalView : Control
         clear.Click += (_, _) => ClearScreen();
         ContextMenu = new ContextMenu();
         foreach (var item in new object[] { copy, paste, new Separator(), clear }) ContextMenu.Items.Add(item);
-        // the right button pastes (as in Reggie Terminal and Tera Term), and with the Reggie
+        // the right button copies or pastes (as in Windows' own console), and with the Reggie
         // extensions on it is the program's: the menu only for Shift+right-click with them off
         AddHandler(ContextRequestedEvent, (_, e) => { if (Model.Extended || !shiftRight) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         blink = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ScreenRaster.BlinkMilliseconds) };
@@ -83,7 +84,7 @@ public sealed class TerminalView : Control
     /// <summary>Raised with the bytes a key press sends.</summary>
     public event Action<byte[]>? Send;
 
-    /// <summary>Raised for Ctrl+Shift+C (the window copies) and Ctrl+Shift+V or the right button (the window pastes).</summary>
+    /// <summary>Raised for Ctrl+Shift+C (the window copies) and Ctrl+Shift+V (the window pastes), and by <see cref="CopyOrPaste"/>.</summary>
     public event Action? CopyRequested, PasteRequested;
 
     public static readonly StyledProperty<int> ScaleProperty =
@@ -227,6 +228,21 @@ public sealed class TerminalView : Control
     {
         selectStart = selectEnd = null;
         InvalidateVisual();
+    }
+
+    /// <summary>
+    /// What the right button does: with a selection, copies it and clears it; with none, pastes.
+    /// Never both, so the next right-click is the paste.
+    /// </summary>
+    public void CopyOrPaste()
+    {
+        if (!HasSelection)
+        {
+            PasteRequested?.Invoke();
+            return;
+        }
+        CopyRequested?.Invoke();   // takes the text before it returns
+        ClearSelection();
     }
 
     /// <summary>
@@ -444,7 +460,7 @@ public sealed class TerminalView : Control
         shiftRight = point.Properties.IsRightButtonPressed && (e.KeyModifiers & KeyModifiers.Shift) != 0;
         if (point.Properties.IsRightButtonPressed)
         {
-            if (!shiftRight) PasteRequested?.Invoke();   // the right button pastes; Shift+right opens the menu
+            if (!shiftRight) CopyOrPaste();   // Shift+right opens the menu
             return;
         }
         if (!point.Properties.IsLeftButtonPressed) return;

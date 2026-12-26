@@ -556,8 +556,9 @@ public sealed class BoardView : UserControl
     }
 
     /// <summary>
-    /// A right-click anywhere on the page pastes into the console that shows and gives it the keys.
-    /// Over the console the console decides (it pastes, Shift+right opens its menu, or the program
+    /// A right-click anywhere on the page does what it does in the console that shows (copies its
+    /// selection, or pastes when there is none) and gives it the keys.
+    /// Over the console the console decides (it copies or pastes, Shift+right opens its menu, or the program
     /// has the mouse); elsewhere Shift+right does nothing.
     /// </summary>
     private void OnPagePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -567,7 +568,7 @@ public sealed class BoardView : UserControl
         e.Handled = true;
         if ((e.KeyModifiers & KeyModifiers.Shift) != 0) return;
         terminal.Focus();
-        Paste();
+        terminal.CopyOrPaste();
     }
 
     // ---- The real board: Install /bin and Install /usr over Web Serial ----

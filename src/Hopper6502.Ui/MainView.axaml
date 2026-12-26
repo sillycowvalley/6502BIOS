@@ -324,7 +324,7 @@
             </local:TerminalView>
           </Border>
           <TextBlock Name="ConsoleNote" Classes="note" Margin="0,5,0,0" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"
-                     Text="Click in the console and type: the keys go to the board. Ctrl+C breaks a running applet; drag to select and copy, the right button or Ctrl+Shift+V pastes at the serial port's pace." />
+                     Text="Click in the console and type: the keys go to the board. Ctrl+C breaks a running applet; drag to select and copy, the right button copies the selection, or pastes when there is none; Ctrl+Shift+V pastes, at the serial port's pace." />
         </StackPanel>
         </Panel>
       </HeaderedContentControl>
