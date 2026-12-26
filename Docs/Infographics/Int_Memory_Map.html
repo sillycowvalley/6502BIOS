@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  Source of Int_Memory_Map.png, beside it, which Applets/Int/Docs/Int.md shows. The addresses and
+  bytes were read from the emulated board while sieve.int ran under int (BIOS 1.14). Edit this
+  file, then render it again: in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M
+  for the device toolbar. Set the dimensions to Responsive, 1200 x 1330; from the toolbar's menu
+  (the three dots) choose "Add device pixel ratio" and set it to 2; then choose "Capture
+  screenshot" from the same menu. The result is 2400 x 2660; save it over Int_Memory_Map.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono (Arial and Consolas on Windows).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The BYTE sieve in memory, under int</title>
+<style>
+:root {
+  --ink: #1e2633; --muted: #5b6577; --line: #d9dee7; --bg: #e9edf3;
+  --num: #0369a1; --numbg: #dbeafe; --adr: #c2410c; --adrbg: #ffedd5;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1200px; height: 1330px; overflow: hidden; background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, sans-serif; font-size: 17px; line-height: 1.35; position: relative;
+}
+.mono { font-family: "DejaVu Sans Mono", Consolas, monospace; }
+header { height: 84px; background: #0f1b2d; color: #fff; padding: 14px 24px; }
+header h1 { margin: 0; font-size: 28px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header div { color: #b9c6dc; font-size: 16px; }
+.panel { position: absolute; background: #fff; border-radius: 10px; padding: 14px 18px; box-shadow: 0 2px 8px rgba(15,27,45,.08); }
+h2 { margin: 0 0 10px; font-size: 20px; color: #0f1b2d; }
+h2 small { font-weight: normal; font-size: 16px; color: var(--muted); }
+.num { color: var(--num); font-weight: bold; }
+.adr { color: var(--adr); font-weight: bold; }
+
+#map { left: 20px; top: 100px; width: 410px; height: 780px; }
+.row { position: relative; margin-left: 66px; border: 1px solid #fff; border-width: 1px 0; padding: 0 12px; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
+.row b { font-size: 17px; }
+.row i { font-style: normal; font-size: 15px; color: #475063; }
+.row u { position: absolute; left: -66px; bottom: 0; text-decoration: none; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 16px; color: var(--muted); }
+.sys { background: #dfe4ec; } .int { background: #ddd6fe; } .arr { background: #bbf7d0; }
+.free { background: repeating-linear-gradient(135deg, #f6f8fa 0 8px, #eef1f5 8px 16px); }
+.prog { background: #fdba74; }
+
+#prog { left: 478px; top: 100px; width: 702px; height: 312px; }
+#jump { left: 478px; top: 428px; width: 702px; height: 452px; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 4px 10px; border-bottom: 1px solid #edf0f4; height: 30px; }
+td:first-child { font-family: "DejaVu Sans Mono", Consolas, monospace; color: var(--muted); width: 74px; }
+td:last-child { color: #475063; }
+tr.gap td { color: var(--muted); }
+tr.t td { background: var(--adrbg); } tr.g td { background: #f1f5f9; }
+tr td.b { font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; }
+
+.bytes { display: flex; margin: 4px 0 0 118px; }
+.bytes div { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 20px; text-align: center; border: 1px solid #c4ccd8; margin-right: -1px; padding: 5px 0; background: #f8fafc; }
+.w1 { width: 62px; } .w2 { width: 116px; }
+.bytes.cap div { border-color: transparent; background: none; font: 14px "Liberation Sans", Arial, sans-serif; color: var(--muted); padding: 0; line-height: 1.2; }
+.lab { position: absolute; left: 18px; font-weight: bold; }
+.n { background: var(--numbg) !important; color: var(--num); font-weight: bold; }
+.a { background: var(--adrbg) !important; color: var(--adr); font-weight: bold; }
+.bits { display: flex; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 18px; }
+.bits span { width: 23px; height: 32px; line-height: 30px; text-align: center; border: 1px solid #c4ccd8; margin-right: -1px; }
+.bits span:nth-child(8) { margin-right: 5px; }
+.bits .top { color: #fff; font-weight: bold; }
+.br { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+.br > .v { width: 62px; font-size: 20px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; }
+
+#why { left: 20px; top: 896px; width: 1160px; height: 416px; }
+svg { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The BYTE sieve in memory <span>· while it runs under int</span></h1>
+  <div>Addresses in hex, read from the emulated board. Heights are not to scale.</div>
+</header>
+
+<div class="panel" id="map">
+  <h2>The whole 64K</h2>
+  <div class="row sys" style="height:58px"><u>E000</u><b>BIOS</b><i>8K</i></div>
+  <div class="row int" style="height:72px"><u>DE00</u><b>int's working memory</b><i>512 bytes: the typed line, FORs, GOSUBs</i></div>
+  <div class="row prog" style="height:88px"><u>DC60</u><b>The sieve program</b><i style="color:#5a3410">416 bytes: lines, names, values</i></div>
+  <div class="row free" style="height:132px"><u>5F02</u><b>Free</b><i>32,094 bytes</i></div>
+  <div class="row arr" style="height:112px"><u>1F00</u><b>FLAGS(8191)</b><i>16,386 bytes; arrays grow upwards</i></div>
+  <div class="row int" style="height:80px"><u>0B00</u><b>int itself</b><i>5,011 bytes</i></div>
+  <div class="row sys" style="height:58px"><u>0200</u><b>BIOS buffers</b><i>2,304 bytes</i></div>
+  <div class="row sys" style="height:52px"><u>0100</u><b>Stack</b></div>
+  <div class="row sys" style="height:52px"><u>0000</u><b>Zero page</b></div>
+</div>
+
+<div class="panel" id="prog">
+  <h2>Inside the program <small>· DC60 to DDFF, against the top of the workspace</small></h2>
+  <table>
+    <tr><td>DC60</td><td class="b">1 REM ... to line 14</td><td>one after another, no links</td></tr>
+    <tr class="t"><td>DD72</td><td class="b">15 IF K &gt; SIZE THEN 19</td><td class="adr">line 18 jumps here</td></tr>
+    <tr class="gap"><td>DD7E</td><td class="b">16, 17</td><td></td></tr>
+    <tr class="g"><td>DD93</td><td class="b">18 GOTO 15</td><td>8 bytes, shown below</td></tr>
+    <tr class="gap"><td>DD9B</td><td class="b">19 to 24 END</td><td>then an end mark</td></tr>
+    <tr><td>DDCF</td><td>The names</td><td>SIZE, FLAGS(, ITER, COUNT, I, PRIME, K</td></tr>
+    <tr><td>DDF0</td><td>Their values</td><td>2 bytes each</td></tr>
+  </table>
+</div>
+
+<div class="panel" id="jump">
+  <h2>18 GOTO 15 <small>· the same two bytes hold the number, then the address</small></h2>
+  <div class="bytes cap"><div class="w1">length</div><div class="w2">line 18</div><div class="w1">GOTO</div><div class="w1">number</div><div class="w2">where to</div><div class="w1">end</div></div>
+  <div class="lab" style="margin-top:9px">As typed</div>
+  <div class="bytes"><div class="w1">08</div><div class="w2">12 80</div><div class="w1">2C</div><div class="w1">46</div><div class="w2 n">0F 00</div><div class="w1">00</div></div>
+  <div class="lab" style="margin-top:17px">After it<br>has run</div>
+  <div class="bytes" style="margin-top:14px"><div class="w1">08</div><div class="w2">12 80</div><div class="w1">2C</div><div class="w1">46</div><div class="w2 a">72 FF</div><div class="w1">00</div></div>
+  <div style="margin:22px 0 0; color:var(--muted); font-size:16px">Low byte first, so those are 000F and FF72. The top bit says which it is:</div>
+  <div class="br num"><div class="v">000F</div><div class="bits"><span class="top" style="background:#0369a1">0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>1</span><span>1</span><span>1</span><span>1</span></div><div>0: line number 15</div></div>
+  <div class="br adr"><div class="v">FF72</div><div class="bits"><span class="top" style="background:#c2410c">1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>0</span><span>1</span><span>1</span><span>1</span><span>0</span><span>0</span><span>1</span><span>0</span></div><div>1: an address</div></div>
+  <div class="mono" style="margin-top:16px; font-size:20px"><span class="adr">FF72</span> − 2200 = <b>DD72</b> <span style="font:17px 'Liberation Sans',Arial,sans-serif">, where line 15 is. No search.</span></div>
+  <div style="margin-top:14px; font-size:16px; color:var(--muted)">The sieve's other two jumps do the same: THEN 19 is 9B FF, THEN 20 is A6 FF.<br>A line's own number (12 80 is 18) always has its top bit set, and never changes.</div>
+</div>
+
+<div class="panel" id="why">
+  <h2>How can 15 bits hold a 64K address? <small>· They only have to reach the 32K where programs are</small></h2>
+</div>
+<svg width="1200" height="1330" font-family="'Liberation Sans', Arial, sans-serif">
+  <!-- the program's row, opened out -->
+  <path d="M412 282 L478 110 L478 402 L412 368 Z" fill="#fdba74" opacity=".45"/>
+  <!-- memory -->
+  <g font-size="17" fill="#1e2633">
+    <text x="38" y="1003" font-weight="bold">Memory</text>
+    <text x="38" y="1163" font-weight="bold">In a GOTO</text>
+  </g>
+  <!-- 64K = 1024 px from x=140: 16 px a K -->
+  <rect x="140" y="972" width="376" height="50" fill="#e2e8f0"/>
+  <rect x="516" y="972" width="512" height="50" fill="#fdba74"/>
+  <rect x="1028" y="972" width="136" height="50" fill="#dfe4ec"/>
+  <path d="M516 1022 L1028 1022 L1164 1132 L652 1132 Z" fill="#fdba74" opacity=".35"/>
+  <rect x="140" y="1132" width="512" height="50" fill="#bfdbfe"/>
+  <rect x="652" y="1132" width="512" height="50" fill="#fdba74"/>
+  <rect x="1021" y="972" width="7" height="50" fill="#9a3412"/>
+  <rect x="1157" y="1132" width="7" height="50" fill="#9a3412"/>
+  <g font-size="17" fill="#1e2633" text-anchor="middle">
+    <text x="328" y="1003">Below: found by number</text>
+    <text x="762" y="1003" font-weight="bold">32K, ending where the program ends</text>
+    <text x="1096" y="1003">int, BIOS</text>
+    <text x="396" y="1163" font-weight="bold" fill="#0369a1">Top bit 0: a line number, 0 to 32767</text>
+    <text x="900" y="1163" font-weight="bold" fill="#9a3412">Top bit 1: an address</text>
+    <text x="840" y="1083" font-weight="bold" fill="#9a3412">moved up by 2200</text>
+  </g>
+  <g font-size="15" fill="#5b6577" font-family="'DejaVu Sans Mono', Consolas, monospace" text-anchor="middle">
+    <text x="158" y="966">0000</text><text x="516" y="966">5E00</text><text x="1022" y="966">DE00</text><text x="1146" y="966">FFFF</text>
+    <text x="158" y="1202">0000</text><text x="652" y="1202">8000</text><text x="1146" y="1202">FFFF</text>
+  </g>
+  <g font-size="17" fill="#1e2633">
+    <circle cx="46" cy="1234" r="4" fill="#c2410c"/><text x="60" y="1240">The program sits at the top of the workspace, so its lines are in that 32K. The sieve is the dark sliver at the right.</text>
+    <circle cx="46" cy="1262" r="4" fill="#c2410c"/><text x="60" y="1268">In a program longer than 32K, a line below 5E00 has no address to keep: a jump to it looks for its number every time.</text>
+    <circle cx="46" cy="1290" r="4" fill="#c2410c"/><text x="60" y="1296">LIST, SAVE and any change to the program put the line numbers back first.</text>
+  </g>
+</svg>
+</body>
+</html>
