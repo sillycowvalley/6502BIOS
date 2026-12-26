@@ -269,8 +269,8 @@ Apple's keyboard and `CALL -936`, which it leaves out (49 bytes).
 
 **A GOTO finds its line once.** The first time it runs, the line's address takes the place of the number in the GOTO,
 GOSUB or THEN itself, and from then on the jump is direct. Line numbers end at 32767, so bit 15 is free to
-say which of the two is there: set, it is an address. LIST, SAVE and anything that moves the program put the numbers back
-first (`Store.Unlink`).
+say which of the two is there: set, it is an address. Before LIST or SAVE, or anything that
+moves the program, a routine goes through every line and puts the numbers back (`Unlink`, in `Store.asm`).
 
 ### How 15 bits reach 64K of memory
 
