@@ -1,0 +1,12 @@
+A sum may be -32768 part way through.
+NOT YET ON KEN: step 3, -32768 part way through a sum
+
+   |>10 I = 1
+   |>20 Y = (0 - 32767) - I + 1
+   |>30 PRINT Y
+   |>50 END
+   |>RUN
+   |-32767
+   |>PRINT -32767-1+1
+   |-32767
+   |>

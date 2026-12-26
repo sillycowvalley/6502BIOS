@@ -1,0 +1,13 @@
+A variable that does not fit stops the run with MEM FULL. The two arrays
+are on one line because the Pi has room for the first.
+
+   |>10 DIM A(10)
+   |>20 PRINT 1
+   |>30 DIM B(32000): DIM C(32000)
+   |>50 PRINT 2
+   |>60 END
+   |>RUN
+   |1
+   |*** MEM FULL ERR
+   |\aSTOPPED AT 30
+   |>

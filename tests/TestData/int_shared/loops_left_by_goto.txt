@@ -1,0 +1,22 @@
+A FOR on a variable whose loop is open takes that loop's place and no
+other's, so loops left by GOTO don't add up to sixteen.
+
+   |>10 FOR I = 1 TO 2
+   |>20 FOR J = 1 TO 2
+   |>30 C = C + 1: IF C < 40 THEN 10
+   |>40 PRINT C;" ";I;J
+   |>50 NEXT J: NEXT I: END
+   |>RUN
+   |40 11
+   |41 12
+   |42 21
+   |43 22
+   |>NEW
+   |>10 FOR I = 1 TO 2: FOR J = 1 TO 2
+   |>20 K = K + 1: IF K = 1 THEN 40
+   |>30 PRINT J: NEXT J: END
+   |>40 FOR I = 7 TO 8: GOTO 30
+   |>RUN
+   |1
+   |2
+   |>

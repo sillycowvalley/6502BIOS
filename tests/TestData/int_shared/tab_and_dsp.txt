@@ -1,0 +1,22 @@
+TAB n moves to column n, on the 6502 by telling the terminal and on Ken
+by blanks; DSP reports each change to a variable while the program runs,
+until NODSP.
+
+   |>10 PRINT 1
+   |>20 TAB 9
+   |>30 PRINT 2
+   |>40 DSP A
+   |>50 A = 1
+   |>60 A = 2
+   |>70 NODSP A
+   |>80 A = 3
+   |>90 PRINT A
+   |>100 END
+   |>RUN
+   |1
+6  |\e[9G2
+K  |        2
+   |#50 A=1
+   |#60 A=2
+   |3
+   |>

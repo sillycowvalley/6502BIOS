@@ -1,0 +1,27 @@
+A command (RUN, LIST, SAVE) in a program's line, or after a colon: the
+6502 runs it; Ken's int refuses the line as it is typed, because a
+command needs the prompt.
+
+   |>10 PRINT "OLD": END
+K  |>80 RUN
+K  |*** SYNTAX ERR
+K  |\a>90 IF 1 THEN LIST
+K  |*** SYNTAX ERR
+K  |\a>PRINT 4: SAVE X
+K  |*** SYNTAX ERR
+K  |\a>IF 1 THEN LIST
+K  |*** SYNTAX ERR
+K  |\a>PRINT 1
+K  |1
+6  |>IF 1 THEN LIST
+6 L|   10 PRINT "OLD": END
+6  |>PRINT 4: SAVE X
+6  |4
+6  |>80 LIST: END
+6  |>GOTO 80
+6 L|   10 PRINT "OLD": END
+6 L|   80 LIST: END
+6  |>80
+   |>RUN
+   |OLD
+   |>

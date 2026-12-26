@@ -1,0 +1,12 @@
+After REM the rest of the line is the remark, whatever it starts with.
+
+   |>10 REM=== TITLE
+   |>20 REM=A
+   |>30 PRINT 1: END
+   |>LIST
+  L|   10 REM === TITLE
+  L|   20 REM =A
+  L|   30 PRINT 1: END 
+   |>RUN
+   |1
+   |>

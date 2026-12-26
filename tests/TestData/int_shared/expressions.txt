@@ -1,0 +1,60 @@
+The precedence machine. 16-bit numbers from -32767 to 32767; * / MOD
+take the sign afterwards (-7/2 is -3, 7 MOD -2 is -1); division by 0 is
+>32767; a relational is 1 or 0; ^ is left-associative and unary - and
+NOT bind tighter than it.
+
+   |>PRINT 1+1
+   |2
+   |>PRINT 32767
+   |32767
+   |>PRINT -32767
+   |-32767
+   |>PRINT 32767+1
+   |*** >32767 ERR
+   |\a>PRINT 6*7
+   |42
+   |>PRINT -6*7
+   |-42
+   |>PRINT 7/2
+   |3
+   |>PRINT -7/2
+   |-3
+   |>PRINT 7 MOD 2
+   |1
+   |>PRINT -7 MOD 2
+   |-1
+   |>PRINT 7 MOD -2
+   |-1
+   |>PRINT 1/0
+   |*** >32767 ERR
+   |\a>PRINT 2^10
+   |1024
+   |>PRINT 2^0
+   |1
+   |>PRINT 2^-1
+   |0
+   |>PRINT 2^15
+   |*** >32767 ERR
+   |\a>PRINT 1=1
+   |1
+   |>PRINT 1#2
+   |1
+   |>PRINT 32767>-32767
+   |1
+   |>PRINT NOT 0
+   |1
+   |>PRINT 1 AND 0
+   |0
+   |>PRINT 0 OR 99
+   |1
+   |>PRINT (10>9)+1
+   |2
+   |>PRINT ((((1))))
+   |1
+   |>PRINT -2^2
+   |4
+   |>PRINT 2^3^2
+   |64
+   |>PRINT NOT 1=2
+   |0
+   |>

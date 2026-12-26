@@ -1,0 +1,28 @@
+One INPUT line may hold several numeric replies separated by commas;
+what is left over is dropped; blanks do not count, not even in a number;
+a number past 32767 says so.
+
+   |>10 INPUT A, B, C
+   |>20 PRINT A + B + C
+   |>30 INPUT D, E
+   |>40 PRINT D
+   |>50 PRINT E
+   |>60 INPUT F
+   |>70 PRINT F
+   |>80 END
+   |>RUN
+   |?\i1, 2
+   |?\i3
+   |6
+   |?\i4,5,6
+   |4
+   |5
+   |?\i7X
+   |*** SYNTAX ERR
+   |\aRETYPE LINE
+   |?\i32768
+   |*** >32767 ERR
+   |\aRETYPE LINE
+   |?\i - 9 8
+   |-98
+   |>

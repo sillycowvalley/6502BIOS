@@ -1,0 +1,46 @@
+The last array or string made may be DIMmed again, larger or smaller;
+any other is DIM. It is empty then on the 6502, and on Ken keeps what
+still fits.
+
+   |>5 I = 0
+   |>10 DIM A(5)
+   |>20 GOSUB 200
+   |>30 PRINT A(5)
+   |>40 DIM A(7)
+   |>50 PRINT A(5)
+   |>60 PRINT A(7)
+   |>70 DIM B$(10)
+   |>80 B$ = "HELLO"
+   |>90 DIM B$(3)
+   |>100 PRINT B$
+   |>110 DIM A(3)
+   |>120 END
+   |>200 FOR I = 1 TO 5
+   |>210 A(I) = I
+   |>220 NEXT I
+   |>230 RETURN
+   |>RUN
+   |5
+6  |0
+6  |0
+6  |
+K  |5
+K  |0
+K  |HEL
+   |*** DIM ERR
+   |\aSTOPPED AT 110
+   |>NEW
+   |>5 I = 1
+   |>10 DIM A(6)
+   |>20 GOSUB 100
+   |>30 DIM A(3)
+   |>40 GOSUB 100
+   |>50 END
+   |>100 FOR I = 1 TO 5
+   |>110 A(I) = I
+   |>120 NEXT I
+   |>130 RETURN
+   |>RUN
+   |*** RANGE ERR
+   |\aSTOPPED AT 110
+   |>

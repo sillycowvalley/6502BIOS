@@ -1,0 +1,10 @@
+One DIM may make several, numbers and strings.
+NOT YET ON KEN: step 3, lists
+
+   |>DIM A(5),B(3)
+   |>A(5) = 7: B(3) = 8: PRINT A(5);B(3)
+   |78
+   |>DIM R$(4),S(2)
+   |>R$ = "ABCD": S(2) = 9: PRINT R$;S(2)
+   |ABCD9
+   |>

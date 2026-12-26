@@ -1,0 +1,19 @@
+PRINT's ';' joins, ',' tabs to the next column of 8, either at the end
+keeps the line going; strings print as typed (in upper case). CLR
+forgets the variables.
+
+   |>10 PRINT "A","BB";"C",1
+   |>20 PRINT "NO END";
+   |>30 PRINT " HERE",
+   |>40 PRINT
+   |>50 END
+   |>RUN
+   |A       BBC     1
+   |NO END HERE     
+   |>A = 5
+   |>PRINT A
+   |5
+   |>CLR
+   |>PRINT A
+   |0
+   |>

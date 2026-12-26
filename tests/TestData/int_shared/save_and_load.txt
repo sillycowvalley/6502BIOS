@@ -1,0 +1,44 @@
+SAVE writes the program, NEW empties it, LOAD brings it back. LOAD stops
+at a line it cannot take, says the last number it read, and keeps the
+lines before it. Of a line too long, the 6502 has not read the number
+and Ken has.
+
+FILE: bad.int
+F  |10 PRINT 1
+F  |20 PRINT (2
+F  |30 END
+FILE: text.int
+F  |10 PRINT 3
+F  |HELLO THERE
+FILE: long.int
+F  |10 PRINT 5
+F  |20 REM XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+
+   |>10 REM ONE
+   |>20 REM TWO
+   |>SAVE PROG
+   |>NEW
+   |>LIST
+   |>LOAD PROG
+   |>LIST
+  L|   10 REM ONE
+  L|   20 REM TWO
+   |>LOAD NOSUCH
+   |*** NO FILE ERR
+   |\a>LOAD bad.int
+   |*** SYNTAX ERR
+   |\aSTOPPED AT 20
+   |>LIST
+  L|   10 PRINT 1
+   |>LOAD text.int
+   |*** SYNTAX ERR
+   |\aSTOPPED AT 10
+   |>LIST
+  L|   10 PRINT 3
+   |>LOAD long.int
+   |*** TOO LONG ERR
+6  |\aSTOPPED AT 10
+K  |\aSTOPPED AT 20
+   |>LIST
+  L|   10 PRINT 5
+   |>

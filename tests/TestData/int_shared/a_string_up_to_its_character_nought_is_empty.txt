@@ -1,0 +1,16 @@
+The usual way to take the last character away, down to nothing.
+
+   |>10 DIM A$(9): A$="ABC"
+   |>20 PRINT LEN(A$);A$: IF LEN(A$)=0 THEN END
+   |>30 A$=A$(1,LEN(A$)-1): GOTO 20
+   |>RUN
+   |3ABC
+   |2AB
+   |1A
+   |0
+   |>DIM B$(9): B$="HELLO"
+   |>B$(2,3)="XX"
+   |*** SYNTAX ERR
+   |\a>PRINT B$;B$(3,2);B$(4,2)
+   |HELLO*** STRING ERR
+   |\a>

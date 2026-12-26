@@ -1,0 +1,13 @@
+Blanks inside a number do not count.
+NOT YET ON KEN: step 3, blanks inside a number
+
+   |>PRINT 1 0
+   |10
+   |>PRINT 1 000+2 3
+   |1023
+   |>95 10 20 30
+   |*** >32767 ERR
+   |\a>1 0 PRINT "TEN": END
+   |>LIST
+  L|   10 PRINT "TEN": END 
+   |>

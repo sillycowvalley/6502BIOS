@@ -1,0 +1,17 @@
+TRACE shows "#line " where the run comes to a line; GOTO at the prompt
+runs from there.
+
+   |>10 I = 1
+   |>20 I = I+1
+   |>30 IF I<=3 THEN 20
+   |>40 PRINT I
+   |>50 END
+   |>TRACE
+   |>RUN
+   |#10 #20 #30 #20 #30 #20 #30 #40 4
+   |#50 >\iNOTRACE
+   |>RUN
+   |4
+   |>GOTO 40
+   |4
+   |>

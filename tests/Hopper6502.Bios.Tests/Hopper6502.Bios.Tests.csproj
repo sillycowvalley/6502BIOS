@@ -32,6 +32,8 @@
     <!-- the IDE console's VT100 model (UI-free), to read full-screen applets such as turbo -->
     <Compile Include="..\..\src\Hopper6502.Ui\Core\TerminalModel.cs" Link="TerminalModel.cs" />
     <Compile Include="..\..\src\Hopper6502.Ui\Core\ReggieKeys.cs" Link="ReggieKeys.cs" />
+    <!-- the player of the int sessions shared with TTLSim (tests/TestData/int_shared/README.md) -->
+    <Compile Include="..\TestData\int_shared\IntSession.cs" Link="IntSession.cs" />
   </ItemGroup>
 
 </Project>

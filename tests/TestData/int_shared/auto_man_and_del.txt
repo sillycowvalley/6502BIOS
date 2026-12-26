@@ -1,0 +1,22 @@
+AUTO numbers the lines typed (the prompt is the number), MAN ends it,
+DEL deletes a line or a range.
+
+   |>AUTO 100
+   |100 \iPRINT 1
+   |110 \iPRINT 2
+   |120 \iMAN
+   |>AUTO 200, 5
+   |200 \iPRINT 3
+   |205 \iMAN
+   |>LIST
+  L|  100 PRINT 1
+  L|  110 PRINT 2
+  L|  200 PRINT 3
+   |>DEL 110
+   |>LIST
+  L|  100 PRINT 1
+  L|  200 PRINT 3
+   |>DEL 200, 205
+   |>LIST
+  L|  100 PRINT 1
+   |>

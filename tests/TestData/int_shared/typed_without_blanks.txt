@@ -1,0 +1,21 @@
+As people typed listings in: the words end where they end. Some names
+are not to be had so.
+NOT YET ON KEN: step 3, words run together
+
+   |>10 FORI=1TO3:PRINT I;:NEXTI
+   |>20 DIM A$(5):INPUTA$:IFA$="Y"THEN40
+   |>30 PRINT "NO"
+   |>40 PRINT "YES":END
+   |>LIST
+  L|   10 FOR I=1 TO 3: PRINT I;: NEXT I
+  L|   20 DIM A$(5): INPUT A$: IF A$="Y" THEN 40
+  L|   30 PRINT "NO"
+  L|   40 PRINT "YES": END 
+   |>RUN
+   |123\iY
+   |YES
+   |>FORCE=1
+   |*** SYNTAX ERR
+   |\a>NOTE=1:TABLE=2:DELAY=3:PRINTER=4:CONE=5:PRINT NOTE+TABLE+DELAY+PRINTER+CONE
+   |15
+   |>
