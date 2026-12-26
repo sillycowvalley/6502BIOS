@@ -1,3 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+
 namespace Hopper6502.IdeTests;
 
 public class TerminalModelTests
@@ -228,6 +233,33 @@ public class TerminalScrollbackTests
         Assert.Equal(2, view.ScrollOffset);
         view.ScrollOffset = 0;
         Assert.Equal(string.Join(Environment.NewLine, "three", "four", "five"), view.SelectedText);
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void ARightClickCopiesAndClearsTheSelectionOrPastesWhenThereIsNone()
+    {
+        var view = new TerminalView { Model = new TerminalModel(10, 3) };
+        view.Model.Feed("hello");
+        var window = new Window { Content = view, Width = 800, Height = 500 };
+        window.Show();
+        var asked = new List<string>();
+        view.CopyRequested += () => asked.Add("copy " + view.SelectedText);
+        view.PasteRequested += () => asked.Add("paste");
+        Point Cell(int col) => new(4 + (col + 0.5) * view.CellWidth, 4 + 0.5 * view.CellHeight);
+
+        window.MouseDown(Cell(1), MouseButton.Left);
+        window.MouseMove(Cell(3), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(Cell(3), MouseButton.Left);
+        Assert.True(view.HasSelection);
+
+        window.MouseDown(Cell(2), MouseButton.Right);
+        window.MouseUp(Cell(2), MouseButton.Right);
+        Assert.Equal(new[] { "copy ell" }, asked);
+        Assert.False(view.HasSelection);
+
+        window.MouseDown(Cell(2), MouseButton.Right);
+        window.MouseUp(Cell(2), MouseButton.Right);
+        Assert.Equal(new[] { "copy ell", "paste" }, asked);
     }
 
     private static TerminalModel Lines(params string[] rows)

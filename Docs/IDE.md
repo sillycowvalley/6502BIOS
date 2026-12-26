@@ -506,7 +506,8 @@ mouse back to the Console. While the Reggie extensions are on (below) the mouse 
 
 Drag to select: the selection is copied to the clipboard as the button comes up (as in Tera Term),
 and a key or a click clears it. **Ctrl+Shift+C** copies the selection (or the whole screen when
-nothing is selected); **Ctrl+Shift+V**, or the right button, pastes. Pasted text goes as typed, at
+nothing is selected); **Ctrl+Shift+V** pastes. A **right-click** copies the selection and clears
+it, or pastes when nothing is selected. Pasted text goes as typed, at
 the serial port's pace, waiting while the BIOS holds RTS off; with the Reggie extensions on a line's
 end goes as Enter's key and a tab as Tab's. **Shift+right-click** opens the menu: Copy, Paste and
 Clear, in the emulator's console and the Real Board Console, and the line's tools, as Reggie Terminal
