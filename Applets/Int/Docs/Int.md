@@ -250,11 +250,6 @@ The value is at twice the number in the page below HIMEM, so nothing is looked f
 string's value is where DIM put it. The names are kept once, in the order of their numbers, for the tokenizer, LIST and DSP.
 Only the names a program has take memory: 2 bytes for the value, 1 and the letters for the name.
 
-**A GOTO finds its line once.** The first time it runs, the line's address takes the place of the number in the GOTO,
-GOSUB or THEN itself, and from then on the jump is direct. Line numbers end at 32767, so bit 15 is free to
-say which of the two is there: the address is kept with that bit set (moved up by a fixed number of pages, `shift`,
-when the workspace reaches below `0x8000`). LIST, SAVE and anything that moves the program put the numbers back first (`Store.Unlink`).
-
 **Expressions** are evaluated by precedence climbing on the processor's own stack: an operator that binds tighter than
 the one before it keeps that one and its value on the stack while its right side is worked out. When the right side is
 a variable or a number and nothing after it binds tighter, as nearly always, the stack is not used at all.
@@ -272,6 +267,25 @@ lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 `int6502.asm` adds `CPU_6502`, which has the assembler write the 65C02's instructions as the 6502's: 136 bytes more, counting the
 Apple's keyboard and `CALL -936`, which it leaves out (49 bytes).
 
+**A GOTO finds its line once.** The first time it runs, the line's address takes the place of the number in the GOTO,
+GOSUB or THEN itself, and from then on the jump is direct. Line numbers end at 32767, so bit 15 is free to
+say which of the two is there: set, it is an address. Before LIST or SAVE, or anything that
+moves the program, a routine goes through every line and puts the numbers back (`Unlink`, in `Store.asm`).
+
+### How 15 bits reach 64K of memory
+
+The top bit of the two bytes is taken, which leaves 15 for an address, and 15 bits count to 32K, not 64K. They only have
+to reach 32K: the 32K that end at HIMEM, `0x5E00`-`0xDDFF`, as the
+program is always at the top of the workspace. Before it is stored, an address is moved up by a fixed number of pages (`shift`,
+`0x22` of them), which takes those 32K to `0x8000`-`0xFFFF`, where the top bit is always set; a jump takes the pages off again. Only a
+program longer than 32K has lines below that. A jump to one of those keeps its number, and looks for the line every time: slower,
+but right. With HIMEM: lower, the 32K and `shift` move with it.
+
+This is the sieve while it runs. Its `18 GOTO 15` holds `0F 00`, line 15, until it has run once, and then `72 FF`: `0xFF72`, less
+`0x2200`, is `0xDD72`, where line 15 is.
+
+![The memory map while sieve.int runs, and the two bytes of its GOTO 15 before and after](../../../Docs/Infographics/Int_Memory_Map.png)
+
 ### Whose ideas
 
 Michael, whose board this is, asked the questions that shaped it:
@@ -280,7 +294,7 @@ Michael, whose board this is, asked the questions that shaped it:
 |---|---|
 | "Why the hell are our tables so enormous!?" | 3,328 bytes of tables became 512, and Woz's 480 became the mark to aim at |
 | Remember only the lines that are jumped to, not all of them | The 768-byte table of line addresses went. Of two ways to do it Michael picked the address in the GOTO itself. It costs 136 bytes of code, and the sieve takes 40% fewer cycles than with no memory of lines at all |
-| Line numbers end at 32767, "so the top bit is free" | A GOTO holds a number or an address in the same two bytes: a program is no longer for it |
+| Line numbers end at 32767, "so the top bit is free" | A GOTO holds a number or an address in the same two bytes: a program is no longer for it ([how 15 bits are enough](#how-15-bits-reach-64k-of-memory)) |
 | Keep lines at even addresses, and store half the address | Not used. It would let the bit work for any address, but every other line would be a byte longer, and moving the address by whole pages does the same in about 10 bytes of code |
 | Two builds of one source: the fair fight, and the reasonable today version | `int6502.asm` and `int.asm`, and `CPU_6502` in the assembler |
 | Woz ended one routine in the middle of another: have the assembler do it | The packer's shared endings, single calls and shared data: 10% off `int`, and there for every other program |
