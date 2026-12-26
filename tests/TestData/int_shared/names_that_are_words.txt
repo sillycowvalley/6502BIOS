@@ -2,7 +2,6 @@ As on the Apple II, whose own demonstration program of 1977 has a
 variable DEL: a word of BASIC's is a name where a statement or a number
 is wanted and that word cannot be; and AND, MOD, OR, STEP and THEN may
 start a name, though they end one anywhere else.
-NOT YET ON KEN: step 3, names that hold or match a word
 
    |>10 DEL=1: MODE=2:ORANGE=3:LIST=4
    |>20 FOR I=0 TO DEL: PRINT I;: NEXT I: PRINT

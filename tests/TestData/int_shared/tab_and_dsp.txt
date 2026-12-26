@@ -1,5 +1,5 @@
-TAB n moves to column n, on the 6502 by telling the terminal and on Ken
-by blanks; DSP reports each change to a variable while the program runs,
+TAB n moves to column n by telling the terminal, each int in a sequence
+its own consoles have; DSP reports each change to a variable while the program runs,
 until NODSP.
 
    |>10 PRINT 1
@@ -15,7 +15,7 @@ until NODSP.
    |>RUN
    |1
 6  |\e[9G2
-K  |        2
+K  |\e[8C2
    |#50 A=1
    |#60 A=2
    |3

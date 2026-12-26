@@ -1,5 +1,4 @@
 NEXT J, I is NEXT J: NEXT I.
-NOT YET ON KEN: step 3, lists
 
    |>10 FOR I = 1 TO 2: FOR J = 1 TO 2: PRINT I;J;" ";: NEXT J, I: PRINT
    |>20 END

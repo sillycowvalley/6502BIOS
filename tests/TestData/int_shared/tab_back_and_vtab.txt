@@ -1,14 +1,19 @@
 Both move the terminal's cursor, back too, over what is there. VTAB
-keeps the column, which ',' goes on from.
-NOT YET ON KEN: step 3, TAB to the left, VTAB and TEXT
+keeps the column, which ',' goes on from. Ken's consoles have a move to
+a row and column and a move right, and no other of these: its TAB is a
+CR and the move right.
 
    |>PRINT 12;:TAB 40:PRINT 3,4
-   |12\e[40G3        4
+6  |12\e[40G3        4
+K  |12\e[39C3        4
    |>PRINT 12;:VTAB 3:PRINT 3,4:VTAB 24: PRINT
-   |12\e[3d3     4
-   |\e[24d
+6  |12\e[3d3     4
+6  |\e[24d
+K  |12\e[3;3H3     4
+K  |\e[24;1H
    |>TAB 255: PRINT
-   |\e[255G
+6  |\e[255G
+K  |\e[254C
    |>TAB 0
    |*** RANGE ERR
    |\a>TAB 256
@@ -26,5 +31,6 @@ NOT YET ON KEN: step 3, TAB to the left, VTAB and TEXT
   L|   15 TEXT 
    |>20 END
    |>RUN
-   |\e[3dX
+6  |\e[3dX
+K  |\e[3;1HX
    |>

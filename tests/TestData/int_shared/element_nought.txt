@@ -1,5 +1,4 @@
 An array has an element 0, A(0), beside 1 to its size.
-NOT YET ON KEN: step 3, A(0)
 
    |>10 DIM C(3)
    |>20 PRINT C(0)

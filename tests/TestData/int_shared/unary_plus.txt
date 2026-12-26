@@ -1,5 +1,4 @@
 A + before a number changes nothing.
-NOT YET ON KEN: step 3, unary +
 
    |>PRINT +5
    |5
