@@ -1,6 +1,5 @@
 As people typed listings in: the words end where they end. Some names
 are not to be had so.
-NOT YET ON KEN: step 3, words run together
 
    |>10 FORI=1TO3:PRINT I;:NEXTI
    |>20 DIM A$(5):INPUTA$:IFA$="Y"THEN40

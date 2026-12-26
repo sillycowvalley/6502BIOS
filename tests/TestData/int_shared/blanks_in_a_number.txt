@@ -1,5 +1,4 @@
 Blanks inside a number do not count.
-NOT YET ON KEN: step 3, blanks inside a number
 
    |>PRINT 1 0
    |10

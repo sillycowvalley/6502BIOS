@@ -1,5 +1,4 @@
 LIST n lists a line and LIST n,m the lines from n to m.
-NOT YET ON KEN: step 3, LIST of a line and of a range
 
    |>10 PRINT 1
    |>20 PRINT 2

@@ -1,6 +1,5 @@
 The last array made may be DIMmed again when a variable has been made
 after it.
-NOT YET ON KEN: step 3, DIM again after another name
 
    |>10 DIM A(2)
    |>20 N = 1
