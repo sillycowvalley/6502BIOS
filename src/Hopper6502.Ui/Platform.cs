@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Hopper6502.Emu;
 
 namespace Hopper6502;
 
@@ -62,6 +63,9 @@ public interface IHopperPlatform
     /// </summary>
     Task<ISerialLink> OpenSerialAsync(string portName, int baudRate = 115200);
 
+    /// <summary>Plays a sound card on this computer's speakers until disposed.</summary>
+    ISoundOutput OpenSound(SoundStream stream);
+
     /// <summary>File → Exit is offered (Windows); a browser tab is closed by the browser.</summary>
     bool CanExit { get; }
 
@@ -122,6 +126,16 @@ public interface ISerialLink : IDisposable
     /// terminal's Ctrl+C while a program asked with `CSI ? 83 h`). A link that cannot sends 0x03.
     /// </summary>
     void SendBreak() => Write(new byte[] { 0x03 });
+}
+
+/// <summary>This computer's speakers, playing a <see cref="SoundStream"/>.</summary>
+public interface ISoundOutput : IDisposable
+{
+    /// <summary>Why there is no sound, or null when there is.</summary>
+    string? Problem { get; }
+
+    /// <summary>The main view's timer: plays what the board has run since the last call, where the output has no thread of its own.</summary>
+    void Pump();
 }
 
 /// <summary>

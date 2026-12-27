@@ -112,6 +112,25 @@ public class EmulatorSessionTests
     }
 
     [Fact]
+    public void TheSoundCardIsHeardWhileTheV3BoardRunsAtItsClock()
+    {
+        using var v2 = new EmulatorSession(ownThread: false);
+        Assert.Null(v2.Sound);
+        using var session = new EmulatorSession(ownThread: false, v3: true);
+        var sound = session.Sound!;
+        Assert.False(sound.Audible);
+        session.Run();
+        Assert.True(sound.Audible);
+        Assert.Equal(session.ClockHz, sound.ClockHz);
+        session.Advance(TimeSpan.FromMilliseconds(5));
+        Assert.Equal(session.Snapshot().Cycles, sound.BoardCycles);
+        session.FullSpeed = true;
+        Assert.Equal(0, sound.ClockHz);
+        session.Pause();
+        Assert.False(sound.Audible);
+    }
+
+    [Fact]
     public void FullSpeedIsNotHeldToTheBoardsClock()
     {
         using var board = new Board();

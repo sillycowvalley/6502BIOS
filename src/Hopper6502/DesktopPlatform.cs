@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Hopper6502.Emu;
 
 namespace Hopper6502;
 
@@ -83,6 +84,8 @@ public sealed class DesktopPlatform : IHopperPlatform
     public string[] SerialPortNames() => ComPortLink.PortNames();
 
     public Task<ISerialLink> OpenSerialAsync(string portName, int baudRate = 115200) => Task.FromResult<ISerialLink>(new ComPortLink(portName, baudRate));
+
+    public ISoundOutput OpenSound(SoundStream stream) => new WaveOutput(stream);
 
     public bool CanExit => true;
 

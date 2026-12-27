@@ -50,7 +50,7 @@ public sealed class EmulatorSession : IDisposable
     {
         board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper, slots: v3 ? new CardSlots() : null);
         board.Slots?.Cards.Add(new RtcCard(board, DateTime.Now));
-        board.Slots?.Cards.Add(new SoundCard(board));
+        if (v3) board.Slots!.Cards.Add(new SoundCard(board) { Stream = Sound = new SoundStream { Latency = ownThread ? SoundStream.LatencySeconds : 0 } });
         if (v3) board.Slots!.Cards.Add(video = new VideoCard(board));
         if (v3) board.Slots!.Cards.Add(input = new InputCard(board));
         board.BufferOutput = true;
@@ -70,6 +70,9 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>True for the v3 board, which has card slots.</summary>
     public bool IsV3 => board.Slots != null;
+
+    /// <summary>The sound card heard: an audio output plays it (<see cref="ISoundOutput"/>); null with no card.</summary>
+    public SoundStream? Sound { get; }
 
     /// <summary>What the video card's picture depends on (<see cref="VideoCard.State"/>), to draw it only when it changes; null with no card.</summary>
     public object? ScreenState
@@ -125,6 +128,7 @@ public sealed class EmulatorSession : IDisposable
             lock (gate)
             {
                 fullSpeed = value;
+                HearRunning();
                 ResetThrottle();
             }
         }
@@ -470,12 +474,14 @@ public sealed class EmulatorSession : IDisposable
         pauseRequested = false;
         ResetThrottle();
         running = true;
+        HearRunning();
         wake.Set();
     }
 
     private void Stopped(StopReason reason)
     {
         running = false;
+        HearRunning();
         step = null;
         if (runTo != null)
         {
@@ -485,6 +491,15 @@ public sealed class EmulatorSession : IDisposable
         if (board.Serial is Uart16C550 uart) uart.FinishTransmit();   // the chip keeps sending while the CPU waits
         LastStop = reason;
         StopCount++;
+    }
+
+    /// <summary>The sound card is heard while the board runs at its clock.</summary>
+    private void HearRunning()
+    {
+        if (Sound == null) return;
+        Sound.ClockHz = fullSpeed ? 0 : board.ClockHz;
+        Sound.Audible = running;
+        Sound.BoardCycles = board.Cpu.Cycles;
     }
 
     private void ResetThrottle()
@@ -528,6 +543,7 @@ public sealed class EmulatorSession : IDisposable
                 Stopped(reason);
                 return 0;
             }
+            if (Sound != null) Sound.BoardCycles = board.Cpu.Cycles;
             double now = clock.Elapsed.TotalSeconds;
             UpdateRate(now);
             if (fullSpeed) return 0;

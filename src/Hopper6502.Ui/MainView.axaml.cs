@@ -41,6 +41,7 @@ public partial class MainView : UserControl
         SaveBinMenu.IsChecked = settings.SaveBin;
         SaveLstMenu.IsChecked = settings.SaveLst;
         FullSpeedMenu.IsChecked = settings.FullSpeed;
+        SoundMenu.IsChecked = settings.Sound;
         RomModeMenu.IsChecked = settings.RunMode == RunMode.RomProgram;
         AppletModeMenu.IsChecked = settings.RunMode == RunMode.BiosApplet;
         ShowBoardChoice();
@@ -506,6 +507,7 @@ public partial class MainView : UserControl
             ReloadFromDisk(doc);
         }
         session?.Advance(EmulatorBudget);       // the browser: the board runs here, between frames
+        PumpSound();
         PumpSession();
         Terminal.Refresh();
     }

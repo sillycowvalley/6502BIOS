@@ -59,8 +59,9 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   `Crowded` counts accesses inside the card's 2.5 us and `Invalid` writes that name no date; `ChipFitted` and
   `CellGood` make faults for a test program to find. Not modelled: the chip's interrupts, square wave and daylight saving.
 - **Sound card** (`SoundCard`): a YM2149F behind its register and value words, write only, as Ida models it (TTLSim's
-  `Reggie16_Sound_Card.md`). `Writes` keeps every register write with its cycle; `Crowded` counts writes inside the
-  card's 1.25 us and `Strays` values written with no register selected. It makes no sound.
+  `Reggie16_Sound_Card.md`). `Writes` keeps every register write with its cycle, or `Stream` (a `SoundStream`) plays
+  them: `Ym2149` makes the chip's sound, and `Render` gives the samples, each write at the sample its cycle falls on. `Crowded` counts writes inside the
+  card's 1.25 us and `Strays` values written with no register selected.
 - **Video card** (`VideoCard`): the 80 x 30 text display with its text memory and font behind four registers, as
   Ida models it (TTLSim's `Video_Card.md`). `Render` draws the screen as the monitor shows it, the cursor's blink
   included; `Cell` and `RowText` read it. `Crowded` counts accesses inside the card's 0.84 us.

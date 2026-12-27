@@ -41,14 +41,15 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   (`Platform.cs`); files through `HostFiles.Current` (`IFileStore`), never System.IO directly.
   `EmulatorSession` runs on its own thread (Windows) or from the view's timer (`Advance`).
 - `src/Hopper6502`: the Windows app: `MainWindow` hosting `MainView`, `DesktopPlatform`
-  (the disk, Windows' dialogs, real windows, `ComPortLink`). Usage is in `Docs/IDE.md`.
+  (the disk, Windows' dialogs, real windows, `ComPortLink`, `WaveOutput`: the sound card on the speakers). Usage is in `Docs/IDE.md`.
 - `src/Hopper6502.Browser`: the IDE in the browser (net10.0-browser, Avalonia.Browser; its own
   solution `Hopper6502.Browser.sln`), published to GitHub Pages by `.github/workflows/web.yml`:
   `BrowserPlatform`, `BrowserFileStore` (BIOS/, Interface/, Applets/, Benchmarks/, Docs/ embedded
   read only; the user's files in local storage; /.hopper, the card and flash images, in IndexedDB
   through `ImageStore`, packed by `ImagePacking`), overlay windows and file dialogs. The only
   JavaScript: `wwwroot/main.js` (starts .NET), `wwwroot/cardstore.js` (IndexedDB),
-  `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`) and
+  `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`),
+  `wwwroot/sound.js` (the browser's audio, behind `WebSoundOutput`) and
   `wwwroot/page.js` (leaves the browser its own keys, decided by `BrowserKeys`; keeps the
   `RecorderConsole` marker over the console, `ConsoleMarker`).
   Published at the site's `ide/`, and again at `Hopper/`, where it starts in Hopper mode

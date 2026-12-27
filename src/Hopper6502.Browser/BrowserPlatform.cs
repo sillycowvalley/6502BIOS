@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices.JavaScript;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Hopper6502.Emu;
 
 namespace Hopper6502;
 
@@ -90,6 +91,8 @@ public sealed partial class BrowserPlatform : IHopperPlatform
     public string[] SerialPortNames() => HasSerial ? new[] { WebSerialLink.Name } : Array.Empty<string>();
 
     public Task<ISerialLink> OpenSerialAsync(string portName, int baudRate = 115200) => WebSerialLink.OpenAsync(baudRate);
+
+    public ISoundOutput OpenSound(SoundStream stream) => new WebSoundOutput(stream);
 
     public bool CanExit => false;
 

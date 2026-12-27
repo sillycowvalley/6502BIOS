@@ -138,11 +138,13 @@
                   ToolTip.Tip="Counts the emulated cycles spent in each method while the program runs, and shows them in a table" />
         <MenuItem Name="FullSpeedMenu" Header="_Full Speed" ToggleType="CheckBox" Click="OnFullSpeed"
                   ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's clock" />
+        <MenuItem Name="SoundMenu" Header="S_ound" ToggleType="CheckBox" Click="OnSound"
+                  ToolTip.Tip="Plays the v3 board's sound card on this computer's speakers (silent at Full Speed)" />
         <MenuItem Name="BoardMenu" Header="Boar_d">
           <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardModel"
                     ToolTip.Tip="The board as built: no card slots" />
           <MenuItem Name="BoardV3Menu" Header="Hopper 6502 SBC v_3" ToggleType="Radio" GroupName="board" Click="OnBoardModel"
-                    ToolTip.Tip="The board with card slots: the real-time clock card, set to the PC's time, the sound card and the video card (View → Screen)" />
+                    ToolTip.Tip="The board with card slots: the real-time clock card, set to the PC's time, the sound card (Debug → Sound), and the video card with its keyboard (View → Screen)" />
         </MenuItem>
         <MenuItem Name="ClockMenu" Header="C_lock">
           <MenuItem Name="Clock14Menu" Header="_14.7456 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"

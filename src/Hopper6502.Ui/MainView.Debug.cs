@@ -1227,6 +1227,34 @@ public partial class MainView
         if (session != null && (uploader == null || uploader.Finished)) session.FullSpeed = Settings.FullSpeed;
     }
 
+    private void OnSound(object? sender, RoutedEventArgs e) => Settings.Sound = SoundMenu.IsChecked;
+
+    private ISoundOutput? soundOutput;
+    private SoundStream? soundPlaying;
+
+    /// <summary>One tick of the sound card: the speakers are opened at its first sound, and closed with the board or Debug → Sound.</summary>
+    private void PumpSound()
+    {
+        var heard = Settings.Sound ? session?.Sound : null;
+        if (heard != soundPlaying)
+        {
+            soundOutput?.Dispose();
+            soundOutput = null;
+            soundPlaying = null;
+        }
+        if (heard is not { Used: true })
+        {
+            session?.Sound?.Skip();
+            return;
+        }
+        if (soundOutput == null)
+        {
+            soundOutput = Platform.OpenSound(soundPlaying = heard);
+            if (soundOutput.Problem is { } problem) Report(problem, MessageLevel.Warning);
+        }
+        soundOutput.Pump();
+    }
+
     private void OnResetBoard(object? sender, RoutedEventArgs e)
     {
         if (session == null) return;
