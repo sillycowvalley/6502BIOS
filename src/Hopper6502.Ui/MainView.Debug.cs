@@ -277,7 +277,7 @@ public partial class MainView
             Report("hvm, hvmf and hvmd (Applets/Hopper/VM) were not found or do not build: a Hopper program needs them.", MessageLevel.Error);
             return false;
         }
-        var board = new EmulatorSession(clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
+        var board = new EmulatorSession(clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread, v3: Settings.V3Board) { RandomRam = true };
         string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
         string name = BiosShell.ProgramName(declared);
         try
@@ -296,7 +296,7 @@ public partial class MainView
         }
         board.Reset();
         session = board;
-        BoardText.Text = BoardConfig.Describe();
+        BoardText.Text = BoardConfig.Describe(board.IsV3);
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = new DebugMap(bios.Build);
@@ -504,7 +504,7 @@ public partial class MainView
             rom = bios;
         }
 
-        var board = new EmulatorSession(clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread) { RandomRam = true };
+        var board = new EmulatorSession(clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread, v3: Settings.V3Board) { RandomRam = true };
         try
         {
             board.LoadRom(rom.Image, rom.Origin);
@@ -526,7 +526,7 @@ public partial class MainView
         }
         board.Reset();
         session = board;
-        BoardText.Text = BoardConfig.Describe();
+        BoardText.Text = BoardConfig.Describe(board.IsV3);
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
@@ -1168,10 +1168,20 @@ public partial class MainView
         AppletModeMenu.IsChecked = Settings.RunMode == RunMode.BiosApplet;
     }
 
+    private void OnBoardModel(object? sender, RoutedEventArgs e) => ChooseBoard(ReferenceEquals(sender, BoardV3Menu));
+
+    /// <summary>Debug → Board: v2, or v3 with the cards in its slots.</summary>
+    internal void ChooseBoard(bool v3)
+    {
+        Settings.V3Board = v3;
+        ShowBoardChoice();
+        if (session != null && session.IsV3 != v3) Report("The board takes effect the next time the program starts.");
+    }
+
     private void OnClockChanged(object? sender, RoutedEventArgs e) =>
         ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : ReferenceEquals(sender, Clock10Menu) ? 10 : 14);
 
-    /// <summary>Debug → Clock (v2): 14, 10 or 8 MHz.</summary>
+    /// <summary>Debug → Clock: 14, 10 or 8 MHz.</summary>
     internal void ChooseClock(int megahertz)
     {
         Settings.V2ClockMHz = megahertz is 8 or 10 ? megahertz : 14;
@@ -1182,7 +1192,7 @@ public partial class MainView
 
     private void OnFastJumper(object? sender, RoutedEventArgs e) => ChooseFastJumper(FastJumperMenu.IsChecked);
 
-    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 and 10 MHz always have it).</summary>
+    /// <summary>Debug → Clock → FAST Jumper Fitted (8 MHz only: 14 and 10 MHz always have it).</summary>
     internal void ChooseFastJumper(bool fitted)
     {
         Settings.V2FastJumper = fitted;
@@ -1191,9 +1201,11 @@ public partial class MainView
             Report("The FAST jumper takes effect the next time the program starts.");
     }
 
-    /// <summary>Shows the board and the v2 clock in the menus, the status bar, the console heading and the title.</summary>
+    /// <summary>Shows the board and its clock in the menus, the status bar, the console heading and the title.</summary>
     private void ShowBoardChoice()
     {
+        BoardV2Menu.IsChecked = !Settings.V3Board;
+        BoardV3Menu.IsChecked = Settings.V3Board;
         Clock14Menu.IsChecked = Settings.V2ClockMHz is not (8 or 10);
         Clock10Menu.IsChecked = Settings.V2ClockMHz == 10;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
@@ -1202,8 +1214,9 @@ public partial class MainView
         // what runs now, else what will run next
         long clock = session?.ClockHz ?? Settings.V2ClockHz;
         bool fast = session?.FastJumper ?? Settings.V2FastJumperFitted;
+        string name = session?.BoardName ?? (Settings.V3Board ? HopperSbcV2.V3BoardName : HopperSbcV2.BoardName);
         string jumper = clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
-        BoardModelText.Text = $"{HopperSbcV2.BoardName}, {HopperSbcV2.Megahertz(clock)} MHz{jumper}";
+        BoardModelText.Text = $"{name}, {HopperSbcV2.Megahertz(clock)} MHz{jumper}";
         if (!RealBoard.IsVisible) ConsoleGroup.Header = $"Console (the board's serial port, {HopperSbcV2.BaudRate} baud)";
         SetTitle(TitleFor(ActiveDocument));
     }

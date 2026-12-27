@@ -10,7 +10,7 @@ public enum StopReason { None, Breakpoint, Step, BreakAll, RunToCursor, Halted }
 public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushort PC, byte P, long Cycles, bool Stopped, bool Waiting);
 
 /// <summary>
-/// The IDE's handle on the emulated Hopper 6502 SBC v2: the one place the app touches
+/// The IDE's handle on the emulated Hopper 6502 SBC (v2 or v3): the one place the app touches
 /// the board (<see cref="HopperSbcV2"/>), so changes to the emulator's API
 /// stay here. Runs the board at its clock (throttled to real time) or at full speed, on its own thread or (in the browser) from the UI's timer through <see cref="Advance"/>; stops at breakpoints and at the end
 /// of source-level steps, passes serial bytes both ways, and lets the UI read registers and
@@ -42,10 +42,12 @@ public sealed class EmulatorSession : IDisposable
     /// A new machine, held in reset until loaded and started, at <paramref name="clockHz"/>
     /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open.
     /// </summary>
+    /// <param name="v3">True: the v3 board, with the real-time clock card in a slot, set to the PC's time.</param>
     /// <param name="ownThread">True: it runs on a thread of its own; false: the caller drives it with <see cref="Advance"/>.</param>
-    public EmulatorSession(long clockHz = 0, bool fastJumper = true, bool ownThread = true)
+    public EmulatorSession(long clockHz = 0, bool fastJumper = true, bool ownThread = true, bool v3 = false)
     {
-        board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper);
+        board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper, slots: v3 ? new CardSlots() : null);
+        board.Slots?.Cards.Add(new RtcCard(board, DateTime.Now));
         board.BufferOutput = true;
         if (ownThread)
         {
@@ -60,6 +62,9 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>True with the FAST jumper fitted (the 14 MHz wait counts).</summary>
     public bool FastJumper => board.FastJumper;
+
+    /// <summary>True for the v3 board, which has card slots.</summary>
+    public bool IsV3 => board.Slots != null;
 
     /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
     public string BoardName => board.Name;

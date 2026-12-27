@@ -56,7 +56,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 
 | Program | Action |
 |---------|--------|
-| `ls [-l] [path]` | List a folder, sorted by name byte by byte (capitals before small letters); a folder's name has `/` after it. The names run down columns, as many as fit 79 characters, each as wide as the longest name plus two spaces. `-l`: one a line, with the length, and `x` for a program or `v` for a VM program. No dates (the board has no clock). If the heap cannot hold the folder, one a line, unsorted |
+| `ls [-l] [path]` | List a folder, sorted by name byte by byte (capitals before small letters); a folder's name has `/` after it. The names run down columns, as many as fit 79 characters, each as wide as the longest name plus two spaces. `-l`: one a line, with the length, and `x` for a program or `v` for a VM program. No dates (the file system keeps none). If the heap cannot hold the folder, one a line, unsorted |
 | `pwd` | Print the current folder's path |
 | `ver` | Print the BIOS's version (`BIOS 1.14`), found in the banner text in the ROM: /bin's programs are built for one BIOS, so check it on a board that may have an older one |
 | `mkdir [-p] path...` | Make each folder (the folder it goes in must exist). `-p`: also the folders on the way, and one that exists is no error |
@@ -75,6 +75,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `grep [-vcnilq] text path...` | Print the lines that hold the text (fixed text; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first; `-i`: case does not matter; `-l`: only the names of the files that have such a line; `-q`: nothing, only the [exit status](#exit-status). With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
 | `cmp [-s] [-l] a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `-l`: every byte that differs, a line each: its number 5 wide, then the two bytes in octal (`   12 141 142`); `-s`: nothing, only the [exit status](#exit-status). `a` is read into RAM: up to about 50K |
 | `df` | The free space on the disk, in bytes |
+| `date [yymmddhhmm[.ss]]` | Print the time the clock card keeps (`Sun Dec 27 17:45:00 2026`), or set the card and print it. It needs the v3 board with the card in a slot |
+| `rtctest` | Test the clock card: nine tests, each `ok` or `FAIL`, in about five seconds. It leaves the clock not set |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `xd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |

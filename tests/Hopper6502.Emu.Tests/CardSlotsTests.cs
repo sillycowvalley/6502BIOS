@@ -104,11 +104,11 @@ public class CardSlotsTests
     }
 
     [Fact]
-    public void AnEmptySlotReadsFf()
+    public void AnEmptySlotReadsZero()
     {
         var sbc = Boot(new CardSlots(), new byte[] { 0xDB });
-        Assert.Equal(0xFF, sbc.Read(0xE010));
-        Assert.Equal(0xFF, sbc.Read(0xE008));
+        Assert.Equal(0, sbc.Read(0xE010));
+        Assert.Equal(0, sbc.Read(0xE008));
         Assert.Equal(HopperSbcV2.V3BoardName, sbc.Name);
     }
 

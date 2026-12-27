@@ -101,14 +101,17 @@ public sealed class AppSettings
     /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at the board's clock.</summary>
     public bool FullSpeed { get; set; }
 
-    /// <summary>Debug → Clock (v2): 14 (the board's clock), 10 (slower GALs or SRAMs) or 8 (the bring-up oscillator) MHz.</summary>
+    /// <summary>Debug → Board: the emulator runs the v3 board, with the cards the emulator has in its slots, instead of v2.</summary>
+    public bool V3Board { get; set; }
+
+    /// <summary>Debug → Clock: 14 (the board's clock), 10 (slower GALs or SRAMs) or 8 (the bring-up oscillator) MHz.</summary>
     public int V2ClockMHz { get; set; } = 14;
 
     /// <summary>The v2 CPU clock in Hz.</summary>
     [JsonIgnore]
     public long V2ClockHz => V2ClockMHz switch { 8 => HopperSbcV2.BringUpClockHz, 10 => HopperSbcV2.SlowPartsClockHz, _ => HopperSbcV2.FastClockHz };
 
-    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted: the 14 MHz wait counts at 8 MHz too (the board's default).</summary>
+    /// <summary>Debug → Clock → FAST Jumper Fitted: the 14 MHz wait counts at 8 MHz too (the board's default).</summary>
     public bool V2FastJumper { get; set; } = true;
 
     /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 and 10 MHz (open is for 8 MHz only).</summary>
