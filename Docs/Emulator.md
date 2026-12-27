@@ -53,7 +53,7 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   at `0xE008`, and U11's waits (a card 4 rises, the high byte 2, counted as GAL 2 counts). They match
   the waits TTLSim measures on the capture. A card is an `ISlotCard` that answers at its word addresses
   (`0x3FC0`-`0x3FFF`). A dummy cycle in the window is a read, as on the board. An empty slot reads
-  0, as the board's pull-downs make it. The slots' `/IRQ` is not modelled, and the IDE always runs the v2 board.
+  0, as the board's pull-downs make it. The slots' `/IRQ` is not modelled.
 - **Real-time clock card** (`RtcCard`, added to `CardSlots.Cards`): a DS12885 behind its index and data words, as
   Ida models it (TTLSim's `RTC_Card.md`). It keeps emulated time, set to a time or as a new chip that never was.
   `Crowded` counts accesses inside the card's 2.5 us and `Invalid` writes that name no date; `ChipFitted` and

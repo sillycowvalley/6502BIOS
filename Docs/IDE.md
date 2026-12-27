@@ -2,7 +2,7 @@
 
 A Windows program for writing, building and debugging Hopper Assembly for the
 [Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
-its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14.7456 MHz). Its menus and keys follow Visual Studio.
+its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14.7456 MHz) and v3, the same with card slots. Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
 
@@ -182,11 +182,14 @@ Every applet, sample and tool is tested on it.
 
 ### The board
 
-The IDE runs the Hopper 6502 SBC v2:
+The IDE runs the Hopper 6502 SBC v2, or v3 (**Debug → Board**; it takes effect at the next start). v3 is v2
+with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has the real-time clock card in one,
+set to the PC's time at each start: `date` prints it and `rtctest` tests it. A card filled before those programs
+were there needs Tools → Install /bin on Card. Everything below is the same on both:
 
 | | Hopper 6502 SBC v2 |
 |---|---|
-| Clock | 14.7456 MHz (the board's can), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14.7456 and 10 MHz always have it) |
+| Clock | 14.7456 MHz (the board's can), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock → FAST Jumper Fitted**; 14.7456 and 10 MHz always have it) |
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |

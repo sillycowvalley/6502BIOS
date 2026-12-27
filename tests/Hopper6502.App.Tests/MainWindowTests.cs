@@ -136,6 +136,28 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void RunsDateOnTheV3BoardWithTheClockCard()
+    {
+        string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
+        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);
+        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "Commands", "date.asm"));
+        window.UseCardImage(card);
+        window.ChooseBoard(v3: true);
+        string today = DateTime.Now.ToString("ddd MMM ", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);
+        Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock card", window.BoardDescription);
+        Screenshot(window, "board-v3");
+        window.ChooseBoard(v3: false);
+        Assert.Contains(window.Messages, m => m.Text == "The board takes effect the next time the program starts.");
+        Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);   // what runs now
+        window.StopSession();
+        Assert.Equal("Hopper 6502 SBC v2, 14.7456 MHz", window.BoardModelDescription);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void RunsAnAppletOnTheV2BoardAndCopiesFilesToItsCard()
     {
         string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
@@ -173,7 +195,7 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 46 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 48 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
         Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 40 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));

@@ -317,9 +317,8 @@ strobe is low, when A0 has been steady for over 100 ns.
 
 <!-- 6 retired -->
 
-7. **The cards in the emulator.** It has the real-time clock only, and the IDE always runs the v2 board, so
-   only the tests run a program that drives a card. Closes when the emulator has the other cards and the IDE a
-   v3 board to choose.
+7. **The cards in the emulator.** It has the real-time clock only; the IDE's v3 board (Debug → Board) has it in a
+   slot. Closes when the emulator has the other cards.
 
 ## Files
 
