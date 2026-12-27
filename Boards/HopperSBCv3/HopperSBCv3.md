@@ -214,12 +214,20 @@ drawn from the same places.
 ## BIOS
 
 One BIOS serves v2 and v3 ([BIOS.md](../../Docs/BIOS.md)): it leaves `0xE000`-`0xE01F` empty, copies the ROM
-to RAM from `0xE020`, and never touches the window on its own. It has 10 bytes to spare.
+to RAM from `0xE020`, and never touches the window on its own. What it has to spare is in BIOS.md.
 
-The emulator has the window and its waits (`CardSlots`, [Emulator.md](../../Docs/Emulator.md)), but no cards.
+The emulator has the window and its waits (`CardSlots`), and the real-time clock card (`RtcCard`)
+([Emulator.md](../../Docs/Emulator.md)).
 
 A program drives the cards itself, and waits between accesses: video 0.84 us, sound 1.25 us, the
-clock 2.5 us.
+clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#programs-in-bin)):
+
+| Card | Program | What it does |
+|------|---------|--------------|
+| Real-time clock | `rtctest` | Tests the card, `ok` or `FAIL` a line |
+| Real-time clock | `date` | Prints the time, or sets it |
+
+`Applets/System/Clock.asm` is the clock's driver, for any program.
 
 ## Simulation
 
@@ -309,8 +317,9 @@ strobe is low, when A0 has been steady for over 100 ns.
 
 <!-- 6 retired -->
 
-7. **No card in the emulator.** The IDE cannot run a program that drives a card. Closes when the emulator
-   has the cards and the IDE a v3 board to choose.
+7. **The cards in the emulator.** It has the real-time clock only, and the IDE always runs the v2 board, so
+   only the tests run a program that drives a card. Closes when the emulator has the other cards and the IDE a
+   v3 board to choose.
 
 ## Files
 

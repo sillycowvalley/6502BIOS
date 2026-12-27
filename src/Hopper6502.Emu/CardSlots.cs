@@ -65,12 +65,12 @@ public sealed class CardSlots
     /// <summary>The PHI2 rises an access at a byte of the window is held for.</summary>
     internal static int Count(int offset) => offset == HighByte ? HighByteCount : CardCount;
 
-    /// <summary>Reads a byte of the window. With no card at the word it reads 0xFFFF.</summary>
+    /// <summary>Reads a byte of the window. With no card at the word it reads 0: the slots' data lines are pulled down.</summary>
     internal byte Read(int offset)
     {
         if (offset == HighByte) return highIn;
         ushort address = WordAddress(offset);
-        ushort word = Cards.Find(c => c.Answers(address))?.Read(address) ?? 0xFFFF;
+        ushort word = Cards.Find(c => c.Answers(address))?.Read(address) ?? 0;
         highIn = (byte)(word >> 8);
         return (byte)word;
     }

@@ -1,0 +1,59 @@
+.TH DATE 1
+.SH NAME
+date \- print and set the date
+.SH SYNOPSIS
+.B date
+.RI [ yymmddhhmm [ \fB.\fIss ]]
+.SH DESCRIPTION
+.B date
+prints the date and time the real-time clock card keeps:
+.PP
+.nf
+/ $ date
+Sun Dec 27 17:45:00 2026
+.fi
+.PP
+With an argument it sets the card, then prints the time it set.
+The argument is two digits each for the year, month, day, hour and
+minute, then, after a full stop, two for the seconds if wanted:
+.TP 6
+.I yy
+the year, 00 to 99: 2000 to 2099
+.TP 6
+.I mm
+the month, 01 to 12
+.TP 6
+.I dd
+the day, 01 to the last of the month: 29 in February of a leap year
+.TP 6
+.I hh
+the hour, 00 to 23
+.TP 6
+.I mm
+the minute, 00 to 59
+.TP 6
+.I ss
+the second, 00 to 59; 00 when it is left out
+.PP
+So
+.B "date 2612271745"
+sets 17:45 on 27 December 2026.
+.PP
+The card goes in a slot of the v3 board. It keeps the time on its own
+battery with the board off. The BIOS has no date of its own:
+.B date
+reads the card each time.
+.SH "SEE ALSO"
+.BR rtctest (1)
+.SH DIAGNOSTICS
+.B "usage: date [yymmddhhmm[.ss]]"
+for more than one argument, or one that is not a time in the form above;
+.B "date: no clock card, or its battery is flat"
+with no card, and always on the v2 board, which has no slots;
+.B "date: the clock is not set"
+for a new card, or one
+.B rtctest
+has tested.
+.SH BUGS
+There is no time zone: the card keeps the time it is given. Ken, on
+Reggie-16, sets the same card in UTC.

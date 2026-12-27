@@ -1,0 +1,66 @@
+.TH RTCTEST 1
+.SH NAME
+rtctest \- test the real-time clock card
+.SH SYNOPSIS
+.B rtctest
+.SH DESCRIPTION
+.B rtctest
+tests the clock card in a slot of the v3 board, in about five seconds.
+Each of its nine tests prints a line ending
+.B ok
+or
+.BR FAIL :
+.TP 4
+1
+register D reads 0080: the slot, the card's decode, the chip and its
+battery
+.TP 4
+2
+the chip's RAM keeps a different value in each byte
+.TP 4
+3
+every data bit, both ways
+.TP 4
+4
+a write leaves the card's read latch alone
+.TP 4
+5
+registers B and A
+.TP 4
+6
+a date set and read back
+.TP 4
+7
+three of the chip's seconds, timed on the board's own clock: 2990 to
+3010 ms passes
+.TP 4
+8
+the chip counts into New Year 2028
+.TP 4
+9
+the chip counts into the leap day of 2028
+.PP
+A wrong value is shown with its register, the first four of a test.
+.PP
+.B rtctest
+writes over the card's RAM and its time, and leaves the clock not set:
+set it with
+.BR date .
+The card's H1 then carries 256 Hz for a frequency meter.
+.SH "SEE ALSO"
+.BR date (1)
+.SH DIAGNOSTICS
+The last line is
+.B "rtctest: all passed"
+or
+.BR "rtctest: some tests failed" .
+If no chip answers, a line after test 1 says what it found
+.RB ( "no card answers" ,
+.BR "the card answers, but its DS12885 does not" ,
+or
+.BR "not what a clock card gives" ,
+which the v2 board, with no slots, can also show) and the other tests
+are skipped.
+.PP
+.B "the battery is flat, missing or in backwards"
+fails test 1 only; the others still run.
