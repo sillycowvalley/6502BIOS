@@ -184,7 +184,20 @@ program Play
             LDA ZP.TOP3
             SBC due+3
             if (PL) { break; }
+            nextTick();
         }
         CLC
+    }
+
+    // Waits for the millisecond after TOP's. It only reads memory, so the emulator counts it
+    // rather than runs it, which leaves the PC time to make the sound.
+    nextTick()
+    {
+        LDA ZP.TOP0
+        loop
+        {
+            CMP ZP.TICK0
+            if (NZ) { break; }
+        }
     }
 }
