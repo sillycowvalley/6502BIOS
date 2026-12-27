@@ -161,6 +161,12 @@ program SoundTest
             CPX length
             SBC length+1
             if (C) { return; }
+            LDA ZP.TOP0                 // the next millisecond: reading memory alone, which the
+            loop                        // emulator counts rather than runs, so the PC has time
+            {                           // to make the sound
+                CMP ZP.TICK0
+                if (NZ) { break; }
+            }
         }
     }
 

@@ -186,7 +186,8 @@ The IDE runs the Hopper 6502 SBC v2, or v3 (**Debug → Board**; it takes effect
 with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has four cards:
 
 - the real-time clock, set to the PC's time at each start: `date` prints it and `rtctest` tests it;
-- the sound card, for `play` and `soundtest`. It takes what they write and makes no sound;
+- the sound card, for `play` and `soundtest`, heard on the PC's speakers (**Debug → Sound**), A on the left, B on the
+  right and C on both. It is silent at Full Speed. A browser plays it only after a key or a click on the page;
 - the video card: what the board prints is on its screen too. **View → Screen** opens it in a window;
 - the keyboard and mouse card: what is typed in the Screen window is typed on its keyboard. It types as a US
   keyboard, by the keys' places, and every key goes to the board, F5 and F7 too. In the browser F4 to F12

@@ -31,6 +31,40 @@ public class SoundCardTests
 
     private static double Ms(SoundCard card, int from, int to) => (card.Writes[to].Cycles - card.Writes[from].Cycles) * 1000.0 / HopperSbcV2.FastClockHz;
 
+    /// <summary>soundtest's first sound, made by the chip's model: 440 Hz on the left for a second, and nothing on the right.</summary>
+    [Fact]
+    public void SoundTestsFirstToneIs440HzOnTheLeftForASecond()
+    {
+        var (m, card) = Machine();
+        card.Stream = new SoundStream { ClockHz = HopperSbcV2.FastClockHz, Audible = true, Latency = 0 };
+        m.Type("soundtest\r");
+        m.WaitFor("> ", 100_000_000);
+        m.Type("1");
+        const int samples = 441;                                // 10 ms
+        var piece = new float[samples * 2];
+        int crossings = 0, loud = 0;
+        float last = 0, right = 0;
+        for (int i = 0; i < 150; i++)
+        {
+            m.Sbc.RunCycles(HopperSbcV2.FastClockHz / 100);
+            card.Stream.BoardCycles = m.Sbc.Cycles;
+            card.Stream.Render(piece);
+            float peak = 0;
+            for (int s = 0; s < samples; s++)
+            {
+                float left = piece[2 * s];
+                if (last < 0 && left >= 0) crossings++;
+                last = left;
+                peak = Math.Max(peak, Math.Abs(left));
+                right = Math.Max(right, Math.Abs(piece[2 * s + 1]));
+            }
+            if (peak > 0.1) loud++;
+        }
+        Assert.InRange(crossings, 435, 446);
+        Assert.InRange(loud, 98, 103);
+        Assert.Equal(0f, right);
+    }
+
     [Fact]
     public void PlayWritesTheRegistersAndKeepsTheTime()
     {

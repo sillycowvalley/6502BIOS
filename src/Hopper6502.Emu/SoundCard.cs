@@ -7,7 +7,7 @@ public readonly record struct SoundWrite(int Register, byte Value, long Cycles);
 /// The Reggie-16 sound card (TTLSim, <c>Reggie16_Sound_Card.md</c>) in one of the v3 board's slots: a
 /// YM2149F at 2 MHz behind two write-only words. A write to the register word selects a register (a
 /// number of 16 or more selects none); a write to the value word goes to the register selected. The
-/// model keeps the writes, as Ida's does; it makes no sound.
+/// model keeps the writes, as Ida's does, and gives them to <see cref="Stream"/>, which makes the sound.
 /// </summary>
 public sealed class SoundCard : ISlotCard
 {
@@ -34,7 +34,10 @@ public sealed class SoundCard : ISlotCard
         spacing = (SpacingNs * board.ClockHz + 999_999_999) / 1_000_000_000;
     }
 
-    /// <summary>Every write that reached a register, in order. A test may clear it.</summary>
+    /// <summary>Where the card is heard: each write goes to it with its cycle. Null: nowhere.</summary>
+    public SoundStream? Stream { get; set; }
+
+    /// <summary>Every write that reached a register, in order, on a card with no <see cref="Stream"/>. A test may clear it.</summary>
     public List<SoundWrite> Writes { get; } = new();
 
     /// <summary>The chip's sixteen registers.</summary>
@@ -64,7 +67,8 @@ public sealed class SoundCard : ISlotCard
         else
         {
             registers[selected] = low;
-            Writes.Add(new SoundWrite(selected, low, board.Cycles));
+            if (Stream != null) Stream.Post(board.Cycles, selected, low);
+            else Writes.Add(new SoundWrite(selected, low, board.Cycles));
         }
     }
 
@@ -74,5 +78,6 @@ public sealed class SoundCard : ISlotCard
         Array.Clear(registers);
         selected = -1;
         written = false;
+        for (int register = 0; register < 16; register++) Stream?.Post(board.Cycles, register, 0);
     }
 }

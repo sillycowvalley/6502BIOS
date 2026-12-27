@@ -101,6 +101,9 @@ public sealed class AppSettings
     /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at the board's clock.</summary>
     public bool FullSpeed { get; set; }
 
+    /// <summary>Debug → Sound: the v3 board's sound card is heard on this computer.</summary>
+    public bool Sound { get; set; } = true;
+
     /// <summary>Debug → Board: the emulator runs the v3 board, with the cards the emulator has in its slots, instead of v2.</summary>
     public bool V3Board { get; set; }
 

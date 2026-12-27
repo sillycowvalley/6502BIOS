@@ -15,6 +15,7 @@ internal static class Program
         Host.Platform = new BrowserPlatform(await ImageStore.LoadAllAsync());
         BuiltPrograms.Load(BrowserFileStore.Resource("release/programs.bin"), "/");
         await WebSerialLink.LoadAsync();
+        await WebSoundOutput.LoadAsync();
         await PageKeys.WatchAsync(BrowserKeys.IdePasses);
         SplashView.Version = SplashView.VersionOf(typeof(Program).Assembly);
         await AppBuilder.Configure<App>()
