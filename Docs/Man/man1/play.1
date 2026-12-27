@@ -1,0 +1,46 @@
+.TH PLAY 1
+.SH NAME
+play \- play music on the sound card
+.SH SYNOPSIS
+.B play
+.I file
+.SH DESCRIPTION
+.B play
+prints the title of
+.IR file ,
+a sound file, and plays it on the sound card in a slot of the v3 board.
+.PP
+A sound file is 16-bit words, low byte first: 0xE001, the title a
+character a word (73 at most) ending in a 0 word, then these:
+.TP 8
+0x0RVV
+write VV to register R of the card's YM2149F
+.TP 8
+0xFnnn
+wait nnn hundredths of a second
+.PP
+Any other word is passed over.
+Each wait is counted from the end of the last, so the time the writes
+and the disk take is not added to the music's.
+The chip is silenced before the music and at its end.
+.PP
+Control-C stops it, the chip silenced.
+.PP
+Reggie-16 plays the same files: any from its card plays here.
+.SH FILES
+.TP 4
+.B /usr/lib/music/mountain.snd
+Grieg's In the Hall of the Mountain King, put there by the IDE's
+Install /usr
+.SH "SEE ALSO"
+.BR soundtest (1)
+.SH DIAGNOSTICS
+.B "usage: play file"
+when there is not exactly one argument;
+.B "file not found"
+and the shell's other messages for a file it cannot read;
+.BR "play: not a sound file" .
+.SH BUGS
+The card cannot be read, so
+.B play
+cannot tell whether it is there: with no card it plays in silence.

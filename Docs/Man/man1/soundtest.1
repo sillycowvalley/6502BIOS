@@ -1,0 +1,44 @@
+.TH SOUNDTEST 1
+.SH NAME
+soundtest \- test the sound card by ear
+.SH SYNOPSIS
+.B soundtest
+.SH DESCRIPTION
+.B soundtest
+plays sounds on the sound card in a slot of the v3 board, one a key:
+.TP 4
+1
+440 Hz on channel A, left, for a second
+.TP 4
+2
+440 Hz on channel B, right
+.TP 4
+3
+440 Hz on channel C, both sides
+.TP 4
+4
+a chord of C major, held, then faded through the chip's levels
+.TP 4
+5
+a scale of C major on A
+.TP 4
+6
+noise on C, from a rumble to a hiss
+.TP 4
+7
+a bass on B, made by the envelope's sawtooth
+.TP 4
+8
+Ode to Joy on A, its bass on B
+.TP 4
+q
+quit
+.PP
+Control-C stops a sound and ends the program.
+The chip is silenced at the start and at the end.
+.SH "SEE ALSO"
+.BR play (1)
+.SH BUGS
+The card cannot be read, so
+.B soundtest
+cannot tell whether it is there: with no card it is silent.

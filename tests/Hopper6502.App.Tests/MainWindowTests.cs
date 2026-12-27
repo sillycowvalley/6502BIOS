@@ -147,7 +147,7 @@ public class MainWindowTests
         Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
-        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock card", window.BoardDescription);
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock and sound cards", window.BoardDescription);
         Screenshot(window, "board-v3");
         window.ChooseBoard(v3: false);
         Assert.Contains(window.Messages, m => m.Text == "The board takes effect the next time the program starts.");
@@ -195,10 +195,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 48 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 50 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 42 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 44 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
         Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
