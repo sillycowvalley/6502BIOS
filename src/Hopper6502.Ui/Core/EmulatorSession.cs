@@ -20,6 +20,8 @@ public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushor
 public sealed class EmulatorSession : IDisposable
 {
     private readonly HopperSbcV2 board;
+    private readonly VideoCard? video;
+    private readonly InputCard? input;
     private int cardSectorsWrittenAtLoad;
     private readonly object gate = new();
     private readonly Thread? thread;
@@ -42,13 +44,15 @@ public sealed class EmulatorSession : IDisposable
     /// A new machine, held in reset until loaded and started, at <paramref name="clockHz"/>
     /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open.
     /// </summary>
-    /// <param name="v3">True: the v3 board, with the real-time clock card, set to the PC's time, and the sound card in its slots.</param>
+    /// <param name="v3">True: the v3 board, with the real-time clock card, set to the PC's time, the sound card, the video card and the keyboard and mouse card in its slots.</param>
     /// <param name="ownThread">True: it runs on a thread of its own; false: the caller drives it with <see cref="Advance"/>.</param>
     public EmulatorSession(long clockHz = 0, bool fastJumper = true, bool ownThread = true, bool v3 = false)
     {
         board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper, slots: v3 ? new CardSlots() : null);
         board.Slots?.Cards.Add(new RtcCard(board, DateTime.Now));
         board.Slots?.Cards.Add(new SoundCard(board));
+        if (v3) board.Slots!.Cards.Add(video = new VideoCard(board));
+        if (v3) board.Slots!.Cards.Add(input = new InputCard(board));
         board.BufferOutput = true;
         if (ownThread)
         {
@@ -66,6 +70,24 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>True for the v3 board, which has card slots.</summary>
     public bool IsV3 => board.Slots != null;
+
+    /// <summary>What the video card's picture depends on (<see cref="VideoCard.State"/>), to draw it only when it changes; null with no card.</summary>
+    public object? ScreenState
+    {
+        get
+        {
+            lock (gate) return video?.State;
+        }
+    }
+
+    /// <summary>The video card's picture, 640 x 480 dots of 0xFFRRGGBB (<see cref="VideoCard.Render"/>).</summary>
+    public void RenderScreen(int[] dots)
+    {
+        lock (gate) video?.Render(dots);
+    }
+
+    /// <summary>The keyboard and mouse on the v3 board's card, to press keys on; null with no card.</summary>
+    public InputCard? Keyboard => input;
 
     /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
     public string BoardName => board.Name;

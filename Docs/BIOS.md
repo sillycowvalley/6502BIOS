@@ -9,18 +9,18 @@ repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")` with
 if it stops fitting. Its first 32 bytes, `0xE000`-`0xE01F`, are empty: on the v3 board they are the
 cards' window ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)), so one BIOS serves both boards.
 
-It is packed (`SMALLCODE`, [Assembler.md](Assembler.md#small-code)): 460 bytes smaller than as written, and as fast.
+It is packed (`SMALLCODE`, [Assembler.md](Assembler.md#small-code)): 470 bytes smaller than as written, and as fast.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,716 bytes | 470 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,804 bytes | 382 bytes |
 
-**Version.** The v2 BIOS is version **1.14**, shown at boot as `system ready 1.14`. The version is
+**Version.** The v2 BIOS is version **1.15**, shown at boot as `system ready 1.15`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
-(0xE020-0xFFFF) and prints what follows it (`BIOS 1.14`). The IDE's Real Board Console shows the
-version the repository would build (`Repository BIOS 1.14`), and before Install /bin or Install
+(0xE020-0xFFFF) and prints what follows it (`BIOS 1.15`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.15`), and before Install /bin or Install
 /usr it runs `ver` on the board and stops if the board's BIOS is older.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
@@ -33,19 +33,19 @@ What the ROM holds (bytes, code and data; code that several units share is count
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,072 |
-| `BIOS` (reset, IRQ, NMI, break delivery, and the shell, which is inlined here) | 1,199 |
-| `CFile` | 494 |
+| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 2,937 |
+| `BIOS` (reset, IRQ, NMI, break delivery) | 316 |
+| `CFile` | 430 |
 | `Messages` | 426 |
-| `CompactFlash` (with its read loop, copied to RAM) | 357 |
-| `SysCalls` (with a break's delivery at a call's return) | 308 |
-| `Heap` | 291 |
-| `Shell` (its own methods and data) | 219 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 984 |
-| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 84 |
-| Runs of code that the packer made subroutines | 250 |
+| `CompactFlash` (with its read loop, copied to RAM) | 249 |
+| `SysCalls` (with a break's delivery at a call's return) | 431 |
+| `Heap` | 617 |
+| `Shell` (its own methods and data) | 610 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 1,249 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 99 |
+| Runs of code that the packer made subroutines | 408 |
 | The card window, empty | 32 |
-| **Total** | **7,716** (470 bytes left below the vectors) |
+| **Total** | **7,804** (382 bytes left below the vectors) |
 
 ## Source
 
@@ -92,7 +92,7 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
    device register does not keep `0xE0`), sets it to 8-bit transfers (SET FEATURES `0x01`) and
    reads the header; the root is the current folder;
 
-and only then enables interrupts (`CLI`) and starts the shell. `exit` returns from the
+then enables interrupts (`CLI`), looks for the video card ([below](#the-screen-and-its-keyboard)) and starts the shell. `exit` returns from the
 shell; the BIOS then disables interrupts and stops (`STP`).
 
 ## System calls
@@ -119,8 +119,8 @@ lines up to a `!` line. If the program has a break handler (`Address.BreakVector
 [API.md](API.md#break-handler)), the break is delivered by whichever comes first:
 
 - `deliver()`, at the end of `NMI()` and of `IRQ()` (when `BreakPending` is set: 7 cycles a tick
-  otherwise): if the interrupted PC is the program's (`0x0B00`-`0xDFFF`; not the BIOS above
-  `0xE000`, nor FileLoad's loop in page 6), it rewrites the stacked return address to the
+  otherwise): if the interrupted PC is the program's (`0x0B00` to the top of RAM; not the BIOS or the
+  screen's driver above it, nor FileLoad's loop in page 6), it rewrites the stacked return address to the
   handler and the stacked `P` to 0, so `RTI` lands there with interrupts on and binary mode;
 - `SystemCallDispatcher`, after the handler has returned (7 cycles a call otherwise): it
   returns to the handler instead, through `toHandler`, which pushes the same frame and does
@@ -147,6 +147,36 @@ than 64 bytes are waiting (with interrupts disabled); the ISR then empties the F
 raises RTS. No XON/XOFF characters are sent; received XON/XOFF characters are passed to programs
 as ordinary keys (the editor uses Ctrl-Q and Ctrl-S). Transmit polls "transmit holding register
 empty"; with automatic CTS the UART waits for the terminal by itself.
+
+## The screen and its keyboard
+
+On the v3 board with the video card in a slot, everything printed goes to the card's screen as well as
+the serial port, from reset on:
+
+1. `findScreen()` writes a word to the last cell of the card's page 1, which no screen shows, and
+   reads it back. If it is there, the shell's first line is `screen`, not shown (`@screen`).
+2. `/bin/screen` (`Applets/Screen`) loads the card's font, copies the driver to the top 1.5 KB of
+   memory (`0xDA00`-`0xDFFF`), makes `RamTop` `0xDA`, so programs keep below it, puts the driver's
+   address in `Address.ScreenVector` (`0x0646`) and sets `Flag.Screen` (bit 5 of `FLAGS`).
+3. While that flag is set, `Serial.WriteChar` calls the driver with each character before it sends it.
+
+The driver is in RAM because the ROM has no room for it. It keeps every register, uses no zero page
+and leaves the accesses the 0.84 us the card needs. With no card, or no `/bin/screen` on the disk, the
+console is the serial port alone. The driver never delays a break: one that comes while it runs waits
+for the program, as in a BIOS call.
+
+**The keyboard.** With the keyboard and mouse card in a slot too, `screen` sets it up, puts the driver's
+second entry in `Address.InputVector` (`0x06F8`) and sets `Flag.Input` (bit 6 of `FLAGS`). Every interrupt
+then asks the driver for bytes (`Serial.Keys`) until it answers C clear, and each goes where one from the
+serial port goes: into the ring buffer, or for Ctrl-C to the break. Both keyboards type at once.
+
+- The driver makes the bytes a terminal sends for each key: `ESC [ A` for up, `ESC [ 11 ~` for F1.
+- A key held repeats after 500 ms, then every 30 ms, timed on `TICK0`.
+- Caps Lock and Num Lock are the driver's: the card cannot light the keyboard's lamps. Num Lock starts off.
+- While the ring buffer is nearly full (`Flag.XOff`) the card is not read, and keys typed then may be lost.
+- The mouse's reports are read and passed over: no program uses a mouse yet.
+- In the interrupt the driver only reads the cards, so a program's write in two halves is never spoiled. A
+  program that reads a card's word in two halves turns interrupts off around it.
 
 ## Time
 

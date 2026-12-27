@@ -147,8 +147,23 @@ public class MainWindowTests
         Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
-        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock and sound cards", window.BoardDescription);
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock, sound, video and keyboard cards", window.BoardDescription);
         Screenshot(window, "board-v3");
+
+        // View -> Screen: the console on the video card, which the BIOS found
+        var screen = window.OpenScreen();
+        screen.Refresh();
+        var screenHost = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(screen)!;
+        foreach (var key in new[] { PhysicalKey.V, PhysicalKey.E, PhysicalKey.R, PhysicalKey.F7, PhysicalKey.Enter })     // its keys are the keyboard card's, F7 too
+        {
+            screenHost.KeyPressQwerty(key, RawInputModifiers.None);
+            screenHost.KeyReleaseQwerty(key, RawInputModifiers.None);
+        }
+        Pump(window, () => window.Console.ScreenText().Contains("BIOS 1.15"), 60000);
+        screen.Refresh();
+        var frame = screenHost.CaptureRenderedFrame()!;
+        frame.Save(Path.Combine(ScreenshotFolder, "screen-v3.png"));
+        screen.Close();
         window.ChooseBoard(v3: false);
         Assert.Contains(window.Messages, m => m.Text == "The board takes effect the next time the program starts.");
         Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);   // what runs now
@@ -195,10 +210,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 50 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 51 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 44 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 45 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
         Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
@@ -326,7 +341,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready 1.14", window.Console.RowText(0));
+        Assert.Equal("system ready 1.15", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -383,7 +398,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready 1.14", window.Console.ScreenText());
+        Assert.Contains("system ready 1.15", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

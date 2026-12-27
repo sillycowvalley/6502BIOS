@@ -4,5 +4,5 @@ namespace Hopper6502;
 public static class BoardConfig
 {
     /// <summary>The board for the status bar: "64K RAM, ROM 0xE000-0xFFFF, CF card", and the cards in v3's slots.</summary>
-    public static string Describe(bool v3 = false) => "64K RAM, ROM 0xE000-0xFFFF, CF card" + (v3 ? ", clock and sound cards" : "");
+    public static string Describe(bool v3 = false) => "64K RAM, ROM 0xE000-0xFFFF, CF card" + (v3 ? ", clock, sound, video and keyboard cards" : "");
 }

@@ -1,0 +1,60 @@
+.TH SCREEN 1
+.SH NAME
+screen \- put the console on the video card and its keyboard
+.SH SYNOPSIS
+.B screen
+[off]
+.SH DESCRIPTION
+.B screen
+shows everything the board prints on the screen of the video card in a
+slot of the v3 board, 80 columns by 30 rows, as well as sending it to
+the serial port.
+With the keyboard and mouse card in a slot too, the keys of its USB
+keyboard type at the console, as those from the serial port still do.
+.PP
+The BIOS runs it at reset when it finds the card, so it is typed only
+after
+.BR "screen off" ,
+or to start the screen afresh.
+.PP
+It loads the card's font and puts a driver in the top 1,536 bytes of
+memory, which programs then do without.
+.B "screen off"
+turns the screen off and gives the memory back.
+.PP
+The driver knows these controls: line feed, return, backspace, tab and
+form feed (which clears the screen), and after ESC [ :
+.TP 8
+H f d G
+move the cursor to a row and column
+.TP 8
+A B C D
+move it up, down, right or left
+.TP 8
+J K
+clear to the end of the screen or the line, or all of it
+.TP 8
+m
+bold, inverse and the eight colours
+.TP 8
+s u
+save the cursor's place, and go back to it
+.TP 8
+?25h ?25l
+show the cursor, or hide it
+.PP
+Text with no colour is green.
+.SS Keys
+The keyboard is a US one.
+A key sends what a terminal sends for it, and held down it repeats.
+Control-C is a break.
+Num Lock is off at the start: the keypad moves the cursor.
+.SH "SEE ALSO"
+.BR sh (1)
+.SH DIAGNOSTICS
+.BR "usage: screen [off]" ;
+.BR "screen: no video card" .
+.SH BUGS
+The controls that insert and delete lines and characters are passed over.
+The mouse does nothing yet.
+The Caps Lock and Num Lock lamps do not light.

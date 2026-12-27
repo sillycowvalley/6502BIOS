@@ -35,6 +35,8 @@ program BIOS
     uses "Shell"
     uses "Hex"
 
+    const string startScreen = "@screen";       // quiet: no prompt, no echo
+
     IRQ()
     {
         PHA
@@ -57,6 +59,7 @@ program BIOS
             }
         }
         Serial.ISR();
+        if (BBS6, ZP.FLAGS) { Serial.Keys(); }     // Flag.Input
         BIT Buffers.BreakPending
         if (MI) { deliver(); }          // a break for the program's handler
         PLX
@@ -74,9 +77,9 @@ program BIOS
     }
 
     // A break the program's handler has not had (Address.BreakVector, Docs/API.md): if the
-    // interrupt came from the program's own code (0x0B00-0xDFFF), its return goes to the handler
+    // interrupt came from the program's own code (0x0B00 to the top of RAM), its return goes to the handler
     // instead, with interrupts on and binary mode (P = 0), and the handler is spent. From the
-    // BIOS (a call, the IRQ under an NMI, FileLoad's loop in page 6) it waits: the call's return
+    // BIOS (a call, the screen's driver, the IRQ under an NMI, FileLoad's loop in page 6) it waits: the call's return
     // (SysCalls) or a later interrupt delivers it. The stack: this call's return, X, A, then the
     // CPU's P, PCL, PCH.
     deliver()
@@ -87,8 +90,8 @@ program BIOS
         LDA 0x0107, X                   // the interrupted PC's high byte
         CMP #(Address.UserMemory / 256)
         if (NC) { return; }
-        CMP #0xE0
-        if (C) { return; }              // the BIOS
+        CMP Slots.RamTop
+        if (C) { return; }              // the BIOS, or the screen's driver
         LDA Address.BreakVector+1
         STA 0x0107, X
         LDA Address.BreakVector
@@ -124,6 +127,46 @@ program BIOS
         STA ZP.DDRB                     // PB7 an output: ROM off, RAM copy write-protected
     }
 
+    // With a video card in a slot (v3) the shell's first line runs /bin/screen, which loads the card's font
+    // and its driver. The card is there if a word written to the last cell of its page 1, which
+    // is on no screen, reads back.
+    findScreen()
+    {
+        lastCell();
+        LDA #0x5A
+        STA 0xE008                      // the word's high byte, then its low one
+        LSR
+        STA 0xE011
+        lastCell();
+        LDA 0xE011
+        CMP #0x2D
+        if (NZ) { return; }
+        LDA 0xE008
+        CMP #0x5A
+        if (NZ) { return; }
+        LDA #(startScreen % 256)
+        STA ZP.STRL
+        LDA #(startScreen / 256)
+        STA ZP.STRH
+        JMP Args.Chain
+    }
+
+    // The card's address to its last word, and time for it to fetch it.
+    lastCell()
+    {
+        LDA #0x7F
+        STA 0xE008
+        ASL
+        INC A
+        STA 0xE010
+        LDX #3
+        loop
+        {
+            DEX
+            if (Z) { break; }
+        }
+    }
+
     Hopper()
     {
         // the reset code has run CLD, set the stack and the dispatch vector;
@@ -148,6 +191,7 @@ program BIOS
         File.Initialize();
         CFile.Initialize();
         CLI
+        findScreen();
         Shell.Run();
         SEI
     }

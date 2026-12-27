@@ -11,7 +11,7 @@ unit Slots
     const byte TxRoom    = 0x28;  // Serial.WriteChar: room left in the UART's transmit FIFO, less one
     const byte ChainAt   = 0x29;  // where the shell reads the first queued line in ChainBuffer
     const byte ArgLength = 0x2A;  // bytes of LineBuffer holding the command line
-    const byte RamTop    = 0x2B;  // first page above RAM (0x80, 0xC0 or 0xE0)
+    const byte RamTop    = 0x2B;  // first page above RAM: 0xE0, or the screen's driver (/bin/screen)
     const byte S4        = 0x2C;  // shell scratch
     const byte S5        = 0x2D;
     const byte S6        = 0x2E;
@@ -28,7 +28,8 @@ unit Slots
         XOff       = 0x04,   // bit 2: receiving paused (set by the ISR, cleared by the main line)
         Formatted  = 0x08,   // bit 3: the disk holds a valid file system
         Quiet      = 0x10,   // bit 4: the shell is reading a quiet chained line ('@'): no prompt, no echo
-                             // bits 5 and 6: free
+        Screen     = 0x20,   // bit 5: the screen's driver gets every character too (Address.ScreenVector)
+        Input      = 0x40,   // bit 6: the driver has a keyboard too: asked for its bytes in each interrupt (Address.InputVector)
         Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
     }
 

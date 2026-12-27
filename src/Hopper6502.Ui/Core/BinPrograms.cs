@@ -27,7 +27,7 @@ public sealed record BinProgram(string Name, string Source, AssemblyResult Resul
 public static class BinPrograms
 {
     /// <summary>The tools that go in /bin besides Applets/Commands, relative to Applets.</summary>
-    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "VM/vmd.asm", "Hopper/VM/hvm.asm", "Hopper/VM/hvmf.asm", "Editor/edit.asm", "Tools/receive.asm", "Asm/asm.asm", "Asm/mku.asm", "Int/int.asm", "Pascal/pas.asm", "Turbo/turbo.asm", "GIBL/gibl.asm", "Folio/folio.asm" };
+    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "VM/vmd.asm", "Hopper/VM/hvm.asm", "Hopper/VM/hvmf.asm", "Editor/edit.asm", "Screen/screen.asm", "Tools/receive.asm", "Asm/asm.asm", "Asm/mku.asm", "Int/int.asm", "Pascal/pas.asm", "Turbo/turbo.asm", "GIBL/gibl.asm", "Folio/folio.asm" };
 
     /// <summary>The sources, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
     public static List<string> Sources(string? startFolder = null)

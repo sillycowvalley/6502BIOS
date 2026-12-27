@@ -183,10 +183,14 @@ Every applet, sample and tool is tested on it.
 ### The board
 
 The IDE runs the Hopper 6502 SBC v2, or v3 (**Debug → Board**; it takes effect at the next start). v3 is v2
-with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has two cards:
+with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has four cards:
 
 - the real-time clock, set to the PC's time at each start: `date` prints it and `rtctest` tests it;
-- the sound card, for `play` and `soundtest`. It takes what they write and makes no sound.
+- the sound card, for `play` and `soundtest`. It takes what they write and makes no sound;
+- the video card: what the board prints is on its screen too. **View → Screen** opens it in a window;
+- the keyboard and mouse card: what is typed in the Screen window is typed on its keyboard. It types as a US
+  keyboard, by the keys' places, and every key goes to the board, F5 and F7 too. In the browser F4 to F12
+  and the browser's other keys do not reach it. The mouse does nothing yet.
 
 A card filled before those programs
 were there needs Tools → Install /bin on Card. Everything below is the same on both:
@@ -247,7 +251,7 @@ path (`bin/ls`).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `df`, `diskerr`, `xd`, `time`, `man`) and the
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
 tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl` and `folio` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
@@ -392,7 +396,7 @@ run and step commands are off (Clock and Run Mode stay: they set what F7 builds)
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   The bar also shows the version the repository's BIOS would build (`Repository BIOS 1.14`):
+   The bar also shows the version the repository's BIOS would build (`Repository BIOS 1.15`):
    compare it with the board's `system ready` line, or what `ver` prints, to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `).
 3. With the board at its prompt:
@@ -409,7 +413,7 @@ and the port closes and the emulator's console comes back.
      `/bin/ver` with `hex`, runs it and reads the board's BIOS version. The programs are built for
      the repository's BIOS, and an older one can run them wrongly with no message, so an older
      board stops the install there: the status line says, for example, *The board has BIOS 1.7;
-     these programs need 1.14. Burn hopper-bios-14mhz.bin (board page) first.* The emulator's
+     these programs need 1.15. Burn hopper-bios-14mhz.bin (board page) first.* The emulator's
      installs are not checked (it runs the repository's BIOS).
 
 **A Hopper program on the board** (Hopper mode): with the board at its prompt, F5, Ctrl+F5,
