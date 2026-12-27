@@ -47,10 +47,10 @@ unit Stub
 
     // Above the call stack's 224 entries in its three pages (Runtime.callDepth: hvmd's calls stop
     // there), so the EXT handlers have page 0xD9 to themselves
-    const uint bpTable    = 0xDCE0;        // 16 breakpoints: LINE operands, low byte first
+    const uint bpTable    = 0xD6E0;        // 16 breakpoints: LINE operands, low byte first
     const byte bpMax      = 16;
-    const uint keyBuffer  = 0xDDE0;        // 16 keys, a ring
-    const uint cmdBuffer  = 0xDEE0;        // the line read (31 characters and a 0)
+    const uint keyBuffer  = 0xD7E0;        // 16 keys, a ring
+    const uint cmdBuffer  = 0xD8E0;        // the line read (31 characters and a 0)
     const byte cmdMax     = 31;
 
     const string sStop    = "stop ";

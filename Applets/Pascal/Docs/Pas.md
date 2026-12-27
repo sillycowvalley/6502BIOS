@@ -172,9 +172,9 @@ name and a declaration for each constant, so few of them leave it more room. A t
   address (an array's less its low bound's offset), so `a[i]` is that pointer plus `i` (times
   the element's width) in `ZP.IDY`: `[ZP.IDYL]` for a byte, `[ZP.IDYL], Y` for a wider element.
 - **The data area** holds the rest: the scalars that zero page has no room for, and the arrays,
-  records and strings after the first 16. pas gives each a fixed address, down from `0xDFF8`,
-  so a scalar there is `LDA 0xDF94` and an array's address is a constant (`LDA #0xCE`). The
-  area is the heap's top block: `Hopper()` claims it before anything else (`PRuntime.Claim`:
+  records and strings after the first 16. pas gives each a fixed address, down from `0xD9F8`,
+  so a scalar there is `LDA 0xD994` and an array's address is a constant (`LDA #0xC8`). The
+  area is in the heap's top block: `Hopper()` claims it before anything else (`PRuntime.Claim`:
   of the empty heap, first fit, it takes all but the top block, then the top block, cleared,
   and gives the first back), and stops with `out of memory` if it cannot. A while's pointer loop
   takes only an array with a pointer in zero page: low in the heap, `a + v` cannot pass `0xFFFF`.
@@ -278,7 +278,7 @@ index that is not a constant (times the element's size by shifts and added to th
 size under 256 that is not a power of two by `PRuntime.ElemAt`, the address in `X`, `Y`: 9 bytes
 where `CMath.Mul16` and the addition took 24, and a little faster; 256 and over by
 `CMath.Mul16`). A constant index and a field are only an offset. The end is a scalar's operand (`LDA
-0xDF94`, `[CRuntime.FP], Y`, `[ZP.IDYL], Y`), an address (a `var` argument), or a whole array or
+0xD994`, `[CRuntime.FP], Y`, `[ZP.IDYL], Y`), an address (a `var` argument), or a whole array or
 record, copied with `PRuntime.Move` (or `MoveN` past 255 bytes); an array or record by value is
 copied into the callee's frame the same way.
 

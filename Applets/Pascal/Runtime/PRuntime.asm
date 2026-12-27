@@ -25,6 +25,7 @@ unit PRuntime
     const byte prSlots  = 0x66;
     const byte Width    = prSlots+0;      // a field's width
     const byte prMag    = prSlots+1;      // a value's magnitude (4 bytes)
+    const byte ramTop   = 0x2B;           // the BIOS's: the first page above the programs' memory
     const byte prMag0   = prSlots+1;
     const byte prMag1   = prSlots+2;
     const byte prMag2   = prSlots+3;
@@ -613,21 +614,24 @@ unit PRuntime
         }
     }
 
-    // The data area (pas's globals other than zero page ones): ACC bytes below 0xDFF8, which pas
-    // gave fixed addresses. They are the heap's top block, claimed first and cleared: of the
+    // The data area (pas's globals other than zero page ones): ACC bytes below 0xD9F8, which pas
+    // gave fixed addresses. They are in the heap's top block (what is above 0xDA00 with them: the screen's
+    // driver may have it, and then the heap ends there), claimed first and cleared: of the
     // empty heap (first fit, cut from the start) a block of all but the top t bytes is taken,
     // then the top t, then the first is given back. Out: C set, or C clear (said so)
     Claim()
     {
         // t = (ACC + 10 + 7) & ~7: the top block, header and all, so that its data starts at or
-        // below 0xDFF8 - ACC
+        // below 0xD9F8 - ACC, and the pages from 0xDA00 to the top of memory
         CLC
         LDA ZP.ACCL
         ADC #17
         AND #0xF8
         STA prMag0
         LDA ZP.ACCH
-        ADC #0
+        ADC ramTop
+        SEC
+        SBC #0xDA
         STA prMag1
         LDX #sysMemMaximum
         bios();                             // ACC = the largest request: the heap less 2
@@ -654,13 +658,13 @@ unit PRuntime
         SBC #0
         STA ZP.ACCH
         LDX #sysMemAllocate
-        bios();                             // the top t, cleared: from 0xE000 - t + 2
+        bios();                             // the top t, cleared: from the top - t + 2
         if (NC) { PLA PLA noRoom(); return; }
         SEC
         LDA #0x02
         SBC prMag0
         STA prMag0
-        LDA #0xE0
+        LDA ramTop
         SBC prMag1
         CMP ZP.IDXH
         if (NZ) { PLA PLA noRoom(); return; }

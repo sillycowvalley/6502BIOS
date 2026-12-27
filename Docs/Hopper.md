@@ -182,12 +182,12 @@ sieve's 3,044,229 instructions (2,610,457 move the stack, 100,925 more read it),
 
 | Stack | Where | Size | Holds |
 |---|---|---|---|
-| Value stack | `0xDA00` (low bytes) and `0xDB00` (high), indexed by X | 255 values | Arguments, locals, temporaries; a `long` takes two |
-| Call stack | `0xDC00`, `0xDD00`, `0xDE00` | 255 calls | The return address and the caller's `BP` |
+| Value stack | `0xD400` (low bytes) and `0xD500` (high), indexed by X | 255 values | Arguments, locals, temporaries; a `long` takes two |
+| Call stack | `0xD600`, `0xD700`, `0xD800` | 255 calls | The return address and the caller's `BP` |
 | 6502 stack | Page 1 | | Handlers and the BIOS only |
 
-The pages sit at the top of RAM, `0xD900`-`0xDFFF`, which `hvm` takes from the empty heap before
-anything else (a block up to `0xD900`, then one from there to the top, and the first back: the
+The pages sit below the 1.5 KB kept for the screen's driver, at `0xD300`-`0xD9FF`, which `hvm` takes from the empty heap before
+anything else (a block up to `0xD300`, then one from there to the top, and the first back: the
 heap cuts a block from the start of the first that is large enough), so every handler addresses
 them as constants. Locals and arguments live at `BP + k`. `ENTER` faults 0x07 unless 32 values
 stay free above the frame; a 256th call faults 0x06.
@@ -289,7 +289,7 @@ Against [MemoryMap.md](MemoryMap.md):
 |---|---|---|
 | `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 18,253 bytes (`hvmf`, packed, 20,741) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
-| `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
+| `0xD300`-`0xD9FF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
 | Zero page | Use |
 |---|---|

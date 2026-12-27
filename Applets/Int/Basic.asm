@@ -118,16 +118,16 @@ unit Basic
     const byte lastZP       = 0xB3;
     const byte appleIO      = 0xC0;     // the page of the Apple II's keyboard
 
-    // ---- Fixed memory: the last two pages before 0xE000 -------------------------------------------
+    // ---- Fixed memory: the last two pages below the 1.5 KB for the screen's driver -------------------------------------------
 
-    const uint Top          = 0xDE00;   // HIMEM's highest: the workspace ends here
-    const uint Line         = 0xDE00;   // the typed line, as a record; it is made from
-    const uint InBuf        = 0xDE99;   // the line in upper case, ending with 0: its tokens never
+    const uint Top          = 0xD800;   // HIMEM's highest: the workspace ends here
+    const uint Line         = 0xD800;   // the typed line, as a record; it is made from
+    const uint InBuf        = 0xD899;   // the line in upper case, ending with 0: its tokens never
                                         // pass the character read
     const byte maxLine      = 179;      // characters in a typed line
     // The open loops: FOR's own five tables, 1 to 16 in each, then the places in the program: FOR's (1 to 16),
     // GOSUB's (17 to 32) and CON's (33). (Flow.shut goes through them all.)
-    const uint LimitL       = 0xDF4D - 1;
+    const uint LimitL       = 0xD94D - 1;
     const uint LimitH       = LimitL + maxFors;
     const uint StepL        = LimitH + maxFors;
     const uint StepH        = StepL + maxFors;

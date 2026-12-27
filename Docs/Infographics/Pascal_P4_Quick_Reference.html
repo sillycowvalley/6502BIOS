@@ -216,7 +216,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Hello, on the board <small>a card filled by Install /bin and /usr</small></h2>
 <pre class="crt"><i>/ $</i> <b>cd /usr/src/p4</b>
 <i>/usr/src/p4 $</i> <b>pas prun</b>              <u>// once: about 61 s</u>
-prun: 28885 bytes
+prun: 29206 bytes
 <i>/usr/src/p4 $</i> <b>join pcom.bin -p pcom.j</b>   <u>// once: 1.7 s</u>
 <i>/usr/src/p4 $</i> <b>prun pcom hello.pas hello.pc</b>
                                   <u>// its listing on the console</u>
@@ -260,7 +260,7 @@ prun: 28885 bytes
         <div class="sub2">Sizes</div>
         <table class="tight">
           <tr><td class="k"><code>pint</code></td><td class="r">36,792 bytes</td><td>+ 7,446 bytes of tables</td></tr>
-          <tr><td class="k"><code>prun</code></td><td class="r">28,885 bytes</td><td>+ 17,720 bytes of tables (store and pages)</td></tr>
+          <tr><td class="k"><code>prun</code></td><td class="r">29,206 bytes</td><td>+ 16,172 bytes of tables (store and pages)</td></tr>
           <tr><td class="k"><code>pasm</code></td><td class="r">10,718 bytes</td><td></td></tr>
           <tr><td class="k"><code>pcom.bin</code></td><td class="r">15,589</td><td>instructions (62,356 bytes)</td></tr>
         </table>
@@ -309,22 +309,19 @@ prun: 28885 bytes
           <text x="189" y="60" class="sm" text-anchor="middle">a miss:</text>
           <text x="189" y="88" class="sm mt" text-anchor="middle">ReadAt</text>
           <text x="189" y="104" class="sm" text-anchor="middle">1 sector</text>
-          <!-- pages: 14 in 2 rows of 7 -->
-          <text x="226" y="20" class="lb" font-weight="bold">code pages kept: 14 × 128 instructions = 7 KB</text>
+          <!-- pages: 11, in rows of 6 and 5 -->
+          <text x="226" y="20" class="lb" font-weight="bold">code pages kept: 11 × 128 instructions = 5.5 KB</text>
           <rect x="226" y="30" width="44" height="38" rx="4" class="old"/>
           <rect x="276" y="30" width="44" height="38" rx="4" class="pg"/>
           <rect x="326" y="30" width="44" height="38" rx="4" class="pg"/>
           <rect x="376" y="30" width="44" height="38" rx="4" class="pg"/>
           <rect x="426" y="30" width="44" height="38" rx="4" class="pg"/>
           <rect x="476" y="30" width="44" height="38" rx="4" class="pg"/>
-          <rect x="526" y="30" width="44" height="38" rx="4" class="pg"/>
           <rect x="226" y="74" width="44" height="38" rx="4" class="pg"/>
           <rect x="276" y="74" width="44" height="38" rx="4" class="pg"/>
           <rect x="326" y="74" width="44" height="38" rx="4" class="pg"/>
           <rect x="376" y="74" width="44" height="38" rx="4" class="pg"/>
           <rect x="426" y="74" width="44" height="38" rx="4" class="pg"/>
-          <rect x="476" y="74" width="44" height="38" rx="4" class="pg"/>
-          <rect x="526" y="74" width="44" height="38" rx="4" class="pg"/>
           <text x="248" y="54" class="sm" text-anchor="middle" style="fill:#b91c1c;font-weight:bold">LRU</text>
           <text x="226" y="130" class="sm">a page: 512 bytes · a miss replaces the page used longest ago</text>
           <!-- store -->
@@ -341,14 +338,14 @@ prun: 28885 bytes
       </section>
 
       <section class="panel">
-        <h2>pcom compiling <small>on the board · BIOS 1.11 · 14.7456 MHz</small></h2>
+        <h2>pcom compiling <small>on the board · BIOS 1.14 · 14.7456 MHz</small></h2>
         <table>
-          <tr><th>Compiles</th><th class="r">Page reads</th><th class="r">Cycles</th><th class="r">Seconds</th></tr>
-          <tr><td class="k"><code>hello</code></td><td class="r">89</td><td class="r">45,963,408</td><td class="r">3.1</td></tr>
-          <tr><td class="k"><code>roman</code></td><td class="r">1,268</td><td class="r">224,818,544</td><td class="r">15.2</td></tr>
-          <tr><td class="k"><code>qsort</code></td><td class="r">1,633</td><td class="r">279,263,022</td><td class="r">18.9</td></tr>
+          <tr><th>Compiles</th><th class="r">Cycles</th><th class="r">Seconds</th></tr>
+          <tr><td class="k"><code>hello</code></td><td class="r">45,863,335</td><td class="r">3.1</td></tr>
+          <tr><td class="k"><code>roman</code></td><td class="r">229,797,134</td><td class="r">15.6</td></tr>
+          <tr><td class="k"><code>qsort</code></td><td class="r">285,661,080</td><td class="r">19.4</td></tr>
         </table>
-        <div class="note" style="margin-top:3px">Page reads: from pcom's own traces, 7 KB of 512-byte pages. Cycles: <code>P4Tests</code>.</div>
+        <div class="note" style="margin-top:3px">Cycles: <code>P4Tests</code>.</div>
         <div class="sub2">Making pcom's code file</div>
         <table class="tight">
           <tr><td class="k"><code>pasm pcom</code> + its <code>join -d</code></td><td class="r">284,847,383 cycles</td><td class="r">19.3 s</td></tr>
@@ -368,7 +365,7 @@ prun: 28885 bytes
         <h2>Pages kept and reads <small>pcom's own traces, least recently used</small></h2>
         <table class="tight">
           <tr><th>Kept</th><th class="r">hello</th><th class="r">roman</th><th class="r">qsort</th></tr>
-          <tr><td class="k"><b>7 KB of 512-byte pages: prun</b></td><td class="r">89</td><td class="r">1,268</td><td class="r">1,633</td></tr>
+          <tr><td class="k">7 KB of 512-byte pages (prun keeps 5.5 KB)</td><td class="r">89</td><td class="r">1,268</td><td class="r">1,633</td></tr>
           <tr><td class="k">7 KB of 256-byte pages</td><td class="r">137</td><td class="r">1,479</td><td class="r">1,730</td></tr>
           <tr><td class="k">12 KB of 256-byte pages</td><td class="r">124</td><td class="r">841</td><td class="r">696</td></tr>
           <tr><td class="k">16 KB of 256-byte pages</td><td class="r">113</td><td class="r">497</td><td class="r">289</td></tr>

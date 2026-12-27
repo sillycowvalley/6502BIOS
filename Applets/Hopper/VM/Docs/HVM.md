@@ -51,17 +51,17 @@ takes 22 cycles; a page boundary costs nothing more, so a method may be any leng
 
 `EXT` (`0xFE`) is followed by a second byte, an instruction of its own table: the `long`
 instructions, `BIOS` and the memory ones, `SCMP`, which programs use less. Their handlers' addresses are
-in the page under the value stack (`0xD900`, after the heap block's header), reached through a
+in the page under the value stack (`0xD300`, after the heap block's header), reached through a
 second trampoline in the loader's zero page (`0x85`-`0x87`, free once the program is loaded); an
 `EXT` costs 22 cycles more.
 
 | Pages (fixed, taken from the heap at start-up) | Holds |
 |---|---|
-| `0xDA00` / `0xDB00` | The value stack: 255 values, low bytes / high bytes |
-| `0xDC00` / `0xDD00` / `0xDE00` | The call stack: the return address's low byte, its page, the caller's `BP`; 255 calls (`hvmd` 224: its stub's buffers are above them) |
-| `0xDF00` | The handlers, at each opcode's offset |
+| `0xD400` / `0xD500` | The value stack: 255 values, low bytes / high bytes |
+| `0xD600` / `0xD700` / `0xD800` | The call stack: the return address's low byte, its page, the caller's `BP`; 255 calls (`hvmd` 224: its stub's buffers are above them) |
+| `0xD900` | The handlers, at each opcode's offset |
 
-`hvm` takes these pages before anything else: a block from the heap's start up to `0xD900`, then one
+`hvm` takes these pages before anything else: a block from the heap's start up to `0xD300`, then one
 from there to the top (the heap cuts a block from the start of the first that is large enough),
 and the first back. The program, its globals and its objects share the rest of the heap.
 
@@ -558,13 +558,13 @@ Numbers are hex, and each line ends with CR or LF.
 - **Silent commands:** `c`, `s`, `n`, `o`, `!` and `k` have no answer.
 - **Keys:** the program's keys come only through `k`. The IDE sends what is typed at the console that
   way, 12 keys a line. Ctrl+C still goes as it is: the BIOS breaks the program.
-- **Memory:** `hvmd` keeps its state in zero page 0x88-0x9A, and its breakpoints (0xDCE0), keys
-  (0xDDE0) and the line it reads (0xDEE0, 31 characters) above the call stack's 224 entries: its
+- **Memory:** `hvmd` keeps its state in zero page 0x88-0x9A, and its breakpoints (0xD6E0), keys
+  (0xD7E0) and the line it reads (0xD8E0, 31 characters) above the call stack's 224 entries: its
   calls stop there (fault 0x06), so the `EXT` handlers have page 0xD9 to themselves.
-- **Call stack:** the debugger reads it with `m` from `CSLO` (0xDC00) and `CSHI` (0xDD00), the
-  return addresses, and `CSBP` (0xDE00), each caller's `BP`, `CSP` deep.
-- **Variables:** a frame's locals and parameters are its slots in the value stack (`VSLO` 0xDA00 and
-  `VSHI` 0xDB00 from its `BP`), and the globals are at `r`'s G. Objects are read from the heap the
+- **Call stack:** the debugger reads it with `m` from `CSLO` (0xD600) and `CSHI` (0xD700), the
+  return addresses, and `CSBP` (0xD800), each caller's `BP`, `CSP` deep.
+- **Variables:** a frame's locals and parameters are its slots in the value stack (`VSLO` 0xD400 and
+  `VSHI` 0xD500 from its `BP`), and the globals are at `r`'s G. Objects are read from the heap the
   same way, all with `m`, in 64-byte blocks the IDE keeps until the program goes on.
 
 What debugging costs: `hvm` and `hvmf` nothing (the stub is only in `hvmd`). A debug build is

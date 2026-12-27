@@ -92,6 +92,10 @@ unit ZP // ZeroPage.asm
     
     // 0x28: the BIOS's (its transmit FIFO count); 0x29: the BIOS's (the chained line). (The old emulator's
     // EmulatorPCL/H; this IDE's emulator does not use them.)
+
+    // The first page above the programs' memory: 0xE0. Read only. A program with memory at fixed
+    // addresses keeps it below 0xDA00 (Docs/MemoryMap.md).
+    const byte RamTop               = 0x2B;
     
     // SHARED LEAF FUNCTION WORKSPACE
     // Complex leaf methods that never call each other can share this space:

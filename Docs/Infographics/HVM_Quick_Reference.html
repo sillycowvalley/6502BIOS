@@ -175,10 +175,10 @@ again:                          <i>; a label, this method's own</i>
         <table class="grp2 tight">
           <tr><td class="k"><b>Values</b></td><td>16-bit slots: <code>bool byte char int uint</code>, addresses, objects; a <code>long</code> is two, its low word on top</td></tr>
           <tr><td class="k"><b>PC</b></td><td>Y and <code>CODEH</code> (ZP <code>0x5A</code>): methods any length</td></tr>
-          <tr><td class="k"><b>Stack</b></td><td>X: <code>0xDA00</code> low bytes, <code>0xDB00</code> high; 255 values</td></tr>
-          <tr><td class="k"><b>Calls</b></td><td><code>0xDC00</code>-<code>0xDE00</code>: return address, caller's BP; 255 deep</td></tr>
-          <tr><td class="k"><b>Dispatch</b></td><td><code>JMP [0xDF00 + opcode]</code> from zero page: 22 cycles; <code>EXT n</code>: <code>JMP [0xD900 + n]</code></td></tr>
-          <tr><td class="k"><b>Pages</b></td><td><code>0xD900</code>-<code>0xDFFF</code> taken from the empty heap at start-up</td></tr>
+          <tr><td class="k"><b>Stack</b></td><td>X: <code>0xD400</code> low bytes, <code>0xD500</code> high; 255 values</td></tr>
+          <tr><td class="k"><b>Calls</b></td><td><code>0xD600</code>-<code>0xD800</code>: return address, caller's BP; 255 deep</td></tr>
+          <tr><td class="k"><b>Dispatch</b></td><td><code>JMP [0xD900 + opcode]</code> from zero page: 22 cycles; <code>EXT n</code>: <code>JMP [0xD300 + n]</code></td></tr>
+          <tr><td class="k"><b>Pages</b></td><td><code>0xD300</code>-<code>0xD9FF</code> taken from the empty heap at start-up</td></tr>
           <tr><td class="k"><b>Zero page</b></td><td><code>0x59</code>-<code>0x87</code>: the VM, its services, the loader</td></tr>
         </table>
         <div class="sub2">A frame</div>

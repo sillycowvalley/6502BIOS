@@ -552,14 +552,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 33_593)]
-    [InlineData("hello.c", true, 33_353)]
-    [InlineData("sieve.c", false, 31_076)]
-    [InlineData("sieve.c", true, 30_836)]
-    [InlineData("snake.c", false, 10_539)]
-    [InlineData("snake.c", true, 13_834)]
-    [InlineData("fmandel.c", false, 4_691)]
-    [InlineData("fmandel.c", true, 9_220)]
+    [InlineData("hello.c", false, 32_067)]
+    [InlineData("hello.c", true, 31_827)]
+    [InlineData("sieve.c", false, 29_550)]
+    [InlineData("sieve.c", true, 29_310)]
+    [InlineData("snake.c", false, 9_013)]
+    [InlineData("snake.c", true, 12_308)]
+    [InlineData("fmandel.c", false, 3_165)]
+    [InlineData("fmandel.c", true, 7_710)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
@@ -570,8 +570,8 @@ public class AsmTests
         int code = Builds.Applet("Asm/asm.asm").End;
         int free = symTop - tokW;
         log.WriteLine($"asm's code ends at 0x{code:X4}; {name}.asm leaves {free:N0} bytes free (recorded {recorded:N0}){(images ? ", pre-built units" : "")}: " +
-            $"tokens to 0x{tokW:X4}, names and declarations 0x{symTop:X4}-0xCFFF");
-        Assert.True(symTop > tokW && symTop <= 0xD000, $"tokW 0x{tokW:X4}, symTop 0x{symTop:X4}");
+            $"tokens to 0x{tokW:X4}, names and declarations 0x{symTop:X4}-0xC9FF");
+        Assert.True(symTop > tokW && symTop <= 0xCA00, $"tokW 0x{tokW:X4}, symTop 0x{symTop:X4}");
         Assert.True(free >= recorded * 9 / 10, $"{free} bytes free, recorded {recorded}");
     }
 }

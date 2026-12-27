@@ -76,9 +76,9 @@ program Mku
             return;
         }
         LDX #0                                // the variables in fixed RAM from 0, as the
-        loop                                  // zero page: Writer's (0xC000-0xC07F and
-        {                                     // 0xCD80-0xCD9F), AZ's (0xD3A0-0xD3BF) and
-            STZ Writer.mode, X                // Source's, Driver's and Opt's (0xDFC0-0xDFFF)
+        loop                                  // zero page: Writer's (0xBA00-0xBA7F and
+        {                                     // 0xC780-0xC79F), AZ's (0xCDA0-0xCDBF) and
+            STZ Writer.mode, X                // Source's, Driver's and Opt's (0xD9C0-0xD9FF)
             CPX #0x40
             if (NC)
             {

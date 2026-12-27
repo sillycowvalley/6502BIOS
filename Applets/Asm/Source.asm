@@ -1365,30 +1365,30 @@ lineEnd:
     // being written then: Driver keeps the program in temporary files, Big), tokenises them after
     // the token store, and Gen reads the body there.
 
-    const uint bgLine     = 0xDFC0;          // the line being read starts here in its file (3)
-    const uint bgInject   = 0xDFC3;          // not 0: a Body token follows the '{' just kept
-    const uint bgInline   = 0xDFC4;          // not 0: the method being declared is inline
-    const uint bgStoreEnd = 0xDFC5;          // the token store's end (2)
-    const uint bgMethod   = 0xDFC7;          // the method whose body was read back last (2)
-    const uint bgStart    = 0xDFC9;          // its '{' (2)
-    const uint bgReading  = 0xDFCB;          // not 0: nextChunk reads with FileReadAt
-    const uint bgDepth    = 0xDFCC;          // braces open in the body read back
-    const uint bgFound    = 0xDFCD;          // its '{' is found
-    const uint bgScan     = 0xDFCE;          // the next token to look at (2)
-    const uint rbFirst    = 0xDFD4;          // readBuf holds chunks rbFirst ... (2)
-    const uint rbBytes    = 0xDFD6;          // its bytes (2; 0: none)
-    const uint rbFile     = 0xDFD8;          // of this file
-    const uint readBuf    = 0xC700;          // what was read back (1.5 KB: 6 chunks at a time)
+    const uint bgLine     = 0xD9C0;          // the line being read starts here in its file (3)
+    const uint bgInject   = 0xD9C3;          // not 0: a Body token follows the '{' just kept
+    const uint bgInline   = 0xD9C4;          // not 0: the method being declared is inline
+    const uint bgStoreEnd = 0xD9C5;          // the token store's end (2)
+    const uint bgMethod   = 0xD9C7;          // the method whose body was read back last (2)
+    const uint bgStart    = 0xD9C9;          // its '{' (2)
+    const uint bgReading  = 0xD9CB;          // not 0: nextChunk reads with FileReadAt
+    const uint bgDepth    = 0xD9CC;          // braces open in the body read back
+    const uint bgFound    = 0xD9CD;          // its '{' is found
+    const uint bgScan     = 0xD9CE;          // the next token to look at (2)
+    const uint rbFirst    = 0xD9D4;          // readBuf holds chunks rbFirst ... (2)
+    const uint rbBytes    = 0xD9D6;          // its bytes (2; 0: none)
+    const uint rbFile     = 0xD9D8;          // of this file
+    const uint readBuf    = 0xC100;          // what was read back (1.5 KB: 6 chunks at a time)
     const byte rbChunks   = 6;
-    const uint dataLo     = 0xCD00;          // big: the used data's list (Gen.DataUsed), apart
-    const uint dataHi     = 0xCE00;          // from the methods' (AZ.usedMLo, AZ.usedMHi)
-    const uint bigBelow   = 0xB700;          // symStart less the piece buffer and readBuf
-    const uint bgMark     = 0xDFDC;          // AZ.symTop before the line, or the method (Opt.Start) (2)
-    const uint bgKeep     = 0xDFDE;          // 0: the names the line makes are given back (bigRelease)
-    const uint bgSeek     = 0xDFDF;          // not 0: the file being read is read with readBack (back after a uses)
-    const uint bgStr      = 0xDFE0;          // not 0: in a const string's value that is not kept
-    const uint bgAfterEq  = 0xDFE1;          // not 0: the last token at depth 1 was '='
-    const uint bgWhat     = 0xDFE2;          // BodyBack's read: 0 a body, 1 a const string (StrBack)
+    const uint dataLo     = 0xC700;          // big: the used data's list (Gen.DataUsed), apart
+    const uint dataHi     = 0xC800;          // from the methods' (AZ.usedMLo, AZ.usedMHi)
+    const uint bigBelow   = 0xB100;          // symStart less the piece buffer and readBuf
+    const uint bgMark     = 0xD9DC;          // AZ.symTop before the line, or the method (Opt.Start) (2)
+    const uint bgKeep     = 0xD9DE;          // 0: the names the line makes are given back (bigRelease)
+    const uint bgSeek     = 0xD9DF;          // not 0: the file being read is read with readBack (back after a uses)
+    const uint bgStr      = 0xD9E0;          // not 0: in a const string's value that is not kept
+    const uint bgAfterEq  = 0xD9E1;          // not 0: the last token at depth 1 was '='
+    const uint bgWhat     = 0xD9E2;          // BodyBack's read: 0 a body, 1 a const string (StrBack)
 
     // Before a line is tokenised: bgKeep = 0 if it starts inside a body that is cut (big: read
     // back later, so every token in it but line marks goes), and bgMark = AZ.symTop.

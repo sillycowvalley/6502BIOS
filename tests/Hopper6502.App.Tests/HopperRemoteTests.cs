@@ -40,9 +40,9 @@ public class HopperRemoteTests
         Feed(remote, "\x1B_ok\x1B\\\x1B_stop 000A\x1B\\");
         Assert.Equal("r", sent[^1]);
         Feed(remote, "\x1B_r 002E 2000 01 F8 F9 3000\x1B\\");   // in Twice, one call deep, the image at 0x2000
-        Assert.Equal(new[] { "m DC00 40", "m DD00 40", "m DE00 40" }, sent.TakeLast(3));   // the call stack, in blocks
+        Assert.Equal(new[] { "m D600 40", "m D700 40", "m D800 40" }, sent.TakeLast(3));   // the call stack, in blocks
         static string Block(byte first) => first.ToString("X2") + new string('0', 126);   // 64 bytes, the first given
-        Feed(remote, "\x1B_m DC00 " + Block(0x10) + "\x1B\\\x1B_m DD00 " + Block(0x20) + "\x1B\\\x1B_m DE00 " + Block(0xFA) + "\x1B\\");
+        Feed(remote, "\x1B_m D600 " + Block(0x10) + "\x1B\\\x1B_m D700 " + Block(0x20) + "\x1B\\\x1B_m D800 " + Block(0xFA) + "\x1B\\");
         // it returns to 0x2010: image offset 16, after line 14's LINE (at 2); the caller's BP 0xFA
         Assert.True(remote.Stopped);
         Assert.Equal(HopperStop.Breakpoint, remote.Reason);

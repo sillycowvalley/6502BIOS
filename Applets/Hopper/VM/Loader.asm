@@ -54,7 +54,7 @@ unit Loader
 #endif
     const string msgBadBinary = "Bad Binary\n";
 
-    // Takes Runtime's fixed pages (pagesStart .. 0xDFFF) from the empty heap: a block from the
+    // Takes Runtime's fixed pages (pagesStart .. 0xD9FF, and up to the top of memory) from the empty heap: a block from the
     // heap's start up to pagesStart, then one from there to the top (the heap cuts a block from
     // the start of the first that is large enough), and the first back. C clear: no room.
     claimPages()
@@ -78,9 +78,11 @@ unit Loader
         PHA
         LDA ZP.IDXH
         PHA
-        LDA #((0xE000 - Runtime.pagesStart - 2) % 256)
+        LDA #0xFE                        // all the rest: the pages, and what is above them
         STA ZP.ACCL
-        LDA #((0xE000 - Runtime.pagesStart - 2) / 256)
+        LDA ZP.RamTop
+        CLC                              // (one page less: the header)
+        SBC #(Runtime.pagesStart / 256)
         STA ZP.ACCH
         Memory.AllocateRaw();
         PLA
