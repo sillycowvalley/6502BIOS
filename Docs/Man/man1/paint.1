@@ -1,0 +1,83 @@
+.TH PAINT 1
+.SH NAME
+paint \- draw pictures with the mouse
+.SH SYNOPSIS
+.B paint
+file
+.SH DESCRIPTION
+.B paint
+opens the picture in
+.IR file ,
+or a new one if there is no such file, on the screen of the video card
+in a slot of the v3 board.
+It needs the keyboard and mouse card in another.
+.PP
+A picture is 80 by 56 squares.
+Each is in one of 16 colours, and each colour is one of the card's 4,096.
+The left button draws in one colour and the right button in another:
+black and white at the start.
+.PP
+Two lines below the picture hold the colours and the tools.
+.SS Colours
+Click a colour with the button that is to draw in it.
+The two buttons' colours are shown after the 16.
+.PP
+R, G and B are the red, green and blue in the left button's colour,
+each 0 to F.
+Click one to turn it up, right-click to turn it down, or turn the wheel
+over it.
+What is drawn in that colour changes with it.
+Elsewhere the wheel goes through the 16 colours.
+.SS Tools
+Click a tool, or press the letter that is red in its name:
+.TP 8
+p
+Pen: draws where the mouse goes
+.TP 8
+l b o
+Line, Box and Oval: press where it starts and let go where it ends
+.TP 8
+f
+Fill: colours the square clicked and all of its colour joined to it
+.TP 8
+d
+Solid: boxes and ovals are filled, until it is chosen again
+.TP 8
+u
+Undo: takes back the last thing drawn; again puts it back
+.TP 8
+c
+Clear: the whole picture in the right button's colour
+.TP 8
+s
+Save: writes the file
+.TP 8
+q
+Quit: a picture not saved is asked about first.
+Answer y to save it, or n (or Quit again) not to; anything else goes on
+drawing.
+Control-C quits too.
+.PP
+The console is as it was at the end.
+.SH FILES
+.TP 4
+.B /usr/lib/pictures/mountain.pic
+a picture to try
+.PP
+A picture's file is 2,276 bytes: the letters PIC1, the 16 colours, two
+bytes each (red, then green and blue), and the squares, two to a byte,
+row by row, the left one in the high half.
+.SH "SEE ALSO"
+.BR play (1),
+.BR screen (1)
+.SH DIAGNOSTICS
+.BR "usage: paint file" ;
+.BR "paint: not a picture" ;
+.BR "paint: no video card with a mouse and keyboard card" ,
+also after
+.BR "screen off" .
+.PP
+.B "Not saved"
+beside the tools: the disk is full, or the name cannot be a file's.
+.SH BUGS
+Undo does not take back a change to a colour.

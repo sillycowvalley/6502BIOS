@@ -31,7 +31,7 @@ program Driver
     // The variables: screen sets them all, and Keys's after them, to 0.
     const uint row     = Card.Variables;        // the cursor's screen row
     const uint column  = Card.Variables + 1;    // its column; 80: the next character wraps
-    const uint top     = Card.Variables + 2;    // the text row at the top of the screen
+    const uint top     = Card.Top;              // the text row at the top of the screen
     const uint foreH   = Card.Variables + 3;    // the colours of the next character
     const uint foreL   = Card.Variables + 4;
     const uint backH   = Card.Variables + 5;

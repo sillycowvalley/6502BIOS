@@ -135,6 +135,60 @@ public class MainWindowTests
         window.Close();
     }
 
+    /// <summary>paint in the Screen window, drawn on with the PC's mouse.</summary>
+    [AvaloniaFact]
+    public void PaintDrawsWithTheMouseInTheScreenWindow()
+    {
+        string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
+        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);
+        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "Commands", "date.asm"));
+        window.UseCardImage(card);
+        window.ChooseBoard(v3: true);
+        Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
+        string today = DateTime.Now.ToString("ddd MMM ", System.Globalization.CultureInfo.InvariantCulture);
+        Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
+        window.Session!.FullSpeed = false;                          // the mouse is a thing of real time
+        int driver = window.Session.MouseProgram;
+        var screen = window.OpenScreen();
+        screen.Refresh();
+        var host = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(screen)!;
+        window.Session.Send("paint a.pic\r");
+        Pump(window, () => window.Session.MouseProgram != driver, 60000);
+
+        // the picture is 640 x 480 dots in the middle of the window
+        Avalonia.Point At(int column, int row) => screen.TranslatePoint(
+            new Avalonia.Point(Math.Floor((screen.Bounds.Width - 640) / 2) + column * 8 + 4, Math.Floor((screen.Bounds.Height - 480) / 2) + row * 8 + 4), host)!.Value;
+        void Sent() => Pump(window, () => { screen.Refresh(); return window.Session.Keyboard!.Pending == 0; }, 60000);
+        void Drag(int column, int row, int toColumn, int toRow)
+        {
+            host.MouseMove(At(column, row), RawInputModifiers.None);
+            host.MouseDown(At(column, row), MouseButton.Left, RawInputModifiers.None);
+            host.MouseMove(At(toColumn, toRow), RawInputModifiers.LeftMouseButton);
+            host.MouseUp(At(toColumn, toRow), MouseButton.Left, RawInputModifiers.None);
+            Sent();
+        }
+        int[] dots = new int[VideoCard.Width * VideoCard.Height];
+        int Colour(int column, int row)
+        {
+            window.Session.RenderScreen(dots);
+            return dots[(row * 8 + 4) * 640 + column * 8 + 4] & 0xFFFFFF;
+        }
+        Pump(window, () => Colour(0, 0) == 0xFFFFFF, 60000);
+        Drag(5, 5, 20, 5);
+        Drag(29, 58, 29, 58);                                       // Fill
+        Drag(14, 57, 14, 57);                                       // the fourth colour, red
+        Drag(40, 40, 40, 40);
+        host.MouseMove(At(70, 59), RawInputModifiers.None);
+        Sent();
+        Pump(window, () => Colour(79, 55) == 0xDD0000, 60000);
+        Assert.Equal(new[] { 0xDD0000, 0, 0, 0xDD0000 }, new[] { Colour(4, 5), Colour(5, 5), Colour(20, 5), Colour(21, 5) });
+        screen.Refresh();
+        host.CaptureRenderedFrame()!.Save(Path.Combine(ScreenshotFolder, "paint.png"));
+        screen.Close();
+        window.StopSession();
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void RunsDateOnTheV3BoardWithTheClockCard()
     {
@@ -210,10 +264,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 51 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 52 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 45 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 46 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
         Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
