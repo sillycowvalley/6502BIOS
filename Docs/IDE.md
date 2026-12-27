@@ -190,7 +190,7 @@ with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has
   right and C on both. It is silent at Full Speed. A browser plays it only after a key or a click on the page;
 - the video card: what the board prints is on its screen too. **View → Screen** opens it in a window;
 - the keyboard and mouse card: what is typed in the Screen window is typed on its keyboard. It types as a US
-  keyboard, by the keys' places, and every key goes to the board, F5 and F7 too. In the browser F4 to F12
+  keyboard, by the keys' places, and every key goes to the board, F5 and F7 too. At Full Speed a held key repeats as the PC repeats it. In the browser F4 to F12
   and the browser's other keys do not reach it. The mouse does nothing yet;
 - the GPIO card: **View → Pins** shows its sixteen lines, an output as a round lamp and an input as a square switch to
   click, with the line's number and its pin's under it. `chase` runs a lamp along them and `gpiotest` tests the card.

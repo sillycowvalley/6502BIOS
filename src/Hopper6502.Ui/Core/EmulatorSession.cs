@@ -28,6 +28,7 @@ public sealed class EmulatorSession : IDisposable
     private readonly GpioCard? gpio;
     private int cardSectorsWrittenAtLoad;
     private readonly object gate = new();
+    private int waiting;                    // callers at the gate: the board's thread lets them in between slices
     private readonly Thread? thread;
     private readonly AutoResetEvent wake = new(false);
     private readonly HashSet<ushort> breakpoints = new();
@@ -84,20 +85,20 @@ public sealed class EmulatorSession : IDisposable
     {
         get
         {
-            lock (gate) return video?.State;
+            using (Enter()) return video?.State;
         }
     }
 
     /// <summary>The video card's picture, 640 x 480 dots of 0xFFRRGGBB (<see cref="VideoCard.Render"/>).</summary>
     public void RenderScreen(int[] dots)
     {
-        lock (gate) video?.Render(dots);
+        using (Enter()) video?.Render(dots);
     }
 
     /// <summary>The keyboard and mouse on the v3 board's card, to press keys on; null with no card.</summary>
     public InputCard? Keyboard => input;
 
-    /// <summary>The GPIO card's lines; null with no card. It is read without the gate, which a board at full speed seldom lets go of.</summary>
+    /// <summary>The GPIO card's lines; null with no card.</summary>
     public PinsState? Pins => gpio == null ? null : new PinsState(gpio.Lines, gpio.Direction);
 
     /// <summary>Flips the level outside one of the GPIO card's lines (0 to 15), as a switch wired to it would.</summary>
@@ -117,7 +118,7 @@ public sealed class EmulatorSession : IDisposable
     {
         get
         {
-            lock (gate) return board.WaitCycles;
+            using (Enter()) return board.WaitCycles;
         }
     }
 
@@ -139,7 +140,7 @@ public sealed class EmulatorSession : IDisposable
         get => fullSpeed;
         set
         {
-            lock (gate)
+            using (Enter())
             {
                 fullSpeed = value;
                 HearRunning();
@@ -156,7 +157,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Copies a ROM image into memory at its origin.</summary>
     public void LoadRom(byte[] image, int origin)
     {
-        lock (gate) board.LoadRom(image, (ushort)origin);
+        using (Enter()) board.LoadRom(image, (ushort)origin);
     }
 
     private static void MakeFolderFor(string path)
@@ -173,7 +174,7 @@ public sealed class EmulatorSession : IDisposable
     {
         get
         {
-            lock (gate)
+            using (Enter())
                 return !(board.Card.Image[0] == 'H' && board.Card.Image[1] == 'F' && board.Card.Image[2] == '4');
         }
     }
@@ -181,7 +182,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>A copy of the card's first sectors (all of it by default).</summary>
     public byte[] CardSnapshot(int sectors = int.MaxValue)
     {
-        lock (gate)
+        using (Enter())
         {
             int bytes = (int)Math.Min((long)sectors * CompactFlash.SectorSize, board.Card.Image.Length);
             return board.Card.Image.AsSpan(0, bytes).ToArray();
@@ -191,7 +192,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Loads the CompactFlash card from an image file (a missing file leaves the blank 32 MB card).</summary>
     public void LoadCard(string path)
     {
-        lock (gate)
+        using (Enter())
         {
             if (HostFiles.Current.FileExists(path)) board.Card.Load(HostFiles.Current.ReadBytes(path));
             cardSectorsWrittenAtLoad = board.Card.SectorsWritten;
@@ -201,7 +202,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Puts a card image in the socket: the board page's card, kept in the browser.</summary>
     public void LoadCardImage(byte[] image)
     {
-        lock (gate)
+        using (Enter())
         {
             board.Card.Load(image);
             cardSectorsWrittenAtLoad = board.Card.SectorsWritten;
@@ -213,7 +214,7 @@ public sealed class EmulatorSession : IDisposable
     {
         get
         {
-            lock (gate) return board.Card.SectorsWritten;
+            using (Enter()) return board.Card.SectorsWritten;
         }
     }
 
@@ -223,7 +224,7 @@ public sealed class EmulatorSession : IDisposable
     /// </summary>
     public bool SaveCard(string path)
     {
-        lock (gate)
+        using (Enter())
         {
             if (board.Card.SectorsWritten == cardSectorsWrittenAtLoad && HostFiles.Current.FileExists(path)) return false;
             MakeFolderFor(path);
@@ -240,7 +241,7 @@ public sealed class EmulatorSession : IDisposable
     /// </summary>
     public void FillCard(IEnumerable<BinProgram> programs, IEnumerable<UsrFile>? cRuntime = null)
     {
-        lock (gate)
+        using (Enter())
         {
             BinPrograms.FillCard(board.Card.Image, programs, cRuntime);
             cardSectorsWrittenAtLoad = -1;                              // written: save it
@@ -253,7 +254,7 @@ public sealed class EmulatorSession : IDisposable
     /// </summary>
     public void WriteCardFile(string path, byte[] contents, byte flags)
     {
-        lock (gate)
+        using (Enter())
         {
             new CardWriter(board.Card.Image).Replace(path, contents, flags);
             cardSectorsWrittenAtLoad = -1;
@@ -265,7 +266,7 @@ public sealed class EmulatorSession : IDisposable
     {
         get
         {
-            lock (gate) return board.Card.Sectors;
+            using (Enter()) return board.Card.Sectors;
         }
     }
 
@@ -275,14 +276,14 @@ public sealed class EmulatorSession : IDisposable
     /// </summary>
     public bool HostIgnoresCts
     {
-        get { lock (gate) return !board.Uart.HardwareFlowControl; }
-        set { lock (gate) board.Uart.HardwareFlowControl = !value; }
+        get { using (Enter()) return !board.Uart.HardwareFlowControl; }
+        set { using (Enter()) board.Uart.HardwareFlowControl = !value; }
     }
 
     /// <summary>A copy of a card sector.</summary>
     public byte[] ReadCardSector(int sector)
     {
-        lock (gate)
+        using (Enter())
         {
             return board.Card.Image.AsSpan(sector * CompactFlash.SectorSize, CompactFlash.SectorSize).ToArray();
         }
@@ -298,7 +299,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Presses the reset button: CPU, serial port and VIA (and the card) reset; RAM, ROM and the disk are kept.</summary>
     public void Reset()
     {
-        lock (gate)
+        using (Enter())
         {
             board.Serial.ClearReceiveQueue();
             board.Reset();
@@ -318,7 +319,7 @@ public sealed class EmulatorSession : IDisposable
         get => randomRam;
         set
         {
-            lock (gate)
+            using (Enter())
             {
                 randomRam = value;
                 if (value) board.RamSeed = Random.Shared.Next(1, int.MaxValue);
@@ -329,7 +330,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Switches the board off and on: RAM filled as at power-on (<see cref="RandomRam"/>), CPU and devices reset; ROM and the disk kept.</summary>
     public void PowerCycle()
     {
-        lock (gate)
+        using (Enter())
         {
             if (randomRam) board.RamSeed = Random.Shared.Next(1, int.MaxValue);
             board.PowerCycle();
@@ -376,7 +377,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Replaces the breakpoint addresses.</summary>
     public void SetBreakpoints(IEnumerable<ushort> addresses)
     {
-        lock (gate)
+        using (Enter())
         {
             breakpoints.Clear();
             foreach (var a in addresses) breakpoints.Add(a);
@@ -396,20 +397,20 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Counts cycles per method while set (Debug → Profile); null to stop. Thread-safe.</summary>
     public Profiler? Profiler
     {
-        get { lock (gate) return profiler; }
-        set { lock (gate) profiler = value; }
+        get { using (Enter()) return profiler; }
+        set { using (Enter()) profiler = value; }
     }
 
     /// <summary>The profile so far, or an empty list when not profiling. Thread-safe.</summary>
     public List<ProfileRow> ProfileRows()
     {
-        lock (gate) return profiler?.Rows() ?? new List<ProfileRow>();
+        using (Enter()) return profiler?.Rows() ?? new List<ProfileRow>();
     }
 
     /// <summary>Starts the profile again from zero. Thread-safe.</summary>
     public void ResetProfile()
     {
-        lock (gate) profiler?.Reset();
+        using (Enter()) profiler?.Reset();
     }
 
     // ---- Running ----
@@ -417,7 +418,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Runs (or continues) until a breakpoint, Break All or STP.</summary>
     public void Run()
     {
-        lock (gate)
+        using (Enter())
         {
             step = null;
             StartRunning();
@@ -427,7 +428,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Runs until the PC reaches an address (Run To Cursor), stopping earlier at a breakpoint.</summary>
     public void RunTo(ushort address)
     {
-        lock (gate)
+        using (Enter())
         {
             step = null;
             runTo = address;
@@ -439,7 +440,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Starts a source-level step; the machine runs until the step's line is reached (or a breakpoint).</summary>
     public void Step(StepKind kind, DebugMap map)
     {
-        lock (gate)
+        using (Enter())
         {
             if (running) return;
             step = new StepController(kind, map, board.Cpu.PC, board.Cpu.SP);
@@ -450,7 +451,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Executes exactly one instruction while stopped.</summary>
     public void StepInstruction()
     {
-        lock (gate)
+        using (Enter())
         {
             if (running) return;
             board.Step();
@@ -471,7 +472,7 @@ public sealed class EmulatorSession : IDisposable
         if (!running) return;
         if (thread == null)
         {
-            lock (gate)
+            using (Enter())
             {
                 pauseRequested = false;
                 if (running) Stopped(StopReason.BreakAll);
@@ -522,6 +523,24 @@ public sealed class EmulatorSession : IDisposable
         baseSeconds = clock.Elapsed.TotalSeconds;
     }
 
+    /// <summary>Takes the gate for a caller of the session: <c>using (Enter())</c>.</summary>
+    private Held Enter()
+    {
+        Interlocked.Increment(ref waiting);
+        Monitor.Enter(gate);
+        Interlocked.Decrement(ref waiting);
+        return new Held(gate);
+    }
+
+    private readonly struct Held : IDisposable
+    {
+        private readonly object gate;
+
+        public Held(object gate) => this.gate = gate;
+
+        public void Dispose() => Monitor.Exit(gate);
+    }
+
     private void Loop()
     {
         while (!disposed)
@@ -531,6 +550,9 @@ public sealed class EmulatorSession : IDisposable
                 wake.WaitOne(50);
                 continue;
             }
+            // at full speed it would take the gate again before a caller it let go to had woken
+            var turn = new SpinWait();
+            while (Volatile.Read(ref waiting) > 0) turn.SpinOnce();
             if (RunSlice() > 0.002) Thread.Sleep(1);
         }
     }
@@ -653,7 +675,7 @@ public sealed class EmulatorSession : IDisposable
     /// </summary>
     public StopReason RunForCycles(long cycles)
     {
-        lock (gate)
+        using (Enter())
         {
             if (running) throw new InvalidOperationException("The machine is running.");
             var reason = step != null ? RunStepping(cycles) : profiler != null ? RunProfiling(cycles) : RunFree(cycles);
@@ -665,7 +687,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Starts a step and finishes it on the caller's thread (up to a number of cycles), for tests.</summary>
     public StopReason StepNow(StepKind kind, DebugMap map, long maxCycles = 80_000_000)
     {
-        lock (gate)
+        using (Enter())
         {
             step = new StepController(kind, map, board.Cpu.PC, board.Cpu.SP);
             var reason = RunStepping(maxCycles);
@@ -680,7 +702,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>The registers now.</summary>
     public CpuSnapshot Snapshot()
     {
-        lock (gate)
+        using (Enter())
         {
             var c = board.Cpu;
             return new CpuSnapshot(c.A, c.X, c.Y, c.SP, c.PC, c.P, c.Cycles, c.Stopped, c.Waiting);
@@ -690,25 +712,25 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Reads memory without side effects (I/O registers are peeked, not read).</summary>
     public byte[] ReadMemory(int start, int count)
     {
-        lock (gate) return board.PeekMemory((ushort)start, count);
+        using (Enter()) return board.PeekMemory((ushort)start, count);
     }
 
     /// <summary>Reads one byte without side effects.</summary>
     public byte Peek(ushort address)
     {
-        lock (gate) return board.Peek(address);
+        using (Enter()) return board.Peek(address);
     }
 
     /// <summary>Writes memory (RAM or ROM) directly, as a debugger does.</summary>
     public void Poke(ushort address, byte value)
     {
-        lock (gate) board.Poke(address, value);
+        using (Enter()) board.Poke(address, value);
     }
 
     /// <summary>The call stack now, from the map.</summary>
     public List<StackFrame> CallStack(DebugMap map)
     {
-        lock (gate) return map.CallStack(board.Peek, board.Cpu.PC, board.Cpu.SP);
+        using (Enter()) return map.CallStack(board.Peek, board.Cpu.PC, board.Cpu.SP);
     }
 
     public void Dispose()
