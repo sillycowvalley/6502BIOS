@@ -42,33 +42,59 @@ unit Serial
             if (BBS2, ZP.FLAGS) { return; }    // Flag.XOff: paused, the bytes wait in the FIFO
             if (BBR0, ZP.UARTLSR) { return; }  // data ready: nothing received
             LDA ZP.UARTDATA
-            CMP # ctrlC
-            if (Z)
-            {
-                Args.Break();           // the break flag; the queued lines dropped (up to a '!' line)
-                continue;
-            }
-            LDX ZP.SerialInWritePointer
-            STA Address.SerialInBuffer, X
-            INX
-            STX ZP.SerialInWritePointer
-            TXA
-            SEC
-            SBC ZP.SerialInReadPointer  // bytes waiting
-            CMP # highWater
-            if (C)
-            {
-                STZ ZP.UARTIER          // pause: no receive interrupt until WaitForChar resumes
-                SMB2 ZP.FLAGS           // Flag.XOff
-            }
+            received();
+        }
+    }
+
+    // The keyboard's bytes (Flag.Input), in every interrupt: as if they came from the serial port. While
+    // receiving is paused they wait in the keyboard's card.
+    Keys()
+    {
+        loop
+        {
+            if (BBS2, ZP.FLAGS) { return; }    // Flag.XOff
+            input();
+            if (NC) { return; }
+            received();
+        }
+    }
+
+    input()
+    {
+        JMP [Address.InputVector]       // C set: A = a byte; C clear: no more
+    }
+
+    // A = a byte received, into the ring buffer; Ctrl-C sets the break flag instead.
+    received()
+    {
+        CMP # ctrlC
+        if (Z)
+        {
+            Args.Break();               // the break flag; the queued lines dropped (up to a '!' line)
+            return;
+        }
+        LDX ZP.SerialInWritePointer
+        STA Address.SerialInBuffer, X
+        INX
+        STX ZP.SerialInWritePointer
+        TXA
+        SEC
+        SBC ZP.SerialInReadPointer      // bytes waiting
+        CMP # highWater
+        if (C)
+        {
+            STZ ZP.UARTIER              // pause: no receive interrupt until WaitForChar resumes
+            SMB2 ZP.FLAGS               // Flag.XOff
         }
     }
 
     // A = character. Preserves A, X and Y. The 16550's transmit FIFO holds 16 characters:
     // once it is empty (THRE) 16 can be written without waiting, so the work between
     // characters overlaps the line. Slots.TxRoom counts the room left, less one.
+    // With a screen (Address.ScreenVector) the driver draws the character first.
     WriteChar()
     {
+        if (BBS5, ZP.FLAGS) { screen(); }      // Flag.Screen
         DEC Slots.TxRoom
         if (MI)
         {
@@ -82,6 +108,11 @@ unit Serial
             PLA
         }
         STA ZP.UARTDATA
+    }
+
+    screen()
+    {
+        JMP [Address.ScreenVector]      // it preserves A, X and Y
     }
 
     // Out: A = next character (blocks). Returns Ctrl-C (0x03) when a break is pending,

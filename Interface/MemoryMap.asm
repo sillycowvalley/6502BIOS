@@ -37,4 +37,12 @@ unit Address // MemoryMap.asm
     // back its own. The BIOS clears it before each program starts and when it calls the handler.
     // Write the low byte first: the high byte arms it (Docs/API.md, "Break handler").
     const uint BreakVector             = 0x0643;
+
+    // The driver of the screen on the v3 board's video card (Applets/Screen): while bit 5 of ZP.FLAGS is set the
+    // BIOS calls it with each character (A) on its way to the serial port. It preserves A, X and Y.
+    const uint ScreenVector            = 0x0646;
+
+    // The same driver's input, from the keyboard and mouse card: while bit 6 of ZP.FLAGS is set every
+    // interrupt calls it until it answers C clear; with C set A is a byte typed. It preserves Y.
+    const uint InputVector             = 0x06F8;
 }

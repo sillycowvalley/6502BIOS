@@ -252,13 +252,13 @@ public partial class MainView : UserControl
     /// the Real Board's buttons): the function keys (F7 builds the active tab, F5 runs it, ...)
     /// and Ctrl+S, Ctrl+Shift+S, Ctrl+N, Ctrl+O work there as in the main window. Other keys
     /// (typing, Ctrl+Back, Ctrl+H in a text box) stay with that window, and the Real Board's
-    /// console keeps every key.
+    /// console and the Screen window keep every key.
     /// </summary>
     public void OnOtherWindowKeyDown(object? sender, KeyEventArgs e)
     {
         bool command = e.Key is >= Key.F1 and <= Key.F12 or Key.Pause or Key.Cancel
             || (e.KeyModifiers & KeyModifiers.Control) != 0 && e.Key is Key.S or Key.N or Key.O;
-        if (command) OnWindowKeyDown(sender, e);
+        if (command && e.Source is not ScreenView) OnWindowKeyDown(sender, e);
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
@@ -266,7 +266,7 @@ public partial class MainView : UserControl
         if (e.Handled) return;
         var m = e.KeyModifiers;
         const KeyModifiers None = KeyModifiers.None, Ctrl = KeyModifiers.Control, Shift = KeyModifiers.Shift, Alt = KeyModifiers.Alt;
-        if (e.Source is TerminalView view && view != Terminal) return;   // the real board's console: every key goes to the board
+        if (e.Source is TerminalView view && view != Terminal || e.Source is ScreenView) return;   // the real board's console, the v3 board's keyboard: every key goes to the board
         bool toBoard = Terminal.IsFocused && session != null && session.Running;
         if (toBoard)
         {
@@ -331,6 +331,26 @@ public partial class MainView : UserControl
 
     private async void OnAbout(object? sender, RoutedEventArgs e) =>
         await Platform.Windows.ShowDialogAsync(new SplashView { IsAbout = true });
+
+    private ScreenView? screenWindow;
+
+    private void OnScreen(object? sender, RoutedEventArgs e) => OpenScreen();
+
+    /// <summary>View → Screen: opens (or brings forward) the video card's screen.</summary>
+    internal ScreenView OpenScreen()
+    {
+        if (screenWindow == null)
+        {
+            screenWindow = new ScreenView(() => session);
+            screenWindow.Closed += () => screenWindow = null;
+            Platform.Windows.Show(screenWindow);
+        }
+        else
+        {
+            screenWindow.Activate();
+        }
+        return screenWindow;
+    }
 
     private QuickReferenceView? quickReference;
 

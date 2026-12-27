@@ -123,7 +123,7 @@ td.k code { font-weight: bold; }
         <div class="cmd">
           <div class="syn"><b>ls</b> [<b>-l</b>] [<i>path</i>]</div>
           <div class="what">list a folder (no <i>path</i>: this one), sorted, capitals first; folders end in <b>/</b>; columns 79 wide</div>
-          <div class="opt"><code>-l</code> one a line: length in bytes, <b>x</b> a program, <b>v</b> a VM program · no dates (no clock)</div>
+          <div class="opt"><code>-l</code> one a line: length in bytes, <b>x</b> a program, <b>v</b> a VM program · no dates</div>
           <div class="pair" style="grid-template-columns: 384px 1fr">
 <pre class="crt"><span class="in">/ $ ls</span>
 bin/       docs/      notes.txt  prog       vmprog</pre>
@@ -164,7 +164,7 @@ vmprog           3 v</pre>
         </div>
         <div class="cmd">
           <div class="syn"><b>ver</b></div>
-          <div class="what">the BIOS version: <code>BIOS 1.14</code> · /bin needs the BIOS it was built for</div>
+          <div class="what">the BIOS version: <code>BIOS 1.15</code> · /bin needs the BIOS it was built for</div>
         </div>
       </section>
 
@@ -368,7 +368,8 @@ busy, cmd 30, sector 0142, status D0, error 00</pre>
           <li>Options come before the paths.</li>
           <li>Each has a page: <code>man</code> <i>name</i>.</li>
           <li>Exit status of a line: 0, <b>Failed</b> (2) or the error; the next reads it (<code>man sh</code>).</li>
-          <li><b>edit cc cc2 vasm vm asm mku int pas turbo</b> are in /bin too: see their pages; most have a sheet.</li>
+          <li><b>edit cc cc2 vasm vm asm mku int pas turbo</b>: see their pages.</li>
+          <li><b>date rtctest play soundtest screen</b>: for the v3 board's cards.</li>
         </ul>
       </section>
     </div>

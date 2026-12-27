@@ -27,7 +27,7 @@ public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, in
 /// <item>No card detect: the adapter has no card-detect line, and PB2-PB6 are free pins. With no
 /// card in the adapter the CF registers read 0xFF (nothing drives the bus) and writes to them are
 /// lost.</item>
-/// <item>IRQ: VIA OR UART (GAL 2 combines them). The reset button resets the CPU, the VIA and the
+/// <item>IRQ: VIA OR UART (GAL 2 combines them), and on the v3 board a card's. The reset button resets the CPU, the VIA and the
 /// card, not the UART (its MR is tied low); a power cycle resets it too.</item>
 /// <item>Wait states, as GAL 2 counts them per bus cycle (dummy cycles included): a CF, UART or VIA
 /// access or a ROM read waits W cycles (<see cref="Counts"/>) when the bus cycle before it was also
@@ -216,10 +216,14 @@ public sealed class HopperSbcV2 : HopperBoard
         Via.Tick(cycles);
         Uart.Tick(cycles);
         Card.Tick(cycles);
+        Slots?.Tick(cycles);
     }
 
     /// <inheritdoc/>
-    protected override long CyclesToNextEvent() => Math.Min(Via.CyclesToNextEvent, Math.Min(Uart.CyclesToNextEvent, Card.CyclesToNextEvent));
+    protected override bool IrqAsserted => base.IrqAsserted || Slots is { Irq: true };
+
+    /// <inheritdoc/>
+    protected override long CyclesToNextEvent() => Math.Min(Via.CyclesToNextEvent, Math.Min(Math.Min(Uart.CyclesToNextEvent, Card.CyclesToNextEvent), Slots?.CyclesToNextEvent ?? long.MaxValue));
 
     /// <summary>A bus cycle GAL 2 holds for <paramref name="counted"/> rises (see the class remarks).</summary>
     private void Slow(int counted)
@@ -310,6 +314,7 @@ public sealed class HopperSbcV2 : HopperBoard
         {
             SlowCard(address);
             Slots!.Write(address - CardSlots.WindowBase, value);
+            UpdateIrq();
             return;
         }
         if (address >= CompactFlashBase && address <= 0x00FF)

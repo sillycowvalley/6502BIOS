@@ -17,6 +17,15 @@ public interface ISlotCard
 
     /// <summary>The slots' RST: power-on and the reset button.</summary>
     void Reset();
+
+    /// <summary>True while the card pulls the slots' /IRQ low.</summary>
+    bool Irq => false;
+
+    /// <summary>Advances the card by CPU cycles.</summary>
+    void Tick(int cycles) { }
+
+    /// <summary>CPU cycles until <see cref="Tick"/> does more than count.</summary>
+    long CyclesToNextEvent => long.MaxValue;
 }
 
 /// <summary>
@@ -89,6 +98,32 @@ public sealed class CardSlots
 
     /// <summary>What a debugger sees: the held high byte, and 0xFF for a card, which a look must not disturb.</summary>
     internal byte Peek(int offset) => offset == HighByte ? highIn : (byte)0xFF;
+
+    /// <summary>True while a card pulls /IRQ low.</summary>
+    internal bool Irq
+    {
+        get
+        {
+            foreach (ISlotCard card in Cards)
+                if (card.Irq) return true;
+            return false;
+        }
+    }
+
+    internal void Tick(int cycles)
+    {
+        foreach (ISlotCard card in Cards) card.Tick(cycles);
+    }
+
+    internal long CyclesToNextEvent
+    {
+        get
+        {
+            long next = long.MaxValue;
+            foreach (ISlotCard card in Cards) next = Math.Min(next, card.CyclesToNextEvent);
+            return next;
+        }
+    }
 
     internal void Reset()
     {

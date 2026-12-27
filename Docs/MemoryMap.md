@@ -9,7 +9,7 @@
 | `0x0200`-`0x03FF` | 512 | v2: the BIOS's directory filter (`0x0200`-`0x02FF`, [FileSystem.md](FileSystem.md#directory-filter)) and `StreamBuffer` (`0x0300`-`0x03FF`, the other half of a streamed sector, [FileSystem.md](FileSystem.md#ram-used)); programs leave it alone |
 | `0x0400`-`0x04FF` | 256 | v2: Folio's globals page (`Address.FolioGlobals`): `vm -k` starts a program's globals from it and copies them back when it ends, so they are kept from one statement at `folio`'s prompt to the next. `folio` sets it to 0 when it starts afresh (not when it comes back after a statement, `run` or `edit`), on `load`, for a new `var`'s bytes and before `run`. GIBL also uses the page, for its stacks |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x063B` holds the file system's state (the save in progress, the current folder); `0x0637`-`0x0638` (v2) the chain queue's length and insert point; `0x063C`-`0x0641` (v2) the last disk error (`Address.DiskError`); `0x0642` (v2) the last command line's exit status (`Address.ExitStatus`, [Shell.md](Shell.md#exit-status)); `0x0643`-`0x0644` (v2) the running program's break handler (`Address.BreakVector`, [API.md](API.md#break-handler)) and `0x0645` a break it has not had yet; `0x0648`-`0x06BF` (v2) the chained command lines (`ChainBuffer`, [Shell.md](Shell.md#chained-commands)); `0x06C0`-`0x06F1` (v2) FileLoad's read loop; `0x06F2`-`0x06F7` (v2) FileReadAt's last file (its DirWalkAction, first sector and length) |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x063B` holds the file system's state (the save in progress, the current folder); `0x0637`-`0x0638` (v2) the chain queue's length and insert point; `0x063C`-`0x0641` (v2) the last disk error (`Address.DiskError`); `0x0642` (v2) the last command line's exit status (`Address.ExitStatus`, [Shell.md](Shell.md#exit-status)); `0x0643`-`0x0644` (v2) the running program's break handler (`Address.BreakVector`, [API.md](API.md#break-handler)) and `0x0645` a break it has not had yet; `0x0646`-`0x0647` the screen's driver (`Address.ScreenVector`, [BIOS.md](BIOS.md#the-screen-and-its-keyboard)); `0x0648`-`0x06BF` (v2) the chained command lines (`ChainBuffer`, [Shell.md](Shell.md#chained-commands)); `0x06C0`-`0x06F1` (v2) FileLoad's read loop; `0x06F2`-`0x06F7` (v2) FileReadAt's last file (its DirWalkAction, first sector and length); `0x06F8`-`0x06F9` the screen's driver's keyboard (`Address.InputVector`) |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without a disk) |
 | `0x0B00`-top of RAM | | User program, then heap |
@@ -54,7 +54,7 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 
 | Address | Name | Use | Applets |
 |---------|------|-----|---------|
-| `0x00` | `FLAGS` | bit 7 exiting, bit 3 file system formatted, bit 2 receiving paused, bit 1 card present, bit 0 break | read only |
+| `0x00` | `FLAGS` | bit 7 exiting, bit 6 its keyboard too, bit 5 the screen's driver is in, bit 3 file system formatted, bit 2 receiving paused, bit 1 card present, bit 0 break | read only |
 | `0x01` | `LastError` | Last [error code](Errors.md) | read / clear |
 | `0x02`-`0x03` | `FREELIST` | Heap free list | do not touch |
 | `0x04` | `HEAPSTART` | Heap start page | do not touch |

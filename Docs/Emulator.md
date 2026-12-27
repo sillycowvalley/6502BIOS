@@ -53,7 +53,7 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   at `0xE008`, and U11's waits (a card 4 rises, the high byte 2, counted as GAL 2 counts). They match
   the waits TTLSim measures on the capture. A card is an `ISlotCard` that answers at its word addresses
   (`0x3FC0`-`0x3FFF`). A dummy cycle in the window is a read, as on the board. An empty slot reads
-  0, as the board's pull-downs make it. The slots' `/IRQ` is not modelled.
+  0, as the board's pull-downs make it. A card can pull the slots' `/IRQ` low.
 - **Real-time clock card** (`RtcCard`, added to `CardSlots.Cards`): a DS12885 behind its index and data words, as
   Ida models it (TTLSim's `RTC_Card.md`). It keeps emulated time, set to a time or as a new chip that never was.
   `Crowded` counts accesses inside the card's 2.5 us and `Invalid` writes that name no date; `ChipFitted` and
@@ -61,6 +61,12 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
 - **Sound card** (`SoundCard`): a YM2149F behind its register and value words, write only, as Ida models it (TTLSim's
   `Reggie16_Sound_Card.md`). `Writes` keeps every register write with its cycle; `Crowded` counts writes inside the
   card's 1.25 us and `Strays` values written with no register selected. It makes no sound.
+- **Video card** (`VideoCard`): the 80 x 30 text display with its text memory and font behind four registers, as
+  Ida models it (TTLSim's `Video_Card.md`). `Render` draws the screen as the monitor shows it, the cursor's blink
+  included; `Cell` and `RowText` read it. `Crowded` counts accesses inside the card's 0.84 us.
+- **Keyboard and mouse card** (`InputCard`): a 16550 that receives the frames of a CH9350 module at 115,200 baud, as
+  Ida models it (TTLSim's `Input_Module.md`), 125 reports a second at most, its interrupt on the slots' `/IRQ`. `KeyDown`,
+  `KeyUp` and `MouseMove` move the keyboard and mouse, `Type` types text, `Send` sends any bytes.
 - **v2 empty sockets**, for the bring-up's stages: `LowRamFitted` (U2), `HighRamFitted` (U3) and
   `UartFitted` (U8), all true by default. A read of an empty socket returns the last byte on the
   data bus, as the bus holds it; a write to one is lost.

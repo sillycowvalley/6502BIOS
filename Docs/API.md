@@ -277,7 +277,7 @@ STA Address.BreakVector+1
 On Ctrl-C or the NMI button the BIOS sets the break flag as always and sends the program to the
 handler:
 
-- if the program's own code was running (`0x0B00`-`0xDFFF`), at once: the interrupt returns to
+- if the program's own code was running (`0x0B00` to the top of RAM), at once: the interrupt returns to
   the handler instead;
 - if a BIOS call was running, when the call has finished (a file write is never cut half way):
   the call returns to the handler instead. The same if the break came while the BIOS was
