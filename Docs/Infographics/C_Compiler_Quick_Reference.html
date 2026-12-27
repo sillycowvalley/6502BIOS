@@ -273,7 +273,7 @@ sieve: 512 bytes                 <u>// asm, from @asm sieve.asm</u>
         <table class="grp tight">
           <tr><td class="k"><b>Console</b></td><td><code>printf(fmt, …)</code> · <code>putchar(c)</code> · <code>getch()</code> waits for a key · <code>kbhit()</code> 1 if a key (or Ctrl+C, NMI) waits · Ctrl+C or NMI ends the program, wherever it is</td></tr>
           <tr><td class="k"><b>Time</b></td><td><code>millis()</code> · <code>seconds()</code> both <code>long</code> · <code>delay(ms)</code></td></tr>
-          <tr><td class="k"><b>Pins</b></td><td><code>pinMode(pin, m)</code> 0 in, 1 out · <code>digitalWrite(pin, v)</code> 0 or 1 · pins 0-15</td></tr>
+          <tr><td class="k"><b>Pins</b></td><td><code>pinMode(pin, m)</code> 0 in, 1 out · <code>digitalWrite(pin, v)</code> 0 or 1 · pins 0-31</td></tr>
           <tr><td class="k"><b>Memory</b></td><td><code>malloc(n)</code> → <code>char*</code>, 0 if no room · <code>free(p)</code></td></tr>
           <tr><td class="k"><b>Files</b></td><td><code>fopen(name, "r")</code> <code>"w"</code> <code>"wx"</code> (a program) → <code>FILE*</code> or 0 · one file open at a time</td></tr>
           <tr><td class="k"></td><td><code>fgetc(fp)</code> byte or −1 · <code>fputc(c, fp)</code> · <code>fclose(fp)</code></td></tr>

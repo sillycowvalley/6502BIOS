@@ -261,7 +261,7 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
   point: `%.2f`, 6 if not given, rounded), `putchar(c)`, `getch()`, `kbhit()` (also true after
   Ctrl+C or the NMI button)
 - Time: `millis()`, `seconds()`, `delay(ms)`
-- Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15
+- Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15, and 16-31 on the v3 board's GPIO card (`Samples/chase.c`)
 - Memory: `malloc(size)`, `free(p)`
 - Files: `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite`; `dirEntry(folder, n)`: the name of
   the folder's entry n (0 the first; `""` the current folder), with `/` after a folder's name, or 0

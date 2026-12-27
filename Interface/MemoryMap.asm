@@ -45,4 +45,9 @@ unit Address // MemoryMap.asm
     // The same driver's input, from the keyboard and mouse card: while bit 6 of ZP.FLAGS is set every
     // interrupt calls it until it answers C clear; with C set A is a byte typed. It preserves Y.
     const uint InputVector             = 0x06F8;
+
+    // The BIOS's copies of the v3 board's GPIO card's two words, low byte first: the output latch, then the
+    // directions (a 1 for an output). PinMode and PinWrite of pins 16 to 31 change them and write both words from
+    // them; a program that writes the card itself keeps them too (Applets/System/Pins.asm).
+    const uint CardPins                = 0x06FA;
 }

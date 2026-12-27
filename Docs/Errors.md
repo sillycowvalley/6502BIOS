@@ -42,7 +42,7 @@ Where they come from:
 | `OutOfMemory` | MemAllocate; FileLoad when the file is longer than `ACC`; the shell when a program does not fit in RAM |
 | `HeapCorrupt` | MemFree of something that is not an allocated block |
 | `DivisionByZero` | `Long.Div`, `Long.Mod` (`Applets/System/Long.asm`), the C runtime's long `/` and `%` |
-| `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 15; PinMode output on pin 8 or 9; on v2 PinMode on pin 14 or 15 and PinWrite on pin 15; FloatToLong out of range |
+| `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 31; PinMode output on pin 8 or 9; on v2 PinMode on pin 14 or 15 and PinWrite on pin 15; FloatToLong out of range |
 
 The shell prints other codes as `error xx`.
 

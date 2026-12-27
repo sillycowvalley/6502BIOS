@@ -328,7 +328,7 @@ A 32-bit millisecond counter (`ZP.TICK0`-`TICK3`, `0x24`-`0x27`) is driven by a 
 ## GPIO
 
 Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the I2C bus
-(see [Hardware.md](Hardware.md#gpio)).
+(see [Hardware.md](Hardware.md#gpio)). Pins `16`-`31` are lines 0-15 of the GPIO card in a slot of the v3 board.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
@@ -336,12 +336,18 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 | `0x4E` | **PinRead** | A = pin | A = `0` or `1`; Z set when low |
 | `0x50` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
 
-Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
+Pin numbers above 31 return C clear with `NumericOverflow` and change nothing.
 Pins 8 and 9 stay the I2C bus's: PinMode refuses to make either an output (C clear,
 `NumericOverflow`; making them inputs is allowed), and PinWrite never sets their output bits.
 On v2, pin 15 (PB7) keeps the ROM switched off: PinMode and PinWrite refuse it (`NumericOverflow`).
 Pin 14 (PB6) is free (the board has no card detect).
 PinMode and PinWrite return C set on success.
+
+**The GPIO card (pins 16-31).** Every line is an input after a reset. PinWrite on an input keeps the level for when
+PinMode makes it an output. An input with nothing on it reads low (the card pulls it down). The calls do not tell whether
+the card is there: with none, or on v2, they do nothing and PinRead's answer means nothing. The BIOS keeps the card's
+two words at `Address.CardPins` (`0x06FA`: the latch, then the directions) and writes both from there, so a program
+that writes the card itself, all lines at once, keeps them too: `Applets/System/Pins.asm` does.
 
 ---
 

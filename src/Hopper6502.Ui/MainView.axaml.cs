@@ -353,6 +353,26 @@ public partial class MainView : UserControl
         return screenWindow;
     }
 
+    private PinsView? pinsWindow;
+
+    private void OnPins(object? sender, RoutedEventArgs e) => OpenPins();
+
+    /// <summary>View → Pins: opens (or brings forward) the GPIO card's lines.</summary>
+    internal PinsView OpenPins()
+    {
+        if (pinsWindow == null)
+        {
+            pinsWindow = new PinsView(() => session);
+            pinsWindow.Closed += () => pinsWindow = null;
+            Platform.Windows.Show(pinsWindow);
+        }
+        else
+        {
+            pinsWindow.Activate();
+        }
+        return pinsWindow;
+    }
+
     private QuickReferenceView? quickReference;
 
     /// <summary>Help → Quick Reference (F1): opens it at the word under the editor's caret, if there is an entry for it.</summary>

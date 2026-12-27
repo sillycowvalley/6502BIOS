@@ -68,6 +68,8 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
 - **Keyboard and mouse card** (`InputCard`): a 16550 that receives the frames of a CH9350 module at 115,200 baud, as
   Ida models it (TTLSim's `Input_Module.md`), 125 reports a second at most, its interrupt on the slots' `/IRQ`. `KeyDown`,
   `KeyUp` and `MouseMove` move the keyboard and mouse, `Type` types text, `Send` sends any bytes.
+- **GPIO card** (`GpioCard`): sixteen lines behind a data and a direction word, as Ida models it (TTLSim's
+  `GPIO_Module.md`). `Lines` is what they stand at, `Inputs` sets the levels outside, and `Latch` and `Direction` are what was written.
 - **v2 empty sockets**, for the bring-up's stages: `LowRamFitted` (U2), `HighRamFitted` (U3) and
   `UartFitted` (U8), all true by default. A read of an empty socket returns the last byte on the
   data bus, as the bus holds it; a write to one is lost.

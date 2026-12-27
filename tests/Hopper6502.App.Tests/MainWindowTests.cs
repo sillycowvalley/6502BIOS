@@ -193,7 +193,7 @@ public class MainWindowTests
     public void RunsDateOnTheV3BoardWithTheClockCard()
     {
         string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
-        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);
+        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);         // blank: the IDE fills /bin
         var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "Commands", "date.asm"));
         window.UseCardImage(card);
         window.ChooseBoard(v3: true);
@@ -201,7 +201,7 @@ public class MainWindowTests
         Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
-        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock, sound, video and keyboard cards", window.BoardDescription);
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card, clock, sound, video, keyboard and GPIO cards", window.BoardDescription);
         Screenshot(window, "board-v3");
 
         // View -> Screen: the console on the video card, which the BIOS found
@@ -213,11 +213,34 @@ public class MainWindowTests
             screenHost.KeyPressQwerty(key, RawInputModifiers.None);
             screenHost.KeyReleaseQwerty(key, RawInputModifiers.None);
         }
-        Pump(window, () => window.Console.ScreenText().Contains("BIOS 1.15"), 60000);
+        Pump(window, () => window.Console.ScreenText().Contains("BIOS 1.16"), 60000);
         screen.Refresh();
         var frame = screenHost.CaptureRenderedFrame()!;
         frame.Save(Path.Combine(ScreenshotFolder, "screen-v3.png"));
         screen.Close();
+
+        // View -> Pins: a lamp for an output, a switch to click for an input
+        var pins = window.OpenPins();
+        var pinsHost = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(pins)!;
+        pinsHost.CaptureRenderedFrame();                    // laid out
+        void Click(int line)
+        {
+            pinsHost.MouseDown(pins.CentreOf(line), MouseButton.Left);
+            pinsHost.MouseUp(pins.CentreOf(line), MouseButton.Left);
+        }
+        Click(13);
+        Assert.Equal(new PinsState(0x2000, 0), window.Session!.Pins);
+        window.Session.Send("chase\r");
+        Pump(window, () => window.Session.Pins!.Value.Direction == 0xFFFF && window.Session.Pins!.Value.Lines > 0x0010, 60000);
+        pins.Refresh();
+        Click(13);                                          // an output: a click does nothing
+        pinsHost.CaptureRenderedFrame()!.Save(Path.Combine(ScreenshotFolder, "pins-v3-outputs.png"));
+        window.Session.Send(" ");
+        Pump(window, () => window.Session.Pins!.Value.Direction == 0, 60000);
+        pins.Refresh();
+        Assert.Equal(0x2000, window.Session.Pins!.Value.Lines);
+        pinsHost.CaptureRenderedFrame()!.Save(Path.Combine(ScreenshotFolder, "pins-v3-inputs.png"));
+        pins.Close();
         window.ChooseBoard(v3: false);
         Assert.Contains(window.Messages, m => m.Text == "The board takes effect the next time the program starts.");
         Assert.Equal("Hopper 6502 SBC v3, 14.7456 MHz", window.BoardModelDescription);   // what runs now
@@ -240,7 +263,7 @@ public class MainWindowTests
         // filled; the applet is uploaded with hex and runs
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!") && window.Console.AtPrompt(), 120000);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("The emulated CompactFlash card was blank: it now has a file system, with cat, cmp, cp, date, df, diskerr, du, echo, grep, head, join, ls", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("The emulated CompactFlash card was blank: it now has a file system, with cat, chase, cmp, cp, date, df, diskerr, du, echo, gpiotest, grep, head, join, ls", StringComparison.Ordinal));
         Assert.False(window.Uploader!.FormatFirst);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
@@ -264,10 +287,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 52 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 54 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 46 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 48 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
         Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
@@ -395,7 +418,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready 1.15", window.Console.RowText(0));
+        Assert.Equal("system ready 1.16", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -452,7 +475,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready 1.15", window.Console.ScreenText());
+        Assert.Contains("system ready 1.16", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

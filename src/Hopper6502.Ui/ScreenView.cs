@@ -114,6 +114,8 @@ public sealed class ScreenView : HostedView
         int usage = KeyboardUsage.Of(e.PhysicalKey);
         if (usage == 0 || session()?.Keyboard is not { } keyboard) return;
         keyboard.KeyDown(usage);                // held, the PC repeats it: the card passes over a key already down
+        // at full speed the board's own repeat would start before a finger can let go: the PC's repeat serves
+        if (session()!.FullSpeed && usage is < 0xE0 or > 0xE7) keyboard.KeyUp(usage);
         e.Handled = true;
     }
 

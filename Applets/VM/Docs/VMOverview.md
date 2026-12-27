@@ -360,9 +360,9 @@ LongLE               0x48  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT<=TOP)
 LongGE               0x4A  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT>=TOP)
 
 ; GPIO (uses VIA 65C22 ports A and B)
-PinMode              0x4C  ; In: A=pin(0-15), Y=mode(0=IN,1=OUT) | Out: None
-PinRead              0x4E  ; In: A=pin(0-15) | Out: A=value(0/1), Z=LOW
-PinWrite             0x50  ; In: A=pin(0-15), Y=value(0/1) | Out: None
+PinMode              0x4C  ; In: A=pin(0-31), Y=mode(0=IN,1=OUT) | Out: None
+PinRead              0x4E  ; In: A=pin(0-31) | Out: A=value(0/1), Z=LOW
+PinWrite             0x50  ; In: A=pin(0-31), Y=value(0/1) | Out: None
 
 ; Float Math (IEEE 754 single precision): not in the v2 BIOS
 FloatAdd             0x52  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT+TOP

@@ -2,12 +2,12 @@
 
 The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
 case-sensitive names, programs without an extension, and the current folder in the prompt.
-After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`system ready 1.15`; `ver` prints it later) and the free memory
+After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`system ready 1.16`; `ver` prints it later) and the free memory
 and disk space, then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
 (here a 32 MB card):
 
 ```
-system ready 1.15
+system ready 1.16
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -58,7 +58,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 |---------|--------|
 | `ls [-l] [path]` | List a folder, sorted by name byte by byte (capitals before small letters); a folder's name has `/` after it. The names run down columns, as many as fit 79 characters, each as wide as the longest name plus two spaces. `-l`: one a line, with the length, and `x` for a program or `v` for a VM program. No dates (the file system keeps none). If the heap cannot hold the folder, one a line, unsorted |
 | `pwd` | Print the current folder's path |
-| `ver` | Print the BIOS's version (`BIOS 1.15`), found in the banner text in the ROM: /bin's programs are built for one BIOS, so check it on a board that may have an older one |
+| `ver` | Print the BIOS's version (`BIOS 1.16`), found in the banner text in the ROM: /bin's programs are built for one BIOS, so check it on a board that may have an older one |
 | `mkdir [-p] path...` | Make each folder (the folder it goes in must exist). `-p`: also the folders on the way, and one that exists is no error |
 | `rmdir path...` | Remove each folder: it must be empty and not the current folder |
 | `rm [-r] path...` | Remove each file, or empty folder. `-r`: empty a folder first (all in it, folders too), then remove it; the root, the current folder and a folder it is in are refused (`cannot remove`) |
@@ -79,6 +79,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `rtctest` | Test the clock card: nine tests, each `ok` or `FAIL`, in about five seconds. It leaves the clock not set |
 | `play file` | Play a sound file on the sound card, such as `/usr/lib/music/mountain.snd`; Control-C stops it. It needs the v3 board with the card in a slot |
 | `soundtest` | Test the sound card by ear: a key a sound, `q` quits |
+| `gpiotest [-i]` | Test the GPIO card: four tests, each `ok` or `FAIL` and the lines that are wrong. `-i`: show the sixteen lines as inputs, in hex, each time one changes, until a key |
+| `chase` | Run a lamp along the GPIO card's lines and back until a key |
 | `screen [off]` | Show what the board prints on the video card's screen too, and take the keys typed on the keyboard and mouse card. The BIOS runs it at reset when it finds the card, so it is typed only after `screen off`, which turns the screen off and gives programs its 1.5 KB of memory back |
 | `paint file` | Draw a picture with the mouse on the video card's screen, 80 x 56 squares in 16 of its 4,096 colours: `paint /usr/lib/pictures/mountain.pic` opens the sample. It needs the v3 board with the video card and the keyboard and mouse card (`man paint`) |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |

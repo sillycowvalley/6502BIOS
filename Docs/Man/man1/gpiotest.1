@@ -1,0 +1,47 @@
+.TH GPIOTEST 1
+.SH NAME
+gpiotest \- test the GPIO card
+.SH SYNOPSIS
+.B gpiotest
+.RB [ \-i ]
+.SH DESCRIPTION
+.B gpiotest
+tests the GPIO card in a slot of the v3 board.
+Take off whatever drives the card's lines first; OLED Things may stay.
+Each of its four tests prints a line ending
+.B ok
+or
+.B FAIL
+and the numbers of the lines that are wrong:
+.TP 4
+1
+the direction word keeps what is written to it: the slot, the card's
+decode and every data bit
+.TP 4
+2
+every line as an output, high and low, read back
+.TP 4
+3
+a line that is let go falls to 0, whatever the others do
+.TP 4
+4
+the BIOS's pins 16 to 31, which are the card's lines 0 to 15
+.PP
+With
+.B \-i
+it tests nothing: every line is an input, and the sixteen are printed in
+hex, line 15 first, each time one changes, until a key is pressed.
+A line joined to the VCC pin beside its header reads 1.
+.PP
+Both leave every line an input.
+.SH "SEE ALSO"
+.BR chase (1)
+.SH DIAGNOSTICS
+The last line is
+.B "gpiotest: all passed"
+or
+.BR "gpiotest: some tests failed" .
+If no bit of the direction word can be changed, it says
+.B "no card answers"
+and skips the other tests.
+Test 4 needs BIOS 1.16.

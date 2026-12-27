@@ -1,0 +1,21 @@
+.TH CHASE 1
+.SH NAME
+chase \- run a lamp along the GPIO card
+.SH SYNOPSIS
+.B chase
+.SH DESCRIPTION
+.B chase
+lights one line of the GPIO card in a slot of the v3 board at a time,
+from line 0 to line 15 and back, 30 ms a line, until a key is pressed.
+Two OLED Things on the card's IO LO and IO HI headers show it.
+.PP
+It makes every line an output, so nothing else may drive them.
+At the end every line is an input again.
+.SH FILES
+.TP 4
+/usr/src/c/chase.c
+the same in C, a pin at a time
+.SH "SEE ALSO"
+.BR gpiotest (1)
+.SH BUGS
+With no card it runs and shows nothing.

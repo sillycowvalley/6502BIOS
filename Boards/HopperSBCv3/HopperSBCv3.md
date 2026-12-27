@@ -214,10 +214,10 @@ drawn from the same places.
 ## BIOS
 
 One BIOS serves v2 and v3 ([BIOS.md](../../Docs/BIOS.md)): it leaves `0xE000`-`0xE01F` empty, copies the ROM
-to RAM from `0xE020`, and never touches the window on its own. What it has to spare is in BIOS.md.
+to RAM from `0xE020`, and touches the window on its own only to look for the video card at reset. What it has to spare is in BIOS.md.
 
 The emulator has the window and its waits (`CardSlots`), the real-time clock card (`RtcCard`), the
-sound card (`SoundCard`), the video card (`VideoCard`) and the keyboard and mouse card (`InputCard`) ([Emulator.md](../../Docs/Emulator.md)).
+sound card (`SoundCard`), the video card (`VideoCard`), the keyboard and mouse card (`InputCard`) and the GPIO card (`GpioCard`) ([Emulator.md](../../Docs/Emulator.md)).
 
 A program drives the cards itself, and waits between accesses: video 0.84 us, sound 1.25 us, the
 clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#programs-in-bin)):
@@ -231,8 +231,12 @@ clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#p
 | Video | `screen` | Shows the console on the card; the BIOS runs it at reset ([BIOS.md](../../Docs/BIOS.md#the-screen-and-its-keyboard)) |
 | Keyboard and mouse | `screen` | Its keys type at the console |
 | Video, keyboard and mouse | `paint` | Draws pictures with the mouse |
+| GPIO | `gpiotest` | Tests the card, `ok` or `FAIL` a line; `-i` shows its lines as inputs |
+| GPIO | `chase` | Runs a lamp along its lines |
 
 `Applets/System/Clock.asm` is the clock's driver, `Sound.asm` the sound card's and `Applets/Screen/Mouse.asm` the mouse's, for any program.
+`Pins.asm` is the GPIO card's, all sixteen lines at once. One line at a time is the BIOS's: its pins 16-31 are
+the card's lines 0-15 ([API.md](../../Docs/API.md#gpio)), so every language that has pins has the card's.
 
 ## Simulation
 
@@ -317,13 +321,14 @@ strobe is low, when A0 has been steady for over 100 ns.
 
 3. **The video card's top speed.** It fails on Reggie-16 at 5 MHz, cause unknown. Closes when the
    cause is known, or the card runs from this board's strobes.
-4. **The GPIO card is not built.** Closes when the card's board is final.
+
+<!-- 4 retired -->
+
 5. **The supply.** The 2 A is an estimate. Closes when the current is measured with every card in.
 
 <!-- 6 retired -->
 
-7. **The cards in the emulator.** It has the real-time clock, sound, video, and keyboard and mouse cards, and so has the IDE's v3 board
-   (Debug → Board). Closes when the emulator has the GPIO card.
+<!-- 7 retired -->
 
 ## Files
 
