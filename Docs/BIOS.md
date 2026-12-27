@@ -9,18 +9,18 @@ repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")` with
 if it stops fitting. Its first 32 bytes, `0xE000`-`0xE01F`, are empty: on the v3 board they are the
 cards' window ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)), so one BIOS serves both boards.
 
-It is packed (`SMALLCODE`, [Assembler.md](Assembler.md#small-code)): 470 bytes smaller than as written, and as fast.
+It is packed (`SMALLCODE`, [Assembler.md](Assembler.md#small-code)): 482 bytes smaller than as written, and as fast.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,804 bytes | 382 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,922 bytes | 264 bytes |
 
-**Version.** The v2 BIOS is version **1.15**, shown at boot as `system ready 1.15`. The version is
+**Version.** The v2 BIOS is version **1.16**, shown at boot as `system ready 1.16`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
-(0xE020-0xFFFF) and prints what follows it (`BIOS 1.15`). The IDE's Real Board Console shows the
-version the repository would build (`Repository BIOS 1.15`), and before Install /bin or Install
+(0xE020-0xFFFF) and prints what follows it (`BIOS 1.16`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.16`), and before Install /bin or Install
 /usr it runs `ver` on the board and stops if the board's BIOS is older.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
@@ -33,19 +33,19 @@ What the ROM holds (bytes, code and data; code that several units share is count
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 2,937 |
-| `BIOS` (reset, IRQ, NMI, break delivery) | 316 |
-| `CFile` | 430 |
+| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,135 |
+| `BIOS` (reset, IRQ, NMI, break delivery, and the code of other units used once, from there) | 1,299 |
+| `CFile` | 407 |
 | `Messages` | 426 |
-| `CompactFlash` (with its read loop, copied to RAM) | 249 |
-| `SysCalls` (with a break's delivery at a call's return) | 431 |
-| `Heap` | 617 |
-| `Shell` (its own methods and data) | 610 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 1,249 |
-| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 99 |
-| Runs of code that the packer made subroutines | 408 |
+| `CompactFlash` (with its read loop, copied to RAM) | 285 |
+| `SysCalls` (with a break's delivery at a call's return) | 198 |
+| `Heap` | 408 |
+| `Shell` (its own methods and data) | 226 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 1,058 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 116 |
+| Runs of code that the packer made subroutines | 332 |
 | The card window, empty | 32 |
-| **Total** | **7,804** (382 bytes left below the vectors) |
+| **Total** | **7,922** (264 bytes left below the vectors) |
 
 ## Source
 
@@ -60,7 +60,7 @@ What the ROM holds (bytes, code and data; code that several units share is count
 | `Print.asm` | `Print` | Console output |
 | `Time.asm` | `Time` | VIA timer 1, millisecond counter, delay |
 | `Long.asm` | `Long` | LongPrint and what the BIOS needs of 32-bit maths |
-| `GPIO.asm` | `GPIO` | Pin calls |
+| `GPIO.asm` | `GPIO` | Pin calls, the GPIO card's lines too |
 | `Heap.asm` | `Heap` | Memory allocator |
 | `CompactFlash.asm` | `CompactFlash` | The CF card in 8-bit True IDE mode |
 | `File.asm` | `File` | The file system: paths, folders, the current folder |
@@ -289,7 +289,7 @@ It differs in these ways:
 | Interrupts | Shared `FLAGS` bits changed only with `TSB`/`TRB`; interrupts enabled only after start-up |
 | Serial | Full ring buffer checked; RTS/CTS flow control that cannot lose a byte |
 | Time | Ticks read atomically; `TimeDelay` correct across the counter wrap |
-| GPIO | Pins above 15 are refused with `NumericOverflow`; PB7 (the ROM switch) is left alone |
+| GPIO | Pins 16-31 are the v3 board's GPIO card's lines; pins above 31 are refused with `NumericOverflow`; PB7 (the ROM switch) is left alone |
 | Heap | Fails with `OutOfMemory` instead of hanging; size overflow detected; `MemFree(0)` safe; bad and double frees detected; memory cleared |
 | Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-sensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad` (also while a save is open), `FileSize` and the folder calls |
 | Maths | Integer maths (but LongPrint) in `Applets/System/Long.asm` and floats in `Applets/System/Float.asm`, not in the ROM |

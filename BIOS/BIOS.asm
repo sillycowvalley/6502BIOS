@@ -181,6 +181,10 @@ program BIOS
         STZ Buffers.ChainIns
         STZ Address.ExitStatus
         STZ Address.BreakVector+1       // no program, no break handler
+        STZ Address.CardPins            // the GPIO card's lines are inputs after a reset
+        STZ Address.CardPins+1
+        STZ Address.CardPins+2
+        STZ Address.CardPins+3
         Serial.Initialize();            // (copyRom left PB7 high: the ROM off; I2C lines released)
         Time.Initialize();
         LDA #0xE0                       // the first page above RAM: the BIOS's copy is above it

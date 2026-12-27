@@ -156,7 +156,7 @@ on Ctrl+C. A program with no tasks ends with `main`, as before.
 | At most 7 tasks | With `main`, the 8 vm runs at once. An 8th: `too many tasks` |
 | Functions a task calls | Run to their end without waiting, as any function |
 
-`wait N ms` takes N up to 32767. `wait pin P = L` takes numbers: the pin (0-15) and the level (0
+`wait N ms` takes N up to 32767. `wait pin P = L` takes numbers: the pin (0-31; 16-31: the v3 board's GPIO card) and the level (0
 or 1).
 
 A sample of each: `Samples/Tasks.fol` (three tasks at once), and `Sieve.fol`, `Fibo.fol`, `Mandel.fol` and

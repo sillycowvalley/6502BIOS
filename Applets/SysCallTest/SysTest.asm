@@ -868,7 +868,7 @@ program SysTest
         if (NZ) { LDA #53 bad(); }
         // out of range
         STZ ZP.LastError
-        LDA #16 LDY #1 GPIO.PinMode();
+        LDA #32 LDY #1 GPIO.PinMode();
         if (C) { LDA #54 bad(); }
         LDA ZP.LastError
         CMP #0x31
@@ -876,7 +876,7 @@ program SysTest
         STZ ZP.LastError
         LDA #200 LDY #1 GPIO.PinWrite();
         if (C) { LDA #56 bad(); }
-        LDA #16 GPIO.PinRead();
+        LDA #32 GPIO.PinRead();
         if (C) { LDA #57 bad(); }
         STZ ZP.LastError
         // pins 8 and 9 are the I2C bus: output is refused, input (released) is fine

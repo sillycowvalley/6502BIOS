@@ -9,6 +9,9 @@ public enum StopReason { None, Breakpoint, Step, BreakAll, RunToCursor, Halted }
 /// <summary>The CPU's registers at one moment.</summary>
 public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushort PC, byte P, long Cycles, bool Stopped, bool Waiting);
 
+/// <summary>The v3 board's GPIO card at one moment: its sixteen lines, and a 1 for each that is an output.</summary>
+public readonly record struct PinsState(ushort Lines, ushort Direction);
+
 /// <summary>
 /// The IDE's handle on the emulated Hopper 6502 SBC (v2 or v3): the one place the app touches
 /// the board (<see cref="HopperSbcV2"/>), so changes to the emulator's API
@@ -22,6 +25,7 @@ public sealed class EmulatorSession : IDisposable
     private readonly HopperSbcV2 board;
     private readonly VideoCard? video;
     private readonly InputCard? input;
+    private readonly GpioCard? gpio;
     private int cardSectorsWrittenAtLoad;
     private readonly object gate = new();
     private readonly Thread? thread;
@@ -44,7 +48,7 @@ public sealed class EmulatorSession : IDisposable
     /// A new machine, held in reset until loaded and started, at <paramref name="clockHz"/>
     /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open.
     /// </summary>
-    /// <param name="v3">True: the v3 board, with the real-time clock card, set to the PC's time, the sound card, the video card and the keyboard and mouse card in its slots.</param>
+    /// <param name="v3">True: the v3 board, with the real-time clock card, set to the PC's time, the sound card, the video card, the keyboard and mouse card and the GPIO card in its slots.</param>
     /// <param name="ownThread">True: it runs on a thread of its own; false: the caller drives it with <see cref="Advance"/>.</param>
     public EmulatorSession(long clockHz = 0, bool fastJumper = true, bool ownThread = true, bool v3 = false)
     {
@@ -53,6 +57,7 @@ public sealed class EmulatorSession : IDisposable
         if (v3) board.Slots!.Cards.Add(new SoundCard(board) { Stream = Sound = new SoundStream { Latency = ownThread ? SoundStream.LatencySeconds : 0 } });
         if (v3) board.Slots!.Cards.Add(video = new VideoCard(board));
         if (v3) board.Slots!.Cards.Add(input = new InputCard(board));
+        if (v3) board.Slots!.Cards.Add(gpio = new GpioCard());
         board.BufferOutput = true;
         if (ownThread)
         {
@@ -91,6 +96,15 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>The keyboard and mouse on the v3 board's card, to press keys on; null with no card.</summary>
     public InputCard? Keyboard => input;
+
+    /// <summary>The GPIO card's lines; null with no card. It is read without the gate, which a board at full speed seldom lets go of.</summary>
+    public PinsState? Pins => gpio == null ? null : new PinsState(gpio.Lines, gpio.Direction);
+
+    /// <summary>Flips the level outside one of the GPIO card's lines (0 to 15), as a switch wired to it would.</summary>
+    public void FlipInput(int line)
+    {
+        if (gpio != null) gpio.Inputs ^= (ushort)(1 << line);
+    }
 
     /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
     public string BoardName => board.Name;

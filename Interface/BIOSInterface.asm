@@ -74,9 +74,9 @@ unit BIOSInterface
         LongGE = 0x4A,           // In: ZP.NEXT, ZP.TOP | Out: C = (NEXT >= TOP) | Greater or equal comparison
         
         // GPIO (uses VIA 65C22 ports A and B)
-        PinMode = 0x4C,          // In: A = pin (0-15), Y = mode (0=INPUT, 1=OUTPUT) | Out: None | Configure pin direction
-        PinRead = 0x4E,          // In: A = pin (0-15) | Out: A = value (0/1), Z = LOW | Read digital pin state
-        PinWrite = 0x50,         // In: A = pin (0-15), Y = value (0/1) | Out: None | Write digital pin state
+        PinMode = 0x4C,          // In: A = pin (0-31; 16-31: the v3 board's GPIO card), Y = mode (0=INPUT, 1=OUTPUT) | Out: None | Configure pin direction
+        PinRead = 0x4E,          // In: A = pin (0-31; 16-31: the v3 board's GPIO card) | Out: A = value (0/1), Z = LOW | Read digital pin state
+        PinWrite = 0x50,         // In: A = pin (0-31; 16-31: the v3 board's GPIO card), Y = value (0/1) | Out: None | Write digital pin state
         
         // Optionals last:
         

@@ -84,6 +84,8 @@
         <Separator />
         <MenuItem Header="Sc_reen" Click="OnScreen"
                   ToolTip.Tip="What a monitor on the v3 board's video card shows, in a window of its own (Debug → Board chooses v3)" />
+        <MenuItem Header="P_ins" Click="OnPins"
+                  ToolTip.Tip="The sixteen lines of the v3 board's GPIO card: lamps for its outputs, switches to click for its inputs" />
         <MenuItem Header="_Clear Console" Click="OnClearConsole"
                   ToolTip.Tip="Blanks the console and forgets its scrollback, in the terminal only; the board is told nothing" />
         <MenuItem Header="Console _Full Client Area" Click="OnFullClientArea"
@@ -144,7 +146,7 @@
           <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardModel"
                     ToolTip.Tip="The board as built: no card slots" />
           <MenuItem Name="BoardV3Menu" Header="Hopper 6502 SBC v_3" ToggleType="Radio" GroupName="board" Click="OnBoardModel"
-                    ToolTip.Tip="The board with card slots: the real-time clock card, set to the PC's time, the sound card (Debug → Sound), and the video card with its keyboard (View → Screen)" />
+                    ToolTip.Tip="The board with card slots: the real-time clock card, set to the PC's time, the sound card (Debug → Sound), the video card with its keyboard (View → Screen), and the GPIO card (View → Pins)" />
         </MenuItem>
         <MenuItem Name="ClockMenu" Header="C_lock">
           <MenuItem Name="Clock14Menu" Header="_14.7456 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"

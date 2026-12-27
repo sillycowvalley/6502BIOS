@@ -97,6 +97,7 @@ VIA's into `/IRQ`.
 
 The BIOS keeps pins 8 and 9 for I2C: `PinMode` will not make them outputs, and `PinWrite` leaves
 them alone. It refuses pin 15, which keeps the ROM off.
+Pins 16 to 31 are the lines of the v3 board's GPIO card ([API.md](API.md#gpio)).
 
 ## Buttons and LEDs
 

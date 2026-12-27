@@ -1223,7 +1223,7 @@ LongGE  ; C = 1 if NEXT >= TOP
 #### PinMode (0x4C)
 ```asm
 ; Configure pin direction
-; Input:  A = pin number (0-15)
+; Input:  A = pin number (0-31; 16-31: the v3 board's GPIO card)
 ;         Y = mode (0=INPUT, 1=OUTPUT)
 ; Output: None
 
@@ -1238,7 +1238,7 @@ SYSCALL PinMode
 #### PinRead (0x4E)
 ```asm
 ; Read digital pin state
-; Input:  A = pin number (0-15)
+; Input:  A = pin number (0-31; 16-31: the v3 board's GPIO card)
 ; Output: A = value (0/1)
 ;         Z = 1 if LOW
 PUSHB 5
@@ -1253,7 +1253,7 @@ BNZF pin_is_low     ; Branch if result is 1 (pin was LOW)
 #### PinWrite (0x50)
 ```asm
 ; Write digital pin state
-; Input:  A = pin number (0-15)
+; Input:  A = pin number (0-31; 16-31: the v3 board's GPIO card)
 ;         Y = value (0/1)
 ; Output: None
 

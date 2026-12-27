@@ -256,7 +256,7 @@ total 51!</pre>
 <b>end</b></pre>
         <table class="tight" style="margin-top:6px">
           <tr><td class="k"><code>start t</code></td><td>adds it to the tasks <code>vm</code> runs, each in turn until it waits</td></tr>
-          <tr><td class="k"><code>wait N ms</code></td><td>N up to 32767 · <code>wait key</code> · <code>wait pin P = L</code> (pin 0-15, level 0 or 1)</td></tr>
+          <tr><td class="k"><code>wait N ms</code></td><td>N up to 32767 · <code>wait key</code> · <code>wait pin P = L</code> (pin 0-31, level 0 or 1)</td></tr>
           <tr><td class="k"><code>yield</code></td><td>lets the others run</td></tr>
         </table>
         <ul class="rules" style="margin-top:5px">
@@ -268,7 +268,7 @@ total 51!</pre>
       <section class="panel">
         <h2>Pins and I/O</h2>
         <table class="tight">
-          <tr><td class="k"><code>pin 0 out</code> · <code>pin 0 in</code></td><td>a pin's direction (pins 0-15)</td></tr>
+          <tr><td class="k"><code>pin 0 out</code> · <code>pin 0 in</code></td><td>a pin's direction (pins 0-31)</td></tr>
           <tr><td class="k"><code>pin 0 := 1</code></td><td>sets it</td></tr>
           <tr><td class="k"><code>wait pin 3 = 1</code></td><td>waits for a level (in a task)</td></tr>
           <tr><td class="k"><code>x := pin 3</code></td><td>its level, 0 or 1 · <code>if not pin 0</code> · <code>pin (i + 1)</code></td></tr>
