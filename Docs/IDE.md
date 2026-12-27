@@ -191,7 +191,8 @@ with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has
 - the video card: what the board prints is on its screen too. **View → Screen** opens it in a window;
 - the keyboard and mouse card: what is typed in the Screen window is typed on its keyboard. It types as a US
   keyboard, by the keys' places, and every key goes to the board, F5 and F7 too. At Full Speed a held key repeats as the PC repeats it. In the browser F4 to F12
-  and the browser's other keys do not reach it. The mouse does nothing yet;
+  and the browser's other keys do not reach it. The mouse over the picture is
+  the card's mouse, its buttons and wheel too: `paint` draws with it;
 - the GPIO card: **View → Pins** shows its sixteen lines, an output as a round lamp and an input as a square switch to
   click, with the line's number and its pin's under it. `chase` runs a lamp along them and `gpiotest` tests the card.
 
@@ -255,7 +256,7 @@ path (`bin/ls`).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `gpiotest`, `chase`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl` and `folio` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl`, `folio` and `paint` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -292,6 +293,7 @@ the board, to compile, assemble or read there:
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/lib/music` | the sound files (`Applets\Sound\*.snd`), for `play` |
+| `/usr/lib/pictures` | the pictures (`Applets\Paint\*.pic`), for `paint` |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
 Every line of a source in `/usr/src` is at most 79 columns (a tab to the next multiple of 8),

@@ -107,6 +107,13 @@ public sealed class EmulatorSession : IDisposable
         if (gpio != null) gpio.Inputs ^= (ushort)(1 << line);
     }
 
+    /// <summary>
+    /// The routine the BIOS asks for the keyboard and mouse card's bytes (Address.InputVector): the screen's driver, or
+    /// that of the program that has taken the mouse (Applets/Screen/Mouse.asm). It changes when a program takes or leaves it.
+    /// Read as the machine runs, without waiting for its slice to end: it is asked for at every move of the PC's mouse.
+    /// </summary>
+    public int MouseProgram => board.PeekRam(0x06F8) | board.PeekRam(0x06F9) << 8;
+
     /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
     public string BoardName => board.Name;
 

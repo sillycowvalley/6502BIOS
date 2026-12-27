@@ -14,13 +14,15 @@ namespace Hopper6502;
 /// View → Screen: what a monitor on the v3 board's video card shows, 640 x 480 dots, in a window beside the
 /// console. It is drawn again when the card's picture changes, as large as the window takes, by whole
 /// pixels a dot when it can be. The keys pressed in it are the keyboard's on the board's keyboard and mouse card,
-/// by their places, so it types as a US keyboard whatever the PC's layout.
+/// by their places, so it types as a US keyboard whatever the PC's layout. The mouse over the picture is the card's
+/// too, its buttons and wheel with it (<see cref="ScreenMouse"/>).
 /// </summary>
 public sealed class ScreenView : HostedView
 {
     private readonly Func<EmulatorSession?> session;
     private readonly Picture picture = new();
     private readonly DispatcherTimer timer;
+    private readonly ScreenMouse mouse = new();
     private object? drawn;
 
     /// <param name="session">The machine running now, or null.</param>
@@ -45,13 +47,66 @@ public sealed class ScreenView : HostedView
     protected override void Closing()
     {
         timer.Stop();
-        session()?.Keyboard?.AllKeysUp();
+        if (session()?.Keyboard is not { } card) return;
+        card.AllKeysUp();
+        mouse.Release(card);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         Focus();
+        Pressed(e, true);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        Pressed(e, false);
+    }
+
+    private void Pressed(PointerEventArgs e, bool down)
+    {
+        int button = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => 0,
+            PointerUpdateKind.RightButtonPressed or PointerUpdateKind.RightButtonReleased => 1,
+            PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.MiddleButtonReleased => 2,
+            _ => -1,
+        };
+        if (button < 0 || Mouse(e) is not { } card) return;
+        mouse.Button(card, button, down);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (Mouse(e) is { } card) mouse.Send(card);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (Mouse(e) is not { } card) return;
+        mouse.Wheel(card, Math.Sign(e.Delta.Y));
+        e.Handled = true;
+    }
+
+    /// <summary>A button let go where this window does not hear of it would stay down on the card.</summary>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        if (session()?.Keyboard is { } card) mouse.Release(card);
+    }
+
+    /// <summary>The card, with its mouse pointed where the PC's is over the picture; null with no card or no picture.</summary>
+    private InputCard? Mouse(PointerEventArgs e)
+    {
+        if (session() is not { Keyboard: { } card } machine || picture.Dot(e.GetPosition(picture)) is not { } dot) return null;
+        mouse.Program((machine, machine.MouseProgram));
+        mouse.Point(dot.X, dot.Y);
+        return card;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -83,6 +138,11 @@ public sealed class ScreenView : HostedView
     internal void Refresh()
     {
         var machine = session();
+        if (machine?.Keyboard is { } card)
+        {
+            mouse.Program((machine, machine.MouseProgram));
+            mouse.Send(card);                   // a move that waited for the card
+        }
         object? now = machine?.ScreenState;
         if (Equals(now, drawn)) return;
         drawn = now;
@@ -120,11 +180,25 @@ public sealed class ScreenView : HostedView
                 context.DrawText(text, new Point((Bounds.Width - text.Width) / 2, (Bounds.Height - text.Height) / 2));
                 return;
             }
+            context.DrawImage(bitmap, new Rect(0, 0, VideoCard.Width, VideoCard.Height), Area());
+        }
+
+        /// <summary>Where the dots are drawn.</summary>
+        private Rect Area()
+        {
             double scale = Math.Min(Bounds.Width / VideoCard.Width, Bounds.Height / VideoCard.Height);
             if (scale >= 1) scale = Math.Floor(scale);
             var size = new Size(VideoCard.Width * scale, VideoCard.Height * scale);
-            context.DrawImage(bitmap, new Rect(0, 0, VideoCard.Width, VideoCard.Height),
-                new Rect(new Point(Math.Floor((Bounds.Width - size.Width) / 2), Math.Floor((Bounds.Height - size.Height) / 2)), size));
+            return new Rect(new Point(Math.Floor((Bounds.Width - size.Width) / 2), Math.Floor((Bounds.Height - size.Height) / 2)), size);
+        }
+
+        /// <summary>The dot at a point, or the nearest to one outside them; null while there is no picture.</summary>
+        public (int X, int Y)? Dot(Point point)
+        {
+            var area = Area();
+            if (Note != null || area.Width <= 0) return null;
+            return ((int)Math.Clamp((point.X - area.X) * VideoCard.Width / area.Width, 0, VideoCard.Width - 1),
+                (int)Math.Clamp((point.Y - area.Y) * VideoCard.Height / area.Height, 0, VideoCard.Height - 1));
         }
     }
 }

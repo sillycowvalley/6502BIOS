@@ -229,11 +229,12 @@ clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#p
 | Sound | `soundtest` | Tests the card by ear, a key a sound |
 | Sound | `play` | Plays a sound file |
 | Video | `screen` | Shows the console on the card; the BIOS runs it at reset ([BIOS.md](../../Docs/BIOS.md#the-screen-and-its-keyboard)) |
-| Keyboard and mouse | `screen` | Its keys type at the console. The mouse is not used yet |
+| Keyboard and mouse | `screen` | Its keys type at the console |
+| Video, keyboard and mouse | `paint` | Draws pictures with the mouse |
 | GPIO | `gpiotest` | Tests the card, `ok` or `FAIL` a line; `-i` shows its lines as inputs |
 | GPIO | `chase` | Runs a lamp along its lines |
 
-`Applets/System/Clock.asm` is the clock's driver and `Sound.asm` the sound card's, for any program.
+`Applets/System/Clock.asm` is the clock's driver, `Sound.asm` the sound card's and `Applets/Screen/Mouse.asm` the mouse's, for any program.
 `Pins.asm` is the GPIO card's, all sixteen lines at once. One line at a time is the BIOS's: its pins 16-31 are
 the card's lines 0-15 ([API.md](../../Docs/API.md#gpio)), so every language that has pins has the card's.
 

@@ -82,6 +82,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `gpiotest [-i]` | Test the GPIO card: four tests, each `ok` or `FAIL` and the lines that are wrong. `-i`: show the sixteen lines as inputs, in hex, each time one changes, until a key |
 | `chase` | Run a lamp along the GPIO card's lines and back until a key |
 | `screen [off]` | Show what the board prints on the video card's screen too, and take the keys typed on the keyboard and mouse card. The BIOS runs it at reset when it finds the card, so it is typed only after `screen off`, which turns the screen off and gives programs its 1.5 KB of memory back |
+| `paint file` | Draw a picture with the mouse on the video card's screen, 80 x 56 squares in 16 of its 4,096 colours: `paint /usr/lib/pictures/mountain.pic` opens the sample. It needs the v3 board with the video card and the keyboard and mouse card (`man paint`) |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `xd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |

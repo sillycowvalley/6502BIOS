@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "chase", "cmp", "cp", "date", "df", "diskerr", "du", "echo", "gpiotest", "grep", "head", "join", "ls", "man", "mkdir", "more", "mv", "play", "pwd", "rm", "rmdir", "rtctest", "soundtest", "tail", "time", "touch", "ver", "wc", "xd", "cc", "cc2", "vasm", "vm", "vmd", "hvm", "hvmf", "edit", "screen", "receive", "asm", "mku", "int", "pas", "turbo", "gibl", "folio" };
+    private static readonly string[] Expected = { "cat", "chase", "cmp", "cp", "date", "df", "diskerr", "du", "echo", "gpiotest", "grep", "head", "join", "ls", "man", "mkdir", "more", "mv", "play", "pwd", "rm", "rmdir", "rtctest", "soundtest", "tail", "time", "touch", "ver", "wc", "xd", "cc", "cc2", "vasm", "vm", "vmd", "hvm", "hvmf", "edit", "screen", "paint", "receive", "asm", "mku", "int", "pas", "turbo", "gibl", "folio" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -168,6 +168,8 @@ public class BinTests
         byte[] tune = File.ReadAllBytes(Path.Combine(TestPaths.Root, "Applets", "Sound", "mountain.snd"));
         Assert.Contains((byte)0x0D, tune);
         Assert.Equal(tune, UsrFiles.Find(TestPaths.Root).Single(f => f.Path == "/usr/lib/music/mountain.snd").Data);
+        byte[] picture = File.ReadAllBytes(Path.Combine(TestPaths.Root, "Applets", "Paint", "mountain.pic"));
+        Assert.Equal(picture, UsrFiles.Find(TestPaths.Root).Single(f => f.Path == "/usr/lib/pictures/mountain.pic").Data);
         Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
         Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));
         Assert.Equal("biosinterface", UsrFiles.BoardName("BIOSInterface.asm"));
@@ -240,7 +242,7 @@ public class BinTests
     public void UsrSourcesHoldNoControlBytes()
     {
         var found = new List<string>();
-        foreach (var file in UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal) && !f.Path.EndsWith(".snd", StringComparison.Ordinal)
+        foreach (var file in UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal) && !f.Path.EndsWith(".snd", StringComparison.Ordinal) && !f.Path.EndsWith(".pic", StringComparison.Ordinal)
             && !f.Path.Contains("/pcom.j", StringComparison.Ordinal) && f.Path != Hopper6502.Asm.UnitImage.IndexPath))
         {
             int at = Array.FindIndex(file.Data, b => (b < 0x20 && b != (byte)'\t' && b != (byte)'\n') || b == 0x7F);
@@ -255,7 +257,7 @@ public class BinTests
         Assert.Equal("a\nb\n"u8.ToArray(), UsrFiles.WithoutCarriageReturns("a\r\nb\r\n"u8.ToArray()));
         byte[] plain = "a\nb\n"u8.ToArray();
         Assert.Same(plain, UsrFiles.WithoutCarriageReturns(plain));
-        Assert.All(UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal) && !f.Path.EndsWith(".snd", StringComparison.Ordinal) && !f.Path.Contains("/pcom.j", StringComparison.Ordinal)), f => Assert.DoesNotContain((byte)'\r', f.Data));
+        Assert.All(UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal) && !f.Path.EndsWith(".snd", StringComparison.Ordinal) && !f.Path.EndsWith(".pic", StringComparison.Ordinal) && !f.Path.Contains("/pcom.j", StringComparison.Ordinal)), f => Assert.DoesNotContain((byte)'\r', f.Data));
     }
 
     /// <summary>
