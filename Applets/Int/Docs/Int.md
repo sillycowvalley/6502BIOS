@@ -237,18 +237,13 @@ the last line is one more record, of length 0, with the number `0xFFFF` and the 
 there, and a run that gets there reports `NO END`, with no test for either in the loops. The typed line is a record of
 length 0 too. Its tokens are written over the characters they are made from, so it needs one buffer, not two.
 
-**Tokens.** A byte below `0x80` is a word's place in one table, `Words`. A byte with bit 7 set is a variable's number,
+**Tokens.** A byte below `0x80` is a word's place in one table, `Words`. A byte with bit 7 set is a [variable's number](#a-variable-is-a-number),
 or a character of a text. A number is stored in binary: the token `Num` and two bytes.
 
 **One table for all the words.** `Words` holds each word's letters, the last with bit 7 set, and after them the codes of
 what may follow it: `FOR` is a number variable, `=`, an expression, `TO`, an expression, a STEP. The tokenizer, LIST and
 the syntax check all read it; the error messages are at its end. The words from `(` to `SLEEP` all begin with an
 expression, which is not written in the table: the run loop works it out before it goes to the word's code.
-
-**A variable is a number.** The tokenizer gives each name the next number, `0xFE` and down, and the token is that number.
-The value is at twice the number in the page below HIMEM, so nothing is looked for when the program runs. An array's or a
-string's value is where DIM put it. The names are kept once, in the order of their numbers, for the tokenizer, LIST and DSP.
-Only the names a program has take memory: 2 bytes for the value, 1 and the letters for the name.
 
 **Expressions** are evaluated by precedence climbing on the processor's own stack: an operator that binds tighter than
 the one before it keeps that one and its value on the stack while its right side is worked out. When the right side is
@@ -267,10 +262,50 @@ lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 `int6502.asm` adds `CPU_6502`, which has the assembler write the 65C02's instructions as the 6502's: 136 bytes more, counting the
 Apple's keyboard and `CALL -936`, which it leaves out (49 bytes).
 
-**A GOTO finds its line once.** The first time it runs, the line's address takes the place of the number in the GOTO,
-GOSUB or THEN itself, and from then on the jump is direct. Line numbers end at 32767, so bit 15 is free to
-say which of the two is there: set, it is an address. Before LIST or SAVE, or anything that
-moves the program, a routine goes through every line and puts the numbers back (`Unlink`, in `Store.asm`).
+### A variable is a number
+
+The tokenizer gives each name the next number, `0xFE` and down, the first time it meets it in a line typed. The line holds that
+number in place of the name. The value is at twice the number in the page below HIMEM, so nothing is looked for when the
+program runs. An array's or a string's value is where DIM put it. The names are kept once, in the order of their numbers, for
+the tokenizer, LIST and DSP. Only the names a program has take memory: 2 bytes for the value, 1 and the letters for the name.
+
+**Changing a line leaves nothing dangling.** Lines may be typed in any order, and changed at any time. The number belongs to the
+name, not to the line that sets it, so `A` is the same number in every line, whichever was typed first. It stays `A`'s until `NEW`,
+even when no line uses `A` any more. Here line 10 is typed again, with another variable:
+
+```
+>10 LET A=2
+>20 PRINT A
+>30 END
+>10 LET B=3
+>LIST
+   10 LET B=3
+   20 PRINT A
+   30 END
+>RUN
+0
+```
+
+`B` gets a number of its own, and line 20 still means `A`. Nothing sets `A` now, so it is 0, as is every variable at `RUN` until it
+is set.
+
+### A GOTO finds its line once
+
+The first time it runs, the line's address takes the place of the number in the GOTO, GOSUB or THEN itself, and from then
+on the jump is direct. Line numbers end at 32767, so bit 15 is free to say which of the two is there: set, it is an address
+([how 15 bits are enough](#how-15-bits-reach-64k-of-memory)).
+
+**The addresses are there only while the program runs.** Before the `>` prompt comes back, and before LIST, SAVE or DEL, a
+routine goes through every line and puts the numbers back (`Unlink`, in `Store.asm`). So a line is always typed,
+changed or deleted in a program that holds only line numbers, and the next `RUN` finds the lines again, where they are then.
+
+| What you do | What the GOTO does |
+|---|---|
+| Change the line it goes to | Goes to the new line of that number |
+| Add or delete other lines | Finds its line where it is now |
+| Delete the line it goes to | `*** BAD BRANCH ERR`, and `STOPPED AT` the line the GOTO is in |
+| Give the line another number | The same error: a GOTO is not renumbered, on the Apple II either |
+| `GOTO 100+10*X`, `GOTO X`: a computed GOTO | Works the number out and looks for the line every time. No address is kept, as the next may be another line |
 
 ### How 15 bits reach 64K of memory
 
