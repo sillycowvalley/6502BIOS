@@ -218,8 +218,8 @@ public class HvmdTests
         int pc = Convert.ToInt32(r[1], 16), image = Convert.ToInt32(r[2], 16), depth = Convert.ToInt32(r[3], 16);
         Assert.Equal("Probe.Square", s.Symbols.MethodAt(pc));
         Assert.Equal(1, depth);
-        string[] m = s.Ask($"m DC{depth - 1:X2} 1").Split(' ');   // the call stack's return address: low byte
-        string[] h = s.Ask($"m DD{depth - 1:X2} 1").Split(' ');
+        string[] m = s.Ask($"m D6{depth - 1:X2} 1").Split(' ');   // the call stack's return address: low byte
+        string[] h = s.Ask($"m D7{depth - 1:X2} 1").Split(' ');
         int returnTo = Convert.ToInt32(h[2] + m[2], 16) - image;
         Assert.Equal("Hopper", s.Symbols.MethodAt(returnTo));
         Assert.Equal(CallLine, s.Symbols.Place(s.Symbols.WordBefore(returnTo)!.Value)!.Value.Line);

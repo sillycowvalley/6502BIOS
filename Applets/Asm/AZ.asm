@@ -2,12 +2,13 @@ unit AZ
 {
     friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
-    // The board assembler's zero page (0x5C-0xDF) and fixed RAM (0xD000-0xDFFF).
+    // The board assembler's zero page (0x5C-0xDF) and fixed RAM (0xCA00-0xD9FF).
     //
     // Memory: the program at 0x0B00; then the arena, one block from the heap: tokens grow up
-    // from its start (tokW), names and declarations grow down from 0xD000 (symTop). The fixed
-    // buffers below sit at 0xD000-0xDFFF, inside the same block (asm allocates every free byte
-    // up to the BIOS at 0xE000 when it starts).
+    // from its start (tokW), names and declarations grow down from 0xCA00 (symTop). The fixed
+    // buffers below sit at 0xCA00-0xD9FF, inside the same block (asm allocates every free byte
+    // when it starts). They stay below 0xDA00: the last 1.5 KB before the BIOS is for the screen's driver
+    // (Docs/MemoryMap.md).
 
     // ---- zero page ----
     const byte noImg    = 0x5C;     // not 0: pre-built units are not used (Driver.NoImages)
@@ -156,47 +157,47 @@ unit AZ
     const byte ownerH   = 0xDF;
 
     // ---- fixed RAM ----
-    const uint ramStart   = 0xD000;
+    const uint ramStart   = 0xCA00;
 #ifdef MKU
-    const uint symStart   = 0xBE00; // names and declarations grow down from here (mku: Writer's RAM above)
+    const uint symStart   = 0xB800; // names and declarations grow down from here (mku: Writer's RAM above)
 #else
-    const uint symStart   = 0xD000; // names and declarations grow down from here
+    const uint symStart   = 0xCA00; // names and declarations grow down from here
 #endif
-    const uint lineBuf    = 0xD000; // a source line (256)
-    const uint outBuf     = 0xD100; // output bytes on the way to the file (256)
-    const uint pathBuf    = 0xD200; // a path being built (128)
-    const uint pathBuf2   = 0xD280; // the including file's path (128)
-    const uint condStack  = 0xD300; // #if: per level bit 0 active, bit 1 taken, bit 2 parent active (64)
-    const uint loopCont   = 0xD340; // per open loop: its continue label (16)
-    const uint loopBreak  = 0xD350; // and its break label (16)
-    const uint userId     = 0xD360; // a method's own labels (64; Gen.userLabel): label number;
-                                    // name entry in userName, userNameH (in 0xDA80-0xDAFF)
-    const uint drop       = 0xD3A0; // not 0 with -d: the source is deleted once the program is made
-                                    // 0xD3A1-0xD3BF: free
-    const uint fileLo     = 0xD3C0; // each file's path (name entry): 32 files
-    const uint fileHi     = 0xD3E0;
-    const uint labelLo    = 0xD400; // each label's address (256 labels a method)
-    const uint labelHi    = 0xD500;
-    const uint names      = 0xD400; // while an image loads: its names' entries (2 bytes each, 512)
-    const uint depTab     = 0xD800; // while an image loads: the units it depends on (path, 0, size,
+    const uint lineBuf    = 0xCA00; // a source line (256)
+    const uint outBuf     = 0xCB00; // output bytes on the way to the file (256)
+    const uint pathBuf    = 0xCC00; // a path being built (128)
+    const uint pathBuf2   = 0xCC80; // the including file's path (128)
+    const uint condStack  = 0xCD00; // #if: per level bit 0 active, bit 1 taken, bit 2 parent active (64)
+    const uint loopCont   = 0xCD40; // per open loop: its continue label (16)
+    const uint loopBreak  = 0xCD50; // and its break label (16)
+    const uint userId     = 0xCD60; // a method's own labels (64; Gen.userLabel): label number;
+                                    // name entry in userName, userNameH (in 0xD480-0xD4FF)
+    const uint drop       = 0xCDA0; // not 0 with -d: the source is deleted once the program is made
+                                    // 0xCDA1-0xCDBF: free
+    const uint fileLo     = 0xCDC0; // each file's path (name entry): 32 files
+    const uint fileHi     = 0xCDE0;
+    const uint labelLo    = 0xCE00; // each label's address (256 labels a method)
+    const uint labelHi    = 0xCF00;
+    const uint names      = 0xCE00; // while an image loads: its names' entries (2 bytes each, 512)
+    const uint depTab     = 0xD200; // while an image loads: the units it depends on (path, 0, size,
                                     // A, B; an empty path ends them)
-    const uint brFromLo   = 0xD600; // each short branch: the address it branches from
-    const uint brFromHi   = 0xD700;
-    const uint brLabel    = 0xD800; // its label
-    const uint brLong     = 0xD900; // not 0 once it is long (kept between the passes of one method)
-    const uint vstack0    = 0xDA00; // value stack, byte planes (32 entries)
-    const uint vstack1    = 0xDA20;
-    const uint vstack2    = 0xDA40;
-    const uint vstack3    = 0xDA60;
-    const uint userName   = 0xDA80; // a method's own labels' name entries (64 x 2)
-    const uint userNameH  = 0xDAC0;
-    const uint usedMLo    = 0xDB00; // methods to assemble, in order of first use, from index 0 up;
-    const uint usedMHi    = 0xDC00; // data to place, in order of first use, from index 255 down
+    const uint brFromLo   = 0xD000; // each short branch: the address it branches from
+    const uint brFromHi   = 0xD100;
+    const uint brLabel    = 0xD200; // its label
+    const uint brLong     = 0xD300; // not 0 once it is long (kept between the passes of one method)
+    const uint vstack0    = 0xD400; // value stack, byte planes (32 entries)
+    const uint vstack1    = 0xD420;
+    const uint vstack2    = 0xD440;
+    const uint vstack3    = 0xD460;
+    const uint userName   = 0xD480; // a method's own labels' name entries (64 x 2)
+    const uint userNameH  = 0xD4C0;
+    const uint usedMLo    = 0xD500; // methods to assemble, in order of first use, from index 0 up;
+    const uint usedMHi    = 0xD600; // data to place, in order of first use, from index 255 down
                                     // (Gen.dataDecl): 256 in all
-    const uint bucketLo   = 0xDD00; // name hash buckets (256)
-    const uint bucketHi   = 0xDE00;
-    const uint keywords   = 0xDF00; // the keywords' name entries (2 bytes each, see Names)
-    const uint fileUnitLo = 0xDF80; // each file's unit (its Unit declaration): 32 files
-    const uint fileUnitHi = 0xDFA0;
-                                    // 0xDFF0-0xDFFF: Opt's variables
+    const uint bucketLo   = 0xD700; // name hash buckets (256)
+    const uint bucketHi   = 0xD800;
+    const uint keywords   = 0xD900; // the keywords' name entries (2 bytes each, see Names)
+    const uint fileUnitLo = 0xD980; // each file's unit (its Unit declaration): 32 files
+    const uint fileUnitHi = 0xD9A0;
+                                    // 0xD9F0-0xD9FF: Opt's variables
 }

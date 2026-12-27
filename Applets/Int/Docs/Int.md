@@ -227,8 +227,8 @@ answering after 25 `NOT`s or 13 of `1+(`, and crashes when a string passes 250 c
 |---|---|
 | `0x1B`-`0x1F`, `0x59`-`0xB3` | Zero page |
 | `0x0B00` | `int` |
-| The page after it to `0xDDFF` | The workspace, 48,896 bytes (`int6502`: 48,640): arrays and strings up from LOMEM; the program, the names and the values down from HIMEM |
-| `0xDE00`-`0xDFFF` | The 512 bytes of working memory: the typed line and its tokens (333), and the open FORs, GOSUBs and CON (179) |
+| The page after it to `0xD7FF` | The workspace, 47,360 bytes (`int6502`: 47,104): arrays and strings up from LOMEM; the program, the names and the values down from HIMEM |
+| `0xD800`-`0xD9FF` | The 512 bytes of working memory: the typed line and its tokens (333), and the open FORs, GOSUBs and CON (179) |
 
 As on the Apple II the program's lines lie in order with no links: entering a line is a memory move.
 
@@ -275,14 +275,14 @@ moves the program, a routine goes through every line and puts the numbers back (
 ### How 15 bits reach 64K of memory
 
 The top bit of the two bytes is taken, which leaves 15 for an address, and 15 bits count to 32K, not 64K. They only have
-to reach 32K: the 32K that end at HIMEM, `0x5E00`-`0xDDFF`, as the
+to reach 32K: the 32K that end at HIMEM, `0x5800`-`0xD7FF`, as the
 program is always at the top of the workspace. Before it is stored, an address is moved up by a fixed number of pages (`shift`,
-`0x22` of them), which takes those 32K to `0x8000`-`0xFFFF`, where the top bit is always set; a jump takes the pages off again. Only a
+`0x28` of them), which takes those 32K to `0x8000`-`0xFFFF`, where the top bit is always set; a jump takes the pages off again. Only a
 program longer than 32K has lines below that. A jump to one of those keeps its number, and looks for the line every time: slower,
 but right. With HIMEM: lower, the 32K and `shift` move with it.
 
 This is the sieve while it runs. Its `18 GOTO 15` holds `0F 00`, line 15, until it has run once, and then `72 FF`: `0xFF72`, less
-`0x2200`, is `0xDD72`, where line 15 is.
+`0x2800`, is `0xD772`, where line 15 is.
 
 ![The memory map while sieve.int runs, and the two bytes of its GOTO 15 before and after](../../../Docs/Infographics/Int_Memory_Map.png)
 

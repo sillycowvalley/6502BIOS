@@ -168,7 +168,7 @@ together and go together: an asm with another build's overlays does not work. `m
 of the same units, has no overlays.
 
 asm's arena (the source's tokens, names and declarations) starts right after the larger overlay
-(at 0x3F3F) and runs to 0xCFFF, about 36K: every byte `asm` or `asm.002` grows costs every
+(at 0x3F3F) and runs to 0xC9FF, about 34.5K: every byte `asm` or `asm.002` grows costs every
 program one. Tokens grow up from the start, names and declarations down from the end:
 
 - a token is a byte (a symbol, a line mark), a number (2 or 5 bytes), a string (2 + its
@@ -208,7 +208,7 @@ pas's giblp (32 KB) and P4's prun build so. Big mode:
    the rest of the value (`+` and strings) goes up to its `;` (`Source.bigStr`); Decls reads it
    back to work out its size, and Gen again to place it (`Source.StrBack`). Declarations,
    constants and arrays (with any strings in them) are kept as in one pass. The names and declarations start below two buffers
-   (0xB700-0xCEFF). A line inside a body makes name entries for nothing that is kept, so they
+   (0xB100-0xC8FF). A line inside a body makes name entries for nothing that is kept, so they
    are given back after it (`Source.bigRelease`: they are the newest, at the heads of their hash
    buckets): a program's labels take no room (pas writes hundreds). A line that makes a
    mnemonic's entry keeps its names, so that each mnemonic is made once. After a unit (a `uses`
@@ -236,7 +236,7 @@ runs out first is 17 M; the program is 17,899 bytes, the IDE's byte for byte.
 
 A method's body read back must fit, with the optimiser's list, between the token store and the
 names: about 6.6 bytes of tokens a line of asm. GIBL in Pascal (`giblp`, pas's 308 KB `.asm`,
-about 16,000 lines and 550 labels) leaves about 8 KB, so its methods must stay under about 600
+about 16,000 lines and 550 labels) leaves about 6.5 KB, so its methods must stay under about 480
 lines; a longer body is "out of memory" at its first line (`AsmTests.ABodyTooBigToReadBack`).
 
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
@@ -245,10 +245,10 @@ figure shrinks by more than 10%. A pre-built unit is loaded whole:
 
 | Program (with the C runtime and System units) | Free | With pre-built units |
 |---|---:|---:|
-| `hello.c` | 33,593 | 33,353 |
-| `sieve.c` | 31,076 | 30,836 |
-| `snake.c` (and the OLED unit) | 10,539 | 13,834 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 4,691 | 9,220 |
+| `hello.c` | 32,067 | 31,827 |
+| `sieve.c` | 29,550 | 29,310 |
+| `snake.c` (and the OLED unit) | 9,013 | 12,308 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 3,165 | 7,710 |
 
 A method has at most 64 labels of its own (`too many labels in a method`), 256 labels in all;
 a program at most 256 methods and data together (`more than 256 methods and data`), or in big

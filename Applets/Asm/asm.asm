@@ -110,7 +110,7 @@ program Asm
             Driver.Stop();
         }
         LDX #0x3F                             // Source's, Driver's and Opt's variables in fixed
-        loop                                  // RAM (0xDFC0-0xDFFF) from 0, as the zero page
+        loop                                  // RAM (0xD9C0-0xD9FF) from 0, as the zero page
         {
             STZ Source.bgLine, X
             DEX

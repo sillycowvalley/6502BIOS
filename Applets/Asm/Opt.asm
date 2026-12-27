@@ -28,19 +28,19 @@ unit Opt
     const byte Deleted = 0x80;
     const byte Tail    = 0x40;
 
-    const uint base    = 0xDFF0;   // AZ.symTop before the list: its first item is 3 below (2)
-    const uint last    = 0xDFF2;   // the last item's kind (Code items are joined)
-    const uint raw     = 0xDFF3;   // not 0: a raw branch offset (not optimised)
-    const uint changed = 0xDFF4;   // a rule changed something this round
-    const uint hops    = 0xDFF5;
-    const uint lab     = 0xDFF6;   // a label being followed
-    const uint rounds  = 0xDFF7;
-    const uint cur     = 0xDFF8;   // the item taken last (later passes) (2)
-    const uint mode    = 0xDFFA;   // 0 as written, 1 recording, 2 taking
-    const uint slow    = 0xDFFB;   // not 0: an inline method's code has labels (not laid out here)
-    const uint codeAt0 = 0xDFFC;   // where the last item started (2)
-    const uint serial  = 0xDFFE;   // a branch's number (layout)
-    const uint kinds   = 0xDFFF;   // bit 0: the list has a jump, bit 1: a call
+    const uint base    = 0xD9F0;   // AZ.symTop before the list: its first item is 3 below (2)
+    const uint last    = 0xD9F2;   // the last item's kind (Code items are joined)
+    const uint raw     = 0xD9F3;   // not 0: a raw branch offset (not optimised)
+    const uint changed = 0xD9F4;   // a rule changed something this round
+    const uint hops    = 0xD9F5;
+    const uint lab     = 0xD9F6;   // a label being followed
+    const uint rounds  = 0xD9F7;
+    const uint cur     = 0xD9F8;   // the item taken last (later passes) (2)
+    const uint mode    = 0xD9FA;   // 0 as written, 1 recording, 2 taking
+    const uint slow    = 0xD9FB;   // not 0: an inline method's code has labels (not laid out here)
+    const uint codeAt0 = 0xD9FC;   // where the last item started (2)
+    const uint serial  = 0xD9FE;   // a branch's number (layout)
+    const uint kinds   = 0xD9FF;   // bit 0: the list has a jump, bit 1: a call
 
     // ---- recording and taking (Gen) ----
 

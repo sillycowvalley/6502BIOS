@@ -40,7 +40,7 @@ unit Parse
     const byte globKeep  = 16;            // zero page kept for hidden variables (for limits ...)
     const byte ptrCount  = 0xDC;          // the variables with a pointer in zero page
     const byte dataNext  = 0xDA;          // the data area's lowest address so far (2 bytes): it grows down
-    const uint dataTop   = 0xDFF8;        // from here (the heap's top block, which the program claims)
+    const uint dataTop   = 0xD9F8;        // from here (in the heap's top block, which the program claims)
     const byte maxPointers = 16;          // arrays, records and strings with a pointer in zero page
     const byte maxListed = 32;            // and those as well as strings in the data area
     const byte[] arrList = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

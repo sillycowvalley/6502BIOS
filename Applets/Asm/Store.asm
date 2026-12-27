@@ -52,13 +52,13 @@ unit Store
         STA ZP.ACCH
         Memory.AllocateRaw();                 // ZP.IDX = its start
         if (NC) { return; }
-        // it must reach the fixed RAM at 0xD000-0xDFFF
+        // it must reach the fixed RAM at 0xCA00-0xD9FF
         CLC
         LDA ZP.IDXL
         ADC ZP.ACCL
         LDA ZP.IDXH
         ADC ZP.ACCH
-        CMP #(AZ.ramStart / 256 + 0x0F)       // to 0xDFxx: the fixed RAM ends at 0xDF67
+        CMP #(AZ.ramStart / 256 + 0x0F)       // to 0xD9xx, where the fixed RAM ends, or past it
         if (NC) { CLC return; }
 #ifdef MKU
         LDA ZP.IDXL

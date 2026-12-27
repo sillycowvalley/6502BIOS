@@ -532,8 +532,8 @@ unit Driver
     // that the method bodies can be read back between them (no file may be read while one is
     // being written); CloseOutput then writes the program from them (FileLoad may be used while
     // a file is being written).
-    const uint bgFill  = 0xDFD0;              // bytes in the piece (2)
-    const uint bgOut   = 0xDFD2;              // pieces written
+    const uint bgFill  = 0xD9D0;              // bytes in the piece (2)
+    const uint bgOut   = 0xD9D2;              // pieces written
     const uint bgPiece = Source.bigBelow;     // the piece (4 KB, below readBuf)
     const string bgName = "/.asma";
 

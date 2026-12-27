@@ -25,7 +25,7 @@ public sealed record HopperValue(string Name, string Value, string Type);
 /// </summary>
 public static class HopperInspector
 {
-    private const int ValuesLow = 0xDA00, ValuesHigh = 0xDB00;
+    private const int ValuesLow = 0xD400, ValuesHigh = 0xD500;
     private const int Shown = 8, StringShown = 60, Depth = 3;
 
     /// <summary>The frame's parameters and live locals, parameters first.</summary>

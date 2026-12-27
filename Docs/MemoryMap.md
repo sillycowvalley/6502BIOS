@@ -42,6 +42,10 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 - **v2:** 64K of RAM. At reset the ROM (a 28C64) is read at `0xE000`-`0xFFFF`; the BIOS's
   first instructions copy it into the RAM underneath and drive VIA PB7 high, which switches the
   ROM off and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`.
+  A program that keeps something at a fixed address (asm, mku, Hopper's VM, int, and the programs pas
+  makes) keeps it below `0xDA00`: the last 1.5 KB before the BIOS is for the driver of the v3 board's
+  screen and keyboard. The heap ends where `RamTop` says, so the other programs still use that
+  memory while no driver is there.
 - **v3:** the same, with the expansion cards at `0xE000`-`0xE01F`
   ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md#the-cards-addresses)). The BIOS leaves those bytes
   empty. On v2 they are RAM the BIOS never fills, read-only once it runs.
@@ -71,7 +75,7 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 | `0x24`-`0x27` | `TICK0`-`TICK3` | Millisecond counter | read only |
 | `0x28`-`0x29` | | 0x28: the BIOS's count of room in the UART's transmit FIFO; 0x29: `ChainAt`, where the shell reads the first chained line | do not touch |
 | `0x2A` | `ArgLength` | Bytes of `LineBuffer` holding the command line | do not touch |
-| `0x2B` | `RamTop` | First page above RAM (`0xE0`) | read only |
+| `0x2B` | `RamTop` | First page above the programs' memory (`0xE0`) | read only |
 | `0x2C`-`0x2F` | `S4`-`S7` | Shell scratch | do not touch |
 | `0x30`-`0x41` | `M0`-`M17` | Shared scratch (the BIOS's heap, time and file calls; `System/Long`, `System/Float`) | changed by calls |
 | `0x42`-`0x45` | `FS0`-`FS3` | `SectorSource`, `TransferLength` (file call parameters) | parameter |

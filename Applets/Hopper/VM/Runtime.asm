@@ -59,22 +59,22 @@ unit Runtime
 
     // The fixed pages, at the top of RAM: VM.claimPages() takes them from the heap before
     // anything else, so their addresses are constants.
-    const uint pagesStart = 0xD900;      // the heap block's header, then pagesStart+2 .. 0xD9FF unused
-    const uint VSLO       = 0xDA00;      // the value stack: low bytes
-    const uint VSHI       = 0xDB00;      // and high bytes
-    const uint VSLOM1     = 0xD9FF;      // the value just popped (after INX)
-    const uint VSHIM1     = 0xDAFF;
-    const uint VSLO1      = 0xDA01;      // the second value
-    const uint VSHI1      = 0xDB01;
-    const uint VSLO2      = 0xDA02;
-    const uint VSHI2      = 0xDB02;
-    const uint VSLO3      = 0xDA03;
-    const uint VSHI3      = 0xDB03;
-    const uint CSLO       = 0xDC00;      // the call stack: the return address's low byte
-    const uint CSHI       = 0xDD00;      // its page
-    const uint CSBP       = 0xDE00;      // the caller's BP
-    const uint jumpTable  = 0xDF00;      // the handlers, at each opcode's offset
-    const byte jumpPage   = 0xDF;
+    const uint pagesStart = 0xD300;      // the heap block's header, then pagesStart+2 .. 0xD3FF unused
+    const uint VSLO       = 0xD400;      // the value stack: low bytes
+    const uint VSHI       = 0xD500;      // and high bytes
+    const uint VSLOM1     = 0xD3FF;      // the value just popped (after INX)
+    const uint VSHIM1     = 0xD4FF;
+    const uint VSLO1      = 0xD401;      // the second value
+    const uint VSHI1      = 0xD501;
+    const uint VSLO2      = 0xD402;
+    const uint VSHI2      = 0xD502;
+    const uint VSLO3      = 0xD403;
+    const uint VSHI3      = 0xD503;
+    const uint CSLO       = 0xD600;      // the call stack: the return address's low byte
+    const uint CSHI       = 0xD700;      // its page
+    const uint CSBP       = 0xD800;      // the caller's BP
+    const uint jumpTable  = 0xD900;      // the handlers, at each opcode's offset
+    const byte jumpPage   = 0xD9;
 
     const byte headroom   = 32;          // values a method may push above its frame
     const byte callDepth  = 0xE0;        // hvmd's calls stop at 224: its stub's buffers are above them
@@ -82,8 +82,8 @@ unit Runtime
     // The instructions behind EXT: their handlers in the page under the value stack, past the
     // heap block's header (pagesStart), reached through a second trampoline in the loader's zero
     // page, free once the program is loaded
-    const uint extTable   = 0xD900;
-    const byte extPage    = 0xD9;
+    const uint extTable   = 0xD300;
+    const byte extPage    = 0xD3;
     const byte ETRAMP     = 0x85;        // JMP [extTable + sub-opcode]: 0x6C, EJVL, EJVH
     const byte EJVL       = 0x86;
     const byte EJVH       = 0x87;

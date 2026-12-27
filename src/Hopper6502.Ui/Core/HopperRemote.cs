@@ -27,7 +27,7 @@ public sealed record HopperFrame(StackFrame Frame, string Method, int Bp, int Li
 public sealed class HopperRemote
 {
     /// <summary>hvm's call stack: the return addresses' low bytes and pages, and the callers' BPs.</summary>
-    public const ushort CallStackLow = 0xDC00, CallStackHigh = 0xDD00, CallStackBp = 0xDE00;
+    public const ushort CallStackLow = 0xD600, CallStackHigh = 0xD700, CallStackBp = 0xD800;
     private const int Block = 64;      // m reads this much at most: the cache holds blocks this size
 
     private readonly HopperSymbols symbols;

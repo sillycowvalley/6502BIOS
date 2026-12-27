@@ -719,7 +719,7 @@ unit Decls
     // Marks Names.Reached on Hopper and on every name part in the declarations of names marked,
     // until no more are: a method is kept if any declaration of its name could use it.
     // the lines in the reached methods' bodies (Driver.passTwoFits)
-    const uint reachedLines = 0xDFDA;     // (2)
+    const uint reachedLines = 0xD9DA;     // (2)
 
     Reach()
     {
