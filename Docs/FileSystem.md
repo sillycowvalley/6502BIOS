@@ -98,7 +98,7 @@ A lookup that fails would read every directory sector up to the end (about 17 se
   takes 103,349 cycles instead of 195,378 (the three folders on the way are still found by
   reading), a command that is not there 42,527 instead of 441,269, and `pwd` typed in
   `/usr/src/c` (looked for there first) 77,132 instead of 307,275 (`DirFilterTests`, which also times
-  `ls -l /bin` on this card: 1,231,491).
+  `ls -l /bin` on this card: 1,381,228).
 - Programs must leave `0x0200`-`0x03FF` alone (the filter, then StreamBuffer): a filter changed
   behind the BIOS's back could hide a file until the next reset.
 

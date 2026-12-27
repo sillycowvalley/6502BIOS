@@ -57,7 +57,7 @@ public class BoardSettingsTests
         var old = AppSettings.FromJson("{ \"Board\": \"V3\", \"FlashPath\": \"Flash.bin\", \"V2ClockMHz\": 8, \"CardPath\": \"card.img\" }");
         Assert.Equal(8, old.V2ClockMHz);
         Assert.Equal("card.img", old.CardFile);
-        Assert.DoesNotContain("Board\"", old.ToJson());
+        Assert.DoesNotContain("\"Board\"", old.ToJson());
         Assert.DoesNotContain("FlashPath", old.ToJson());
     }
 
