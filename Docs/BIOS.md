@@ -174,7 +174,9 @@ serial port goes: into the ring buffer, or for Ctrl-C to the break. Both keyboar
 - A key held repeats after 500 ms, then every 30 ms, timed on `TICK0`.
 - Caps Lock and Num Lock are the driver's: the card cannot light the keyboard's lamps. Num Lock starts off.
 - While the ring buffer is nearly full (`Flag.XOff`) the card is not read, and keys typed then may be lost.
-- The mouse's reports are read and passed over: no program uses a mouse yet.
+- The mouse's reports are left where a program can take them. `Applets/Screen/Mouse.asm` does: it puts a routine of its own in
+  `Address.InputVector`, which calls the driver and queues each report, up to 64, and gives the program the
+  pointer's place, the buttons and the wheel. `paint` uses it.
 - In the interrupt the driver only reads the cards, so a program's write in two halves is never spoiled. A
   program that reads a card's word in two halves turns interrupts off around it.
 

@@ -15,6 +15,7 @@ unit Card
     // (asm, mku, Hopper's VM, pas's) keep below it.
     const uint Driver    = 0xDA00;
     const uint Variables = 0xDFC8;        // 56 bytes
+    const uint Top       = Variables + 2;  // the text row at the top of the console's screen, on page 0
 
     // The keyboard and mouse card (TTLSim's Input_Module.md): a 16550's registers, each a word whose
     // high byte is 0.

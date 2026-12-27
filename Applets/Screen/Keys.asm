@@ -1,8 +1,8 @@
 unit Keys
 {
     // The keyboard and mouse card for the screen's driver (Driver.asm): a USB keyboard's keys as the
-    // bytes a terminal sends for them, and where the mouse is. Ken's driver (TTLSim's Input_Module.md)
-    // is the model, its US layout and its bytes.
+    // bytes a terminal sends for them, and the mouse's reports, which Mouse.asm takes for a program.
+    // Ken's driver (TTLSim's Input_Module.md) is the model, its US layout and its bytes.
     //
     // The card's module sends a frame when a key goes down or up or the mouse moves: 0x57 0xAB, then 1
     // and the keyboard's report (the modifiers, a 0, the keys down, up to six) or 2 and the mouse's
@@ -42,8 +42,8 @@ unit Keys
     // The variables, after the screen's: screen sets them to 0.
     const uint first   = Card.Variables + 21;
     const uint state   = first;             // the parser: 0 hunting 0x57, 1 0xAB, 2 the type, 3 and up in the report
-    const uint end     = first + 1;         // the state its last byte makes: 11 the keyboard's, 7 the mouse's
-    const uint frame   = first + 2;         // the report: 8 bytes
+    const uint Ends    = first + 1;         // the state its last byte makes: 11 the keyboard's, 7 the mouse's; 0 when the mouse's is whole
+    const uint Report  = first + 2;         // the report: 8 bytes
     const uint last    = first + 10;        // the keys in the keyboard's last: 6 bytes
     const uint mods    = first + 16;        // its modifiers
     const uint caps    = first + 17;        // 0x20 while Caps Lock is on
@@ -117,19 +117,20 @@ unit Keys
                 CMP #0xAB
                 if (Z)
                 {
-                    LDY frame - 4, X
+                    LDY Report - 4, X
                     CPY #0x57
                     if (Z) { LDA #2 STA state return; }     // a header: the frame came short
                 }
             }
-            STA frame - 3, X
+            STA Report - 3, X
             INX
             STX state
-            CPX end
+            CPX Ends
             if (NZ) { return; }
             STZ state
             CPX #11
-            if (Z) { keyboard(); }
+            if (Z) { JMP keyboard }
+            STZ Ends                    // the mouse's is whole, for Mouse.asm
             return;
         }
         INC state
@@ -146,10 +147,10 @@ unit Keys
         {
             LDX #11
             CMP #1
-            if (Z) { STX end return; }
+            if (Z) { STX Ends return; }
             LDX #7
             CMP #2
-            if (Z) { STX end return; }
+            if (Z) { STX Ends return; }
         }
         STZ state
     }
@@ -158,19 +159,19 @@ unit Keys
     // not 0 is two run together, and one of 1s says that too many keys are down.
     keyboard()
     {
-        LDA frame + 1
+        LDA Report + 1
         if (NZ) { return; }
-        LDX frame + 2
+        LDX Report + 2
         DEX
         if (Z) { return; }
-        LDA frame
+        LDA Report
         STA mods
         LDX repeats
         LDY #7
         loop                            // the key repeating is still down?
         {
             TXA
-            CMP frame, Y
+            CMP Report, Y
             if (Z) { break; }
             DEY
             CPY #1
@@ -179,7 +180,7 @@ unit Keys
         LDY #2
         loop
         {
-            LDA frame, Y
+            LDA Report, Y
             if (NZ)
             {
                 LDX #5
@@ -198,7 +199,7 @@ unit Keys
         LDX #5
         loop
         {
-            LDA frame + 2, X
+            LDA Report + 2, X
             STA last, X
             DEX
             if (MI) { break; }

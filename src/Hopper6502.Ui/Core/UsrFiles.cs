@@ -26,7 +26,8 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// (<c>Applets/Pascal/Runtime</c>, for pas's programs) in <c>/usr/include/pas</c>, the pre-built
 /// image (<see cref="UnitImage"/>, Docs/AsmUnits.md) of each unit that can have one in the same
 /// folder of <c>/usr/lib</c> (<c>/usr/lib/system/float.u</c>) and their list (<c>/usr/lib/images</c>), play's
-/// music (<c>Applets/Sound/*.snd</c>) in <c>/usr/lib/music</c>, and the
+/// music (<c>Applets/Sound/*.snd</c>) in <c>/usr/lib/music</c>, paint's
+/// pictures (<c>Applets/Paint/*.pic</c>) in <c>/usr/lib/pictures</c>, and the
 /// manual's pages (<c>Docs/Man/man1/*.1</c>) in <c>/usr/man/man1</c>, for <c>man</c>. Names are
 /// in lower case (but pcom's pieces, named as pasm names them) and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
@@ -57,13 +58,16 @@ public static class UsrFiles
     public static readonly string[] Folders =
     {
         "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",
-        "/usr/lib", "/usr/lib/system", "/usr/lib/interface", "/usr/lib/c", "/usr/lib/pas", "/usr/lib/music",
+        "/usr/lib", "/usr/lib/system", "/usr/lib/interface", "/usr/lib/c", "/usr/lib/pas", "/usr/lib/music", "/usr/lib/pictures",
         "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas", "/usr/src/gibl", "/usr/src/p4", "/usr/src/folio",
         "/usr/man", "/usr/man/man1",
     };
 
     /// <summary>The extension of play's sound files: words, not text, so a 0x0D in one stays.</summary>
     private const string Music = ".snd";
+
+    /// <summary>The extension of paint's pictures, bytes too.</summary>
+    private const string Pictures = ".pic";
 
     // folders relative to the repository's root; /usr/include first, so asm's lookups find its
     // files early in the card's directory
@@ -90,6 +94,7 @@ public static class UsrFiles
         ("Applets/Pascal/P4/Samples", ".p4", P4Folder),
         ("Applets/Folio/Samples", ".fol", "/usr/src/folio"),
         ("Applets/Sound", Music, "/usr/lib/music"),
+        ("Applets/Paint", Pictures, "/usr/lib/pictures"),
         ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
     };
 
@@ -160,7 +165,7 @@ public static class UsrFiles
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
                 byte[] data = store.ReadBytes(path);
-                if (extension != Music) data = WithoutCarriageReturns(data);
+                if (extension is not (Music or Pictures)) data = WithoutCarriageReturns(data);
                 if (data.Length > MaxFileSize)                    // too big for a BIOS file
                 {
                     leftOut?.Add($"{from}/{Path.GetFileName(path)} ({data.Length:N0} bytes)");
