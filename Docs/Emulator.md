@@ -58,6 +58,9 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   Ida models it (TTLSim's `RTC_Card.md`). It keeps emulated time, set to a time or as a new chip that never was.
   `Crowded` counts accesses inside the card's 2.5 us and `Invalid` writes that name no date; `ChipFitted` and
   `CellGood` make faults for a test program to find. Not modelled: the chip's interrupts, square wave and daylight saving.
+- **Sound card** (`SoundCard`): a YM2149F behind its register and value words, write only, as Ida models it (TTLSim's
+  `Reggie16_Sound_Card.md`). `Writes` keeps every register write with its cycle; `Crowded` counts writes inside the
+  card's 1.25 us and `Strays` values written with no register selected. It makes no sound.
 - **v2 empty sockets**, for the bring-up's stages: `LowRamFitted` (U2), `HighRamFitted` (U3) and
   `UartFitted` (U8), all true by default. A read of an empty socket returns the last byte on the
   data bus, as the bus holds it; a write to one is lost.

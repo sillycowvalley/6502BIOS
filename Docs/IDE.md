@@ -183,8 +183,12 @@ Every applet, sample and tool is tested on it.
 ### The board
 
 The IDE runs the Hopper 6502 SBC v2, or v3 (**Debug → Board**; it takes effect at the next start). v3 is v2
-with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has the real-time clock card in one,
-set to the PC's time at each start: `date` prints it and `rtctest` tests it. A card filled before those programs
+with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has two cards:
+
+- the real-time clock, set to the PC's time at each start: `date` prints it and `rtctest` tests it;
+- the sound card, for `play` and `soundtest`. It takes what they write and makes no sound.
+
+A card filled before those programs
 were there needs Tools → Install /bin on Card. Everything below is the same on both:
 
 | | Hopper 6502 SBC v2 |
@@ -243,7 +247,7 @@ path (`bin/ls`).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `df`, `diskerr`, `xd`, `time`, `man`) and the
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `df`, `diskerr`, `xd`, `time`, `man`) and the
 tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl` and `folio` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
@@ -280,6 +284,7 @@ the board, to compile, assemble or read there:
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
+| `/usr/lib/music` | the sound files (`Applets\Sound\*.snd`), for `play` |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
 Every line of a source in `/usr/src` is at most 79 columns (a tab to the next multiple of 8),

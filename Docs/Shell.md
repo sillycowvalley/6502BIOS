@@ -77,6 +77,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `df` | The free space on the disk, in bytes |
 | `date [yymmddhhmm[.ss]]` | Print the time the clock card keeps (`Sun Dec 27 17:45:00 2026`), or set the card and print it. It needs the v3 board with the card in a slot |
 | `rtctest` | Test the clock card: nine tests, each `ok` or `FAIL`, in about five seconds. It leaves the clock not set |
+| `play file` | Play a sound file on the sound card, such as `/usr/lib/music/mountain.snd`; Control-C stops it. It needs the v3 board with the card in a slot |
+| `soundtest` | Test the sound card by ear: a key a sound, `q` quits |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `xd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |

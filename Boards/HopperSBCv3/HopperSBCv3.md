@@ -216,8 +216,8 @@ drawn from the same places.
 One BIOS serves v2 and v3 ([BIOS.md](../../Docs/BIOS.md)): it leaves `0xE000`-`0xE01F` empty, copies the ROM
 to RAM from `0xE020`, and never touches the window on its own. What it has to spare is in BIOS.md.
 
-The emulator has the window and its waits (`CardSlots`), and the real-time clock card (`RtcCard`)
-([Emulator.md](../../Docs/Emulator.md)).
+The emulator has the window and its waits (`CardSlots`), the real-time clock card (`RtcCard`) and the
+sound card (`SoundCard`) ([Emulator.md](../../Docs/Emulator.md)).
 
 A program drives the cards itself, and waits between accesses: video 0.84 us, sound 1.25 us, the
 clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#programs-in-bin)):
@@ -226,8 +226,10 @@ clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#p
 |------|---------|--------------|
 | Real-time clock | `rtctest` | Tests the card, `ok` or `FAIL` a line |
 | Real-time clock | `date` | Prints the time, or sets it |
+| Sound | `soundtest` | Tests the card by ear, a key a sound |
+| Sound | `play` | Plays a sound file |
 
-`Applets/System/Clock.asm` is the clock's driver, for any program.
+`Applets/System/Clock.asm` is the clock's driver and `Sound.asm` the sound card's, for any program.
 
 ## Simulation
 
@@ -317,8 +319,8 @@ strobe is low, when A0 has been steady for over 100 ns.
 
 <!-- 6 retired -->
 
-7. **The cards in the emulator.** It has the real-time clock only; the IDE's v3 board (Debug → Board) has it in a
-   slot. Closes when the emulator has the other cards.
+7. **The cards in the emulator.** It has the real-time clock and the sound card, and so has the IDE's v3 board
+   (Debug → Board). Closes when the emulator has the other cards.
 
 ## Files
 
