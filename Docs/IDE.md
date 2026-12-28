@@ -275,10 +275,11 @@ IDE builds them from `Applets\Commands` and the tools' folders:
 ### A music folder
 
 **Tools → Music Folder…** (Windows only) chooses a folder of sound files on the PC, such as Reggie-16's
-`Ida\Samples\release_disk\usr\lib\music`. It is chosen once and remembered. Each time the emulated board starts, the
+`Ida\Samples\release_disk\usr\lib\music`. It is chosen once and remembered. Each time the emulated board starts, in either run mode, the
 tunes in it and in its folders are on the card in `/usr/lib/music`, a folder for each of its folders:
 
 - at the prompt, `cd /usr/lib/music`, then `jukebox`;
+- Messages says at each start how many tunes the card has, and how many were put there. A card with no file system gets them at the start after `format`;
 - the folder is only read. A tune is written to the card when it is new or has changed; one taken out of the folder stays on
   the card until `rm`;
 - a tune's name on the board is in lower case, without `.r16`. A name the board cannot take is left out, and Messages says so;

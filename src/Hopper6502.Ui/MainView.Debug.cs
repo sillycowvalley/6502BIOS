@@ -518,7 +518,7 @@ public partial class MainView
             return false;
         }
         if (mode == RunMode.BiosApplet && board.DiskNeedsFormat) FillBlankCard(board);
-        if (mode == RunMode.BiosApplet) PutMusic(board);
+        PutMusic(board);                                // in either mode: a ROM program may be the BIOS
         if (mode == RunMode.BiosApplet && result.Overlays.Count > 0)
         {
             // its overlays (name.001 ...) beside it, where Overlay.Start looks first
@@ -1456,15 +1456,21 @@ public partial class MainView
         }
     }
 
-    /// <summary>Puts the music folder's tunes, if there is one, on the card of a board about to start.</summary>
+    /// <summary>Puts the music folder's tunes, if there is one, on the card of a board about to start, and says what it did.</summary>
     private void PutMusic(EmulatorSession board)
     {
-        if (!Platform.HasMusicFolder || string.IsNullOrEmpty(Settings.MusicPath) || board.DiskNeedsFormat) return;
+        if (!Platform.HasMusicFolder || string.IsNullOrEmpty(Settings.MusicPath)) return;
+        if (board.DiskNeedsFormat)
+        {
+            Report("The music folder's tunes are not on the emulated card, which has no file system: type format at the board's prompt, then start it again.", MessageLevel.Warning);
+            return;
+        }
         if (TunesIn(Settings.MusicPath) is not { } tunes) return;
         try
         {
             int written = board.PutMusic(tunes);
-            if (written > 0) Report($"{written} {(written == 1 ? "tune" : "tunes")} from {Settings.MusicPath} put on the emulated card, in {MusicFolder.OnBoard}.");
+            Report($"The emulated card has the {tunes.Count} {(tunes.Count == 1 ? "tune" : "tunes")} of {Settings.MusicPath} in {MusicFolder.OnBoard}: "
+                + (written == 0 ? "all were there already." : $"{written} put there now."));
         }
         catch (InvalidOperationException ex)
         {

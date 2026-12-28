@@ -207,7 +207,7 @@ public class MainWindowTests
         Assert.Contains(window.Messages, m => m.Text.StartsWith("There are no sound files in", StringComparison.Ordinal));
         window.UseMusicFolder(music);
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
-        Assert.Contains(window.Messages, m => m.Text == $"1 tune from {music} put on the emulated card, in /usr/lib/music.");
+        Assert.Contains(window.Messages, m => m.Text == $"The emulated card has the 1 tune of {music} in /usr/lib/music: 1 put there now.");
         string today = DateTime.Now.ToString("ddd MMM ", System.Globalization.CultureInfo.InvariantCulture);
         Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
         window.Session!.Send("cd /usr/lib/music\r");
@@ -249,6 +249,34 @@ public class MainWindowTests
         Assert.Equal(tune, new BoardFileSystem(File.ReadAllBytes(card)).Read("usr/lib/music/classical/mountain"));
         Assert.Equal(tune, File.ReadAllBytes(file));                // as it was
         Assert.Single(Directory.GetFiles(music, "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>The BIOS started as a ROM program has the music folder's tunes too.</summary>
+    [AvaloniaFact]
+    public void TheBiosAsARomProgramHasTheMusicFolder()
+    {
+        string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
+        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);
+        string music = MusicFolderTests.Folder();
+        var window = Open(RunMode.RomProgram, TestPaths.Bios);
+        window.UseCardImage(card);
+        window.UseMusicFolder(music);
+        string Started()
+        {
+            Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
+            string said = string.Join("\n", window.Messages.Select(m => m.Text));
+            window.StopSession();
+            return said;
+        }
+        Assert.Contains("which has no file system: type format", Started());
+        byte[] image = File.ReadAllBytes(card);
+        new CardWriter(image).Format();
+        File.WriteAllBytes(card, image);
+        Assert.Contains($"The emulated card has the 4 tunes of {music} in /usr/lib/music: 4 put there now.", Started());
+        var fs = new BoardFileSystem(File.ReadAllBytes(card));
+        Assert.All(MusicFolder.Find(music, new()), t => Assert.Equal(t.Data, fs.Read(t.Path[1..])));
+        Assert.Contains($"The emulated card has the 4 tunes of {music} in /usr/lib/music: all were there already.", Started());
+        window.Close();
     }
 
     [AvaloniaFact]
