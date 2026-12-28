@@ -176,7 +176,7 @@ serial port goes: into the ring buffer, or for Ctrl-C to the break. Both keyboar
 - While the ring buffer is nearly full (`Flag.XOff`) the card is not read, and keys typed then may be lost.
 - The mouse's reports are left where a program can take them. `Applets/Screen/Mouse.asm` does: it puts a routine of its own in
   `Address.InputVector`, which calls the driver and queues each report, up to 64, and gives the program the
-  pointer's place, the buttons and the wheel. `paint` uses it.
+  pointer's place, the buttons and the wheel. `paint` and `jukebox` use it.
 - In the interrupt the driver only reads the cards, so a program's write in two halves is never spoiled. A
   program that reads a card's word in two halves turns interrupts off around it.
 

@@ -49,6 +49,7 @@ public partial class MainView : UserControl
         // What only some platforms have: Exit and the settings folder on Windows, the real board over a COM port.
         ExitSeparator.IsVisible = ExitMenu.IsVisible = Platform.CanExit;
         SettingsFolderSeparator.IsVisible = SettingsFolderMenu.IsVisible = Platform.HasSettingsFolder;
+        MusicFolderMenu.IsVisible = Platform.HasMusicFolder;
         RealBoardSeparator.IsVisible = RealBoardMenu.IsVisible = Platform.HasSerial;
         Platform.ExtendFileMenu(FileMenu, this);
 

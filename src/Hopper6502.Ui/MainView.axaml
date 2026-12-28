@@ -181,6 +181,8 @@
         <MenuItem Header="Compact_Flash Card Image File…" Click="OnChooseCard"
                   ToolTip.Tip="The file the v2 board's CompactFlash card is kept in between runs; a new name creates a blank 32 MB card" />
         <MenuItem Header="Erase CompactFlash Card…" Click="OnEraseCard" />
+        <MenuItem Name="MusicFolderMenu" Header="_Music Folder…" Click="OnChooseMusicFolder"
+                  ToolTip.Tip="A folder of sound files on this PC, only ever read: each time the board starts, its tunes are put on the emulated card in /usr/lib/music, for jukebox and play" />
         <Separator Name="RealBoardSeparator" />
         <MenuItem Name="RealBoardMenu" Header="Real Board _Console" ToggleType="CheckBox" Click="OnRealBoard"
                   ToolTip.Tip="The console area talks to the real board through a COM port: send files and programs, install /bin and /usr. Untick it, or start the emulator, for the emulator's console" />

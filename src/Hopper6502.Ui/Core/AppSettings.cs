@@ -128,6 +128,9 @@ public sealed class AppSettings
     [JsonIgnore]
     public string CardFile => string.IsNullOrWhiteSpace(CardPath) ? Path.Combine(Folder, "CF.img") : CardPath;
 
+    /// <summary>Tools → Music Folder: the folder whose tunes go on the emulated card at each start (<see cref="MusicFolder"/>); null for none.</summary>
+    public string? MusicPath { get; set; }
+
     /// <summary>The assembler's symbols for the board at the chosen clock.</summary>
     [JsonIgnore]
     public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcV2DefinesFor(V2ClockHz);

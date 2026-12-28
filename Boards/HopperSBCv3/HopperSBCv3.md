@@ -231,6 +231,7 @@ clock 2.5 us. Programs in `/bin` for the cards ([Shell.md](../../Docs/Shell.md#p
 | Video | `screen` | Shows the console on the card; the BIOS runs it at reset ([BIOS.md](../../Docs/BIOS.md#the-screen-and-its-keyboard)) |
 | Keyboard and mouse | `screen` | Its keys type at the console |
 | Video, keyboard and mouse | `paint` | Draws pictures with the mouse |
+| Sound and video, and the mouse | `jukebox` | Plays the tunes in a folder and shows what the sound chip is doing |
 | GPIO | `gpiotest` | Tests the card, `ok` or `FAIL` a line; `-i` shows its lines as inputs |
 | GPIO | `chase` | Runs a lamp along its lines |
 

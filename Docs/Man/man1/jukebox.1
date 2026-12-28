@@ -1,0 +1,110 @@
+.TH JUKEBOX 1
+.SH NAME
+jukebox \- play music on the sound card, and show it
+.SH SYNOPSIS
+.B jukebox
+[file]
+.SH DESCRIPTION
+.B jukebox
+plays
+.IR file ,
+a sound file, on the sound card as
+.BR play (1)
+does, and shows what the card's chip is doing on the screen of the video
+card.
+It needs both cards in slots of the v3 board.
+What it shows is read from the chip's registers as the file writes them,
+not from the sound.
+.PP
+With no
+.I file
+it lists the current folder: the way up first, then the folders, then
+each sound file with its title, in order of name.
+Enter plays the tune chosen, or opens the folder.
+When a tune ends the list comes back with the next entry chosen.
+Escape goes back up a folder while below the one
+.B jukebox
+began in, and leaves there.
+.SS "The tune's screen"
+At the top is a spectrum: a column for each semitone from C1 to D#7.
+A voice raises its note's column to its level, and those beside it a
+little; noise raises the top columns by random heights.
+A white line marks a column's peak a moment.
+A voice's letter below marks the note it sounds.
+.PP
+Then come the voices, A, B and C: each one's level, its note and
+frequency, and whether its tone, its noise and the envelope are on.
+Below are the noise's period, the envelope's shape and period, a
+keyboard whose keys light in the colour of the voice that sounds them,
+and the time played, on a line as long as the tune.
+.PP
+The screen is drawn up to 25 times a second between the music's writes,
+so the music keeps its time.
+.PP
+With a file named, its title and the time played of its length are
+printed at the end.
+.SS Keys
+In the list:
+.TP 16
+Up, Down
+Choose
+.TP 16
+Enter
+Play the tune, or open the folder
+.TP 16
+Left, Backspace
+Up a folder
+.TP 16
+Escape
+Back up a folder, or leave
+.TP 16
+Control-C
+Leave
+.PP
+While a tune plays:
+.TP 16
+p, space
+Pause, and go on
+.TP 16
+Escape
+Stop: back to the list, or out when a file was named
+.TP 16
+Control-C
+Leave
+.SS "The mouse"
+With the keyboard and mouse card in a slot the mouse works too.
+.PP
+In the list a click chooses an entry, a click on the one chosen plays or
+opens it, and the wheel moves the choice.
+.PP
+While a tune plays, a click on the line goes to that point of the tune,
+and with the button held the tune follows the mouse along it.
+The button left of the time pauses, and goes on.
+.PP
+In both, Back or Quit at the top left is Escape.
+.SH FILES
+.TP 4
+.B /usr/lib/music
+the sound files: change to it, then type jukebox
+.SH "SEE ALSO"
+.BR play (1),
+.BR screen (1),
+.BR soundtest (1)
+.SH DIAGNOSTICS
+.B "usage: jukebox [file]"
+when there is more than one argument;
+.B "file not found"
+and the shell's other messages for a file it cannot read;
+.BR "jukebox: not a sound file" ;
+.B "jukebox: no sound files here"
+when the folder holds no sound file and no other folder;
+.BR "jukebox: no video card" ,
+also after
+.BR "screen off" .
+.SH BUGS
+The list stops at 64 entries.
+.PP
+The sound card cannot be read, so with none it plays in silence.
+.PP
+The whole file is read before it starts, for its length: a second or two
+for the longest.

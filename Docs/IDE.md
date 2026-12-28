@@ -186,13 +186,13 @@ The IDE runs the Hopper 6502 SBC v2, or v3 (**Debug → Board**; it takes effect
 with card slots ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)). It has five cards:
 
 - the real-time clock, set to the PC's time at each start: `date` prints it and `rtctest` tests it;
-- the sound card, for `play` and `soundtest`, heard on the PC's speakers (**Debug → Sound**), A on the left, B on the
+- the sound card, for `play`, `jukebox` and `soundtest`, heard on the PC's speakers (**Debug → Sound**), A on the left, B on the
   right and C on both. It is silent at Full Speed. A browser plays it only after a key or a click on the page;
 - the video card: what the board prints is on its screen too. **View → Screen** opens it in a window;
 - the keyboard and mouse card: what is typed in the Screen window is typed on its keyboard. It types as a US
   keyboard, by the keys' places, and every key goes to the board, F5 and F7 too. At Full Speed a held key repeats as the PC repeats it. In the browser F4 to F12
   and the browser's other keys do not reach it. The mouse over the picture is
-  the card's mouse, its buttons and wheel too: `paint` draws with it;
+  the card's mouse, its buttons and wheel too: `paint` draws with it, and `jukebox` takes it;
 - the GPIO card: **View → Pins** shows its sixteen lines, an output as a round lamp and an input as a square switch to
   click, with the line's number and its pin's under it. `chase` runs a lamp along them and `gpiotest` tests the card.
 
@@ -256,7 +256,7 @@ path (`bin/ls`).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `gpiotest`, `chase`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl`, `folio` and `paint` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl`, `folio`, `paint` and `jukebox` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -271,6 +271,18 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   Messages says when all are in. It takes about 11 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`), once the board's BIOS has passed [the BIOS check](#the-real-board-com-port).
+
+### A music folder
+
+**Tools → Music Folder…** (Windows only) chooses a folder of sound files on the PC, such as Reggie-16's
+`Ida\Samples\release_disk\usr\lib\music`. It is chosen once and remembered. Each time the emulated board starts, the
+tunes in it and in its folders are on the card in `/usr/lib/music`, a folder for each of its folders:
+
+- at the prompt, `cd /usr/lib/music`, then `jukebox`;
+- the folder is only read. A tune is written to the card when it is new or has changed; one taken out of the folder stays on
+  the card until `rm`;
+- a tune's name on the board is in lower case, without `.r16`. A name the board cannot take is left out, and Messages says so;
+- the tunes go on the emulated card only. Install /usr does not send them to a real board.
 
 ### /usr
 
@@ -292,7 +304,7 @@ the board, to compile, assemble or read there:
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
-| `/usr/lib/music` | the sound files (`Applets\Sound\*.snd`), for `play` |
+| `/usr/lib/music` | the sound files (`Applets\Sound\*.snd`), for `play` and `jukebox` ([a folder of your own](#a-music-folder)) |
 | `/usr/lib/pictures` | the pictures (`Applets\Paint\*.pic`), for `paint` |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
