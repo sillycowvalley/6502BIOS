@@ -349,10 +349,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 54 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 55 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 48 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 49 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
         Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
