@@ -285,6 +285,7 @@ public partial class MainView
             board.LoadRom(bios.Image, bios.Origin);
             board.LoadCard(Settings.CardFile);
             if (board.DiskNeedsFormat) FillBlankCard(board);
+            PutMusic(board);
             foreach (var (vm, build) in vms) board.WriteCardFile("/bin/" + vm, build.Image, CardWriter.Executable);
             board.WriteCardFile("/" + name, result.Program!.ToBytes(), CardWriter.VMProgram);
         }
@@ -517,6 +518,7 @@ public partial class MainView
             return false;
         }
         if (mode == RunMode.BiosApplet && board.DiskNeedsFormat) FillBlankCard(board);
+        if (mode == RunMode.BiosApplet) PutMusic(board);
         if (mode == RunMode.BiosApplet && result.Overlays.Count > 0)
         {
             // its overlays (name.001 ...) beside it, where Overlay.Start looks first
@@ -1412,6 +1414,61 @@ public partial class MainView
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Report($"Could not create {path}: {ex.Message}", MessageLevel.Error);
+        }
+    }
+
+    private async void OnChooseMusicFolder(object? sender, RoutedEventArgs e)
+    {
+        string? chosen = await Platform.PickFolderAsync(Top, "The folder of tunes for the emulated board", Settings.MusicPath);
+        if (chosen != null) UseMusicFolder(chosen);
+    }
+
+    /// <summary>Uses a folder's tunes from the next start on.</summary>
+    internal void UseMusicFolder(string folder)
+    {
+        if (TunesIn(folder) is not { } tunes) return;
+        if (tunes.Count == 0)
+        {
+            Report($"There are no sound files in {folder}, or in the folders in it: the music folder is not changed.", MessageLevel.Warning);
+            return;
+        }
+        Settings.MusicPath = folder;
+        SavedSettings.Save();
+        Report($"The music folder is {folder}: its {tunes.Count} {(tunes.Count == 1 ? "tune is" : "tunes are")} put on the emulated card, in {MusicFolder.OnBoard}, each time the board starts"
+            + (session == null ? "." : ", from the next start."));
+    }
+
+    /// <summary>A folder's tunes, or null when it cannot be read, which is reported.</summary>
+    private List<UsrFile>? TunesIn(string folder)
+    {
+        try
+        {
+            var leftOut = new List<string>();
+            var tunes = MusicFolder.Find(folder, leftOut);
+            if (leftOut.Count > 0)
+                Report($"Left out of {MusicFolder.OnBoard}, as the board cannot take the name (at most 15 of a-z, 0-9, '.' and '-') or another tune has it: {string.Join(", ", leftOut)}.", MessageLevel.Warning);
+            return tunes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"The music folder cannot be read: {ex.Message} Tools → Music Folder chooses another.", MessageLevel.Warning);
+            return null;
+        }
+    }
+
+    /// <summary>Puts the music folder's tunes, if there is one, on the card of a board about to start.</summary>
+    private void PutMusic(EmulatorSession board)
+    {
+        if (!Platform.HasMusicFolder || string.IsNullOrEmpty(Settings.MusicPath) || board.DiskNeedsFormat) return;
+        if (TunesIn(Settings.MusicPath) is not { } tunes) return;
+        try
+        {
+            int written = board.PutMusic(tunes);
+            if (written > 0) Report($"{written} {(written == 1 ? "tune" : "tunes")} from {Settings.MusicPath} put on the emulated card, in {MusicFolder.OnBoard}.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            Report($"Not every tune fitted on the emulated card: {ex.Message}", MessageLevel.Warning);
         }
     }
 

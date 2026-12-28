@@ -69,6 +69,12 @@ public interface IHopperPlatform
     /// <summary>File → Exit is offered (Windows); a browser tab is closed by the browser.</summary>
     bool CanExit { get; }
 
+    /// <summary>
+    /// Tools → Music Folder is offered (Windows): the tunes in a folder on this PC go on the emulated card
+    /// (<see cref="MusicFolder"/>), and nowhere else.
+    /// </summary>
+    bool HasMusicFolder => false;
+
     /// <summary>Tools → Open Settings Folder is offered (Windows).</summary>
     bool HasSettingsFolder { get; }
 

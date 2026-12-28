@@ -89,6 +89,8 @@ public sealed class DesktopPlatform : IHopperPlatform
 
     public bool CanExit => true;
 
+    public bool HasMusicFolder => true;
+
     public bool HasSettingsFolder => true;
 
     public void OpenSettingsFolder()

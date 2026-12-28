@@ -268,6 +268,20 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// Puts tunes on the card (<see cref="MusicFolder.Put"/>), before the board is started; the card is saved
+    /// when the program stops. Returns how many were not there already.
+    /// </summary>
+    public int PutMusic(IEnumerable<UsrFile> tunes)
+    {
+        using (Enter())
+        {
+            int written = MusicFolder.Put(board.Card.Image, tunes);
+            if (written > 0) cardSectorsWrittenAtLoad = -1;
+            return written;
+        }
+    }
+
     /// <summary>The card's size in sectors of 512 bytes.</summary>
     public int CardSectors
     {

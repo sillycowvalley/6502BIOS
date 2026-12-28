@@ -189,6 +189,68 @@ public class MainWindowTests
         window.Close();
     }
 
+    /// <summary>A music folder's tunes on the card, and jukebox in the Screen window, played with the PC's mouse.</summary>
+    [AvaloniaFact]
+    public void JukeboxPlaysTheMusicFolderInTheScreenWindow()
+    {
+        string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
+        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);
+        string music = TestPaths.TempFolder();
+        byte[] tune = File.ReadAllBytes(Path.Combine(TestPaths.Root, "Applets", "Sound", "mountain.snd"));
+        Directory.CreateDirectory(Path.Combine(music, "Classical"));
+        string file = Path.Combine(music, "Classical", "Mountain.r16");
+        File.WriteAllBytes(file, tune);
+        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "Commands", "date.asm"));
+        window.UseCardImage(card);
+        window.ChooseBoard(v3: true);
+        window.UseMusicFolder(TestPaths.TempFolder());
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("There are no sound files in", StringComparison.Ordinal));
+        window.UseMusicFolder(music);
+        Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Assert.Contains(window.Messages, m => m.Text == $"1 tune from {music} put on the emulated card, in /usr/lib/music.");
+        string today = DateTime.Now.ToString("ddd MMM ", System.Globalization.CultureInfo.InvariantCulture);
+        Pump(window, () => window.Console.ScreenText().Contains(today) && window.Console.AtPrompt(), 120000);
+        window.Session!.Send("cd /usr/lib/music\r");
+        Pump(window, () => window.Console.ScreenText().Contains("/usr/lib/music $"), 60000);
+        window.Session.FullSpeed = false;                           // the mouse is a thing of real time
+        int driver = window.Session.MouseProgram;
+        var screen = window.OpenScreen();
+        screen.Refresh();
+        var host = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(screen)!;
+        window.Session.Send("jukebox\r");
+        Pump(window, () => window.Session.MouseProgram != driver, 60000);
+        int[] dots = new int[VideoCard.Width * VideoCard.Height];
+        int Colour(int x, int y)
+        {
+            window.Session.RenderScreen(dots);
+            return dots[y * 640 + x] & 0xFFFFFF;
+        }
+        void Click(int column, int row)
+        {
+            var at = screen.TranslatePoint(new Avalonia.Point(Math.Floor((screen.Bounds.Width - 640) / 2) + column * 8 + 4, Math.Floor((screen.Bounds.Height - 480) / 2) + row * 16 + 8), host)!.Value;
+            host.MouseMove(at, RawInputModifiers.None);
+            host.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+            host.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
+            Pump(window, () => { screen.Refresh(); return window.Session.Keyboard!.Pending == 0; }, 60000);
+        }
+        int bar = 0;
+        Pump(window, () => (bar = Colour(600, 5 * 16 + 1)) != 0, 60000);    // the way up, then the folder chosen: its bar
+        Click(6, 5);
+        Pump(window, () => Colour(600, 5 * 16 + 1) == bar && Colour(5 * 8 + 3, 5 * 16 + 7) != 0, 60000);
+        Thread.Sleep(500);
+        Click(30, 5);                                               // the tune, chosen as the folder opened
+        Pump(window, () => Colour(3 * 8 + 2, 19 * 16 + 8) != 0 && Colour(30 * 8, 26 * 16 + 4) != 0, 60000);   // its meters and keyboard
+        Thread.Sleep(3000);
+        screen.Refresh();
+        host.CaptureRenderedFrame()!.Save(Path.Combine(ScreenshotFolder, "jukebox.png"));
+        screen.Close();
+        window.StopSession();
+        window.Close();
+        Assert.Equal(tune, new BoardFileSystem(File.ReadAllBytes(card)).Read("usr/lib/music/classical/mountain"));
+        Assert.Equal(tune, File.ReadAllBytes(file));                // as it was
+        Assert.Single(Directory.GetFiles(music, "*", SearchOption.AllDirectories));
+    }
+
     [AvaloniaFact]
     public void RunsDateOnTheV3BoardWithTheClockCard()
     {
@@ -287,10 +349,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 54 files in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 55 files in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 150000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 48 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 49 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
         Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
