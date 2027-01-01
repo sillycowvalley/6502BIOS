@@ -11,10 +11,11 @@ public sealed class Board : IDisposable
 {
     /// <summary>A v2 board (14 MHz, a blank card) running the BIOS.</summary>
     /// <param name="ownThread">False: the session runs only when the test calls Advance, as in the browser.</param>
-    public Board(bool ownThread = true)
+    /// <param name="clockHz">Another clock (0 for 14 MHz): load the BIOS built for it after.</param>
+    public Board(bool ownThread = true, long clockHz = 0)
     {
         var built = TestPaths.BuildBios();
-        Session = new EmulatorSession(ownThread: ownThread);
+        Session = new EmulatorSession(clockHz: clockHz, ownThread: ownThread);
         Session.LoadRom(built.Image, built.Origin);
         Session.Reset();
     }

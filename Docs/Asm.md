@@ -100,8 +100,8 @@ did without the optimiser. A `noopt` method,
 or one with a raw branch offset (`BNE +3`), is left as written; one that copies in an `inline`
 method with labels is sized by more passes over its body.
 
-Each benchmark built by asm, before (no optimiser) and now, beside the IDE's build (cycles at
-14.7456 MHz from the Enter to the prompt, and bytes):
+Each benchmark built by asm, before (no optimiser) and now, beside the IDE's build (cycles
+from the Enter to the prompt, and bytes):
 
 | Benchmark | Cycles before | Cycles now | IDE's cycles | Bytes before | Bytes now | IDE's bytes |
 |---|---:|---:|---:|---:|---:|---:|
@@ -231,7 +231,7 @@ assembles to the same program with asm started in big mode). Each body is read b
 card twice (or more while a method's branches are being sized: the body stays after the store
 until another is read), so it is slower: about twice the one pass for the C samples. GIBL in C
 (`giblc.c`, 2,169 lines; a 171.9 KB `.asm` of 9,287 lines) builds on the board in 417.1 M cycles
-(28.3 s): `cc` and `cc2` 148.8 M (10 batches of its tree), asm 268.3 M, of which the one pass that
+(26.1 s at 16 MHz): `cc` and `cc2` 148.8 M (10 batches of its tree), asm 268.3 M, of which the one pass that
 runs out first is 17 M; the program is 17,899 bytes, the IDE's byte for byte.
 
 A method's body read back must fit, with the optimiser's list, between the token store and the
@@ -294,22 +294,22 @@ MandOled, and checks that an image is used only while its source and symbols mat
 ## Speed
 
 `BenchmarkTests.Asm` times `asm` on the `.asm` that `cc` writes for two C samples (with the C
-runtime units it reads), from the Enter to the prompt, at 14.7456 MHz. It fails if a figure grows by
+runtime units it reads), from the Enter to the prompt; the times are at 16 MHz. It fails if a figure grows by
 more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,055,921 | 0.34 s | 5,171,810 | 0.35 s |
-| `snake.asm` (31.5 KB, from `snake.c`) | 29,940,928 | 2.03 s | 22,702,723 | 1.54 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,224,119 | 2.52 s | 27,969,383 | 1.90 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,055,921 | 0.32 s | 5,171,810 | 0.32 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 29,940,928 | 1.87 s | 22,702,723 | 1.42 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 37,224,119 | 2.33 s | 27,969,383 | 1.75 s |
 
 The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 
 Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.78 s with its units beside it, and
-0.76 s with them only in `/usr/include` (with Long's image).
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.72 s with its units beside it, and
+0.70 s with them only in `/usr/include` (with Long's image).
 
 Where the time goes, for `snake.asm` with pre-built units (23.3 M cycles, measured by
 `CompileProfileTests`, [CC.md](../Applets/C/Docs/CC.md#compile-time)): the BIOS 4.9 M (reading

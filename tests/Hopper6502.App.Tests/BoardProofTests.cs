@@ -91,11 +91,9 @@ public class BoardProofTests
     public void ThePredictions()
     {
         if (Environment.GetEnvironmentVariable("HOPPER6502_BOARD_PROOF") == null) return;
-        var (bios, card, errors) = BoardRelease.Build(TestPaths.Root);
+        var (_, card, errors) = BoardRelease.Build(TestPaths.Root);
         Assert.Empty(errors);
         using var board = new Board(ownThread: false);
-        var (image, origin) = BoardRelease.ReadRomFile(BoardRelease.RomFile(bios!));
-        board.Session.LoadRom(image, origin);
         board.Session.LoadCardImage(card!);
         board.Session.Reset();
         board.BootToPrompt();

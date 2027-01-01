@@ -23,7 +23,7 @@ public class ReleaseInstallTests
     [Fact]
     public void InstallBinThenUsrFillsAFormattedCardAsTheReleaseHasIt()
     {
-        using var board = new Board(ownThread: false);
+        using var board = new Board(ownThread: false, clockHz: BoardRelease.ClockHz);
         var (rom, origin) = BoardRelease.ReadRomFile(BoardRelease.RomFile(BoardReleaseTests.release.Value.Bios));
         board.Session.LoadRom(rom, origin);
         var formatted = new byte[BoardRelease.CardSectors * CardWriter.SectorSize];

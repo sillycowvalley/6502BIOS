@@ -109,30 +109,30 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.26 s, 2,051 bytes | 0.67 s, 512 bytes | 0.72 s, 285 bytes |
-| `mandel.c` | 15.68 s | 2.47 s, 1,236 bytes | 2.93 s, 792 bytes |
-| `crunch.c` | | 1.74 s, 648 bytes | 1.90 s, 388 bytes |
+| `sieve.c` | 9.46 s, 2,051 bytes | 0.61 s, 512 bytes | 0.66 s, 285 bytes |
+| `mandel.c` | 14.45 s | 2.26 s, 1,195 bytes | 2.70 s, 792 bytes |
+| `crunch.c` | | 1.61 s, 648 bytes | 1.75 s, 388 bytes |
 
-Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
+Seconds are at 16 MHz, the web emulator's speed. Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
 ### Compile time
 
 `cc NAME`, from the Enter to the prompt after asm, on a card as Install /bin and Install /usr leave
-it (with the pre-built units), at 14.7456 MHz (`BenchmarkTests.Cc`; it fails if a figure grows by
+it (with the pre-built units), the times at 16 MHz (`BenchmarkTests.Cc`; it fails if a figure grows by
 more than 10%). The shares are from `CompileProfileTests`, which steps the board and counts each
 instruction's cycles against the program in memory and its method (or the BIOS routine it is
 in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,043,567 | 0.21 s | 7% | 11% | 58% | 24% | 65% |
-| `sieve.c` | 8,294,430 | 0.56 s | 10% | 20% | 61% | 9% | 33% |
-| `mandel.c` | 12,077,183 | 0.82 s | 9% | 22% | 63% | 6% | 29% |
-| `fmandel.c` | 32,266,799 | 2.19 s | 3% | 8% | 86% | 2% | 25% |
-| `snake.c` | 37,133,811 | 2.52 s | 10% | 27% | 61% | 2% | 21% |
+| `hello.c` | 3,043,567 | 0.19 s | 7% | 11% | 58% | 24% | 65% |
+| `sieve.c` | 8,294,430 | 0.52 s | 10% | 20% | 61% | 9% | 33% |
+| `mandel.c` | 12,077,183 | 0.75 s | 9% | 22% | 63% | 6% | 29% |
+| `fmandel.c` | 32,266,799 | 2.02 s | 3% | 8% | 86% | 2% | 25% |
+| `snake.c` | 37,133,811 | 2.32 s | 10% | 27% | 61% | 2% | 21% |
 
 Of each, deleting `NAME.asm` once the program is made (asm's `-d`) is about 0.11 M cycles
-(7.5 ms); `cc -k` leaves it, and takes that much less.
+(7 ms); `cc -k` leaves it, and takes that much less.
 
 Where it goes, for `snake.c`:
 
@@ -645,7 +645,7 @@ Zero page: `0x5A-0x66` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x60, `CMath32` 0x61-
 
 None uses a System or Interface unit: the BIOS calls are made by their numbers. Every name and
 token costs asm's time and memory on the board: `hello` needs only `CZP` and `CPrint`, and cc and
-asm make it in 0.21 s.
+asm make it in 0.19 s.
 
 ## COled
 
@@ -741,7 +741,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
-- Compiling: asm is more than half of it (snake.c: cc 0.33 s, cc2 0.79 s, asm 1.58 s;
+- Compiling: asm is more than half of it (snake.c: cc 0.30 s, cc2 0.73 s, asm 1.46 s;
   [Compile time](#compile-time)); a name in cc2 is found by walking the tree's lists.
 - A variable is known not negative only from its stores in its own function: a parameter, a
   global, a `while` loop's counter and `v += 1` stay signed.

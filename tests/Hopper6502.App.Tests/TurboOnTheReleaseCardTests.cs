@@ -16,7 +16,7 @@ public class TurboOnTheReleaseCardTests
 
     private static Board Boot()
     {
-        var board = new Board(ownThread: false);
+        var board = new Board(ownThread: false, clockHz: BoardRelease.ClockHz);
         var (image, origin) = BoardRelease.ReadRomFile(BoardRelease.RomFile(release.Value.Bios));
         board.Session.LoadRom(image, origin);
         board.Session.LoadCardImage((byte[])release.Value.Card.Clone());

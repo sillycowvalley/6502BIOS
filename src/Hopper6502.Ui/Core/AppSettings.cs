@@ -110,6 +110,9 @@ public sealed class AppSettings
     /// <summary>Debug → Clock: 16 (past the CPU's rating), 14 (the board's clock), 10 (slower GALs or SRAMs) or 8 (the bring-up oscillator) MHz.</summary>
     public int V2ClockMHz { get; set; } = 14;
 
+    /// <summary>The browser's settings have had its own clock put in (<see cref="ForBrowser"/>); never set on Windows.</summary>
+    public bool BrowserClockSet { get; set; }
+
     /// <summary>The v2 CPU clock in Hz.</summary>
     [JsonIgnore]
     public long V2ClockHz => V2ClockMHz switch { 8 => HopperSbcV2.BringUpClockHz, 10 => HopperSbcV2.SlowPartsClockHz, 16 => HopperSbcV2.OverclockHz, _ => HopperSbcV2.FastClockHz };
@@ -196,6 +199,19 @@ public sealed class AppSettings
         {
             return new AppSettings();
         }
+    }
+
+    /// <summary>
+    /// The IDE in the browser's settings from what it kept (null on a first visit): the web emulator
+    /// runs at 16 MHz. Settings kept from when it ran at 14.7456 MHz move to 16 once; a clock chosen
+    /// in Debug → Clock after that stays.
+    /// </summary>
+    public static AppSettings ForBrowser(string? json)
+    {
+        var settings = json == null ? new AppSettings() : FromJson(json);
+        if (!settings.BrowserClockSet && settings.V2ClockMHz == 14) settings.V2ClockMHz = 16;
+        settings.BrowserClockSet = true;
+        return settings;
     }
 
     /// <summary>The settings in the file, or the defaults if it is missing or bad.</summary>

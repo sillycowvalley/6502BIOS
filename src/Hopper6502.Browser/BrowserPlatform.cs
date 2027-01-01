@@ -35,7 +35,7 @@ public sealed partial class BrowserPlatform : IHopperPlatform
         string? json = LocalStorage.Get(SettingsKey);
         FirstVisit = json == null;
         savedJson = json;
-        return json == null ? new AppSettings() : AppSettings.FromJson(json);
+        return AppSettings.ForBrowser(json);
     }
 
     public void SaveSettings(AppSettings settings)

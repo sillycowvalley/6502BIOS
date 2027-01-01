@@ -33,12 +33,12 @@ internal static class Program
         File.WriteAllBytes(Path.Combine(output, "card.bin"), packed);
         string downloads = Path.Combine(output, "files");
         Directory.CreateDirectory(downloads);
-        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-14mhz.bin"), bios.Image);
+        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-16mhz.bin"), bios.Image);
         var slow = BiosAt(root, 8_000_000);
         var ten = BiosAt(root, 10_000_000);
-        var sixteen = BiosAt(root, 16_000_000);
-        if (slow == null || ten == null || sixteen == null) return 1;
-        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-16mhz.bin"), sixteen);
+        var fourteen = BiosAt(root, 14_745_600);
+        if (slow == null || ten == null || fourteen == null) return 1;
+        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-14mhz.bin"), fourteen);
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-8mhz.bin"), slow);
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-10mhz.bin"), ten);
         string board = Path.Combine(root, "Boards", "HopperSBCv2");
@@ -48,8 +48,8 @@ internal static class Program
         var sink = new List<(string, byte[])>
         {
             ("README.txt", System.Text.Encoding.ASCII.GetBytes(KitchenSinkReadMe)),
-            ("hopper-bios-16mhz.bin", sixteen),
-            ("hopper-bios-14mhz.bin", bios.Image),
+            ("hopper-bios-16mhz.bin", bios.Image),
+            ("hopper-bios-14mhz.bin", fourteen),
             ("hopper-bios-10mhz.bin", ten),
             ("hopper-bios-8mhz.bin", slow),
         };
@@ -81,7 +81,7 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>The v2 BIOS ROM built for a clock (8, 10 or 16 MHz), or null after reporting why not.</summary>
+    /// <summary>The v2 BIOS ROM built for a clock (8, 10 or 14.7456 MHz), or null after reporting why not.</summary>
     private static byte[]? BiosAt(string root, long clockHz)
     {
         var result = Assembler.Assemble(RomImage.FindDefaultBios(root)!, new AssemblerOptions

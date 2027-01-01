@@ -328,11 +328,11 @@ sieve: 512 bytes                 <u>// asm, from @asm sieve.asm</u>
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>Samples and speed <small>14.7456 MHz</small></h2>
+        <h2>Samples and speed <small>16 MHz</small></h2>
         <table class="tight">
           <tr><td class="k"><b>/usr/src/c</b></td><td><span class="mono">hello args fibo func loop noel test if sieve mandel fmandel crunch blink pong snake bounce</span> · tools <span class="mono">type hexdump capture zp</span></td></tr>
-          <tr><td class="k"><b>C vs asm</b></td><td><code>sieve.c</code> 0.78 s vs 0.72 s · <code>mandel.c</code> 3.33 s vs 2.93 s</td></tr>
-          <tr><td class="k"><b>Compiling</b></td><td><code>cc hello</code> 0.20 s · <code>snake.c</code>: cc 0.9 s, asm 3.7 s</td></tr>
+          <tr><td class="k"><b>C vs asm</b></td><td><code>sieve.c</code> 0.61 s vs 0.66 s · <code>mandel.c</code> 2.26 s vs 2.70 s</td></tr>
+          <tr><td class="k"><b>Compiling</b></td><td><code>cc hello</code> 0.19 s · <code>snake.c</code> 2.32 s, of it asm 1.4 s</td></tr>
         </table>
       </section>
     </div>
