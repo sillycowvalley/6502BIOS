@@ -69,7 +69,7 @@
       <table class="plan">
         <tr><th>Stage</th><th>Fit</th><th>Check</th><th>Limit</th><th>Should read</th><th>Stop over</th></tr>
         <tr><td><span class="s" style="background:#c0392b">0</span></td><td>bare board</td><td>meter: H2 VCC&ndash;GND no beep</td><td>off</td><td>no beep</td><td>beeps</td></tr>
-        <tr><td><span class="s" style="background:#c0392b">1</span></td><td>all but chips and can; J3 1-2, J1 J2 off</td><td>meter: climbs past 1 k&Omega;</td><td>off</td><td></td><td>under 10 &Omega;</td></tr>
+        <tr><td><span class="s" style="background:#c0392b">1</span></td><td>all but chips and can; J3 1-2, J2 off, J1 empty</td><td>meter: climbs past 1 k&Omega;</td><td>off</td><td></td><td>under 10 &Omega;</td></tr>
         <tr><td><span class="s" style="background:#c0392b">2</span></td><td>nothing more</td><td>sockets, buttons; USB-B and FTDI via J2</td><td>100 mA</td><td><b>5&ndash;10 mA</b>, D1 lit</td><td>20 mA</td></tr>
         <tr><td><span class="s" style="background:#555">3</span></td><td>program GALs, ROMs</td><td>Verify; checksums</td><td>T48</td><td>verify passed</td><td>a checksum differs</td></tr>
         <tr><td><span class="s" style="background:#8e44ad">4</span></td><td>8 MHz can, CPU, GALs U5 U6, VIA; <b>Blink</b>; no RAM</td><td>D2 blinks; faster with SW3</td><td>500 mA</td><td><b>150&ndash;350 mA</b></td><td>400 mA, hot chip</td></tr>
@@ -78,7 +78,7 @@
         <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>BIOS, 8 MHz build</td><td><code>system ready 1.16</code>, <code>mem</code></td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
         <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>CF card on H6</td><td><code>format</code>, <code>mem</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#1f6fb2">9</span></td><td>BENCH on the card; OLED on H2</td><td><code>I2C: 3C</code>, <code>OLED: DONE</code>, text on the OLED; D2 follows SW3</td><td>750 mA</td><td>as 8</td><td>650 mA</td></tr>
-        <tr><td><span class="s" style="background:#8e44ad">10</span></td><td>14.7456 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 32 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#8e44ad">10</span></td><td>14.7456 MHz can, BIOS 14 MHz</td><td>PHI2 widths &ge; 32 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#c0392b">11</span></td><td>bench off</td><td>J2 2-3 USB-B, then 1-2 FTDI</td><td>port</td><td>banner</td><td></td></tr>
       </table>
       <div class="note">Currents are a band: the GALs (90 mA each, recalled) are most of it. U10 (74AHCT14) stays out: J3 on <b>1-2 (CAN)</b>. Every notch faces <b>west</b>; LEDs: long lead to the square pad.</div>
@@ -101,7 +101,7 @@
         <tr><th>Pin</th><th>Should</th></tr>
         <tr><td>H8-34 /RES</td><td>5 V; SW1 held 0 V</td></tr>
         <tr><td>H8-33 RDY &middot; U1s-6 /NMI</td><td>5 V &middot; 5 V, SW2 held 0 V</td></tr>
-        <tr><td>H4-9 ROMOFF &middot; U6s-8 /FAST</td><td>0 V &middot; 5 V (J1 open)</td></tr>
+        <tr><td>H4-9 ROMOFF &middot; U6s-8</td><td>0 V &middot; 5 V</td></tr>
         <tr><td>H3-3 PA1</td><td>5 V; SW3 held 0 V</td></tr>
       </table>
       <div>Then, bench leads off: J2 <b>2-3</b> + USB-B, and J2 <b>1-2</b> + FTDI: H2-2 <b>4.75&ndash;5.25 V</b>. <b>J2 off again.</b></div>
@@ -115,7 +115,7 @@
       <table>
         <tr><th>Check</th><th>Pass</th></tr>
         <tr><td>Current, then after 10 s</td><td><b>150&ndash;350 mA</b>, steady; chips warm at most</td></tr>
-        <tr><td>D2 green</td><td>blinks: <b>10 flashes in 9.9 s</b> (J1 fitted: 13.2 s)</td></tr>
+        <tr><td>D2 green</td><td>blinks: <b>10 flashes in 16.5 s</b></td></tr>
         <tr><td>SW3 held</td><td>four times as fast</td></tr>
       </table>
       <div class="stop">STOP AT ONCE: over 400 mA, climbing, or a hot chip &rarr; backwards, or GALs swapped.</div>
@@ -129,7 +129,7 @@
       <table>
         <tr><th>D2</th><th>Means</th></tr>
         <tr><td><b>4 slow blinks</b></td><td>zero page and the stack (U2)</td></tr>
-        <tr><td>off <b>~1.9 s</b></td><td>RAM test 0200&ndash;DFFF; ROM copied, ROM off, write-protected</td></tr>
+        <tr><td>off <b>~3.1 s</b></td><td>RAM test 0200&ndash;DFFF; ROM copied, ROM off, write-protected</td></tr>
         <tr><td><b>fast blinks</b>: 10 in 3.3 s</td><td>running from the RAM copy: pass</td></tr>
         <tr><td>on for good</td><td>RAM test or write protection failed: U2, U3, U5 /MWR</td></tr>
       </table>
@@ -161,7 +161,7 @@
       <table>
         <tr><th>Chip</th><th>File</th><th>Checksum</th></tr>
         <tr><td>U5 GAL22V10D</td><td><code>GAL\HSBC2_DEC.jed</code></td><td>verify</td></tr>
-        <tr><td>U6 GAL22V10D</td><td><code>GAL\HSBC2_STB_CF4.jed</code> (<code>_CF7</code> for a slow card)</td><td>verify</td></tr>
+        <tr><td>U6 GAL22V10D</td><td><code>GAL\HSBC2_STB_CF4.jed</code></td><td>verify</td></tr>
         <tr><td>Blink</td><td><code>BringUp\Blink.hex</code></td><td class="mono">001FCB2E</td></tr>
         <tr><td>BlinkStack</td><td><code>BringUp\BlinkStack.hex</code></td><td class="mono">001F9114</td></tr>
         <tr><td>Echo</td><td><code>BringUp\Echo.hex</code></td><td class="mono">001FA106</td></tr>
@@ -187,7 +187,7 @@
         <div><code>format</code> &rarr; <span class="mono">format disk (y/n)?</span> <code>y</code></div>
         <div><code>mem</code> &rarr; <span class="mono">disk 33389568 bytes free</span> (32 MB or more)</div>
         <div><b>Fill the card</b>: the board page (Chrome, Edge) &rarr; Your own board &rarr; <b>Connect</b>, <b>Install /bin</b>, <b>Install /usr</b>; SW1, <code>ls /bin</code>.</div>
-        <b>10 14.7456 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build. PHI2 at H8-29: 14.731&ndash;14.760 MHz, widths <b>&ge; 32 ns</b> (33.9 at 50 %); then the same screens.
+        <b>10 14.7456 MHz</b>: can swapped, BIOS 14 MHz build. PHI2 at H8-29: 14.731&ndash;14.760 MHz, widths <b>&ge; 32 ns</b> (33.9 at 50 %); then the same screens.
         <div><b>11</b> J2 2-3 + USB-B, then J2 1-2 + FTDI: the banner each time.</div>
       </div>
       <div>

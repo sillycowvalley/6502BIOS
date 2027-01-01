@@ -102,13 +102,14 @@ access, but the applets use it.
 
 ## Hardware
 
-The capture is v2's with these changes. Every other part keeps v2's designator.
+The capture is v2's with these changes. Every other part keeps v2's designator. J1 (`FAST`) does nothing, as
+on v2: leave it out.
 
 | Part | What | Job |
 |------|------|-----|
 | U2 | W24512-15 (v2's U3 is gone) | 64K RAM |
 | U5 | GAL22V10D-7LP `HSBC3_DEC` | v2's decode, one RAM select, and `/WIN`, the cards' window |
-| U6 | GAL22V10D-7LP `HSBC3_STB_CF4` (or `HSBC3_STB_CF7`) | v2's waits and strobes, and the cards' `/IRQ` on pin 11 |
+| U6 | GAL22V10D-7LP `HSBC3_STB_CF4` | v2's waits and strobes, and the cards' `/IRQ` on pin 11 |
 | U11 | GAL22V10D-7LP `HSBC3_CARD` | The cards' waits, RDY, strobes and buffer enables |
 | U12 | GAL22V10D-7LP `HSBC3_CADR` | The cards' A3-A5, the high byte's address, RST |
 | U13 | 74AHCT541 | Drives A0-A5, `/MEMRD` and `/MEMWR` to the slots |
@@ -251,19 +252,18 @@ The capture runs in TTLSim with `CardTest.hex` in U4 (the capture carries it). T
 The cards were TTLSim's own captures, wired into the five slots. The runs shorten the DS1813's 150 ms
 reset to 5 us, and set the video card's registers to 0 at power-up (the simulator leaves them unknown).
 
-| Clock | J1 (FAST) | Cards | Electrical faults | The board's own checks |
-|-------|-----------|-------|------:|---|
-| 16 MHz | fitted | none | 0 | pass; copy and test 30.8 ms |
-| 14.7456 MHz | fitted | none, and all five in three slot orders | 0 | pass; 33.4 ms |
-| 10 MHz | fitted | none, and all five | 0 | pass; 46.9 ms |
-| 8 MHz | open | none, and all five | 0 | pass; 36.0 ms |
+| Clock | Cards | Electrical faults | The board's own checks |
+|-------|-------|------:|---|
+| 16 MHz | none | 0 | pass; copy and test 30.8 ms |
+| 14.7456 MHz | none, and all five in three slot orders | 0 | pass; 33.4 ms |
+| 10 MHz | none, and all five | 0 | pass; 46.9 ms |
+| 8 MHz | none, and all five | 0 | pass; 58.6 ms |
 
 The runs with cards at 10 and 8 MHz, and one of the slot orders at 14.7456 MHz, copy two pages in place
-of the whole ROM. The runs with cards had U6 counting 3 rises for a ROM read, not its present 4; the cards'
-waits are U11's, and without cards they are the same with either count.
+of the whole ROM. The runs with cards had U6 counting 3 rises for a ROM read (2 at 8 MHz), not its present 4; the cards'
+waits are U11's, whatever U6 counts.
 
-`HSBC3_STB_CF7` in U6 ran at 16, 14.7456 and 8 MHz, without cards: the same results. Neither
-version's CompactFlash timing is exercised.
+The CompactFlash's timing is not exercised.
 
 **What each card did:**
 
@@ -337,12 +337,12 @@ strobe is low, when A0 has been steady for over 100 ns.
 
 | File | What |
 |------|------|
-| `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; J1 fitted; X1 at 14.7456 MHz) |
+| `HopperSBCv3.ttlproj` | The capture (U4 carries `CardTest.hex`; X1 at 14.7456 MHz) |
 | `HopperSBCv3.epro2` | The board, laid out and routed, for EasyEDA Pro |
 | `HopperSBCv3.dsn` | The board for Freerouting, written from the placed board by `reggie16-layout dsn` |
 | `HopperSBCv3.zip` | The Gerbers, from the board as DRC passed it: four layers, Inner1 GND and Inner2 VCC |
 | `HopperSBCv3.ses`, `.rules` | Freerouting's route, and the rules it saved with it |
 | `HopperSBCv3.board.json` | Every part's place and the silk's marks, for `reggie16-layout pass` |
 | `CardTest.hex` | The test ROM of [Simulation](#simulation) |
-| `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4` or `STB_CF7`, U11 `CARD`, U12 `CADR` |
+| `GAL/HSBC3_*.PLD`, `.jed` | The GALs' sources and fuse maps: U5 `DEC`, U6 `STB_CF4`, U11 `CARD`, U12 `CADR` |
 | `Infographics/` | The floor plan and its source |

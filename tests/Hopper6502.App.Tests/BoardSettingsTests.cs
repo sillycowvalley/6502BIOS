@@ -10,11 +10,9 @@ public class BoardSettingsTests
     [Fact]
     public void SettingsKeepTheBoardTheClockAndTheCard()
     {
-        var settings = new AppSettings { V2ClockMHz = 8, CardPath = "card.img", V2FastJumper = false };
+        var settings = new AppSettings { V2ClockMHz = 8, CardPath = "card.img" };
         var back = AppSettings.FromJson(settings.ToJson());
         Assert.Equal(8, back.V2ClockMHz);
-        Assert.False(back.V2FastJumperFitted);
-        Assert.True(new AppSettings { V2FastJumper = false }.V2FastJumperFitted);   // 14 MHz: always fitted
         Assert.Equal(8_000_000, back.V2ClockHz);
         Assert.Equal("card.img", back.CardFile);
 
@@ -33,7 +31,6 @@ public class BoardSettingsTests
         Assert.Equal(new[] { "CPU_16MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { V2ClockMHz = 16 }.BoardDefines);
         Assert.Equal(16_000_000, AppSettings.FromJson(new AppSettings { V2ClockMHz = 16 }.ToJson()).V2ClockHz);
         Assert.Equal(10_000_000, new AppSettings { V2ClockMHz = 10 }.V2ClockHz);
-        Assert.True(new AppSettings { V2ClockMHz = 10, V2FastJumper = false }.V2FastJumperFitted);   // fitted above 8 MHz
     }
 
     /// <summary>The IDE in the browser runs at 16 MHz: on a first visit, and once for settings kept from before; a later choice stays.</summary>
@@ -59,21 +56,20 @@ public class BoardSettingsTests
         Assert.Equal(65536, v2.CardSectors);
         Assert.Equal(0xE000, v2.RomStart);
         Assert.True(v2.DiskNeedsFormat);                             // a blank card
-        Assert.True(v2.FastJumper);
-        using var open = new EmulatorSession(clockHz: 8_000_000, fastJumper: false);
-        Assert.Equal(8_000_000, open.ClockHz);
-        Assert.False(open.FastJumper);
+        using var slow = new EmulatorSession(clockHz: 8_000_000);
+        Assert.Equal(8_000_000, slow.ClockHz);
     }
 
     /// <summary>Settings saved when the IDE still had a Debug → Board menu load; what it no longer has is dropped.</summary>
     [Fact]
     public void OldSettingsWithABoardAndAFlashStillLoad()
     {
-        var old = AppSettings.FromJson("{ \"Board\": \"V3\", \"FlashPath\": \"Flash.bin\", \"V2ClockMHz\": 8, \"CardPath\": \"card.img\" }");
+        var old = AppSettings.FromJson("{ \"Board\": \"V3\", \"FlashPath\": \"Flash.bin\", \"V2FastJumper\": false, \"V2ClockMHz\": 8, \"CardPath\": \"card.img\" }");
         Assert.Equal(8, old.V2ClockMHz);
         Assert.Equal("card.img", old.CardFile);
         Assert.DoesNotContain("\"Board\"", old.ToJson());
         Assert.DoesNotContain("FlashPath", old.ToJson());
+        Assert.DoesNotContain("FastJumper", old.ToJson());
     }
 
     [Fact]

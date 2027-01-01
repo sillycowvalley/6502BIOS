@@ -47,13 +47,13 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>
     /// A new machine, held in reset until loaded and started, at <paramref name="clockHz"/>
-    /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open.
+    /// (14 MHz when 0) with a blank 32 MB card.
     /// </summary>
     /// <param name="v3">True: the v3 board, with the real-time clock card, set to the PC's time, the sound card, the video card, the keyboard and mouse card and the GPIO card in its slots.</param>
     /// <param name="ownThread">True: it runs on a thread of its own; false: the caller drives it with <see cref="Advance"/>.</param>
-    public EmulatorSession(long clockHz = 0, bool fastJumper = true, bool ownThread = true, bool v3 = false)
+    public EmulatorSession(long clockHz = 0, bool ownThread = true, bool v3 = false)
     {
-        board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper, slots: v3 ? new CardSlots() : null);
+        board = new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, slots: v3 ? new CardSlots() : null);
         board.Slots?.Cards.Add(new RtcCard(board, DateTime.Now));
         if (v3) board.Slots!.Cards.Add(new SoundCard(board) { Stream = Sound = new SoundStream { Latency = ownThread ? SoundStream.LatencySeconds : 0 } });
         if (v3) board.Slots!.Cards.Add(video = new VideoCard(board));
@@ -70,9 +70,6 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>The CPU clock the board runs at in real time (14, 10 or 8 MHz).</summary>
     public long ClockHz => board.ClockHz;
-
-    /// <summary>True with the FAST jumper fitted (the 14 MHz wait counts).</summary>
-    public bool FastJumper => board.FastJumper;
 
     /// <summary>True for the v3 board, which has card slots.</summary>
     public bool IsV3 => board.Slots != null;

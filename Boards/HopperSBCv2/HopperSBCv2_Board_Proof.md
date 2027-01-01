@@ -17,8 +17,7 @@ what the screen shows, and how long it takes.
 ## What you need
 
 - The board as the bring-up left it: BIOS 1.14 in the ZIF, the card filled by Install /bin and
-  Install /usr, J1 fitted, U6 burnt from `GAL\HSBC2_STB_CF4.jed` (the CF counts 4 rises;
-  the predictions are for it).
+  Install /usr, U6 burnt from `GAL\HSBC2_STB_CF4.jed`.
 - The FTDI cable, and the PC with the Hopper 6502 IDE.
 - A stopwatch (the phone's).
 - For Part 10: each other CompactFlash card to try, whose contents can be lost.
@@ -32,48 +31,46 @@ make), from `BoardProofTests` (`tests/Hopper6502.App.Tests`). The board should p
 to within 0.02 s, except where it reads many files from the card (the builds: `asm`, `cc`,
 `pas`, `vasm`, `folio`'s load): the emulated card answers at once, a real card takes its own
 time, so those may take longer. How much longer is one of the things this script finds out.
-The CF7 column is for U6 burnt from `HSBC2_STB_CF7.jed`: only what reads or writes the card differs.
-On the author's board and card, with CF4 and CF7: `time cc sieve` 0.84 and 0.91, `time cc mandel`
-1.11 and 1.18, `time du /usr` 2.55 and 2.90; `time mku` 1.38 with CF4 (the emulator 1.27). The card
-adds its own time (about 0.07 s to each build, 0.36 s to `du`), and CF4 saves what the emulator
-says.
+On the author's board and card: `time cc sieve` 0.84, `time cc mandel` 1.11, `time du /usr` 2.55,
+`time mku` 1.38 (the emulator 1.27). The card adds its own time: about 0.07 s to each build, 0.36 s
+to `du`.
 
-| Part | Folder | Command | `real` predicted (s), U6 CF4 | U6 CF7 |
-|---|---|---|---:|---:|
-| 2 | `/usr/src/int` | `time int sieve.int` | 77.61 | 77.61 |
-| 3 | `/usr/src/asm` | `time asm sieve.asm sieve` | 1.04 | 1.14 |
-| 3 | | `time sieve` | 0.73 | 0.73 |
-| 3 | | `time asm fibo.asm fibo` | 0.88 | 0.96 |
-| 3 | | `time fibo` | 0.02 | 0.02 |
-| 3 | | `time asm mandelbrot.asm mandelbrot` | 0.85 | 0.92 |
-| 3 | | `time mandelbrot` | 2.94 | 2.94 |
-| 3 | | `time asm nrl.asm nrl` | 0.98 | 1.07 |
-| 3 | | `time nrl` | 0.14 | 0.15 |
-| 3 | | `time asm crunch.asm crunch` | 1.03 | 1.12 |
-| 3 | | `time crunch` | 1.99 | 1.99 |
-| 4 | `/usr/src/c` | `time cc sieve` | 0.77 | 0.83 |
-| 4 | | `time sieve` | 0.68 | 0.68 |
-| 4 | | `time cc fibo` | 0.55 | 0.61 |
-| 4 | | `time fibo` | 0.03 | 0.03 |
-| 4 | | `time cc mandel` | 1.02 | 1.09 |
-| 4 | | `time mandel` | 2.46 | 2.46 |
-| 4 | | `time cc crunch` | 0.66 | 0.73 |
-| 4 | | `time crunch` | 1.75 | 1.76 |
-| 5 | `/usr/src/vasm` | `time vasm sieve` | 0.08 | 0.09 |
-| 5 | | `time sieve` | 4.88 | 4.89 |
-| 5 | | `time vasm mandel` | 0.07 | 0.08 |
-| 5 | | `time mandel` | 4.60 | 4.61 |
-| 5 | `/usr/src/folio` | `time vm sieve` | 4.86 | 4.86 |
-| 6 | `/usr/src/pas` | `time pas sieve` | 0.91 | 0.99 |
-| 6 | | `time sieve` | 0.78 | 0.78 |
-| 6 | | `time pas nrl` | 0.73 | 0.80 |
-| 6 | | `time nrl` | 0.09 | 0.10 |
-| 6 | `/usr/src/int` | `time int fibo.int` | 1.93 | 1.93 |
-| 6 | `/usr/src/gibl` | `time gibl nrl.bas` | 4.46 | 4.46 |
-| 6 | | `time gibl prime.bas` | 0.91 | 0.92 |
-| 6 | | `time gibl mandelbrot.bas` | 86.53 | 86.53 |
-| 7 | `/` | `time hvm /sieve` | 7.4 (Benchmarks/README.md, Hopper) | |
-| 9 | `/` | `time ls /usr/src/c` | 0.05 | 0.05 |
+| Part | Folder | Command | `real` predicted (s) |
+|---|---|---|---:|
+| 2 | `/usr/src/int` | `time int sieve.int` | 77.61 |
+| 3 | `/usr/src/asm` | `time asm sieve.asm sieve` | 1.04 |
+| 3 | | `time sieve` | 0.73 |
+| 3 | | `time asm fibo.asm fibo` | 0.88 |
+| 3 | | `time fibo` | 0.02 |
+| 3 | | `time asm mandelbrot.asm mandelbrot` | 0.85 |
+| 3 | | `time mandelbrot` | 2.94 |
+| 3 | | `time asm nrl.asm nrl` | 0.98 |
+| 3 | | `time nrl` | 0.14 |
+| 3 | | `time asm crunch.asm crunch` | 1.03 |
+| 3 | | `time crunch` | 1.99 |
+| 4 | `/usr/src/c` | `time cc sieve` | 0.77 |
+| 4 | | `time sieve` | 0.68 |
+| 4 | | `time cc fibo` | 0.55 |
+| 4 | | `time fibo` | 0.03 |
+| 4 | | `time cc mandel` | 1.02 |
+| 4 | | `time mandel` | 2.46 |
+| 4 | | `time cc crunch` | 0.66 |
+| 4 | | `time crunch` | 1.75 |
+| 5 | `/usr/src/vasm` | `time vasm sieve` | 0.08 |
+| 5 | | `time sieve` | 4.88 |
+| 5 | | `time vasm mandel` | 0.07 |
+| 5 | | `time mandel` | 4.60 |
+| 5 | `/usr/src/folio` | `time vm sieve` | 4.86 |
+| 6 | `/usr/src/pas` | `time pas sieve` | 0.91 |
+| 6 | | `time sieve` | 0.78 |
+| 6 | | `time pas nrl` | 0.73 |
+| 6 | | `time nrl` | 0.09 |
+| 6 | `/usr/src/int` | `time int fibo.int` | 1.93 |
+| 6 | `/usr/src/gibl` | `time gibl nrl.bas` | 4.46 |
+| 6 | | `time gibl prime.bas` | 0.91 |
+| 6 | | `time gibl mandelbrot.bas` | 86.53 |
+| 7 | `/` | `time hvm /sieve` | 7.4 (Benchmarks/README.md, Hopper) |
+| 9 | `/` | `time ls /usr/src/c` | 0.05 |
 
 If every `real` on the board is about **1.47 times** the prediction, the board runs the 10 MHz
 build (`hopper-bios-10mhz.bin`); about **1.84 times**, the 8 MHz build. Part 2 tells which.
@@ -102,8 +99,7 @@ The log file is what you paste back: it holds every line, each with the PC's tim
 ## Part 2: the can and the BIOS
 
 1. Look at the can in X1. Write down what its top line says (for example `14.7456`).
-2. Look at J1. Write down: shunt **on** or **off**.
-3. Press SW1 (reset). The screen shows, in under a second:
+2. Press SW1 (reset). The screen shows, in under a second:
 
    ```
    system ready 1.14
@@ -114,7 +110,7 @@ The log file is what you paste back: it holds every line, each with the PC's tim
 
    (The disk figure is less if you have saved files of your own.)
 
-4. Type:
+3. Type:
 
    ```
    ver
@@ -122,27 +118,27 @@ The log file is what you paste back: it holds every line, each with the PC's tim
 
    Shows `BIOS 1.14`. Under a second.
 
-5. Type:
+4. Type:
 
    ```
    cd /usr/src/int
    ```
 
-6. Get the stopwatch ready. Type the next line, but do not press Enter yet:
+5. Get the stopwatch ready. Type the next line, but do not press Enter yet:
 
    ```
    time int sieve.int
    ```
 
-7. Press **Enter** and start the stopwatch together. D2 (green) lights.
-8. Wait. The screen shows `10 ITERATIONS`, then after about 77 seconds:
+6. Press **Enter** and start the stopwatch together. D2 (green) lights.
+7. Wait. The screen shows `10 ITERATIONS`, then after about 77 seconds:
 
    ```
    1899 PRIMES
    real 77.61
    ```
 
-9. Stop the stopwatch when D2 goes dark. Write down the stopwatch's seconds.
+8. Stop the stopwatch when D2 goes dark. Write down the stopwatch's seconds.
 
 | `real` says | Stopwatch | It means |
 |---|---|---|
@@ -151,7 +147,7 @@ The log file is what you paste back: it holds every line, each with the PC's tim
 | about 143 | about 77 | the 8 MHz build on the 14.7456 MHz can: burn `hopper-bios-14mhz.bin` |
 | about 77.6 | more than 79 | the can is slower than 14.7456 MHz (the time is right in cycles, not seconds) |
 
-Paste back: the can's top line, J1 on or off, the stopwatch's seconds.
+Paste back: the can's top line, the stopwatch's seconds.
 
 ## Part 3: the assembly benchmarks (asm)
 
@@ -771,7 +767,7 @@ Paste back, for each card: its make, size and model, and its log file.
 | Where | What | Look at |
 |---|---|---|
 | 2 | `real` 1.47 or 1.84 times the prediction | the wrong build in the ZIF: burn `hopper-bios-14mhz.bin` (board page, Downloads) |
-| 2 | the stopwatch longer than `real` | the can (its top line), J1 |
+| 2 | the stopwatch longer than `real` | the can (its top line) |
 | 3-9 | a `real` more than 0.05 s over its prediction, on a program's run (not a build) | paste it: the board and the emulator differ |
 | 3-9 | a build much slower than predicted | expected to some degree (the real card's busy times); paste it |
 | 3-9 | `disk error` | type `diskerr` at once and paste what it says |

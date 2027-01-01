@@ -149,9 +149,9 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Clock</h2>
         <table >
           <tr><th>Can</th><th>Build with</th><th>Timer, 1 ms</th></tr>
-          <tr><td class="k"><b>14.7456 MHz</b> (J1 FAST fitted)</td><td><code>CPU_14MHZ</code></td><td>14746 cycles</td></tr>
-          <tr><td class="k"><b>16 MHz</b> (past the CPU's 14 MHz rating, J1 fitted)</td><td><code>CPU_16MHZ</code></td><td>16000 cycles</td></tr>
-          <tr><td class="k"><b>10 MHz</b> (slower parts, J1 fitted)</td><td><code>CPU_10MHZ</code></td><td>10000 cycles</td></tr>
+          <tr><td class="k"><b>14.7456 MHz</b></td><td><code>CPU_14MHZ</code></td><td>14746 cycles</td></tr>
+          <tr><td class="k"><b>16 MHz</b> (past the CPU's 14 MHz rating)</td><td><code>CPU_16MHZ</code></td><td>16000 cycles</td></tr>
+          <tr><td class="k"><b>10 MHz</b> (slower parts)</td><td><code>CPU_10MHZ</code></td><td>10000 cycles</td></tr>
           <tr><td class="k"><b>8 MHz</b> (bring-up)</td><td><code>CPU_8MHZ</code></td><td>8000 cycles</td></tr>
         </table>
         <div class="note" style="margin-top:5px">Same socket for every can. A jumper can take the clock from the Teensy adapter instead.</div>
@@ -225,12 +225,12 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>Wait states <small>GAL 2 holds RDY low</small></h2>
         <table >
-          <tr><th>Device</th><th>14.7456 MHz (FAST fitted)</th><th>8 MHz (FAST open)</th></tr>
-          <tr><td class="k"><b>RAM</b></td><td>0</td><td>0</td></tr>
-          <tr><td class="k"><b>CompactFlash</b></td><td>3 or 4</td><td>4 or 5</td></tr>
-          <tr><td class="k"><b>UART</b></td><td>2 or 3</td><td>2 or 3</td></tr>
-          <tr><td class="k"><b>VIA</b></td><td>1 or 2</td><td>1 or 2</td></tr>
-          <tr><td class="k"><b>ROM reads</b> (the copy)</td><td>3 or 4</td><td>1 or 2</td></tr>
+          <tr><th>Device</th><th>Waits, at every clock</th></tr>
+          <tr><td class="k"><b>RAM</b></td><td>0</td></tr>
+          <tr><td class="k"><b>CompactFlash</b></td><td>3 or 4</td></tr>
+          <tr><td class="k"><b>UART</b></td><td>2 or 3</td></tr>
+          <tr><td class="k"><b>VIA</b></td><td>1 or 2</td></tr>
+          <tr><td class="k"><b>ROM reads</b> (the copy)</td><td>3 or 4</td></tr>
         </table>
         <div class="note" style="margin:4px 0 6px">The higher count for a slow cycle right after another.</div>
         <div class="stat">

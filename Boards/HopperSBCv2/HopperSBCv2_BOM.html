@@ -49,7 +49,7 @@
     <tr><td class="q">1</td><td class="r">U1</td><td>W65C02S6TPG-14 (CPU)</td><td class="n">DIP-40</td></tr>
     <tr><td class="q">2</td><td class="r">U2, U3</td><td>CY7C199-15 (32K SRAM)</td><td class="n">DIP-28, 0.3"</td></tr>
     <tr><td class="q">1</td><td class="r">U4</td><td>AT28C64B-15 (8K EEPROM, the BIOS)</td><td class="n">DIP-28, in the ZIF socket</td></tr>
-    <tr><td class="q">2</td><td class="r">U5, U6</td><td>GAL22V10D-7LP</td><td class="n">DIP-24, 0.3"; programmed HSBC2_DEC (U5), HSBC2_STB_CF4 or HSBC2_STB_CF7 (U6)</td></tr>
+    <tr><td class="q">2</td><td class="r">U5, U6</td><td>GAL22V10D-7LP</td><td class="n">DIP-24, 0.3"; programmed HSBC2_DEC (U5), HSBC2_STB_CF4 (U6)</td></tr>
     <tr><td class="q">1</td><td class="r">U7</td><td>W65C22S6TPG-14 (VIA)</td><td class="n">DIP-40</td></tr>
     <tr><td class="q">1</td><td class="r">U8</td><td>TL16C550CN (UART)</td><td class="n">DIP-40</td></tr>
     <tr><td class="q">1</td><td class="r">U9</td><td>DS1813-15 (reset)</td><td class="n">TO-92</td></tr>
@@ -123,9 +123,9 @@
     <tr><td class="q">1</td><td class="r">H7</td><td>USB-B socket, right angle (XUNPU USB-B10-BRW, LCSC C720549)</td><td class="n">5 V power in</td></tr>
     <tr><td class="q">1</td><td class="r">H8</td><td>pin header 1 x 40, 2.54 mm</td><td class="n">bus monitor</td></tr>
     <tr><td class="q">1</td><td class="r">H12</td><td>pin header 1 x 2</td><td class="n">external clock in</td></tr>
-    <tr><td class="q">1</td><td class="r">J1</td><td>pin header 1 x 2</td><td class="n">FAST: fitted above 8 MHz</td></tr>
+    <tr><td class="q">0</td><td class="r">J1</td><td>none</td><td class="n">not used: leave it empty</td></tr>
     <tr><td class="q">2</td><td class="r">J2, J3</td><td>pin header 1 x 3</td><td class="n">power source; clock source</td></tr>
-    <tr><td class="q">3</td><td class="r">J1, J2, J3</td><td>jumper shunt, 2.54 mm</td><td class="n"></td></tr>
+    <tr><td class="q">2</td><td class="r">J2, J3</td><td>jumper shunt, 2.54 mm</td><td class="n"></td></tr>
   </table>
 
   <h2>Off the board</h2>
@@ -146,10 +146,10 @@
     <tr><td>GAL22V10D-15 or ATF22V10C-15</td><td class="no">never</td><td class="no">never</td></tr>
   </table>
   <p class="note">Every pair also runs at 8 MHz with hopper-bios-8mhz.bin; a -15 GAL never does. * Above the W65C02S's 14 MHz
-  rating, proven on the author's board. <b>J1</b> fitted above 8 MHz. U2, U3: <b>0.3"</b> DIP-28 only. Why: HopperSBCv2.md.</p>
+  rating, proven on the author's board. U2, U3: <b>0.3"</b> DIP-28 only. Why: HopperSBCv2.md.</p>
 
   <p class="note"><b>Programming:</b> U4 takes hopper-bios-8mhz.bin for bring-up, then the BIOS for the can (above); U5 and U6 take
-  HSBC2_DEC.jed and HSBC2_STB_CF4.jed (HSBC2_STB_CF7.jed for a card too slow for it). All from the board page; the full notes: HopperSBCv2.md and the bring-up guide.</p>
+  HSBC2_DEC.jed and HSBC2_STB_CF4.jed, the same at every clock. All from the board page; the full notes: HopperSBCv2.md and the bring-up guide.</p>
 </div>
 </body>
 </html>

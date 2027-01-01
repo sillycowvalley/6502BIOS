@@ -21,7 +21,7 @@ one-page summary is `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`.
 | 7 | the BIOS (8 MHz build) | `system ready 1.16`, `mem` | 750 mA |
 | 8 | a CompactFlash card | `format`, `mem`; then [fill the card](#fill-the-card) | 750 mA |
 | 9 | BENCH on the card | the user LED and button; the I2C header | 750 mA |
-| 10 | the 14.7456 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
+| 10 | the 14.7456 MHz can, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
 | 11 | the bench supply off | the board on USB-B, then on the FTDI cable | (the port) |
 
 Stages 4 to 6 each pass on something seen: the LED, then the terminal. No scope until stage 10,
@@ -58,7 +58,7 @@ cable or the USB port.
 **Power on first, cable last.** The FTDI cable is powered from the PC. Plug its USB end in after
 the board is on. Unplug it before the board goes off.
 
-**J1 (FAST) stays open at 8 MHz** (stages 4 to 9). It is fitted for 14.7456 MHz (stage 10).
+**J1 (FAST) does nothing.** GAL 2 does not read it: leave its shunt off.
 
 ## The current, part by part
 
@@ -78,7 +78,6 @@ estimate; **(r)** is a figure recalled, not read from the sheet here ([Open issu
 | U8 TL16C550CN | 6 | 10 | 20 (e) | 10 at 5 V (TI's only figure); twice it for a maximum |
 | A CompactFlash card and its adapter | 8 | 20-100 (e) | | |
 | D2, the user LED, lit | 4 | 6.6 | 6.6 | as D1 |
-| R6, with J1 fitted | 10 | 0.5 | 0.5 | 5 V / 10k |
 
 | Stage | Likely | Sheet | Stop over |
 |---|---|---|---|
@@ -150,7 +149,6 @@ recalled. The first reading at stage 4 replaces the guess.
 | `/IOBLK`, `/ROMCE` | U5 pins 23, 22 | |
 | `/VIACS` | U6 pin 15 | |
 | ROMOFF (PB7) | H4 pin 9 | |
-| `/FAST` | U6 pin 8 | J1 pin 2 |
 | SOUT (to the PC), SIN (from the PC) | H1 pins 5, 4 | |
 | XOUT (Y1) | C13's pad beside Y1 | U8 pin 17 |
 | VCC, GND | each chip's decoupler, C1-C9 | H2 pins 2, 1 |
@@ -198,8 +196,8 @@ Solder, in this order (low parts first):
 10. SW1 (reset), SW2 (NMI), SW3 (user).
 11. The headers: H1 (1 x 6), H2 (1 x 4), H3, H4 (1 x 10), H5 (1 x 6), H8 (1 x 40), H12 (1 x 2),
     H6 (2 x 22, 2 mm, right angle).
-12. The jumpers: J1 (2 pins), J2 and J3 (3 pins). Shunts: **J3 on 1-2** (`CAN`); **J1 and J2
-    off**.
+12. The jumpers: J2 and J3 (3 pins). Shunts: **J3 on 1-2** (`CAN`); **J2 off**. J1's pads stay
+    empty.
 13. H7, the USB-B socket.
 14. C11 (100 uF): + lead to the silk's +. C10's pads stay empty.
 
@@ -257,7 +255,7 @@ GND pin:
 | 3 | H8 pin 33 (RDY) | 5.0 V (R1) |
 | 4 | U1's socket pin 6 (`/NMI`) | 5.0 V; SW2 held: 0 V |
 | 5 | H4 pin 9 (ROMOFF) | 0 V (R2 pulls it down: the ROM is on at reset) |
-| 6 | U6's socket pin 8 (`/FAST`) | 5.0 V (J1 open) |
+| 6 | U6's socket pin 8 (R6) | 5.0 V |
 | 7 | H3 pin 3 (PA1) | 5.0 V; SW3 held: 0 V |
 
 **Stop** if any pin is wrong.
@@ -317,9 +315,6 @@ save swapping back and forth.
 5. The log ends with the verify passed, no error.
 6. Take the chip out. Label it **U5 DEC**.
 7. As steps 2-6 with `Boards\HopperSBCv2\GAL\HSBC2_STB_CF4.jed`. Label it **U6 STB CF4**.
-8. As steps 2-6 with `Boards\HopperSBCv2\GAL\HSBC2_STB_CF7.jed` on a second GAL. Label it
-   **U6 STB CF7**: the same but slower on the card, for a card too slow for CF4 (stage 8).
-   U6 is CF4 unless a stage says otherwise.
 
 **3b. Burning a ROM**, every time:
 
@@ -365,18 +360,17 @@ Paste back: "both GALs verified", or the log's error.
 
 ## Stage 4: Blink (the CPU, the GALs, the ROM and the VIA)
 
-Blink (`BringUp\Blink.asm`) flips the user LED (D2, PA0) about once a second. It needs no RAM: it
+Blink (`BringUp\Blink.asm`) flips the user LED (D2, PA0) a little faster than once a second. It needs no RAM: it
 keeps nothing in memory and calls nothing. Holding the user button (SW3, PA1) makes it blink four
 times as fast, so the VIA's inputs work too.
 
-| J1 | D2 on (and off) for | SW3 held |
-|---|---|---|
-| open | **494 ms** (3,950,727 cycles) | 123 ms |
-| fitted | 823 ms | 206 ms |
+| D2 on (and off) for | SW3 held |
+|---|---|
+| **823 ms** (6,584,537 cycles) | 206 ms |
 
 The test `BlinkRunsWithNoRamAndNoUart` runs it on the emulated board with no RAM and no UART.
 
-**State:** stage 2 passed. Supply off. J3 on 1-2; J1 and J2 off. Blink burnt (stage 3).
+**State:** stage 2 passed. Supply off. J3 on 1-2; J2 off. Blink burnt (stage 3).
 
 1. Earth yourself (the bench's earth or the strap) before each chip. Fit, **every notch west**:
    - the **8 MHz** can in X1, pin 1 at the south-west corner (half-size: the four receptacles at
@@ -404,8 +398,8 @@ keep a finger on: that chip is in backwards, or the two GALs are swapped.
 
 **4b. The LED.**
 
-1. D2 (green) blinks: on about half a second, off about half a second. Count 10 flashes against a
-   watch: **about 10 seconds** (9.9 s).
+1. D2 (green) blinks: on about 0.8 s, off about 0.8 s. Count 10 flashes against a
+   watch: **about 16 seconds** (16.5 s).
 2. Hold SW3: it blinks four times as fast. Let go: back to the slow rate.
 3. **Never press SW2 (NMI)** on this stage or the next: the NMI vector points at RAM.
 
@@ -426,19 +420,18 @@ BlinkStack (`BringUp\BlinkStack.asm`) shows its steps on D2:
 | Step | D2 | Proves |
 |---|---|---|
 | 1 | **4 slow blinks**, counted in zero page, timed by a subroutine | zero page and the stack (U2) |
-| 2 | **off about 2 s** while it writes and reads back `0x0200`-`0xDFFF`, twice | U2 and U3, every address line |
+| 2 | **off about 3 s** while it writes and reads back `0x0200`-`0xDFFF`, twice | U2 and U3, every address line |
 | 3 | (still off) it copies the ROM into the RAM under it, switches the ROM off (PB7), checks the copy is write-protected | U3 under the ROM, the ROM switch, GAL 1's `/MWR` |
 | 4 | **fast blinking** for ever, from the RAM copy: no ROM wait states | the RAM copy runs |
 | fault | **on for good** after step 1 | step 2 or 3 failed |
 
-| J1 | Slow blinks: on (and off) | Off | Fast blinks: on (and off) |
-|---|---|---|---|
-| open | 494 ms | **1.86 s** | **165 ms** |
-| fitted | 823 ms | 3.06 s | 165 ms |
+| Slow blinks: on (and off) | Off | Fast blinks: on (and off) |
+|---|---|---|
+| 823 ms | **3.06 s** | **165 ms** |
 
 The test `BlinkStackShowsTheStagesAndRunsFastFromTheRamCopy` holds these figures.
 
-**State:** stage 4 passed. Supply off. J1 open. BlinkStack burnt (stage 3).
+**State:** stage 4 passed. Supply off. BlinkStack burnt (stage 3).
 
 1. Earth yourself. Fit U2 and U3 (CY7C199), notches west.
 2. The **BLINKSTACK** AT28C64B in the ZIF.
@@ -456,7 +449,7 @@ The test `BlinkStackShowsTheStagesAndRunsFastFromTheRamCopy` holds these figures
 **5b. The LED.** Watch from power-on:
 
 1. Four slow blinks.
-2. Off about 2 seconds.
+2. Off about 3 seconds.
 3. Fast blinking: count 10 flashes, **about 3.3 seconds**.
 4. Press SW1 (reset): the same again, from step 1, about 150 ms after letting go.
 
@@ -709,9 +702,8 @@ it did.
 **State:** stage 9 passed. Supply off. The 14.7456 MHz can. The BIOS (14 MHz build) burnt (stage 3).
 
 1. Earth yourself. The 8 MHz can out of X1. The 14.7456 MHz can in. Mark beside X1: `14.7456`.
-2. **Fit J1's shunt** (FAST).
-3. The **BIOS 14 MHz** AT28C64B in the ZIF.
-4. Supply on (750 mA limit).
+2. The **BIOS 14 MHz** AT28C64B in the ZIF.
+3. Supply on (750 mA limit).
 
 **10a. PHI2** at H8 pin 29, spring on H8 pin 28. The trigger and measurements as in [If D2 does not blink](#if-d2-does-not-blink), check 2. **Horizontal** **20 ns/div**.
 
@@ -790,7 +782,7 @@ All passing: the v2 is built.
 
 Blink10Hz (`BringUp\Blink10Hz.asm`) is Blink at 10 Hz for showing the board running in TTLSim:
 D2 (PA0) flips every **50 ms**, on 50 ms and off 50 ms, so 10 flashes a second. It is timed for
-the capture's board: X1 at 14 MHz, J1 fitted (701,979 cycles a flip; at 8 MHz it is 87.7 ms). No
+the capture's board: X1 at 14 MHz (701,979 cycles a flip; at 8 MHz it is 87.7 ms). No
 RAM, no button. `Blink10Hz.hex` is all 8K, addressed from 0, which TTLSim's 28C64 needs (Xgpro
 reads it too: checksum `001FD430`).
 
@@ -814,7 +806,7 @@ puts Blink10Hz in for the run only:
 
 For watching the board run cycle by cycle, X1 goes down to **10 Hz** and BlinkSlowClock
 (`BringUp\BlinkSlowClock.asm`) goes in U4: it does nothing but flip D2 (PA0), one INC on port A
-after another. That is 34 cycles a flip with J1 fitted (the ROM and VIA wait states included), so
+after another. That is 34 cycles a flip (the ROM and VIA wait states included), so
 at 10 Hz D2 is on **3.4 s** and off 3.4 s. `BlinkSlowClock.hex` is all 8K, addressed from 0.
 
 TTLSim, headless on the capture with X1 at 10 Hz, measures a flip every **3.400 s**, with no
@@ -839,7 +831,7 @@ stop at the first check that fails.
 | Red on | Should | If not |
 |---|---|---|
 | H8 pin 34 (`/RES`) | 5.0 V; SW1 held: 0 V, back to 5.0 V about 150 ms after letting go | U9 in backwards or not soldered; SW1 shorted |
-| H8 pin 33 (RDY) | about 1.5 to 2 V (a meter's average: high one cycle in three) | 0 V: no PHI2 (check 2 below), U6 (STB) not programmed, or U5 and U6 swapped; 5.0 V: U5 (DEC) not programmed |
+| H8 pin 33 (RDY) | about 1 V (a meter's average: high one cycle in five) | 0 V: no PHI2 (check 2 below), U6 (STB) not programmed, or U5 and U6 swapped; 5.0 V: U5 (DEC) not programmed |
 | H8 pins 16, 17, 18 (A13, A14, A15) | 5.0 V each: the CPU never leaves `0xE000`-`0xFFFF` | the ROM turned round, or not Blink (its checksum); U1 in backwards |
 | H8 pin 37 (`/SLOW`) | under 1 V: nearly every cycle is a ROM read | 5.0 V: U5 (DEC) not fitted or not programmed |
 | H3 pin 2 (PA0) | flips between 0 and 5.0 V with the blink | always 5.0 V: U7 not selected (`/VIACS`, U6 pin 15), or U7 in backwards |
@@ -873,7 +865,7 @@ No PHI2: a bent pin on the can (it folds under instead of entering its receptacl
 | CH3 | H8 pin 32 (SYNC) | clip on C1's GND lead |
 
 Trigger on **CH2**, **Level** **1.50 V**, **Rising**, **Auto**, **100 ns/div**. RDY should be high
-one PHI2 cycle in three (J1 open), SYNC high now and then. SYNC still: the CPU is not running
+one PHI2 cycle in five, SYNC high now and then. SYNC still: the CPU is not running
 (`/RES`, U1, the ROM).
 
 Paste back: the first check that failed, and its reading.
@@ -893,7 +885,6 @@ Paste back: the first check that failed, and its reading.
 | 4 | current climbing, a chip hot | that chip in backwards; U5 and U6 swapped (labels) |
 | 4 | D2 dark or on for good | [If D2 does not blink](#if-d2-does-not-blink); D2 in backwards (long lead to the square pad); R7 |
 | 4 | D2 blinks, SW3 changes nothing | SW3 or R13 not soldered; PA1 at H3 pin 3 should read 5 V up, 0 V held |
-| 4 | blinks two thirds slower than the table | J1's shunt fitted (823 ms) |
 | 4 | widths short, edges round | the probe on 1X, or its menu on 1X; the long ground lead in place of the spring |
 | 4 | the scope never triggers | the Level is another channel's: set it again after the Source |
 | 5 | no blinks at all | U2 (it holds zero page and the stack): in backwards, or its socket |
@@ -905,12 +896,12 @@ Paste back: the first check that failed, and its reading.
 | 7 | Echo works, the BIOS shows nothing | the BIOS built for v1 (**Debug** -> **Board** must be v2); the wrong chip in the ZIF |
 | 8 | `disk not found` with the card on | the adapter turned round on H6; the card not pushed home |
 | 8 | `disk error` | a card that does not do 8-bit True IDE; try another card |
-| 8 | `disk error`, a failed build or a garbled file with U6 CF4, gone with U6 CF7 | the card is too slow for CF4: keep CF7 for it ([HopperSBCv2.md](HopperSBCv2.md#open-issues), open issue 13) |
+| 8 | `disk error`, a failed build or a garbled file with one card, not with another | a card too slow for GAL 2's count: use another ([HopperSBCv2.md](HopperSBCv2.md#open-issues), open issue 13) |
 | 9 | `hex bench` ends in `bad hex` | the cable or its RTS/CTS wires; **Send Program to SBC...** again |
 | 9 | `I2C: NONE` with the module on | its SDA and SCL swapped; its VCC not on H2 pin 2; R3, R4 not soldered |
 | 9 | D2 never lights | D2 in backwards (long lead to the square pad); R7 |
 | 9 | D2 lit all the time | SW3 shorted; PA1 at H3 pin 3 should read 5 V with SW3 up |
-| 10 | the BIOS fails at 14.7456 MHz only | J1 not fitted; the BIOS built at 8 MHz (its 1 ms tick is wrong, nothing else); PHI2's widths (10a) |
+| 10 | the BIOS fails at 14.7456 MHz only | the BIOS built at 8 MHz (its 1 ms tick is wrong, nothing else); PHI2's widths (10a) |
 | 11 | the board resets or runs at random on USB | a weak port: read H2 pin 2 (4.75 V or more), use a charger |
 
 ## Open issues

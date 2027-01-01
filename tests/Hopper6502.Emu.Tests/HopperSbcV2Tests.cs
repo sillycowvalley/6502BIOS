@@ -34,7 +34,7 @@ public class HopperSbcV2Tests
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(14_745_600, sbc.ClockHz);                     // the 14.7456 MHz can
         Assert.Equal(new WaitCounts(4, 3, 2, 4), sbc.Counts);
-        Assert.Equal(new WaitCounts(5, 3, 2, 2), new HopperSbcV2(8_000_000, fastJumper: false).Counts);
+        Assert.Equal(sbc.Counts, new HopperSbcV2(8_000_000).Counts);  // the same at every clock
         Assert.False(sbc.FirstRiseCounted);                          // 14.7456 MHz: the slowest corner
         Assert.True(new HopperSbcV2(8_000_000).FirstRiseCounted);
     }
@@ -117,20 +117,17 @@ public class HopperSbcV2Tests
 
     [Theory]
     // LDA zp from RAM: the read follows a RAM cycle. 14 MHz: W (the first rise is missed at the slowest corner).
-    [InlineData(14_000_000, true, 0xE0, 3 + 4)]   // the CF
-    [InlineData(14_000_000, true, 0xE8, 3 + 3)]   // the UART
-    [InlineData(14_000_000, true, 0xF0, 3 + 2)]   // the VIA
-    [InlineData(14_000_000, true, 0x80, 3)]       // RAM: none
+    [InlineData(14_000_000, 0xE0, 3 + 4)]   // the CF
+    [InlineData(14_000_000, 0xE8, 3 + 3)]   // the UART
+    [InlineData(14_000_000, 0xF0, 3 + 2)]   // the VIA
+    [InlineData(14_000_000, 0x80, 3)]       // RAM: none
     // 8 MHz: GAL 2 sees the first rise, so W - 1
-    [InlineData(8_000_000, true, 0xE0, 3 + 3)]
-    [InlineData(8_000_000, true, 0xE8, 3 + 2)]
-    [InlineData(8_000_000, true, 0xF0, 3 + 1)]
-    [InlineData(8_000_000, false, 0xE0, 3 + 4)]   // FAST open: CF 5 rises
-    [InlineData(8_000_000, false, 0xE8, 3 + 2)]
-    [InlineData(8_000_000, false, 0xF0, 3 + 1)]
-    public void WaitStatesPerAccess(long clockHz, bool fastJumper, byte operand, int expected)
+    [InlineData(8_000_000, 0xE0, 3 + 3)]
+    [InlineData(8_000_000, 0xE8, 3 + 2)]
+    [InlineData(8_000_000, 0xF0, 3 + 1)]
+    public void WaitStatesPerAccess(long clockHz, byte operand, int expected)
     {
-        var sbc = new HopperSbcV2(clockHz, fastJumper: fastJumper);
+        var sbc = new HopperSbcV2(clockHz);
         sbc.LoadRam(new byte[] { 0xA5, operand }, 0x0200);
         sbc.Reset();
         sbc.Cpu.PC = 0x0200;
@@ -138,13 +135,12 @@ public class HopperSbcV2Tests
     }
 
     [Theory]
-    [InlineData(14_000_000, true, 2 + 4 + 4)]
-    [InlineData(8_000_000, true, 2 + 4 + 4)]
-    [InlineData(8_000_000, false, 2 + 2 + 2)]
-    public void BackToBackRomCyclesEachWaitTheFullCount(long clockHz, bool fastJumper, int expected)
+    [InlineData(14_000_000, 2 + 4 + 4)]
+    [InlineData(8_000_000, 2 + 4 + 4)]
+    public void BackToBackRomCyclesEachWaitTheFullCount(long clockHz, int expected)
     {
         // NOP from the ROM: its fetch follows the reset vector's read, its second cycle the fetch
-        var sbc = new HopperSbcV2(clockHz, cardSectors: 64, fastJumper);
+        var sbc = new HopperSbcV2(clockHz, cardSectors: 64);
         sbc.LoadRom(Rom(new byte[] { 0xEA, 0xDB }), 0xE000);
         sbc.Reset();
         long before = sbc.Cycles;
@@ -182,13 +178,13 @@ public class HopperSbcV2Tests
     }
 
     [Fact]
-    public void TheJumperAndTheFirstRiseCanBeChanged()
+    public void TheFirstRiseCanBeChanged()
     {
-        var sbc = new HopperSbcV2 { FastJumper = false, FirstRiseCounted = true };
+        var sbc = new HopperSbcV2 { FirstRiseCounted = true };
         sbc.LoadRam(new byte[] { 0xA5, 0xE0 }, 0x0200);
         sbc.Reset();
         sbc.Cpu.PC = 0x0200;
-        Assert.Equal(3 + 4, sbc.Step());
+        Assert.Equal(3 + 3, sbc.Step());
     }
 
     /// <summary>
@@ -197,13 +193,12 @@ public class HopperSbcV2Tests
     /// cycles completed plus cycles RDY held, from the CPU model's trace).
     /// </summary>
     [Theory]
-    [InlineData(14_000_000, true, 131_366 + 361_064)]
-    [InlineData(16_000_000, true, 131_366 + 361_064)]
-    [InlineData(8_000_000, true, 131_366 + 336_450)]
-    [InlineData(8_000_000, false, 131_366 + 155_924)]
-    public void BootTestRomTakesTheCyclesTtlSimSimulated(long clockHz, bool fastJumper, long expected)
+    [InlineData(14_000_000, 131_366 + 361_064)]
+    [InlineData(16_000_000, 131_366 + 361_064)]
+    [InlineData(8_000_000, 131_366 + 336_450)]
+    public void BootTestRomTakesTheCyclesTtlSimSimulated(long clockHz, long expected)
     {
-        var sbc = new HopperSbcV2(clockHz, cardSectors: 64, fastJumper);
+        var sbc = new HopperSbcV2(clockHz, cardSectors: 64);
         sbc.LoadRom(BootTestRom(), 0xE000);
         long start = sbc.Cycles;
         sbc.Reset();
