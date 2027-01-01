@@ -1,0 +1,533 @@
+<!doctype html>
+<!--
+  Source of HopperSBCv2_Wait_State_GAL.png, beside it: GAL 2 (U6), the wait counter and strobes, in its
+  WAIT 4 form (HSBC2_STB_CF4), as a schematic, with how it works. It summarises
+  ../GAL/HSBC2_STB_CF4.PLD and ../HopperSBCv2.md.
+  Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over HopperSBCv2_Wait_State_GAL.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono; on Windows,
+  Arial and Consolas stand in for them.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wait state GAL: how long does the CPU wait?</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 3px 0; }
+main { grid-template-columns: 1240px 624px; }
+svg { display: block; font-family: "Liberation Sans", Arial, sans-serif; }
+svg .m { font-family: "DejaVu Sans Mono", Consolas, monospace; }
+.grow { flex: 1; }
+.smart { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px 14px; }
+.smart div { border-top: 2px solid var(--line); padding-top: 6px; font-size: 14px; }
+.smart b.h { display: flex; gap: 7px; align-items: center; font-size: 15px; margin-bottom: 3px; }
+.n { display: inline-flex; flex: none; width: 21px; height: 21px; border-radius: 50%; background: #0f1b2d; color: #fde68a; font-size: 12.5px; font-weight: bold; align-items: center; justify-content: center; }
+td.y { text-align: center; } th.y { text-align: center; text-transform: none; letter-spacing: 0; font-size: 11.5px; padding-right: 2px; }
+td.y i { display: inline-block; width: 40px; height: 15px; border-radius: 4px; background: #e9edf3; vertical-align: -2px; }
+td.y i.on { background: #0f1b2d; }
+.big div { font-size: 16.5px; } .big b.h { font-size: 17.5px; }
+.huge div { font-size: 19px; line-height: 1.38; } .huge code { font-size: 17px; } .huge b.h { font-size: 19.5px; margin-bottom: 5px; }
+.io { color: #c25a00; } .ro { color: #b4233a; } .ra { color: #2f7d1f; } .wt { color: #6d3fb8; }
+td.r, th.r { text-align: right; }
+</style>
+</head>
+<body>
+<header><div><h1>Wait state GAL <span>· how long does the CPU wait?</span></h1><div class="sub">GAL 2 (U6) on the Hopper 6502 SBC v2, the WAIT 4 version: it holds the CPU while slow chips answer, and times their strobes</div></div>
+<div class="chips"><div class="chip"><b>10</b> inputs</div><div class="chip"><b>10</b> outputs</div><div class="chip"><b>41</b> of 120 product terms</div><div class="chip"><b>3</b> registers</div><div class="chip">clocked by PHI2</div></div></header>
+<main>
+<div class="col"><section class="panel "><h2>Schematic <small>numbers match the clever parts on the right; the strobe boxes are sums of products</small></h2><svg width="1214" height="660" viewBox="0 0 1214 660"><rect x="196" y="8" width="710" height="644" rx="10" fill="#fbfcfe" stroke="#0f1b2d" stroke-width="2.4"/>
+<text x="872" y="642" fill="#5b6577" font-size="13" text-anchor="end" font-weight="bold">U6 · GAL22V10D-7LP · HSBC2_STB_CF4</text>
+<rect x="4" y="23" width="88" height="30" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="12" y="43" fill="#c25a00" font-size="14" text-anchor="start" font-weight="bold">U7</text>
+<text x="87" y="42" fill="#c25a00" font-size="10.5" text-anchor="end">VIA 21</text>
+<polyline points="92,38 196,38" fill="none" stroke="#c25a00" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="33" fill="#c25a00" font-size="12.5" text-anchor="start" font-weight="bold" class="m">/VIAIRQ</text>
+<polyline points="220,38 286,38" fill="none" stroke="#c25a00" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="29" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="42.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">9</text>
+<rect x="4" y="63" width="88" height="30" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="12" y="83" fill="#c25a00" font-size="14" text-anchor="start" font-weight="bold">U8</text>
+<text x="87" y="82" fill="#c25a00" font-size="10.5" text-anchor="end">UART 30</text>
+<polyline points="92,78 196,78" fill="none" stroke="#c25a00" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="73" fill="#c25a00" font-size="12.5" text-anchor="start" font-weight="bold" class="m">UARTINT</text>
+<polyline points="220,78 286,78" fill="none" stroke="#c25a00" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="69" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="82.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">10</text>
+<rect x="4" y="113" width="88" height="30" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="12" y="133" fill="#c25a00" font-size="14" text-anchor="start" font-weight="bold">U5</text>
+<text x="87" y="132" fill="#c25a00" font-size="10.5" text-anchor="end">GAL 1 23</text>
+<polyline points="92,128 196,128" fill="none" stroke="#c25a00" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="123" fill="#c25a00" font-size="12.5" text-anchor="start" font-weight="bold" class="m">/IOBLK</text>
+<polyline points="220,128 286,128" fill="none" stroke="#c25a00" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="119" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="132.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">5</text>
+<rect x="4" y="153" width="88" height="30" rx="6" fill="#dcedf8" stroke="#0369a1" stroke-width="1.8"/>
+<text x="12" y="173" fill="#0369a1" font-size="14" text-anchor="start" font-weight="bold">U1</text>
+<text x="87" y="172" fill="#0369a1" font-size="10.5" text-anchor="end">CPU 13</text>
+<polyline points="92,168 196,168" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="163" fill="#0369a1" font-size="12.5" text-anchor="start" font-weight="bold" class="m">A4</text>
+<polyline points="220,168 286,168" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="159" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="172.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">4</text>
+<rect x="4" y="193" width="88" height="30" rx="6" fill="#dcedf8" stroke="#0369a1" stroke-width="1.8"/>
+<text x="12" y="213" fill="#0369a1" font-size="14" text-anchor="start" font-weight="bold">U1</text>
+<text x="87" y="212" fill="#0369a1" font-size="10.5" text-anchor="end">CPU 12</text>
+<polyline points="92,208 196,208" fill="none" stroke="#0369a1" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="203" fill="#0369a1" font-size="12.5" text-anchor="start" font-weight="bold" class="m">A3</text>
+<polyline points="220,208 286,208" fill="none" stroke="#0369a1" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="199" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="212.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">3</text>
+<rect x="4" y="243" width="88" height="30" rx="6" fill="#fbe0e4" stroke="#b4233a" stroke-width="1.8"/>
+<text x="12" y="263" fill="#b4233a" font-size="14" text-anchor="start" font-weight="bold">U5</text>
+<text x="87" y="262" fill="#b4233a" font-size="10.5" text-anchor="end">GAL 1 22</text>
+<polyline points="92,258 196,258" fill="none" stroke="#b4233a" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="253" fill="#b4233a" font-size="12.5" text-anchor="start" font-weight="bold" class="m">/ROMCE</text>
+<polyline points="220,258 286,258" fill="none" stroke="#b4233a" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="249" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="262.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">6</text>
+<rect x="4" y="293" width="88" height="30" rx="6" fill="#f1f3f7" stroke="#1e2633" stroke-width="1.8"/>
+<text x="12" y="313" fill="#1e2633" font-size="14" text-anchor="start" font-weight="bold">J1</text>
+<text x="87" y="312" fill="#1e2633" font-size="10.5" text-anchor="end">jumper</text>
+<polyline points="92,308 196,308" fill="none" stroke="#1e2633" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="303" fill="#1e2633" font-size="12.5" text-anchor="start" font-weight="bold" class="m">/FAST</text>
+<polyline points="220,308 286,308" fill="none" stroke="#1e2633" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="299" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="312.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">8</text>
+<rect x="4" y="357" width="88" height="30" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="12" y="377" fill="#6d3fb8" font-size="14" text-anchor="start" font-weight="bold">U5</text>
+<text x="87" y="376" fill="#6d3fb8" font-size="10.5" text-anchor="end">GAL 1 17</text>
+<polyline points="92,372 196,372" fill="none" stroke="#6d3fb8" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="367" fill="#6d3fb8" font-size="12.5" text-anchor="start" font-weight="bold" class="m">/SLOW</text>
+<polyline points="220,372 286,372" fill="none" stroke="#6d3fb8" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="363" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="376.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">7</text>
+<rect x="4" y="413" width="88" height="30" rx="6" fill="#f1f3f7" stroke="#1e2633" stroke-width="1.8"/>
+<text x="12" y="433" fill="#1e2633" font-size="14" text-anchor="start" font-weight="bold">U1</text>
+<text x="87" y="432" fill="#1e2633" font-size="10.5" text-anchor="end">CPU 34</text>
+<polyline points="92,428 196,428" fill="none" stroke="#1e2633" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="423" fill="#1e2633" font-size="12.5" text-anchor="start" font-weight="bold" class="m">RWB</text>
+<polyline points="220,428 286,428" fill="none" stroke="#1e2633" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="419" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="432.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">2</text>
+<rect x="4" y="485" width="88" height="30" rx="6" fill="#f1f3f7" stroke="#1e2633" stroke-width="1.8"/>
+<text x="12" y="505" fill="#1e2633" font-size="14" text-anchor="start" font-weight="bold">J3</text>
+<text x="87" y="504" fill="#1e2633" font-size="10.5" text-anchor="end">clock 2</text>
+<polyline points="92,500 196,500" fill="none" stroke="#1e2633" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="100" y="495" fill="#1e2633" font-size="12.5" text-anchor="start" font-weight="bold" class="m">PHI2</text>
+<polyline points="220,500 286,500" fill="none" stroke="#1e2633" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="196" y="491" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="208" y="504.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="178" cy="308" r="3.6" fill="#1e2633"/>
+<polyline points="178,308 178,316 173,318 183,322 173,326 183,330 178,332 178,338" fill="none" stroke="#1e2633" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="168" y="332" fill="#1e2633" font-size="10.5" text-anchor="end">R6 10k</text>
+<text x="178" y="349" fill="#1e2633" font-size="10.5" text-anchor="middle">+5 V</text>
+<text x="8" y="338" fill="#5b6577" font-size="10.5" text-anchor="start">fitted = low</text>
+<text x="8" y="560" fill="#5b6577" font-size="11.5" text-anchor="start">pins 11, 13: tied</text>
+<text x="8" y="575" fill="#5b6577" font-size="11.5" text-anchor="start">to GND, unused</text>
+<polyline points="286,24 286,632" fill="none" stroke="#0f1b2d" stroke-width="6" stroke-linejoin="round"/>
+<polyline points="286,36 791,36" fill="none" stroke="#c25a00" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="795.5" cy="36" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<text x="293" y="33.5" fill="#c25a00" font-size="11" text-anchor="start" font-weight="bold" class="m">/VIAIRQ</text>
+<polyline points="286,56 808,56" fill="none" stroke="#c25a00" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="293" y="53.5" fill="#c25a00" font-size="11" text-anchor="start" font-weight="bold" class="m">UARTINT</text>
+<path d="M800,25.0 Q833.6,25.0 856,46 Q833.6,67.0 800,67.0 Q814.0,46 800,25.0 Z" fill="#fdebd8" stroke="#c25a00" stroke-width="2"/>
+<circle cx="860.5" cy="46" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<polyline points="865,46 882,46" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="286,97 353,97" fill="none" stroke="#c25a00" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="357.5" cy="97.0" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<text x="293" y="94.5" fill="#c25a00" font-size="10" text-anchor="start" font-weight="bold" class="m">/IOBLK</text>
+<polyline points="286,112 353,112" fill="none" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="357.5" cy="112.0" r="4.5" fill="#fff" stroke="#0369a1" stroke-width="1.8"/>
+<text x="293" y="109.5" fill="#0369a1" font-size="10" text-anchor="start" font-weight="bold" class="m">A4</text>
+<polyline points="286,127 353,127" fill="none" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="357.5" cy="127.0" r="4.5" fill="#fff" stroke="#0369a1" stroke-width="1.8"/>
+<text x="293" y="124.5" fill="#0369a1" font-size="10" text-anchor="start" font-weight="bold" class="m">A3</text>
+<path d="M362,88.0 H396.0 A24.0,24.0 0 0 1 396.0,136.0 H362 Z" fill="#fdebd8" stroke="#c25a00" stroke-width="2"/>
+<text x="387" y="117" fill="#c25a00" font-size="13" text-anchor="middle" font-weight="bold">CF</text>
+<polyline points="420,112 520,112" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="286,157 353,157" fill="none" stroke="#c25a00" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="357.5" cy="157.0" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<text x="293" y="154.5" fill="#c25a00" font-size="10" text-anchor="start" font-weight="bold" class="m">/IOBLK</text>
+<polyline points="286,172 353,172" fill="none" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="357.5" cy="172.0" r="4.5" fill="#fff" stroke="#0369a1" stroke-width="1.8"/>
+<text x="293" y="169.5" fill="#0369a1" font-size="10" text-anchor="start" font-weight="bold" class="m">A4</text>
+<polyline points="286,187 362,187" fill="none" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="293" y="184.5" fill="#0369a1" font-size="10" text-anchor="start" font-weight="bold" class="m">A3</text>
+<path d="M362,148.0 H396.0 A24.0,24.0 0 0 1 396.0,196.0 H362 Z" fill="#fdebd8" stroke="#c25a00" stroke-width="2"/>
+<text x="387" y="177" fill="#c25a00" font-size="13" text-anchor="middle" font-weight="bold">UART</text>
+<polyline points="420,172 520,172" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="286,220.5 353,220.5" fill="none" stroke="#c25a00" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="357.5" cy="220.5" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<text x="293" y="218" fill="#c25a00" font-size="10" text-anchor="start" font-weight="bold" class="m">/IOBLK</text>
+<polyline points="286,235.5 362,235.5" fill="none" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="293" y="233" fill="#0369a1" font-size="10" text-anchor="start" font-weight="bold" class="m">A4</text>
+<path d="M362,210.0 H402.0 A18.0,18.0 0 0 1 402.0,246.0 H362 Z" fill="#fdebd8" stroke="#c25a00" stroke-width="2"/>
+<text x="387" y="233" fill="#c25a00" font-size="13" text-anchor="middle" font-weight="bold">VIA</text>
+<polyline points="420,228 520,228" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="286,272 367,272" fill="none" stroke="#b4233a" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="371.5" cy="272" r="4.5" fill="#fff" stroke="#b4233a" stroke-width="1.8"/>
+<text x="293" y="269.5" fill="#b4233a" font-size="10" text-anchor="start" font-weight="bold" class="m">/ROMCE</text>
+<path d="M376,259 L402,272 L376,285 Z" fill="#fbe0e4" stroke="#b4233a" stroke-width="2"/>
+<text x="406" y="267" fill="#b4233a" font-size="13" text-anchor="start" font-weight="bold">ROM</text>
+<polyline points="402,272 520,272" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="286,302 511,302" fill="none" stroke="#1e2633" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="515.5" cy="302" r="4.5" fill="#fff" stroke="#1e2633" stroke-width="1.8"/>
+<text x="293" y="299.5" fill="#1e2633" font-size="10" text-anchor="start" font-weight="bold" class="m">/FAST</text>
+<rect x="520" y="82" width="98" height="232" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="569" y="97" fill="#6d3fb8" font-size="13" text-anchor="middle" font-weight="bold">START AT</text>
+<text x="530" y="118" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold">CF</text>
+<text x="609" y="120" fill="#6d3fb8" font-size="22" text-anchor="end" font-weight="bold">4</text>
+<text x="530" y="178" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold">UART</text>
+<text x="609" y="180" fill="#6d3fb8" font-size="22" text-anchor="end" font-weight="bold">5</text>
+<text x="530" y="234" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold">VIA</text>
+<text x="609" y="236" fill="#6d3fb8" font-size="22" text-anchor="end" font-weight="bold">6</text>
+<text x="530" y="278" fill="#b4233a" font-size="13" text-anchor="start" font-weight="bold">ROM</text>
+<text x="609" y="280" fill="#6d3fb8" font-size="22" text-anchor="end" font-weight="bold">4</text>
+<text x="526" y="294" fill="#5b6577" font-size="11" text-anchor="start">J1 off:</text>
+<text x="526" y="308" fill="#5b6577" font-size="11" text-anchor="start">CF 3, ROM 6</text>
+<polyline points="618,140 692,140" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<text x="652" y="132" fill="#6d3fb8" font-size="11" text-anchor="middle">load</text>
+<rect x="692" y="82" width="92" height="140" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="2.4"/>
+<text x="738" y="104" fill="#6d3fb8" font-size="13" text-anchor="middle" font-weight="bold">COUNTER</text>
+<text x="738" y="134" fill="#6d3fb8" font-size="18" text-anchor="middle" font-weight="bold">L = 0…7</text>
+<text x="738" y="154" fill="#1e2633" font-size="12.5" text-anchor="middle" class="m">Q2 Q1 Q0</text>
+<text x="738" y="169" fill="#5b6577" font-size="10.5" text-anchor="middle">pins 23 22 14</text>
+<polyline points="672,186 683,186" fill="none" stroke="#6d3fb8" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="687.5" cy="186" r="4.5" fill="#fff" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="669" y="190" fill="#6d3fb8" font-size="10.5" text-anchor="end" font-weight="bold" class="m">/SLOW</text>
+<text x="700" y="190" fill="#6d3fb8" font-size="11" text-anchor="start">run</text>
+<polyline points="672,208 692,208" fill="none" stroke="#1e2633" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="669" y="212" fill="#1e2633" font-size="10.5" text-anchor="end" font-weight="bold" class="m">PHI2</text>
+<polyline points="692,202 701,208 692,214" fill="none" stroke="#1e2633" stroke-width="1.8" stroke-linejoin="round"/>
+<polyline points="784,140 796,140" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<rect x="796" y="122" width="40" height="36" rx="6" fill="#fff" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="816" y="145" fill="#6d3fb8" font-size="13" text-anchor="middle" font-weight="bold">= 7?</text>
+<polyline points="836,140 846,140" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M846,127 L872,140 L846,153 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="2"/>
+<polyline points="872,140 882,140" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="858,174 858,156" fill="none" stroke="#6d3fb8" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="858" cy="151.5" r="4.5" fill="#fff" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="858" y="186" fill="#6d3fb8" font-size="10.5" text-anchor="middle" font-weight="bold" class="m">/SLOW</text>
+<text x="858" y="199" fill="#5b6577" font-size="10" text-anchor="middle">drives only then</text>
+<polyline points="738,222 738,322 540,322 540,572" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<text x="746" y="262" fill="#6d3fb8" font-size="11.5" text-anchor="start">L goes to</text>
+<text x="746" y="276" fill="#6d3fb8" font-size="11.5" text-anchor="start">every strobe</text>
+<polyline points="452,112 452,418" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="452" cy="112" r="3.6" fill="#c25a00"/>
+<polyline points="466,172 466,432" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="466" cy="172" r="3.6" fill="#c25a00"/>
+<polyline points="480,228 480,486" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="480" cy="228" r="3.6" fill="#c25a00"/>
+<polyline points="494,272 494,542" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="494" cy="272" r="3.6" fill="#b4233a"/>
+<rect x="650" y="331.0" width="212" height="62" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="660" y="357" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold">READ: CF or UART</text>
+<text x="660" y="374" fill="#1e2633" font-size="12" text-anchor="start">2nd rise → PHI2D falls in 7</text>
+<circle cx="866.5" cy="362" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<polyline points="871,362 882,362" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="452,344 650,344" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="466,358 650,358" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="452" cy="344" r="3.6" fill="#c25a00"/>
+<circle cx="466" cy="358" r="3.6" fill="#c25a00"/>
+<polyline points="540,381 650,381" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<text x="548" y="375" fill="#1e2633" font-size="10" text-anchor="start" font-weight="bold" class="m">RWB PHI2 PHI2D</text>
+<rect x="650" y="405.0" width="212" height="58" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="660" y="429" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold">WRITE: CF or UART</text>
+<text x="660" y="446" fill="#1e2633" font-size="12" text-anchor="start">2nd rise → the rise into 7</text>
+<circle cx="866.5" cy="434" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<polyline points="871,434 882,434" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="452,418 650,418" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="466,432 650,432" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="540,451 650,451" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<text x="548" y="445" fill="#1e2633" font-size="10" text-anchor="start" font-weight="bold" class="m">RWB</text>
+<rect x="650" y="475.0" width="212" height="46" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="660" y="493" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold">VIA select</text>
+<text x="660" y="510" fill="#1e2633" font-size="12" text-anchor="start">1st rise → PHI2D falls in 7</text>
+<circle cx="866.5" cy="498" r="4.5" fill="#fff" stroke="#c25a00" stroke-width="1.8"/>
+<polyline points="871,498 882,498" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="480,486 650,486" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="540,509 650,509" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<text x="548" y="503" fill="#1e2633" font-size="10" text-anchor="start" font-weight="bold" class="m">PHI2 PHI2D</text>
+<rect x="650" y="531.0" width="212" height="46" rx="6" fill="#fbe0e4" stroke="#b4233a" stroke-width="1.8"/>
+<text x="660" y="549" fill="#b4233a" font-size="13" text-anchor="start" font-weight="bold">ROM output</text>
+<text x="660" y="566" fill="#1e2633" font-size="12" text-anchor="start">whole cycle → PHI2 falls in 7</text>
+<circle cx="866.5" cy="554" r="4.5" fill="#fff" stroke="#b4233a" stroke-width="1.8"/>
+<polyline points="871,554 882,554" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="494,542 650,542" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="540,565 650,565" fill="none" stroke="#6d3fb8" stroke-width="4" stroke-linejoin="round"/>
+<text x="548" y="559" fill="#1e2633" font-size="10" text-anchor="start" font-weight="bold" class="m">PHI2</text>
+<polyline points="286,604 690,604" fill="none" stroke="#1e2633" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="293" y="601.5" fill="#1e2633" font-size="10.5" text-anchor="start" font-weight="bold" class="m">PHI2</text>
+<path d="M690,591 L716,604 L690,617 Z" fill="#f1f3f7" stroke="#1e2633" stroke-width="2"/>
+<polyline points="716,604 882,604" fill="none" stroke="#1e2633" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="558" y="599" fill="#5b6577" font-size="11.5" text-anchor="start">a delay made of a pin</text>
+<text x="726" y="598" fill="#1e2633" font-size="11.5" text-anchor="start">PHI2D, to the strobes</text>
+<rect x="882" y="37" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="50.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">18</text>
+<rect x="882" y="131" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="144.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">20</text>
+<rect x="882" y="353" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="366.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">21</text>
+<rect x="882" y="425" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="438.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">19</text>
+<rect x="882" y="489" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="502.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">15</text>
+<rect x="882" y="545" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="558.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">17</text>
+<rect x="882" y="595" width="24" height="18" rx="3" fill="#0f1b2d" stroke="#0f1b2d" stroke-width="1"/>
+<text x="894" y="608.5" fill="#fff" font-size="12" text-anchor="middle" font-weight="bold">16</text>
+<rect x="1060" y="24" width="148" height="140" rx="6" fill="#dcedf8" stroke="#0369a1" stroke-width="1.8"/>
+<text x="1200" y="93" fill="#0369a1" font-size="15" text-anchor="end" font-weight="bold">U1</text>
+<text x="1200" y="108" fill="#0369a1" font-size="11.5" text-anchor="end">65C02</text>
+<text x="1065" y="50" fill="#1e2633" font-size="11" text-anchor="start" class="m">4 /IRQ</text>
+<text x="1065" y="144" fill="#1e2633" font-size="11" text-anchor="start" class="m">2 RDY</text>
+<polyline points="906,46 1060,46" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="911" y="41" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold" class="m">/IRQ</text>
+<polyline points="906,140 1060,140" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="911" y="135" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">RDY</text>
+<circle cx="1020" cy="140" r="3.6" fill="#6d3fb8"/>
+<polyline points="1020,140 1020,154 1014,157 1026,162 1014,167 1026,172 1020,175 1020,186" fill="none" stroke="#6d3fb8" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="1034" y="176" fill="#6d3fb8" font-size="11.5" text-anchor="start">R1 3k3 to +5 V</text>
+<polyline points="1010,186 1030,186" fill="none" stroke="#6d3fb8" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1060" y="342" width="148" height="64" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="1200" y="373" fill="#c25a00" font-size="15" text-anchor="end" font-weight="bold">U8</text>
+<text x="1200" y="388" fill="#c25a00" font-size="11.5" text-anchor="end">UART</text>
+<text x="1065" y="366" fill="#1e2633" font-size="11" text-anchor="start" class="m">21 /RD1</text>
+<text x="1065" y="394" fill="#1e2633" font-size="11" text-anchor="start" class="m">18 /WR1</text>
+<rect x="1060" y="422" width="148" height="54" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="1200" y="448" fill="#c25a00" font-size="15" text-anchor="end" font-weight="bold">H6</text>
+<text x="1200" y="463" fill="#c25a00" font-size="11.5" text-anchor="end">CF card</text>
+<text x="1065" y="444" fill="#1e2633" font-size="11" text-anchor="start" class="m">25 DIOR-</text>
+<text x="1065" y="466" fill="#1e2633" font-size="11" text-anchor="start" class="m">23 DIOW-</text>
+<polyline points="906,362 1060,362" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="911" y="357" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold" class="m">/IORD</text>
+<circle cx="1000" cy="362" r="3.6" fill="#c25a00"/>
+<polyline points="1000,362 1000,440 1060,440" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="906,434 1024,434 1024,390 1060,390" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="911" y="429" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold" class="m">/IOWR</text>
+<circle cx="1024" cy="434" r="3.6" fill="#c25a00"/>
+<polyline points="1024,434 1024,462 1060,462" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<polyline points="906,498 1040,498 1040,504 1060,504" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="911" y="493" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold" class="m">/VIACS</text>
+<rect x="1060" y="486" width="148" height="38" rx="6" fill="#fdebd8" stroke="#c25a00" stroke-width="1.8"/>
+<text x="1200" y="504" fill="#c25a00" font-size="15" text-anchor="end" font-weight="bold">U7</text>
+<text x="1200" y="519" fill="#c25a00" font-size="11.5" text-anchor="end">VIA</text>
+<text x="1065" y="508" fill="#1e2633" font-size="11" text-anchor="start" class="m">23 /CS2</text>
+<polyline points="906,554 1060,554" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="911" y="549" fill="#b4233a" font-size="13" text-anchor="start" font-weight="bold" class="m">/ROMOE</text>
+<rect x="1060" y="536" width="148" height="38" rx="6" fill="#fbe0e4" stroke="#b4233a" stroke-width="1.8"/>
+<text x="1200" y="554" fill="#b4233a" font-size="15" text-anchor="end" font-weight="bold">U4</text>
+<text x="1200" y="569" fill="#b4233a" font-size="11.5" text-anchor="end">EEPROM</text>
+<text x="1065" y="558" fill="#1e2633" font-size="11" text-anchor="start" class="m">22 /OE</text>
+<text x="926" y="616" fill="#5b6577" font-size="12.5" text-anchor="start">○ = inverted · /NAME = active low</text>
+<circle cx="784" cy="82" r="11" fill="#0f1b2d"/><text x="784" y="86.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">1</text>
+<circle cx="618" cy="82" r="11" fill="#0f1b2d"/><text x="618" y="86.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">2</text>
+<circle cx="882" cy="168" r="11" fill="#0f1b2d"/><text x="882" y="172.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">7</text>
+<circle cx="542" cy="595" r="11" fill="#0f1b2d"/><text x="542" y="599.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">4</text>
+<circle cx="876" cy="410" r="11" fill="#0f1b2d"/><text x="876" y="414.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">5</text>
+<circle cx="876" cy="478" r="11" fill="#0f1b2d"/><text x="876" y="482.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">8</text>
+<circle cx="980" cy="398.0" r="11" fill="#0f1b2d"/><text x="980" y="402.5" fill="#fde68a" font-size="13" font-weight="bold" text-anchor="middle">6</text></svg></section><section class="panel grow"><h2>One CompactFlash access <small>14.7456 MHz, drawn from the GAL’s equations; ▲ = a PHI2 rise</small></h2><svg width="1214" height="424" viewBox="0 0 1214 424"><polyline points="201.846,20 201.846,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="369.538,20 369.538,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="537.231,20 537.231,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="704.923,20 704.923,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="872.615,20 872.615,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="1040.31,20 1040.31,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="1208,20 1208,420" fill="none" stroke="#c9d0dc" stroke-width="1.2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<text x="159.923" y="14" fill="#5b6577" font-size="12" text-anchor="middle">RAM</text>
+<text x="285.692" y="14" fill="#5b6577" font-size="12" text-anchor="middle" font-weight="bold">the CPU asks the CF</text>
+<text x="453.385" y="14" fill="#5b6577" font-size="12" text-anchor="middle" font-weight="bold">wait</text>
+<text x="621.077" y="14" fill="#5b6577" font-size="12" text-anchor="middle" font-weight="bold">wait</text>
+<text x="788.769" y="14" fill="#5b6577" font-size="12" text-anchor="middle" font-weight="bold">wait</text>
+<text x="956.462" y="14" fill="#5b6577" font-size="12" text-anchor="middle">wait, or already done</text>
+<text x="1124.15" y="14" fill="#5b6577" font-size="12" text-anchor="middle">RAM</text>
+<polyline points="118.226,28 202.052,28 202.052,46 285.877,46 285.877,28 369.702,28 369.702,46 453.528,46 453.528,28 537.353,28 537.353,46 621.178,46 621.178,28 705.004,28 705.004,46 788.829,46 788.829,28 872.654,28 872.654,46 956.48,46 956.48,28 1040.55,28 1040.55,46 1124.38,46 1124.38,28 1208,28" fill="none" stroke="#1e2633" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="42" fill="#1e2633" font-size="13" text-anchor="start" font-weight="bold" class="m">PHI2</text>
+<path d="M285.6923076923077,24 l-4.5,9 h9 z" fill="#1e2633"/>
+<path d="M453.38461538461536,24 l-4.5,9 h9 z" fill="#1e2633"/>
+<path d="M621.0769230769231,24 l-4.5,9 h9 z" fill="#1e2633"/>
+<path d="M788.7692307692307,24 l-4.5,9 h9 z" fill="#1e2633"/>
+<path d="M956.4615384615383,24 l-4.5,9 h9 z" fill="#1e2633"/>
+<rect x="0" y="62" width="1214" height="174" rx="8" fill="none" stroke="#d9dee7" stroke-width="1.2"/>
+<text x="124" y="79" fill="#1e2633" font-size="13" text-anchor="start" font-weight="bold">Slow parts: /SLOW misses the first rise.</text>
+<text x="382" y="79" fill="#5b6577" font-size="12.5" text-anchor="start">4 waits</text>
+<polyline points="118.226,91 294.779,91 294.779,106 1133.28,106 1133.28,91 1208,91" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="102" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">/SLOW</text>
+<path d="M118.22645169230769,128 l5,-9 H459.9023133538461 l5,9 l-5,9 H123.22645169230769 Z" fill="#f4f5f8" stroke="#5b6577" stroke-width="1.6"/>
+<text x="291.564" y="133" fill="#5b6577" font-size="13.5" text-anchor="middle" font-weight="bold">0</text>
+<path d="M464.9023133538461,128 l5,-9 H627.5529796923076 l5,9 l-5,9 H469.9023133538461 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="548.728" y="133" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">4</text>
+<path d="M632.5529796923076,128 l5,-9 H795.2036460307692 l5,9 l-5,9 H637.5529796923076 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="716.378" y="133" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">5</text>
+<path d="M800.2036460307692,128 l5,-9 H962.8543123692307 l5,9 l-5,9 H805.2036460307692 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="884.029" y="133" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">6</text>
+<path d="M967.8543123692307,128 l5,-9 H1130.752251076923 l5,9 l-5,9 H972.8543123692307 Z" fill="#cdb6f2" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="1051.8" y="133" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">7  done</text>
+<path d="M1135.752251076923,128 l5,-9 H1203.0 l5,9 l-5,9 H1140.752251076923 Z" fill="#f4f5f8" stroke="#5b6577" stroke-width="1.6"/>
+<text x="1171.88" y="133" fill="#5b6577" font-size="13.5" text-anchor="middle" font-weight="bold">0</text>
+<text x="4" y="133" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">L</text>
+<rect x="294.779" y="151" width="691.621" height="15" fill="#eae0fa"/>
+<polyline points="118.226,151 294.779,151 294.779,166 986.4,166 986.4,151 1208,151" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="162" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">RDY</text>
+<rect x="651.098" y="180" width="426.545" height="15" fill="#fdebd8"/>
+<polyline points="118.226,180 651.098,180 651.098,195 1077.64,195 1077.64,180 1208,180" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="191" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold" class="m">/IORD</text>
+<rect x="651.098" y="209" width="335.301" height="15" fill="#fbe0e4"/>
+<polyline points="118.226,209 651.098,209 651.098,224 986.4,224 986.4,209 1208,209" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="220" fill="#b4233a" font-size="13" text-anchor="start" font-weight="bold" class="m">or /IOWR</text>
+<text x="864.371" y="192" fill="#c25a00" font-size="12" text-anchor="middle" font-weight="bold">read strobe, 170 ns</text>
+<text x="818.749" y="221" fill="#b4233a" font-size="12" text-anchor="middle" font-weight="bold">write strobe, 136 ns</text>
+<rect x="0" y="246" width="1214" height="174" rx="8" fill="none" stroke="#d9dee7" stroke-width="1.2"/>
+<text x="124" y="263" fill="#1e2633" font-size="13" text-anchor="start" font-weight="bold">Fast parts: the first rise counts.</text>
+<text x="346" y="263" fill="#5b6577" font-size="12.5" text-anchor="start">3 waits, and exactly the same strobes</text>
+<polyline points="118.226,275 266.343,275 266.343,290 936.945,290 936.945,275 1208,275" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="286" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">/SLOW</text>
+<path d="M118.22645169230769,312 l5,-9 H288.5425614769231 l5,9 l-5,9 H123.22645169230769 Z" fill="#f4f5f8" stroke="#5b6577" stroke-width="1.6"/>
+<text x="205.885" y="317" fill="#5b6577" font-size="13.5" text-anchor="middle" font-weight="bold">0</text>
+<path d="M293.5425614769231,312 l5,-9 H456.19322781538455 l5,9 l-5,9 H298.5425614769231 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="377.368" y="317" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">4</text>
+<path d="M461.19322781538455,312 l5,-9 H623.8438941538461 l5,9 l-5,9 H466.19322781538455 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="545.019" y="317" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">5</text>
+<path d="M628.8438941538461,312 l5,-9 H791.4945604923076 l5,9 l-5,9 H633.8438941538461 Z" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="712.669" y="317" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">6</text>
+<path d="M796.4945604923076,312 l5,-9 H959.1452268307692 l5,9 l-5,9 H801.4945604923076 Z" fill="#cdb6f2" stroke="#6d3fb8" stroke-width="1.6"/>
+<text x="880.32" y="317" fill="#6d3fb8" font-size="13.5" text-anchor="middle" font-weight="bold">7  done</text>
+<path d="M964.1452268307692,312 l5,-9 H1203.0 l5,9 l-5,9 H969.1452268307692 Z" fill="#f4f5f8" stroke="#5b6577" stroke-width="1.6"/>
+<text x="1086.07" y="317" fill="#5b6577" font-size="13.5" text-anchor="middle" font-weight="bold">0</text>
+<text x="4" y="317" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">L</text>
+<rect x="266.343" y="335" width="540.043" height="15" fill="#eae0fa"/>
+<polyline points="118.226,335 266.343,335 266.343,350 806.385,350 806.385,335 1208,335" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="346" fill="#6d3fb8" font-size="13" text-anchor="start" font-weight="bold" class="m">RDY</text>
+<rect x="471.084" y="364" width="421.352" height="15" fill="#fdebd8"/>
+<polyline points="118.226,364 471.084,364 471.084,379 892.436,379 892.436,364 1208,364" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="375" fill="#c25a00" font-size="13" text-anchor="start" font-weight="bold" class="m">/IORD</text>
+<rect x="471.084" y="393" width="335.301" height="15" fill="#fbe0e4"/>
+<polyline points="118.226,393 471.084,393 471.084,408 806.385,408 806.385,393 1208,393" fill="none" stroke="#b4233a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="4" y="404" fill="#b4233a" font-size="13" text-anchor="start" font-weight="bold" class="m">or /IOWR</text>
+<text x="681.76" y="376" fill="#c25a00" font-size="12" text-anchor="middle" font-weight="bold">read strobe, 170 ns</text>
+<text x="638.735" y="405" fill="#b4233a" font-size="12" text-anchor="middle" font-weight="bold">write strobe, 136 ns</text></svg></section></div>
+<div class="col"><section class="panel "><h2>How it works</h2><ul class="rules">
+<li><b>GAL 1 says “slow”</b> (<code>/SLOW</code>): this is I/O or the ROM.</li>
+<li><b>RDY goes low</b>, so the CPU holds still and repeats the cycle.</li>
+<li><b>Each PHI2 rise counts one.</b> The first loads the device’s start number.</li>
+<li><b>At 7 it is done.</b> RDY goes high, the cycle ends, and the count clears.</li>
+</ul></section><section class="panel "><h2>The count <small>three registers</small></h2><svg width="598" height="128" viewBox="0 0 598 128"><rect x="4" y="30" width="58" height="46" rx="6" fill="#fff" stroke="#5b6577" stroke-width="1.8"/>
+<text x="33" y="50" fill="#5b6577" font-size="16" text-anchor="middle" font-weight="bold">0</text>
+<text x="33" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">000</text>
+<rect x="79" y="30" width="58" height="46" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="108" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">1</text>
+<text x="108" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">001</text>
+<polyline points="137,53 149,53" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M154,53 l-9,-5 v10 z" fill="#6d3fb8"/>
+<rect x="154" y="30" width="58" height="46" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="183" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">2</text>
+<text x="183" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">011</text>
+<polyline points="212,53 224,53" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M229,53 l-9,-5 v10 z" fill="#6d3fb8"/>
+<rect x="229" y="30" width="58" height="46" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="258" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">3</text>
+<text x="258" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">010</text>
+<polyline points="287,53 299,53" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M304,53 l-9,-5 v10 z" fill="#6d3fb8"/>
+<rect x="304" y="30" width="58" height="46" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="333" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">4</text>
+<text x="333" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">110</text>
+<polyline points="362,53 374,53" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M379,53 l-9,-5 v10 z" fill="#6d3fb8"/>
+<rect x="379" y="30" width="58" height="46" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="408" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">5</text>
+<text x="408" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">111</text>
+<polyline points="437,53 449,53" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M454,53 l-9,-5 v10 z" fill="#6d3fb8"/>
+<rect x="454" y="30" width="58" height="46" rx="6" fill="#eae0fa" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="483" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">6</text>
+<text x="483" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">101</text>
+<polyline points="512,53 524,53" fill="none" stroke="#6d3fb8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M529,53 l-9,-5 v10 z" fill="#6d3fb8"/>
+<rect x="529" y="30" width="58" height="46" rx="6" fill="#cdb6f2" stroke="#6d3fb8" stroke-width="1.8"/>
+<text x="558" y="50" fill="#6d3fb8" font-size="16" text-anchor="middle" font-weight="bold">7</text>
+<text x="558" y="68" fill="#1e2633" font-size="13" text-anchor="middle" class="m">100</text>
+<polyline points="333,98 333,86" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M333,77 l-5,9 h10 z" fill="#c25a00"/>
+<text x="333" y="112" fill="#c25a00" font-size="12.5" text-anchor="middle" font-weight="bold">CF, ROM</text>
+<polyline points="408,98 408,86" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M408,77 l-5,9 h10 z" fill="#c25a00"/>
+<text x="408" y="112" fill="#c25a00" font-size="12.5" text-anchor="middle" font-weight="bold">UART</text>
+<polyline points="483,98 483,86" fill="none" stroke="#c25a00" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M483,77 l-5,9 h10 z" fill="#c25a00"/>
+<text x="483" y="112" fill="#c25a00" font-size="12.5" text-anchor="middle" font-weight="bold">VIA</text>
+<text x="33" y="92" fill="#5b6577" font-size="12" text-anchor="middle">resting</text>
+<text x="558" y="92" fill="#6d3fb8" font-size="12.5" text-anchor="middle" font-weight="bold">done</text>
+<polyline points="558,30 558,14 33,14 33,20" fill="none" stroke="#5b6577" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M33,29 l-5,-9 h10 z" fill="#5b6577"/>
+<text x="296" y="10" fill="#5b6577" font-size="12" text-anchor="middle">the next rise clears it</text></svg></section><section class="panel "><h2>Who waits how long</h2><table><tr><th>Device</th><th>Starts at</th><th>Rises</th><th>Wait states</th><th>Read</th><th>Write</th></tr>
+<tr><td class="io"><b>CompactFlash</b></td><td>4</td><td><b>4</b></td><td>3 or 4</td><td>170 ns</td><td>136 ns</td></tr>
+<tr><td class="io"><b>UART</b></td><td>5</td><td><b>3</b></td><td>2 or 3</td><td>102 ns</td><td>68 ns</td></tr>
+<tr><td class="io"><b>VIA</b></td><td>6</td><td><b>2</b></td><td>1 or 2</td><td colspan="2">select, 102 ns</td></tr>
+<tr><td class="ro"><b>ROM</b> (boot copy)</td><td>4</td><td><b>4</b></td><td>3 or 4</td><td colspan="2">271 ns or more to answer</td></tr>
+<tr><td class="ra"><b>RAM</b></td><td>–</td><td>–</td><td>0</td><td colspan="2">never stops</td></tr></table>
+<div class="note">J1 fitted, 14.7456 MHz. “WAIT 4” is the CF’s count. WAIT 7 is the same chip with the CF starting at 1, for a card too slow for this one.</div></section><section class="panel "><h2>What is smart about it</h2><div class="smart big" style="grid-template-columns:repeat(2,1fr);gap:9px 16px"><div><b class="h"><span class="n">1</span>One bit at a time</b>The count is in Gray code: each step changes one bit, so a strobe decoded from it cannot glitch between steps.</div><div><b class="h"><span class="n">2</span>One finish line</b>Every device ends at 7. Only the <b>start</b> differs, so the ending logic is shared.</div><div><b class="h"><span class="n">3</span>Right either way</b>At 14.7 MHz <code>/SLOW</code> and the first rise arrive together. Strobes start at the 2nd rise <b>counted</b>, so missing one only adds a wait.</div><div><b class="h"><span class="n">4</span>A delay made of a pin</b>PHI2 goes out of pin 16 and back in: 7.5 ns late at most. It holds reads on past the CPU’s sample.</div><div><b class="h"><span class="n">5</span>Writes finish early</b><code>/IOWR</code> ends half a cycle before the CPU lets go, so address and data are still steady.</div><div><b class="h"><span class="n">6</span>Two chips, one pair</b>A3 picks CF or UART, so they share <code>/IORD</code> and <code>/IOWR</code>. That freed two pins.</div><div><b class="h"><span class="n">7</span>RDY is let go</b>Driven only in a slow cycle. Otherwise R1 holds it up, and the CPU’s <code>WAI</code> can pull it low.</div><div><b class="h"><span class="n">8</span>The VIA comes last</b>The VIA acts on every PHI2 high, so its select waits for the count and is gone before the next one.</div></div></section><section class="panel grow"><h2>Still being proved</h2><div>Clever part 3 is right about the <b>count</b>. But if <code>/SLOW</code> changes just as PHI2 rises, the three registers could catch different answers. No sheet rules that out at 14.7 MHz; hours of <code>soak</code> are the test.</div></section></div>
+</main>
+<footer><span>The logic: <code>Boards/HopperSBCv2/GAL/HSBC2_STB_CF4.PLD</code> · the board: <code>Boards/HopperSBCv2/HopperSBCv2.md</code></span><span>Burn <code>HSBC2_STB_CF4.jed</code></span></footer>
+</body>
+</html>
