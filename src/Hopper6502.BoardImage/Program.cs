@@ -55,7 +55,7 @@ internal static class Program
         };
         foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2_BOM.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
             sink.Add((name, File.ReadAllBytes(Path.Combine(board, name))));
-        sink.Add(("HopperSBCv2_Bring_Up_Cheat_Sheet.png", File.ReadAllBytes(Path.Combine(board, "Infographics", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"))));
+        foreach (string f in Directory.GetFiles(Path.Combine(board, "Infographics"), "*.png").Order()) sink.Add((Path.GetFileName(f), File.ReadAllBytes(f)));
         foreach (string f in Directory.GetFiles(Path.Combine(board, "GAL")).Order()) sink.Add(("GAL/" + Path.GetFileName(f), File.ReadAllBytes(f)));
         foreach (string f in Directory.GetFiles(Path.Combine(board, "BringUp"), "*.hex").Order()) sink.Add(("BringUp/" + Path.GetFileName(f), File.ReadAllBytes(f)));
         Zip(Path.Combine(downloads, "hopper-kitchen-sink.zip"), sink);
@@ -103,6 +103,8 @@ internal static class Program
         HopperSBCv2.md                     the board: parts, memory map, timing, in full
         HopperSBCv2_Bring_Up.md            the bring-up guide, stage by stage
         HopperSBCv2_Bring_Up_Cheat_Sheet.png  the bring-up on one page
+        HopperSBCv2_Decoder_GAL.png        the decoder GAL on one page: its schematic and how it works
+        HopperSBCv2_Wait_State_GAL.png     the wait state GAL on one page
         GAL/                               both GALs: .jed to program, .PLD the sources (stage 3)
         BringUp/                           the bring-up ROMs: Blink, BlinkStack, Echo and the rest (stages 4-6)
         hopper-bios-8mhz.bin               the BIOS ROM for the 8 MHz bring-up can (stage 7), 8K for 0xE000
