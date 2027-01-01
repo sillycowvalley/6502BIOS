@@ -54,18 +54,18 @@ A socketed oscillator: 14.7456 MHz for use, 8 MHz for bring-up (10 MHz for slowe
 Teensy adapter instead (a 2-pin header, squared by a socketed 74AHCT14 fitted only for that), down
 to single steps. A 1 x 40 header carries the whole CPU bus and the wait-state strobes for
 monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). GAL 2 holds RDY low for slow devices
-(the `FAST` jumper selects the fast counts, which are also safe at 8 MHz). At 14.7456 MHz the decode
+(one set of counts for every clock). At 14.7456 MHz the decode
 reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
 GAL's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),
 which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Wait states):
 
-| Device | Waits at 14.7456 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
-|--------|--------------------------------:|-----------------------------:|
-| RAM | 0 | 0 |
-| CompactFlash | 3 or 4 | 4 or 5 |
-| UART | 2 or 3 | 2 or 3 |
-| VIA | 1 or 2 | 1 or 2 |
-| ROM (reads, during the copy) | 3 or 4 | 1 or 2 |
+| Device | Waits |
+|--------|------:|
+| RAM | 0 |
+| CompactFlash | 3 or 4 |
+| UART | 2 or 3 |
+| VIA | 1 or 2 |
+| ROM (reads, during the copy) | 3 or 4 |
 
 A v2 BIOS is built with `CPU_14MHZ` (the 14.7456 MHz can; `CPU_16MHZ` for a 16 MHz can, `CPU_10MHZ` for slower parts, `CPU_8MHZ` for bring-up), `W65C22_VIA` and
 `UART_16C550`. The VIA timer interrupt is 1 ms: 16000 cycles at 16 MHz, 14746 at 14.7456 MHz, 10000 at 10 MHz, 8000 at 8 MHz.

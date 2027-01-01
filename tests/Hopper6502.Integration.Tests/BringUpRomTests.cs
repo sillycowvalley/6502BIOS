@@ -26,9 +26,9 @@ public class BringUpRomTests
         return rom;
     }
 
-    private static HopperSbcV2 Boot(string name, long clockHz, bool fastJumper, bool ram, bool uart)
+    private static HopperSbcV2 Boot(string name, long clockHz, bool ram, bool uart)
     {
-        var sbc = new HopperSbcV2(clockHz, cardSectors: 64, fastJumper)
+        var sbc = new HopperSbcV2(clockHz, cardSectors: 64)
         {
             LowRamFitted = ram,
             HighRamFitted = ram,
@@ -80,7 +80,7 @@ public class BringUpRomTests
         Assert.Equal(expected, sum8);
     }
 
-    /// <summary>D2's half period (on, or off): 494 ms at 8 MHz with J1 open, a quarter of it with SW3 held.</summary>
+    /// <summary>D2's half period (on, or off): 823 ms at 8 MHz, a quarter of it with SW3 held.</summary>
     /// <summary>
     /// The Intel HEX files beside the sources (Boards/HopperSBCv2/BringUp/*.hex, all 8K) are what
     /// the sources build: they are what Xgpro loads, with no IDE needed.
@@ -108,16 +108,15 @@ public class BringUpRomTests
     }
 
     [Theory]
-    [InlineData(8_000_000, false, 3_950_727)]
-    [InlineData(8_000_000, true, 6_584_537)]
-    [InlineData(14_000_000, true, 6_584_537)]
-    public void BlinkRunsWithNoRamAndNoUart(long clockHz, bool fastJumper, long expectedHalf)
+    [InlineData(8_000_000, 6_584_537)]
+    [InlineData(14_000_000, 6_584_537)]
+    public void BlinkRunsWithNoRamAndNoUart(long clockHz, long expectedHalf)
     {
-        var sbc = Boot("Blink", clockHz, fastJumper, ram: false, uart: false);
+        var sbc = Boot("Blink", clockHz, ram: false, uart: false);
         var at = LedChanges(sbc, 5, 10 * clockHz);
         Assert.Equal(5, at.Count);
         long half = at[4] - at[3];
-        log.WriteLine($"{clockHz} {fastJumper}: first {at[0]}, half period {half} cycles = {half * 1000.0 / clockHz:F1} ms");
+        log.WriteLine($"{clockHz}: first {at[0]}, half period {half} cycles = {half * 1000.0 / clockHz:F1} ms");
         Assert.Equal(expectedHalf, half);
         Assert.Equal(half, at[3] - at[2]);
         Assert.True(sbc.RomEnabled);
@@ -130,14 +129,14 @@ public class BringUpRomTests
     }
 
     /// <summary>
-    /// Blink10Hz: D2 flips every 50 ms (10 flashes a second) on the capture's board, 14 MHz with J1
-    /// fitted, the figure TTLSim measures on HopperSBCv2.ttlproj.
+    /// Blink10Hz: D2 flips every 50 ms (10 flashes a second) on the capture's board at 14 MHz,
+    /// the figure TTLSim measures on HopperSBCv2.ttlproj.
     /// </summary>
     [Fact]
     public void Blink10HzFlipsEvery50MsAtTheCapturesClock()
     {
         const long clockHz = 14_000_000;
-        var sbc = Boot("Blink10Hz", clockHz, fastJumper: true, ram: false, uart: false);
+        var sbc = Boot("Blink10Hz", clockHz, ram: false, uart: false);
         var at = LedChanges(sbc, 6, 2 * clockHz);
         Assert.Equal(6, at.Count);
         long half = at[5] - at[4];
@@ -147,13 +146,13 @@ public class BringUpRomTests
     }
 
     /// <summary>
-    /// BlinkSlowClock: D2 flips every 34 cycles with J1 fitted, 3.4 s with X1 at 10 Hz, as TTLSim
+    /// BlinkSlowClock: D2 flips every 34 cycles, 3.4 s with X1 at 10 Hz, as TTLSim
     /// measures it on HopperSBCv2.ttlproj.
     /// </summary>
     [Fact]
     public void BlinkSlowClockFlipsEvery34Cycles()
     {
-        var sbc = Boot("BlinkSlowClock", 14_000_000, fastJumper: true, ram: false, uart: false);
+        var sbc = Boot("BlinkSlowClock", 14_000_000, ram: false, uart: false);
         var at = LedChanges(sbc, 6, 1000);
         Assert.Equal(6, at.Count);
         log.WriteLine(string.Join(" ", at));
@@ -188,16 +187,15 @@ public class BringUpRomTests
     /// fast blinking from the RAM copy (half period in ms), as the bring-up document quotes them.
     /// </summary>
     [Theory]
-    [InlineData(8_000_000, false, 493.8, 1855, 164.6)]
-    [InlineData(8_000_000, true, 823.1, 3061, 164.6)]
-    [InlineData(14_000_000, true, 470.3, 1808, 94.1)]
-    public void BlinkStackShowsTheStagesAndRunsFastFromTheRamCopy(long clockHz, bool fastJumper, double slowMs, double testMs, double fastMs)
+    [InlineData(8_000_000, 823.1, 3061, 164.6)]
+    [InlineData(14_000_000, 470.3, 1808, 94.1)]
+    public void BlinkStackShowsTheStagesAndRunsFastFromTheRamCopy(long clockHz, double slowMs, double testMs, double fastMs)
     {
-        var sbc = Boot("BlinkStack", clockHz, fastJumper, ram: true, uart: false);
+        var sbc = Boot("BlinkStack", clockHz, ram: true, uart: false);
         var at = LedChanges(sbc, 14, 20 * clockHz);
         Assert.Equal(14, at.Count);
         long slow = at[2] - at[1], test = at[9] - at[8], fast = at[13] - at[12];
-        log.WriteLine($"{clockHz} {fastJumper}: slow half {slow * 1000.0 / clockHz:F1} ms, test {test * 1000.0 / clockHz:F0} ms, fast half {fast * 1000.0 / clockHz:F1} ms");
+        log.WriteLine($"{clockHz}: slow half {slow * 1000.0 / clockHz:F1} ms, test {test * 1000.0 / clockHz:F0} ms, fast half {fast * 1000.0 / clockHz:F1} ms");
         Assert.False(sbc.RomEnabled);
         Assert.InRange(slow * 1000.0 / clockHz, slowMs * 0.999, slowMs * 1.001);
         Assert.InRange(test * 1000.0 / clockHz, testMs * 0.999, testMs * 1.001);
@@ -207,7 +205,7 @@ public class BringUpRomTests
     [Fact]
     public void BlinkStackWithoutTheHighRamLeavesTheLedOn()
     {
-        var sbc = Boot("BlinkStack", 8_000_000, false, ram: true, uart: false);
+        var sbc = Boot("BlinkStack", 8_000_000, ram: true, uart: false);
         sbc.HighRamFitted = false;
         var at = LedChanges(sbc, 20, 80_000_000);
         log.WriteLine($"changes: {at.Count}");
@@ -219,7 +217,7 @@ public class BringUpRomTests
     [Fact]
     public void BlinkStackWithoutAnyRamNeverSwitchesTheRomOff()
     {
-        var sbc = Boot("BlinkStack", 8_000_000, false, ram: false, uart: false);
+        var sbc = Boot("BlinkStack", 8_000_000, ram: false, uart: false);
         var at = LedChanges(sbc, 20, 80_000_000);
         log.WriteLine($"changes: {at.Count}");
         Assert.True(at.Count < 8);
@@ -227,11 +225,11 @@ public class BringUpRomTests
     }
 
     [Theory]
-    [InlineData(8_000_000, false)]
-    [InlineData(14_000_000, true)]
-    public void EchoPrintsItsBannerAndSendsBackEachKey(long clockHz, bool fastJumper)
+    [InlineData(8_000_000)]
+    [InlineData(14_000_000)]
+    public void EchoPrintsItsBannerAndSendsBackEachKey(long clockHz)
     {
-        var sbc = Boot("Echo", clockHz, fastJumper, ram: true, uart: true);
+        var sbc = Boot("Echo", clockHz, ram: true, uart: true);
         var output = new StringBuilder();
         sbc.Transmitted += b => output.Append((char)b);
         sbc.RunCycles(clockHz / 100);

@@ -2,15 +2,12 @@ namespace Hopper6502.Emu;
 
 /// <summary>
 /// The PHI2 rises GAL 2 counts (W) for each slow device: the count it loads is 8 - W, and it
-/// releases RDY at 7. The FAST jumper (J1) picks one of two sets.
+/// releases RDY at 7. One set for every clock.
 /// </summary>
 public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, int Rom)
 {
-    /// <summary>The FAST jumper fitted (the counts for 10 MHz and up, also safe at 8 MHz): CF 4, UART 3, VIA 2, ROM 4.</summary>
-    public static WaitCounts FastFitted => new(4, 3, 2, 4);
-
-    /// <summary>The FAST jumper open (8 MHz only): CF 5, UART 3, VIA 2, ROM 2.</summary>
-    public static WaitCounts FastOpen => new(5, 3, 2, 2);
+    /// <summary>GAL 2's counts (HSBC2_STB_CF4.PLD): CF 4, UART 3, VIA 2, ROM 4.</summary>
+    public static WaitCounts Gal2 => new(4, 3, 2, 4);
 }
 
 /// <summary>
@@ -95,14 +92,13 @@ public sealed class HopperSbcV2 : HopperBoard
     private bool lastCycleCard;
 
     /// <summary>
-    /// A v2 board at a clock (14 MHz, or 8 MHz for bring-up) with a card of a number of sectors,
-    /// and the FAST jumper fitted (the board's default) or open. With card slots it is the v3 board.
+    /// A v2 board at a clock (14 MHz, or 8 MHz for bring-up) with a card of a number of sectors.
+    /// With card slots it is the v3 board.
     /// </summary>
-    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536, bool fastJumper = true, CardSlots? slots = null)
+    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536, CardSlots? slots = null)
         : base(clockHz, new Uart16C550(clockHz))
     {
         Card = new CompactFlash(cardSectors);
-        FastJumper = fastJumper;
         Slots = slots;
         FirstRiseCounted = clockHz <= FirstRiseClockHz;
         Array.Fill(rom, (byte)0xFF);
@@ -122,11 +118,8 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The CompactFlash card.</summary>
     public CompactFlash Card { get; }
 
-    /// <summary>True with the FAST jumper (J1) fitted: the 14 MHz wait counts. May be changed between runs.</summary>
-    public bool FastJumper { get; set; }
-
-    /// <summary>The rises GAL 2 counts per device, from <see cref="FastJumper"/>.</summary>
-    public WaitCounts Counts => FastJumper ? WaitCounts.FastFitted : WaitCounts.FastOpen;
+    /// <summary>The rises GAL 2 counts per device.</summary>
+    public WaitCounts Counts => WaitCounts.Gal2;
 
     /// <summary>
     /// True when GAL 2 sees the first PHI2 rise of a slow cycle that follows a fast one, which saves

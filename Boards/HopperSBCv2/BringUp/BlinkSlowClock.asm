@@ -1,6 +1,6 @@
 // Blink for a slow clock, for watching the Hopper SBC v2 run in TTLSim with X1 at 10 Hz: the user
 // LED (D2, PA0) flips as fast as the CPU can flip it, one INC on port A after another. That is 34
-// cycles a flip with J1 fitted (the ROM and VIA wait states included): 3.4 s at 10 Hz, so D2 is on
+// cycles a flip (the ROM and VIA wait states included): 3.4 s at 10 Hz, so D2 is on
 // about 3.4 seconds and off as long, and every bus cycle can be watched.
 // Like Blink, it needs no RAM: no zero-page variables, no stack, no subroutines.
 // BlinkSlowClock.hex beside it is this file built, all 8K, addressed from 0, which TTLSim's 28C64

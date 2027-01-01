@@ -1,7 +1,7 @@
 Name     HSBC2_STB_CF4;
 PartNo   HSBC2-2;
-Date     2027-01-01;
-Revision C;
+Date     2027-01-02;
+Revision D;
 Designer Hopper SBC v2;
 Company  Hopper 6502;
 Assembly Hopper SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md);
@@ -11,9 +11,10 @@ Device   g22v10;
 /*  GAL 2: the wait counter, RDY, the CF/UART strobes, the ROM's /OE,
  *  the VIA's select and /IRQ.  Clocked by PHI2 (pin 1).
  *
- *  CF4: the CompactFlash counts 4 rises with J1 fitted, PIO mode 3 and 4
- *  timing.  HSBC2_STB_CF7.PLD beside it is the same but for the CF (7
- *  rises, PIO mode 0): for a card that cannot keep up with this one.
+ *  One GAL for every clock, 8 to 16 MHz.  The counts are in PHI2 rises and
+ *  are right at 16 MHz; a slower clock only makes each wait longer.  The
+ *  board's jumper J1 (FAST, pin 8) is not read: fitted or open, no change.
+ *  CF4: the CompactFlash counts 4 rises, PIO mode 3 and 4 timing.
  *
  *  COUNTER.  Q2..Q0 hold L in Gray code (1 001, 2 011, 3 010, 4 110,
  *  5 111, 6 101, 7 100), so one bit changes a step and no decoded strobe
@@ -25,18 +26,17 @@ Device   g22v10;
  *  rises, so that first rise may or may not count: a device gets W - 1
  *  or W wait states, and every count below is right either way.
  *
- *      W (FAST fitted)   CF 4, UART 3, VIA 2, ROM 4
- *      W (FAST open)     CF 5, UART 3, VIA 2, ROM 2
+ *      W   CF 4, UART 3, VIA 2, ROM 4
  *
- *  The CF's 4 (FAST) gives PIO mode 3 and 4 timing: at 14.7456 MHz a
- *  read strobe of about 170 ns, a write of about 136 ns (mode 4 asks 70).
- *  Its 5 (FAST open) gives PIO mode 0 at 8 MHz (437 and 375 ns; mode 0
- *  asks 290).
+ *  The CF's 4 gives PIO mode 3 and 4 timing: at 16 MHz a read strobe of
+ *  about 156 ns and a write of about 125 ns (mode 4 asks 70), at 8 MHz
+ *  about 312 and 250 ns.  PIO mode 0 (290 ns) is not offered: a card
+ *  too slow for these times needs a slower can, or another card.
  *
- *  The ROM's 4 (FAST) is for a 16 MHz can: a fast GAL takes one of them
- *  as the early rise, and the 28C64B-15 gets four whole cycles, 250 ns
- *  (271 ns at 14.7456 MHz), where it needs 198.  Only the copy at reset
- *  reads the ROM, so the count costs boot time and nothing else.
+ *  The ROM's 4 is for a 16 MHz can: a fast GAL takes one of them as the
+ *  early rise, and the 28C64B-15 gets four whole cycles, 250 ns (271 ns at
+ *  14.7456 MHz), where it needs 198.  Only the copy at reset reads the ROM,
+ *  so the count costs boot time and nothing else.
  *
  *  STROBES.  /IORD and /IOWR serve both the CF and the UART: A3 picks
  *  which answers (the CF's /CS0 and the UART's CS0 are A3).  They start
@@ -65,7 +65,7 @@ PIN  4 = A4;
 PIN  5 = !IOBLK;
 PIN  6 = !ROMCE;
 PIN  7 = !SLOW;
-PIN  8 = !FAST;        /* jumper J1 fitted = low = the 14 MHz counts */
+PIN  8 = NC8;          /* jumper J1 and its pull-up: not read */
 PIN  9 = !VIAIRQ;
 PIN 10 = UARTINT;
 PIN 11 = NC11;         /* tied to GND on the board */
@@ -91,16 +91,15 @@ z   = !Q2 & !Q1 & !Q0;
 Q0.d = SLOW & !Q2 & !Q1 & Q0
      # SLOW & Q2 & Q1
      # SLOW & z & ua
-     # SLOW & z & via
-     # SLOW & z & rom & !FAST;
+     # SLOW & z & via;
 Q1.d = SLOW & !Q2 & Q0
      # SLOW & Q1 & !Q0
      # SLOW & z & cf
      # SLOW & z & ua
-     # SLOW & z & rom & FAST;
+     # SLOW & z & rom;
 Q2.d = SLOW & Q1 & !Q0
      # SLOW & Q2 & Q0
-     # SLOW & z & cf & FAST
+     # SLOW & z & cf
      # SLOW & z & ua
      # SLOW & z & via
      # SLOW & z & rom;
@@ -110,20 +109,14 @@ PHI2D = PHI2;
 RDY    = Q2 & !Q1 & !Q0;
 RDY.oe = SLOW;
 
-IORD = cf & FAST & RWB & Q2 & Q0
-     # cf & FAST & RWB & Q2 & !Q1 & PHI2D
-     # cf & FAST & RWB & Q2 & !Q1 & PHI2
-     # cf & !FAST & RWB & Q2 & Q1
-     # cf & !FAST & RWB & Q2 & Q0
-     # cf & !FAST & RWB & Q2 & PHI2D
-     # cf & !FAST & RWB & Q2 & PHI2
+IORD = cf & RWB & Q2 & Q0
+     # cf & RWB & Q2 & !Q1 & PHI2D
+     # cf & RWB & Q2 & !Q1 & PHI2
      # ua & RWB & Q2 & !Q1 & Q0
      # ua & RWB & Q2 & !Q1 & PHI2D
      # ua & RWB & Q2 & !Q1 & PHI2;
 
-IOWR = cf & FAST & !RWB & Q2 & Q0
-     # cf & !FAST & !RWB & Q2 & Q1
-     # cf & !FAST & !RWB & Q2 & Q0
+IOWR = cf & !RWB & Q2 & Q0
      # ua & !RWB & Q2 & !Q1 & Q0;
 
 ROMOE = rom & !Q2 # rom & Q1 # rom & Q0 # rom & PHI2;

@@ -69,7 +69,7 @@ brings Messages forward. Click either tab at any time.
 | **Call Stack** (Machine tab) | The method the program is in and the methods that called it. Double-click a line to go there. |
 | **Memory** (Machine tab) | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
 
-The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14.7456 MHz`; at 10 and 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
+The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14.7456 MHz`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
 board too (`(SBC v2)`).
 Drag the bar between Source and the tabs below it to give either more room.
@@ -201,11 +201,11 @@ were there needs Tools → Install /bin on Card. Everything below is the same on
 
 | | Hopper 6502 SBC v2 |
 |---|---|
-| Clock | 14.7456 MHz (the board's can), 16 MHz (past the CPU's 14 MHz rating), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock → FAST Jumper Fitted**; the faster clocks always have it). On Windows it starts at 14.7456 MHz, in the browser at 16 |
+| Clock | 14.7456 MHz (the board's can), 16 MHz (past the CPU's 14 MHz rating), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**). On Windows it starts at 14.7456 MHz, in the browser at 16 |
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
-| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 4 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 4 at 14.7456 MHz; one fewer at 10 and 8 MHz when the cycle before was not slow. Counted in the cycles |
 | Assembler symbols | `CPU_14MHZ` (`CPU_16MHZ` at 16 MHz, `CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 

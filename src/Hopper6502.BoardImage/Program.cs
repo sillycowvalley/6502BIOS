@@ -106,9 +106,9 @@ internal static class Program
         GAL/                               both GALs: .jed to program, .PLD the sources (stage 3)
         BringUp/                           the bring-up ROMs: Blink, BlinkStack, Echo and the rest (stages 4-6)
         hopper-bios-8mhz.bin               the BIOS ROM for the 8 MHz bring-up can (stage 7), 8K for 0xE000
-        hopper-bios-10mhz.bin              the BIOS ROM for a 10 MHz can (slower GALs or SRAMs; HopperSBCv2.md), J1 fitted
-        hopper-bios-14mhz.bin              the BIOS ROM for the 14 MHz can with J1 fitted, 8K for 0xE000
-        hopper-bios-16mhz.bin              the BIOS ROM for a 16 MHz can, past the CPU's 14 MHz rating (HopperSBCv2.md), J1 fitted
+        hopper-bios-10mhz.bin              the BIOS ROM for a 10 MHz can (slower GALs or SRAMs; HopperSBCv2.md)
+        hopper-bios-14mhz.bin              the BIOS ROM for the 14 MHz can, 8K for 0xE000
+        hopper-bios-16mhz.bin              the BIOS ROM for a 16 MHz can, past the CPU's 14 MHz rating (HopperSBCv2.md)
         HopperSBCv2.epro2                  the board in EasyEDA, to change it
 
         Fill the card from https://sillycowvalley.github.io/6502BIOS/ (Your own board: Install /bin,

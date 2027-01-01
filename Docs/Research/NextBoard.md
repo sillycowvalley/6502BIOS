@@ -105,7 +105,6 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 | DS1813-5 | 1 | Reset |
 | 14 MHz oscillator (DIP-14 can, socketed) + an 8 MHz can for bring-up | 1 | Clock |
 | CF-to-IDE-44 adapter on a 2 mm 2 x 22 right-angle header | 1 | Disk |
-| Jumper | 1 | `FAST` (GAL 2 wait counts for 14 MHz; safe to leave fitted at 8 MHz) |
 | 10k x 6, 3k3 x 1, 470 R + LED | | Pull-ups (CF, PB7 pull-down, RDY), activity light |
 | 100 nF per chip, 10 uF bulk | | Decoupling |
 
@@ -117,7 +116,7 @@ decode needs about 15 inputs and 13 outputs, so it splits in two: GAL 1 decodes 
 
 The equations of record, with their fuse maps and the board they run in, are in
 [Boards/HopperSBCv2](../../Boards/HopperSBCv2/HopperSBCv2.md) (`GAL/HSBC2_DEC.PLD`,
-`GAL/HSBC2_STB_CF4.PLD`, or `HSBC2_STB_CF7.PLD` for a slow card); this section gives the shape and the reasons.
+`GAL/HSBC2_STB_CF4.PLD`); this section gives the shape and the reasons.
 
 ### GAL 1: decode
 
@@ -138,9 +137,9 @@ The equations of record, with their fuse maps and the board they run in, are in
 
 | Pins | Signals |
 |------|---------|
-| Inputs (10) | PHI2 (clock pin), R/W, A3, A4, `/IOBLK`, `/ROMCE`, `/SLOW`, `FAST` jumper, VIA IRQ, UART INT |
+| Inputs (9) | PHI2 (clock pin), R/W, A3, A4, `/IOBLK`, `/ROMCE`, `/SLOW`, VIA IRQ, UART INT |
 | Outputs (10) | counter Q0-Q2, `RDY`, `/IORD`, `/IOWR`, `/ROMOE`, `/VIACS`, `/IRQ`, `PHI2D` (PHI2 one GAL delay later) |
-| Used | 22 of 22 (two inputs spare, tied low) |
+| Used | 19 of 22 (three inputs spare: two tied low, one pulled high) |
 
 - **The counter** counts PHI2 rises during a slow cycle, in Gray code (one bit changes per step,
   so no strobe decoded from it glitches), loads a per-device start value on the first rise it
@@ -203,15 +202,15 @@ Measured on the captured board in TTLSim. Two figures: one fewer when GAL 2 sees
 PHI2 rise (always at 8 MHz; at 14 MHz only with fast GALs), the higher one for a slow cycle right
 after another (back to back) and at 14 MHz at the slowest corner. Both are safe:
 
-| Device | Waits (`FAST` fitted) | Waits at 8 MHz (`FAST` open) | Why |
-|--------|---------------------:|-----------------------------:|-----|
-| RAM (CY7C199-15) | 0 | 0 | 3.9 ns to spare in the simulation |
-| CompactFlash | 3 or 4 | 4 or 5 | PIO mode 3 and 4 with `FAST` (write strobe ≥ 80 and 70 ns: 143 ns at 14 MHz); mode 0 open at 8 MHz (≥ 290 ns: 375 ns) |
-| TL16C550C | 2 or 3 | 2 or 3 | strobe ≥ 40 ns, starting at the second rise counted |
-| W65C22S | 1 or 2 | 1 or 2 | its select is set up a whole cycle before the PHI2 rise it acts on |
-| ROM (only during the copy at start-up) | 3 or 4 | 1 or 2 | AT28C64B-15: 150 ns access |
+| Device | Waits | Why |
+|--------|------:|-----|
+| RAM (CY7C199-15) | 0 | 3.9 ns to spare in the simulation |
+| CompactFlash | 3 or 4 | PIO mode 3 and 4 (write strobe ≥ 80 and 70 ns: 143 ns at 14 MHz, 250 ns at 8 MHz) |
+| TL16C550C | 2 or 3 | strobe ≥ 40 ns, starting at the second rise counted |
+| W65C22S | 1 or 2 | its select is set up a whole cycle before the PHI2 rise it acts on |
+| ROM (only during the copy at start-up) | 3 or 4 | AT28C64B-15: 150 ns access |
 
-The 14 MHz counts are also safe at 8 MHz (only slower), so the jumper can simply stay fitted.
+The counts are the same at every clock: a slower one only makes each wait longer.
 
 ## 2. Highest clock with cheap DIP parts
 
@@ -253,8 +252,7 @@ copy at start-up, so it runs with wait states. A ROM read needs
 | 8 MHz | 125 ns | **1** | 250 ns | 52.5 ns |
 | 14 MHz | 71.4 ns | **2** | 214 ns | 16.7 ns |
 
-GAL 2 counts 2 rises for the ROM, or 4 with the `FAST` jumper: 1 or 2 waits at 8 MHz, 3 or 4 with
-`FAST` (the first-rise race, GAL 2 above), one more than 14 MHz needs, so that a 16 MHz can has enough. Slower grades need more:
+GAL 2 counts 4 rises for the ROM: 3 or 4 waits (the first-rise race, GAL 2 above), one more than 14 MHz needs, so that a 16 MHz can has enough. Slower grades need more:
 
 | Part | Access | Waits at 8 MHz | Waits at 14 MHz |
 |------|-------:|---------------:|----------------:|
@@ -278,8 +276,7 @@ used and no address lines are left over.
 
 **Copy time.** The copy loop itself runs from the ROM, so its instruction fetches and dummy reads
 wait too: 11 waited reads per byte copied. Measured on the captured board in TTLSim (`LDA (zp),Y` /
-`STA (zp),Y` loop): **28.7 ms** at 14 MHz, **35.9 ms** at 8 MHz with `FAST` open (47.2 ms with it
-fitted); the emulator takes the same cycles. Copying a
+`STA (zp),Y` loop): **33.4 ms** at 14.7456 MHz, **58.5 ms** at 8 MHz; the emulator takes the same cycles. Copying a
 15-byte loop to zero page first and running it there would halve that; not worth the bytes.
 
 ### Copying ROM to RAM at boot
@@ -287,7 +284,7 @@ fitted); the emulator takes the same cycles. Copying a
 | Step | |
 |------|---|
 | Reset | The VIA resets its pins to inputs; a 10k pull-down holds PB7 (`ROMOFF`) low: ROM is mapped for reads at `0xE000`-`0xFFFF`, writes there go to the RAM underneath |
-| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 36 ms at 8 MHz, 29 ms at 14 MHz |
+| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 58.5 ms at 8 MHz, 33.4 ms at 14.7456 MHz |
 | Switch | The BIOS makes PB7 an output and drives it high. The next instruction fetch comes from the identical RAM copy, so execution carries on seamlessly |
 | After | GAL 1 blocks writes to `0xE000`-`0xFFFF`, so a stray applet cannot damage the BIOS. The reset button brings the ROM back |
 | Cost | About 30 bytes of boot code, one VIA pin (PB7, then reserved like PB0/PB1), no extra chip |
@@ -372,7 +369,7 @@ The BIOS uses it in one place: `BIOS/Time.asm` sets the VIA timer to interrupt e
 | Loops that count instructions (I2C bit timing) | SCL high 0.57 us instead of 1 us; 400 kHz parts need 0.6 us | One extra `NOP` under `CPU_14MHZ` |
 | Timeouts written as loop counts | Shorter | Use the 1 ms tick for CF timeouts |
 | **Not** dependent: baud rate | The UART has its own crystal | none |
-| **Not** dependent: CF and UART wait states | Set by the `FAST` jumper on GAL 2 | none |
+| **Not** dependent: CF and UART wait states | Counted by GAL 2, the same at every clock | none |
 
 **Bring-up with the socketed oscillator:** fit the 8 MHz can and build with `CPU_8MHZ` (or use
 the boot-time measurement below); once the board works, fit the 14 MHz can and build with
@@ -465,8 +462,7 @@ The IDE-44 carries no card-detect line, so the board has no card detect.
 CF PIO mode 4 (8-bit): strobe ≥ 70 ns, address setup ≥ 25 ns, cycle ≥ 120 ns; mode 0: strobe ≥ 290 ns,
 address setup ≥ 70 ns, cycle ≥ 600 ns. GAL 2 starts the strobe at the second PHI2 rise it counts
 (70 ns or more after `/CS0`), holds a read until the cycle ends and ends a write half a cycle
-early: with `FAST` (4 rises) a write strobe of 143 ns at 14 MHz, mode 3 and 4 timing; open (5
-rises, at 8 MHz) 375 ns, mode 0. IORDY is not used (HopperSBCv2.md, open issue 13). The sector
+early: 4 rises, a write strobe of 143 ns at 14 MHz and 250 ns at 8 MHz, mode 3 and 4 timing. IORDY is not used (HopperSBCv2.md, open issue 13). The sector
 loop itself spaces data reads 11 cycles apart, so the cycle limit is met. Use real CF cards
 (industrial 1-8 GB) at 5 V, not SD-to-CF adapters.
 
@@ -537,7 +533,7 @@ On v1, 92% of a `CC.COM` load was spent in `EEPROM.asm`. After loading, EDIT's o
 | `CompactFlash` | Done (prototype, 10 tests) |
 | `Uart16C550` | Done: registers with divisor latch, FIFOs, interrupt priorities, auto RTS/CTS |
 | `HopperSbcV2` | Done: CF at `0xE0`, UART at `0xE8`, ROM copied to RAM via VIA PB7 with write protection, 8 or 14 MHz |
-| Wait states | Done: every bus cycle (the CPU's dummy cycles too) is counted as GAL 2 counts it, W or W - 1 rises (FAST jumper, back to back, first rise); `Step` adds them |
+| Wait states | Done: every bus cycle (the CPU's dummy cycles too) is counted as GAL 2 counts it, W or W - 1 rises (back to back, first rise); `Step` adds them |
 | IDE | Done: a "card image" file setting; open / save images |
 | Tests | Next-board decode and wait counts; ROM copy and write protection; every BIOS file system, shell and applet test on CF and the 16550 at 8 and 14 MHz; benchmarks |
 
