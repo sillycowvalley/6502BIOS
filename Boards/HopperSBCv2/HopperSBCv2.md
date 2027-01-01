@@ -616,8 +616,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `HopperSBCv2_Bring_Up.md` | The bench bring-up, stage by stage |
 | `HopperSBCv2_Board_Proof.md` | The bench script that proves the BIOS, every applet and benchmark, the 14.7456 MHz build and other CompactFlash cards on the board, with the emulator's predicted times |
 | `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.html`, `.png` | The bring-up on one page |
-| `Infographics/HopperSBCv2_Decoder_GAL.html`, `.png` | GAL 1 on one page: its schematic, how it works, what is smart about it |
-| `Infographics/HopperSBCv2_Wait_State_GAL.html`, `.png` | GAL 2 (CF4) on one page: its schematic, a CF access cycle by cycle, how it works, what is smart about it |
+| `Infographics/HopperSBCv2_Decoder_GAL.html`, `.png` | GAL 1 on one page: its schematic, how it works, what is neat about it |
+| `Infographics/HopperSBCv2_Wait_State_GAL.html`, `.png` | GAL 2 (CF4) on one page: its schematic, a CF access cycle by cycle, how it works, what is neat about it |
 
 The fuse maps are GalForge's (github.com/sillycowvalley/GalForge), compiled from the `.PLD`
 files. Their 5,828 logic fuses are the ones the capture runs, fuse for fuse; GAL 2's registers
