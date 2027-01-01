@@ -36,6 +36,19 @@ public class BoardSettingsTests
         Assert.True(new AppSettings { V2ClockMHz = 10, V2FastJumper = false }.V2FastJumperFitted);   // fitted above 8 MHz
     }
 
+    /// <summary>The IDE in the browser runs at 16 MHz: on a first visit, and once for settings kept from before; a later choice stays.</summary>
+    [Fact]
+    public void TheBrowserRunsAt16MHzUntilAnotherClockIsChosen()
+    {
+        Assert.Equal(16, AppSettings.ForBrowser(null).V2ClockMHz);
+        Assert.Equal(16, AppSettings.ForBrowser("{ \"V2ClockMHz\": 14 }").V2ClockMHz);
+        Assert.Equal(8, AppSettings.ForBrowser("{ \"V2ClockMHz\": 8 }").V2ClockMHz);
+        var chosen = AppSettings.ForBrowser(null);
+        chosen.V2ClockMHz = 14;
+        Assert.Equal(14, AppSettings.ForBrowser(chosen.ToJson()).V2ClockMHz);
+        Assert.Equal(14, new AppSettings().V2ClockMHz);              // Windows: the board's own can
+    }
+
     [Fact]
     public void TheV2SessionDescribesItself()
     {

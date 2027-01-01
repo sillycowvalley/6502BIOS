@@ -7,7 +7,7 @@ description: Re-run the "Other C compilers" comparison - cc against llvm-mos, Os
 
 Compare cc (ours, it compiles on the board) with the modern 6502 cross-compilers llvm-mos, Oscar64
 and cc65. All four compile the same C sources, run as BIOS applets on the emulated Hopper SBC v2
-(14.7456 MHz), and are timed from the Enter after the program's name to the next prompt.
+(seconds given at 16 MHz), and are timed from the Enter after the program's name to the next prompt.
 
 The results live in the "Other C compilers" section of `Benchmarks/README.md` and in
 `Docs/Infographics/C_Compilers_Shootout.html` and its `.png`. Keep both current: any cc change that
@@ -529,8 +529,8 @@ its `printf` links a 32-bit divide for `%ld` even where nothing prints a `long`.
 
 ## 5. Update the results
 
-1. **`Benchmarks/README.md`, "Other C compilers":** the table (cycles, seconds at 14.7456 MHz =
-   cycles / 14,745,600, bytes, "Against cc" = their cycles / cc's cycles), the main commit
+1. **`Benchmarks/README.md`, "Other C compilers":** the table (cycles, seconds at 16 MHz =
+   cycles / 16,000,000, bytes, "Against cc" = their cycles / cc's cycles), the main commit
    measured, the versions and options table, the per-compiler notes and "What they do that cc does
    not". State current truth; no history.
 2. **`Docs/Infographics/C_Compilers_Shootout.html`:**
@@ -562,6 +562,7 @@ its `printf` links a 32-bit divide for `%ld` even where nothing prints a `long`.
 - **The BIOS heap starts after the file:** BSS in the file (llvm-mos `FULL`, cc65 `BSS` as `rw`), or
   the sieve's flags overwrite variables.
 - **Oscar64's `main`** must be declared `void main(void)` in the runtime copy to match the samples.
-- **The clock** is 14.7456 MHz (`HopperSbcV2.FastClockHz`). Seconds use that, not 14 MHz.
+- **The clock**: the tests count cycles at 14.7456 MHz (`HopperSbcV2.FastClockHz`); they are the same at 16 MHz
+  within 0.05%. Seconds are cycles at 16 MHz, the web emulator's speed of record (`BoardRelease.ClockHz`).
 - **One change at a time:** several cc PRs at once fight over cc2's room below `Tree.treePage`. The
   steward session coordinates cc work; ask it before starting cc sessions.

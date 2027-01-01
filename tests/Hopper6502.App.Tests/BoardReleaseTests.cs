@@ -17,7 +17,7 @@ public class BoardReleaseTests
     /// <summary>A board running the release's BIOS on a card, at the prompt.</summary>
     internal static Board Boot(byte[] card)
     {
-        var board = new Board(ownThread: false);
+        var board = new Board(ownThread: false, clockHz: BoardRelease.ClockHz);
         var (image, origin) = BoardRelease.ReadRomFile(BoardRelease.RomFile(release.Value.Bios));
         board.Session.LoadRom(image, origin);
         board.Session.LoadCardImage((byte[])card.Clone());
@@ -32,6 +32,17 @@ public class BoardReleaseTests
         board.Session.Send(line + "\r");
         board.RunUntil(() => board.Output.Length > start + line.Length + 2 && board.Terminal.AtPrompt());
         return board.Output.ToString()[start..].Replace("\r", "");
+    }
+
+    /// <summary>The page's board runs at 16 MHz and its ROM is the 16 MHz build: the BIOS's second is a second.</summary>
+    [Fact]
+    public void TheReleaseRunsAt16MHzWithItsOwnBios()
+    {
+        Assert.Equal(16_000_000, BoardRelease.ClockHz);
+        Assert.Contains("CPU_16MHZ", release.Value.Bios.Defines);
+        using var board = Boot(release.Value.Card);
+        Assert.Equal(16_000_000, board.Session.ClockHz);
+        Assert.Contains("real 0.6", Run(board, "cd /usr/src/asm") + Run(board, "asm sieve") + Run(board, "time sieve"));
     }
 
     [Fact]

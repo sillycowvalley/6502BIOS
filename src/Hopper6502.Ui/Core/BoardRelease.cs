@@ -1,4 +1,5 @@
 using Hopper6502.Asm;
+using Hopper6502.Emu;
 
 namespace Hopper6502;
 
@@ -7,12 +8,16 @@ namespace Hopper6502;
 /// a 32 MB card with /bin and /usr filled, the same files the IDE's Install /bin and Install /usr
 /// put there (<see cref="BinPrograms"/>, <see cref="UsrFiles"/>), written straight into the image
 /// with <see cref="CardWriter"/>. Built when the page is published (src/Hopper6502.BoardImage).
+/// The page's board runs at <see cref="ClockHz"/>, and the ROM is built for it.
 /// <see cref="Refresh"/> brings a visitor's card up to the release, keeping their own files. UI-free.
 /// </summary>
 public static class BoardRelease
 {
     /// <summary>The card's size: 65536 sectors of 512 bytes (32 MB), as the IDE's card.</summary>
     public const int CardSectors = 65536;
+
+    /// <summary>The clock the page's board runs at, and its BIOS is built for: 16 MHz, the web emulator's speed of record.</summary>
+    public const long ClockHz = HopperSbcV2.OverclockHz;
 
     /// <summary>
     /// The BIOS and the release card, built from the repository above a folder. Errors name what
@@ -29,7 +34,7 @@ public static class BoardRelease
         if (biosPath == null) errors.Add("BIOS/BIOS.asm is not there.");
         else
         {
-            bios = BuiltPrograms.Build(biosPath, Text);
+            bios = BuiltPrograms.Build(biosPath, Text, AssemblerOptions.HopperSbcV2DefinesFor(ClockHz));
             if (!bios.Success) errors.Add($"BIOS.asm: {bios.Messages.FirstOrDefault(m => !m.IsWarning)}");
         }
 

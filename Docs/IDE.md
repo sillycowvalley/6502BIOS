@@ -201,7 +201,7 @@ were there needs Tools → Install /bin on Card. Everything below is the same on
 
 | | Hopper 6502 SBC v2 |
 |---|---|
-| Clock | 14.7456 MHz (the board's can), 16 MHz (past the CPU's 14 MHz rating), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock → FAST Jumper Fitted**; the faster clocks always have it) |
+| Clock | 14.7456 MHz (the board's can), 16 MHz (past the CPU's 14 MHz rating), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock → FAST Jumper Fitted**; the faster clocks always have it). On Windows it starts at 14.7456 MHz, in the browser at 16 |
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
@@ -691,7 +691,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
 - In the browser, the emulator runs at about 12 MHz flat out in headless Chromium on a cloud
-  machine, a little under the board's 14.7456 MHz; not yet measured on a PC (Debug → Full Speed, run
+  machine, under the 16 MHz it aims for there; not yet measured on a PC (Debug → Full Speed, run
   Mandelbrot, read the MHz in the status bar).
 - In the browser, at 200% screen scaling the layout came out cramped in headless Chromium
   (125% was right); not yet checked on a real high-resolution screen.

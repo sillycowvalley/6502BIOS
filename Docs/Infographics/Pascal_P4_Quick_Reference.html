@@ -215,19 +215,19 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Hello, on the board <small>a card filled by Install /bin and /usr</small></h2>
 <pre class="crt"><i>/ $</i> <b>cd /usr/src/p4</b>
-<i>/usr/src/p4 $</i> <b>pas prun</b>              <u>// once: about 61 s</u>
+<i>/usr/src/p4 $</i> <b>pas prun</b>              <u>// once: about 40 s</u>
 prun: 29206 bytes
-<i>/usr/src/p4 $</i> <b>join pcom.bin -p pcom.j</b>   <u>// once: 1.7 s</u>
+<i>/usr/src/p4 $</i> <b>join pcom.bin -p pcom.j</b>   <u>// once: 1.0 s</u>
 <i>/usr/src/p4 $</i> <b>prun pcom hello.pas hello.pc</b>
                                   <u>// its listing on the console</u>
 <i>/usr/src/p4 $</i> <b>cmp hello.pc hello.p4</b>
                                   <u>// prints nothing: the same</u></pre>
         <div class="sub2">A sample as a code file</div>
-<pre class="crt"><i>/usr/src/p4 $</i> <b>pas pasm</b>              <u>// once: about 26 s</u>
+<pre class="crt"><i>/usr/src/p4 $</i> <b>pas pasm</b>              <u>// once: about 15 s</u>
 <i>/usr/src/p4 $</i> <b>pasm hello</b>            <u>// joins hello.bin itself</u>
 <i>/usr/src/p4 $</i> <b>prun hello</b></pre>
         <div class="sub2">P-code as text</div>
-<pre class="crt"><i>/usr/src/p4 $</i> <b>pas pint</b>              <u>// once: about 75 s</u>
+<pre class="crt"><i>/usr/src/p4 $</i> <b>pas pint</b>              <u>// once: about 49 s</u>
 <i>/usr/src/p4 $</i> <b>cp hello.p4 prd</b>
 <i>/usr/src/p4 $</i> <b>pint</b>
 <span class="ok">Hello, world</span></pre>
@@ -338,17 +338,17 @@ prun: 29206 bytes
       </section>
 
       <section class="panel">
-        <h2>pcom compiling <small>on the board · BIOS 1.14 · 14.7456 MHz</small></h2>
+        <h2>pcom compiling <small>on the board · BIOS 1.14 · 16 MHz</small></h2>
         <table>
           <tr><th>Compiles</th><th class="r">Cycles</th><th class="r">Seconds</th></tr>
-          <tr><td class="k"><code>hello</code></td><td class="r">45,863,335</td><td class="r">3.1</td></tr>
-          <tr><td class="k"><code>roman</code></td><td class="r">229,797,134</td><td class="r">15.6</td></tr>
-          <tr><td class="k"><code>qsort</code></td><td class="r">285,661,080</td><td class="r">19.4</td></tr>
+          <tr><td class="k"><code>hello</code></td><td class="r">45,863,335</td><td class="r">2.9</td></tr>
+          <tr><td class="k"><code>roman</code></td><td class="r">229,797,134</td><td class="r">14.4</td></tr>
+          <tr><td class="k"><code>qsort</code></td><td class="r">285,661,080</td><td class="r">17.9</td></tr>
         </table>
         <div class="note" style="margin-top:3px">Cycles: <code>P4Tests</code>.</div>
         <div class="sub2">Making pcom's code file</div>
         <table class="tight">
-          <tr><td class="k"><code>pasm pcom</code> + its <code>join -d</code></td><td class="r">284,847,383 cycles</td><td class="r">19.3 s</td></tr>
+          <tr><td class="k"><code>pasm pcom</code> + its <code>join -d</code></td><td class="r">284,847,383 cycles</td><td class="r">17.8 s</td></tr>
         </table>
       </section>
 

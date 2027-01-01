@@ -178,7 +178,7 @@ disk 33389568 bytes free
       <li>copy the ROM into the RAM under it; PB7 high: ROM off</li>
       <li>clear FLAGS, LastError, command line</li>
       <li>reset the 16550 and the receive buffer</li>
-      <li>VIA timer 1: 1 ms tick (14746 cycles at 14.7456 MHz, 10000 at 10)</li>
+      <li>VIA timer 1: 1 ms tick (16000 cycles at 16 MHz, 14746 at 14.7456)</li>
       <li>make the heap (0x0B00 to 0xE000)</li>
       <li>find the card, read its header; the root is the current folder</li>
       <li><code>CLI</code>, clear screen, banner, prompt</li>

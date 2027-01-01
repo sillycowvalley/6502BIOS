@@ -434,8 +434,8 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall`.
   the smaller exponent a byte at a time, then a bit, and answers x + 0 and 0 + y without adding.
   Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and the
   comparisons work on the bit patterns without unpacking. The Mandelbrot samples (`fmandel.c`,
-  `mandoled.asm`, both with FloatMul and FloatAdd) draw the whole set in 23.9 s and 24.1 s at
-  14.7456 MHz.
+  `mandoled.asm`, both with FloatMul and FloatAdd) draw the whole set in 22.0 s and 22.2 s at
+  16 MHz.
 
 `Long.asm` uses no other unit, `Float.asm` only `FloatPrint.asm` beside it (Print's digits, a
 separate file to keep each under the 32K a BIOS file holds), and `FloatMul.asm` (with

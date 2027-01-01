@@ -10,7 +10,7 @@
   The rows are Interface Age's Table 1 (June 1980) and the Turbo Pascal 3 Z80 run, both from
   TTLSim, Ida/Documentation/Reggie16_Interface_Age.md ("Beside the article", "Turbo Pascal 3
   on the Z80"), and this repository's (Benchmarks/README.md); the bars are drawn to a log scale
-  by hand: width = (log10(scaled seconds) - log10(30)) / (log10(10000) - log10(30)) x 470 px.
+  by hand: width = 185.5 x (log10(scaled seconds) - 1.3955) px.
 -->
 <html>
 <head>
@@ -77,12 +77,12 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <div class="sub">The Prime Number Cruncher, June 1980: N to 1000, K to 500, 60,195 trials, 1 and the 168 primes. Fastest first, by time scaled to a 1 MHz clock</div>
   </div>
   <div class="chips">
-    <div class="chip">Hopper SBC v2 <b>14.7456 MHz</b></div>
-    <div class="chip">assembly <b>1.99 s</b></div>
-    <div class="chip">C <b>1.74 s</b></div>
-    <div class="chip">VM <b>6.36 s</b></div>
-    <div class="chip">Hopper <b>4.88 s</b></div>
-    <div class="chip">BASIC <b>9.44 s</b></div>
+    <div class="chip">Hopper SBC v2 <b>16 MHz</b></div>
+    <div class="chip">assembly <b>1.83 s</b></div>
+    <div class="chip">C <b>1.61 s</b></div>
+    <div class="chip">VM <b>3.84 s</b></div>
+    <div class="chip">Hopper <b>4.50 s</b></div>
+    <div class="chip">BASIC <b>8.70 s</b></div>
   </div>
 </header>
 <main>
@@ -91,12 +91,12 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>One run <small>wall clock as run or as printed in Interface Age; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
       <table>
         <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:15px">30</span><span style="left:112px">100</span><span style="left:200px">300</span><span style="left:297px">1,000</span><span style="left:386px">3,000</span><span style="left:483px">10,000</span></div></th></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>C (<code>cc</code>, on the board)</td><td class="n">1.74</td><td class="n b">25.7</td><td class="bar"><span class="h" style="width:3px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">1.85</td><td class="n b">27.3</td><td class="bar"><span class="h" style="width:7px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Assembly (built on the board)</td><td class="n">1.99</td><td class="n b">29.3</td><td class="bar"><span class="h" style="width:13px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Hopper (<code>hvm</code> on the board)</td><td class="n">4.88</td><td class="n b">72.0</td><td class="bar"><span class="h" style="width:86px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.36</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:107px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>BASIC (Integer, on the board)</td><td class="n">9.44</td><td class="n b">139</td><td class="bar"><span class="h" style="width:139px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">16</td><td>C (<code>cc</code>, on the board)</td><td class="n">1.61</td><td class="n b">25.7</td><td class="bar"><span class="h" style="width:3px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">16</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">1.71</td><td class="n b">27.3</td><td class="bar"><span class="h" style="width:8px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">16</td><td>Assembly (built on the board)</td><td class="n">1.83</td><td class="n b">29.3</td><td class="bar"><span class="h" style="width:13px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">16</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">3.84</td><td class="n b">61.4</td><td class="bar"><span class="h" style="width:73px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">16</td><td>Hopper (<code>hvm</code> on the board)</td><td class="n">4.50</td><td class="n b">72.0</td><td class="bar"><span class="h" style="width:86px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">16</td><td>BASIC (Integer, on the board)</td><td class="n">8.70</td><td class="n b">139</td><td class="bar"><span class="h" style="width:139px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:166px"></span></td></tr>
 <tr class="z"><td class="m">Digital Micro HEX29 (AMD 2900)</td><td class="n">6</td><td>HBASIC+</td><td class="n">143</td><td class="n b">858</td><td class="bar"><span class="z" style="width:285px"></span></td></tr>
 <tr class="z"><td class="m">Alpha Micro AM-100/T (WD16)</td><td class="n">3</td><td>AlphaBASIC</td><td class="n">317</td><td class="n b">951</td><td class="bar"><span class="z" style="width:293px"></span></td></tr>
@@ -112,20 +112,21 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
 <tr class="z"><td class="m">Zilog MCZ-1/70 (Z80)</td><td class="n">4</td><td>Zilog BASIC</td><td class="n">1,864</td><td class="n b">7,456</td><td class="bar"><span class="z" style="width:459px"></span></td></tr>
       </table>
       <div class="key"><span><i style="background:var(--hop)"></i>Hopper 6502 SBC v2 (2026)</span><span><i style="background:var(--s65)"></i>6502 machines (Interface Age, 1980)</span><span><i style="background:var(--z80)"></i>Other CPUs (Interface Age, 1980; Turbo Pascal measured in TTLSim)</span><span class="note">Bars on a log scale · *† printed “2 MHz”</span></div>
+      <div class="key"><span class="note">16 MHz is past the W65C02S's 14 MHz rating; at the board's own 14.7456 MHz each of ours takes 8.5% longer.</span></div>
     </section>
   </div>
   <div class="col">
     <section class="panel">
       <h2>Where we fit</h2>
       <div class="big">
-        <div><b>37×</b><span>Our C beats the fastest machine in the magazine, a PDP-10, by wall clock (1.74 s v 65 s)</span></div>
+        <div><b>40×</b><span>Our C beats the fastest machine in the magazine, a PDP-10, by wall clock (1.61 s v 65 s)</span></div>
         <div><b>7.6×</b><span>Our C beats Turbo Pascal 3 on a Z80, clock for clock (26 s v 196 s at 1 MHz)</span></div>
       </div>
       <ul style="margin-top:12px">
         <li><b>C and Pascal</b> beat our assembly: 26 s and 27 s at 1 MHz against 29 s. Their runtime divides with its passes unrolled, and cc knows the numbers are never negative.</li>
         <li><b>Pascal:</b> Turbo Pascal's own listing, 27 s at 1 MHz: 7.2× Turbo Pascal 3 on a Z80, clock for clock.</li>
-        <li><b>Hopper</b> 72 s and the <b>VM</b> 94 s at 1 MHz: 2.7× and 2.1× Turbo Pascal 3 on a Z80, 14 and 10 times Applesoft (979 s).</li>
-        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 9.44 s, 6.9× the PDP-10 (65 s) and 100× the Apple II PLUS (960 s); 7× Applesoft clock for clock (139 s v 979 s).</li>
+        <li><b>The VM</b> 61 s and <b>Hopper</b> 72 s at 1 MHz: 3.2× and 2.7× Turbo Pascal 3 on a Z80, 16 and 14 times Applesoft (979 s).</li>
+        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 8.70 s, 7.5× the PDP-10 (65 s) and 110× the Apple II PLUS (960 s); 7× Applesoft clock for clock (139 s v 979 s).</li>
         <li><b>All 1980 rows are BASIC</b>, mostly floating point. Ours uses whole numbers, which the magazine allowed (“integer variables”).</li>
       </ul>
     </section>
@@ -159,6 +160,6 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     </section>
   </div>
 </main>
-<footer><span>Hopper 6502 SBC v2 at 14.7456 MHz under BIOS 1.8 · <span class="mono">Benchmarks/Crunch.asm</span>, <span class="mono">Applets/C/Samples/crunch.c</span>, <span class="mono">Applets/VM/Samples/Crunch.vma</span>, <span class="mono">Benchmarks/Crunch.hs</span>, <span class="mono">Applets/Int/Samples/crunch.int</span></span><span>Figures as printed; Interface Age's are seconds for one run</span></footer>
+<footer><span>Hopper 6502 SBC v2 at 16 MHz under BIOS 1.14 · <span class="mono">Benchmarks/Crunch.asm</span>, <span class="mono">Applets/C/Samples/crunch.c</span>, <span class="mono">Applets/VM/Samples/Crunch.vma</span>, <span class="mono">Benchmarks/Crunch.hs</span>, <span class="mono">Applets/Int/Samples/crunch.int</span></span><span>Figures as printed; Interface Age's are seconds for one run</span></footer>
 </body>
 </html>
