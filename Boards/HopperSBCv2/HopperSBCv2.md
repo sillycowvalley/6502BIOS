@@ -124,7 +124,7 @@ flowchart LR
 | `0x8000`-`0xDFFF` | RAM U3 | `/RAMHI` |
 | `0xE000`-`0xFFFF` | ROM U4 for reads while ROMOFF is low; RAM U3 otherwise | `/ROMCE` or `/RAMHI` |
 
-GAL 1 (`GAL/HSBC2_DEC.PLD`) is combinational. Its equations, with `io` = `0x00E0`-`0x00FF` and
+GAL 1 (`GAL/HSBC2_DEC.PLD`; one page: `Infographics/HopperSBCv2_Decoder_GAL.png`) is combinational. Its equations, with `io` = `0x00E0`-`0x00FF` and
 `romrd` = a read of `0xE000`-`0xFFFF` with ROMOFF low:
 
 | Pin | Output | Low when |
@@ -139,7 +139,7 @@ GAL 1 (`GAL/HSBC2_DEC.PLD`) is combinational. Its equations, with `io` = `0x00E0
 
 ## Wait states (GAL 2)
 
-GAL 2 (`GAL/HSBC2_STB_CF4.PLD`) counts PHI2 rises during a slow cycle and holds RDY low until the
+GAL 2 (`GAL/HSBC2_STB_CF4.PLD`; one page: `Infographics/HopperSBCv2_Wait_State_GAL.png`) counts PHI2 rises during a slow cycle and holds RDY low until the
 count is done. It is one GAL for every clock from 8 to 16 MHz: the counts are right at 16 MHz, and a
 slower clock only makes each wait longer.
 
@@ -608,6 +608,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `HopperSBCv2_Bring_Up.md` | The bench bring-up, stage by stage |
 | `HopperSBCv2_Board_Proof.md` | The bench script that proves the BIOS, every applet and benchmark, the 14.7456 MHz build and other CompactFlash cards on the board, with the emulator's predicted times |
 | `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.html`, `.png` | The bring-up on one page |
+| `Infographics/HopperSBCv2_Decoder_GAL.html`, `.png` | GAL 1 on one page: its schematic, how it works, what is neat about it |
+| `Infographics/HopperSBCv2_Wait_State_GAL.html`, `.png` | GAL 2 (CF4) on one page: its schematic, a CF access cycle by cycle, how it works, what is neat about it |
 
 The fuse maps are GalForge's (github.com/sillycowvalley/GalForge), compiled from the `.PLD`
 files. Their 5,828 logic fuses are the ones the capture runs, fuse for fuse; GAL 2's registers
