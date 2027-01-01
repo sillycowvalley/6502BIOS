@@ -30,6 +30,8 @@ public class BoardSettingsTests
         Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings().BoardDefines);
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { V2ClockMHz = 8 }.BoardDefines);
         Assert.Equal(new[] { "CPU_10MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { V2ClockMHz = 10 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_16MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { V2ClockMHz = 16 }.BoardDefines);
+        Assert.Equal(16_000_000, AppSettings.FromJson(new AppSettings { V2ClockMHz = 16 }.ToJson()).V2ClockHz);
         Assert.Equal(10_000_000, new AppSettings { V2ClockMHz = 10 }.V2ClockHz);
         Assert.True(new AppSettings { V2ClockMHz = 10, V2FastJumper = false }.V2FastJumperFitted);   // fitted above 8 MHz
     }

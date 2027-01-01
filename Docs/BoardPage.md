@@ -36,7 +36,7 @@ opens a tab.
 | Gerbers (zip) | The board's Gerber and drill files, to order the PCB | `Boards/HopperSBCv2/HopperSBCv2.zip` |
 | GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |
 | Bring-up ROMs (zip) | Blink, BlinkStack, Echo and the rest, for stages 4-6 | `Boards/HopperSBCv2/BringUp` |
-| BIOS, 14.7456 MHz / 10 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14.7456 MHz can (J1 fitted), a 10 MHz can (slower parts, J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
+| BIOS, 14.7456 MHz / 16 MHz / 10 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14.7456 MHz can (J1 fitted), a 16 MHz can (past the CPU's 14 MHz rating, J1 fitted), a 10 MHz can (slower parts, J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
 | EasyEDA source | `HopperSBCv2.epro2`, to change the board | `Boards/HopperSBCv2` |
 
 ## Your own board

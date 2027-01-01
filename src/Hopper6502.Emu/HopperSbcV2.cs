@@ -65,6 +65,9 @@ public sealed class HopperSbcV2 : HopperBoard
     /// </summary>
     public const long FastClockHz = 14_745_600;
 
+    /// <summary>A 16 MHz can: past the W65C02S's 14 MHz rating and every datasheet margin (HopperSBCv2.md, Timing at 16 MHz).</summary>
+    public const long OverclockHz = 16_000_000;
+
     /// <summary>A clock in MHz as the IDE shows it: "14.7456", "10", "8".</summary>
     public static string Megahertz(long clockHz) => (clockHz / 1e6).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 

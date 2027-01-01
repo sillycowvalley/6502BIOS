@@ -128,6 +128,8 @@ public class MainWindowTests
         window.StopSession();
         window.ChooseClock(10);                                      // 10 MHz always has the jumper too
         Assert.Equal("Hopper 6502 SBC v2, 10 MHz, FAST fitted", window.BoardModelDescription);
+        window.ChooseClock(16);
+        Assert.Equal("Hopper 6502 SBC v2, 16 MHz", window.BoardModelDescription);
         window.ChooseClock(14);                                      // 14 MHz always has the jumper
         Assert.Equal("Hopper 6502 SBC v2, 14.7456 MHz", window.BoardModelDescription);
         window.ChooseFastJumper(true);

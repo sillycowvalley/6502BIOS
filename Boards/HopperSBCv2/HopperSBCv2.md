@@ -318,6 +318,27 @@ The sheets' figures are the worst case over supply and temperature; typical part
 which is why it runs. The risk is a hot board, a supply near 4.75 V or a slow batch of CPUs or
 GALs: if a board is flaky at 14.7456 MHz, try the 8 MHz can before anything else.
 
+## Timing at 16 MHz
+
+A 16 MHz can is past the W65C02S's 14 MHz rating and past every limit of
+[Slower parts](#slower-parts-and-other-clocks). The author's board boots at it and runs `int`,
+`cc` and `mku` correctly; how it does over hours is open issue 14. By the datasheets, every
+part at its slowest (computed from the 14.7456 MHz run: a cycle is 5.3 ns shorter, each half
+2.7 ns; not simulated):
+
+| Check | At 16 MHz | Needs | Spare |
+|-------|----------:|------:|------:|
+| CPU cycle (tCYC) | 62.5 ns | 70 | **-7.5 ns** |
+| PHI2 high and low (tPWH, tPWL), 50 % can | 31.3 ns | 35 | **-3.8 ns** |
+| CPU read set-up (tDSR), opcode fetch after an I/O read | 2.5 ns | 10 | **-7.5 ns** |
+| CPU read set-up (tDSR), RAM after a ROM read | 5.0 ns | 10 | **-5.0 ns** |
+| GAL 2 set-up of A3, A4 at PHI2's rise | 1.2 ns | 4.5 | **-3.3 ns** |
+| ROM read, 3 waits (the copy at reset) | 182 ns | 197.5 | **-16 ns** |
+| CF read and write strobes | about 156 and 125 ns | 80 and 70 | PIO mode 3 and 4 still met |
+
+Nothing here is promised: it runs because typical parts beat their sheets, and heat or a low
+supply takes that away. 14.7456 MHz stays the board's clock.
+
 ## Timing at 14 MHz
 
 From the TTLSim run at 14 MHz, the W65C02S's rating (every delay at its datasheet maximum;
@@ -408,6 +429,7 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
 | Can | Burn | J1 (FAST) | What else changes |
 |----:|------|-----------|-------------------|
 | 14.7456 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: the board's can |
+| 16 MHz | `hopper-bios-16mhz.bin` | fitted | past the CPU's rating: [Timing at 16 MHz](#timing-at-16-mhz). With the 14 MHz build it runs the same, but the 1 ms tick is 0.92 ms: time reads 8.5 % fast |
 | 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.23 ms: time reads 19 % slow |
 | 10 MHz | `hopper-bios-10mhz.bin` | fitted | nothing: its own build |
 | 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
@@ -416,7 +438,7 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
   (-10), and the CF's mode 0 strobe is short above 12 MHz. Fitted is safe at every clock, the CF at
   PIO mode 3 and 4 timing.
 - **Only the tick needs the build.** The BIOS knows the clock only for the VIA's 1 ms tick
-  (`BIOS/Time.asm`) and the CF time-out (2 s in the 14 and 10 MHz builds; the 8 MHz build's is
+  (`BIOS/Time.asm`) and the CF time-out (2 s in the 16, 14 and 10 MHz builds; the 8 MHz build's is
   longer). Serial keeps its
   own crystal (115200 at any clock); the wait counts are in cycles, so every strobe only grows.
 
@@ -568,6 +590,10 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
     `du /usr` 0.35 s quicker than on CF7, as the emulator predicts, and `mku` and the builds run
     clean. Closes when Part 10 of the board proof passes with CF4 on
     each card to hand.
+
+14. **16 MHz over time.** The author's board boots at 16 MHz and its first programs run correctly,
+    past the datasheets' limits ([Timing at 16 MHz](#timing-at-16-mhz)). Closes when the board has
+    run for hours there, warm, without a fault.
 
 ## Files
 

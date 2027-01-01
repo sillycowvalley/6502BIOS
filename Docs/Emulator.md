@@ -4,7 +4,7 @@
 
 | Board | Class | What it has |
 |-------|-------|-------------|
-| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14.7456 MHz (10 MHz for slower parts, 8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header on the VIA's port B (SCL = PB0, SDA = PB1), wait states. |
+| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14.7456 MHz (16 MHz, 10 MHz for slower parts, 8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header on the VIA's port B (SCL = PB0, SDA = PB1), wait states. |
 | **Hopper SBC v3** ([HopperSBCv3.md](../Boards/HopperSBCv3/HopperSBCv3.md)) | `HopperSbcV2` with a `CardSlots` | The v2 board with card slots at `0xE000`-`0xE01F`. |
 
 It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
@@ -90,7 +90,7 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   150 times faster. A delay loop that counts in a register changes it every pass and is run.
   `FastForwardedCycles` counts the cycles skipped. `Step`, the debugger's steps and the profiler
   never skip.
-- **Time** is counted in CPU cycles at `ClockHz` (14.7456, 10 or 8 MHz). Nothing is
+- **Time** is counted in CPU cycles at `ClockHz` (16, 14.7456, 10 or 8 MHz). Nothing is
   tied to wall-clock time: the caller decides how fast to run it.
 
 ## Threading
@@ -133,7 +133,7 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 
 | Member | Purpose |
 |--------|---------|
-| `HopperSbcV2(long clockHz = 14_745_600, int cardSectors = 65536, bool fastJumper = true)` | The board at 14.7456 MHz (or `SlowPartsClockHz`, 10 MHz, or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default) and the FAST jumper fitted or open. |
+| `HopperSbcV2(long clockHz = 14_745_600, int cardSectors = 65536, bool fastJumper = true)` | The board at 14.7456 MHz (or `OverclockHz`, 16 MHz, `SlowPartsClockHz`, 10 MHz, or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default) and the FAST jumper fitted or open. |
 | `Uart`, `Card` | The TL16C550C (`Uart16C550`) and the CompactFlash card (`CompactFlash`: `Image`, `Sectors`, `EightBit`). |
 | `LoadCard(string)`, `SaveCard(string)` | The card image to and from a file (its length sets the card's size). |
 | `Rom`, `RomEnabled`, `LoadRam`, `PeekRam` | The ROM chip's 8K; true while the ROM is mapped (PB7 low); RAM loads and reads that bypass I/O and the ROM. |

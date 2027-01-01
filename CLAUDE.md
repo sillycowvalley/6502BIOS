@@ -98,7 +98,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
 - Each library is UI-free and has its own test project, so everything but the window can be tested headless.
 - The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcV2DefinesFor`): v2
-  CPU_14MHZ (the 14.7456 MHz can; CPU_10MHZ at 10 MHz, CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the default). I/O is always in zero page.
+  CPU_14MHZ (the 14.7456 MHz can; CPU_16MHZ at 16 MHz, CPU_10MHZ at 10 MHz, CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the default). I/O is always in zero page.
 
 ## Building in a cloud session
 - `apt-get install -y dotnet-sdk-8.0` gives the .NET 8 SDK; Avalonia builds with it.
