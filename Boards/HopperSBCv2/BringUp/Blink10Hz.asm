@@ -20,7 +20,7 @@ program Blink10Hz
         loop
         {
             INC viaPortA            // flips PA0: the LED on, then off
-            LDX #136                // 136 x 256 inner loops: 50 ms at 14 MHz, J1 fitted
+            LDX #109                // 109 x 256 inner loops: 50 ms at 14 MHz, J1 fitted
             loop
             {
                 LDY #0

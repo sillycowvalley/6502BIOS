@@ -82,7 +82,7 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
 
 1. copies the ROM (`0xE020`-`0xFFFF`) onto the RAM underneath (reads come from the ROM, writes go
    to the RAM) and drives VIA PB7 high: the ROM is switched off, the identical RAM copy carries on
-   and the board makes it read-only (about 18 ms at 14.7456 MHz, 25 ms at 8 MHz);
+   and the board makes it read-only (about 33 ms at 14.7456 MHz, 36 ms at 8 MHz);
 2. clears `FLAGS`, `LastError` and the command line;
 3. resets the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS, receive
    interrupt) and the receive buffer;
@@ -321,6 +321,7 @@ It differs in these ways:
   `cc` (which chains asm ahead of time's own line) and around `cc -r`; `time` when the command
   fails and after Ctrl-C; `cc -r` and `asm -r`, which runs nothing when the program does not
   assemble. It prints the cycles `time` adds.
+- `SoakTests` runs `soak` on a good board at 14.7456, 16 and 8 MHz, and with a fault put in each part it tests.
 - `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
   `mv`, `cp`, `cat`, `df`, `time`) from `/bin`.
 - `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 16, 10 and 8 MHz, with the 1 ms tick at each; without a card, unformatted), the RAM copy's write protection,

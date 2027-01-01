@@ -1,7 +1,7 @@
 Name     HSBC3_STB_CF4;
 PartNo   HSBC3-2;
-Date     2026-12-24;
-Revision A;
+Date     2027-01-01;
+Revision B;
 Designer Hopper SBC v3;
 Company  Hopper 6502;
 Assembly Hopper SBC v3 (Boards/HopperSBCv3/HopperSBCv3.md);
@@ -25,13 +25,18 @@ Device   g22v10;
  *  rises, so that first rise may or may not count: a device gets W - 1
  *  or W wait states, and every count below is right either way.
  *
- *      W (FAST fitted)   CF 4, UART 3, VIA 2, ROM 3
+ *      W (FAST fitted)   CF 4, UART 3, VIA 2, ROM 4
  *      W (FAST open)     CF 5, UART 3, VIA 2, ROM 2
  *
  *  The CF's 4 (FAST) gives PIO mode 3 and 4 timing: at 14.7456 MHz a
  *  read strobe of about 170 ns, a write of about 136 ns (mode 4 asks 70).
  *  Its 5 (FAST open) gives PIO mode 0 at 8 MHz (437 and 375 ns; mode 0
  *  asks 290).
+ *
+ *  The ROM's 4 (FAST) is for a 16 MHz can: a fast GAL takes one of them
+ *  as the early rise, and the 28C64B-15 gets four whole cycles, 250 ns
+ *  (271 ns at 14.7456 MHz), where it needs 198.  Only the copy at reset
+ *  reads the ROM, so the count costs boot time and nothing else.
  *
  *  STROBES.  /IORD and /IOWR serve both the CF and the UART: A3 picks
  *  which answers (the CF's /CS0 and the UART's CS0 are A3).  They start
@@ -48,8 +53,8 @@ Device   g22v10;
  *  the 3k3 pull-up holds it, so WAI can pull it low.
  *
  *  The JEDEC beside this file (HSBC3_STB_CF4.jed) is this logic, run in the
- *  board's capture at 14.7456 MHz and 8 MHz in TTLSim (HopperSBCv3.md); its boot
- *  test leaves the CF alone, so the CF's count of 4 is checked in the
+ *  board's capture at 14.7456, 16 and 8 MHz in TTLSim (HopperSBCv3.md); its
+ *  boot test leaves the CF alone, so the CF's count of 4 is checked in the
  *  emulator only (HopperSBCv2.md, open issue 13).
  */
 
@@ -87,7 +92,7 @@ Q0.d = SLOW & !Q2 & !Q1 & Q0
      # SLOW & Q2 & Q1
      # SLOW & z & ua
      # SLOW & z & via
-     # SLOW & z & rom;
+     # SLOW & z & rom & !FAST;
 Q1.d = SLOW & !Q2 & Q0
      # SLOW & Q1 & !Q0
      # SLOW & z & cf

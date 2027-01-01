@@ -205,7 +205,7 @@ were there needs Tools → Install /bin on Card. Everything below is the same on
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
-| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 3 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 4 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
 | Assembler symbols | `CPU_14MHZ` (`CPU_16MHZ` at 16 MHz, `CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 
@@ -255,7 +255,7 @@ path (`bin/ls`).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `gpiotest`, `chase`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `soak`, `play`, `soundtest`, `gpiotest`, `chase`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
 tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl`, `folio`, `paint` and `jukebox` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:

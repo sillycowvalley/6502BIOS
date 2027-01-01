@@ -42,13 +42,13 @@ It derives from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the se
   (its MR is tied low); a power cycle resets it too.
 - **v2 wait states**, as GAL 2 counts them (Boards/HopperSBCv2, `HSBC2_STB_CF4.PLD`), on every bus
   cycle including the CPU's dummy cycles: a CF, UART or VIA access or a ROM read is held for W
-  PHI2 rises (`Counts`): CF 4, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
+  PHI2 rises (`Counts`): CF 4, UART 3, VIA 2, ROM 4 with the FAST jumper fitted; CF 5, UART 3,
   VIA 2, ROM 2 with it open. That is W wait cycles when the bus cycle before was also slow (the
   rise that ends one count clears it, so back-to-back slow cycles each wait the full count) or
   when GAL 2 misses the cycle's first PHI2 rise (14.7456 MHz at the slowest corner), else W - 1 (8 MHz,
   `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
   see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
-  TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+  TTLSim's simulation of the board at 14.7456 and 16 MHz, and at 8 MHz with FAST fitted and open.
 - **v3 card slots** (`CardSlots`, given to the constructor): the window's 32 bytes, the shared high byte
   at `0xE008`, and U11's waits (a card 4 rises, the high byte 2, counted as GAL 2 counts). They match
   the waits TTLSim measures on the capture. A card is an `ISlotCard` that answers at its word addresses

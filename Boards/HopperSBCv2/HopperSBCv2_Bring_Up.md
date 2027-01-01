@@ -372,7 +372,7 @@ times as fast, so the VIA's inputs work too.
 | J1 | D2 on (and off) for | SW3 held |
 |---|---|---|
 | open | **494 ms** (3,950,727 cycles) | 123 ms |
-| fitted | 659 ms | 165 ms |
+| fitted | 823 ms | 206 ms |
 
 The test `BlinkRunsWithNoRamAndNoUart` runs it on the emulated board with no RAM and no UART.
 
@@ -434,7 +434,7 @@ BlinkStack (`BringUp\BlinkStack.asm`) shows its steps on D2:
 | J1 | Slow blinks: on (and off) | Off | Fast blinks: on (and off) |
 |---|---|---|---|
 | open | 494 ms | **1.86 s** | **165 ms** |
-| fitted | 659 ms | 2.46 s | 165 ms |
+| fitted | 823 ms | 3.06 s | 165 ms |
 
 The test `BlinkStackShowsTheStagesAndRunsFastFromTheRamCopy` holds these figures.
 
@@ -790,11 +790,11 @@ All passing: the v2 is built.
 
 Blink10Hz (`BringUp\Blink10Hz.asm`) is Blink at 10 Hz for showing the board running in TTLSim:
 D2 (PA0) flips every **50 ms**, on 50 ms and off 50 ms, so 10 flashes a second. It is timed for
-the capture's board: X1 at 14 MHz, J1 fitted (700,689 cycles a flip; at 8 MHz it is 87.6 ms). No
+the capture's board: X1 at 14 MHz, J1 fitted (701,979 cycles a flip; at 8 MHz it is 87.7 ms). No
 RAM, no button. `Blink10Hz.hex` is all 8K, addressed from 0, which TTLSim's 28C64 needs (Xgpro
-reads it too: checksum `001FD44B`).
+reads it too: checksum `001FD430`).
 
-TTLSim, headless on the capture, measures a flip every **50.049 ms**, with no electrical faults;
+TTLSim, headless on the capture, measures a flip every **50.141 ms**, with no electrical faults;
 the test `Blink10HzFlipsEvery50MsAtTheCapturesClock` holds the same figure on the emulator.
 The first flip comes at 150 ms, when the DS1813 lets go of reset. TTLSim runs this board about
 250 times slower than real time (a cloud machine; a desktop PC may differ), so at full speed D2
@@ -814,18 +814,18 @@ puts Blink10Hz in for the run only:
 
 For watching the board run cycle by cycle, X1 goes down to **10 Hz** and BlinkSlowClock
 (`BringUp\BlinkSlowClock.asm`) goes in U4: it does nothing but flip D2 (PA0), one INC on port A
-after another. That is 29 cycles a flip with J1 fitted (the ROM and VIA wait states included), so
-at 10 Hz D2 is on **2.9 s** and off 2.9 s. `BlinkSlowClock.hex` is all 8K, addressed from 0.
+after another. That is 34 cycles a flip with J1 fitted (the ROM and VIA wait states included), so
+at 10 Hz D2 is on **3.4 s** and off 3.4 s. `BlinkSlowClock.hex` is all 8K, addressed from 0.
 
-TTLSim, headless on the capture with X1 at 10 Hz, measures a flip every **2.900 s**, with no
-electrical faults. D2 first lights at 7.4 s: the DS1813 holds reset for 150 ms, then the CPU's
-reset sequence and the start-up code take about 70 cycles. At 10 Hz TTLSim has far less to do
+TTLSim, headless on the capture with X1 at 10 Hz, measures a flip every **3.400 s**, with no
+electrical faults. D2 first lights at 8.5 s: the DS1813 holds reset for 150 ms, then the CPU's
+reset sequence and the start-up code take about 80 cycles. At 10 Hz TTLSim has far less to do
 than at 14 MHz: it keeps up with real time easily.
 
 1. In TTLSim, **File** -> **Open** -> `Boards\HopperSBCv2\HopperSBCv2.ttlproj`.
 2. Click **U4**. **File** -> **Import HEX into U4...** -> `Boards\HopperSBCv2\BringUp\BlinkSlowClock.hex`.
 3. Click **X1** (the can). In the property grid, **Frequency**: type `10` and press Enter.
-4. Press **F5** (Run). Watch **D2**: on at about 7 s, then flipping every 2.9 s. PHI2, the address
+4. Press **F5** (Run). Watch **D2**: on at about 8.5 s, then flipping every 3.4 s. PHI2, the address
    bus and the data bus change slowly enough to follow.
 5. Close without saving, so the capture keeps `BootTest.hex` and 14 MHz.
 
@@ -893,7 +893,7 @@ Paste back: the first check that failed, and its reading.
 | 4 | current climbing, a chip hot | that chip in backwards; U5 and U6 swapped (labels) |
 | 4 | D2 dark or on for good | [If D2 does not blink](#if-d2-does-not-blink); D2 in backwards (long lead to the square pad); R7 |
 | 4 | D2 blinks, SW3 changes nothing | SW3 or R13 not soldered; PA1 at H3 pin 3 should read 5 V up, 0 V held |
-| 4 | blinks a third slower than the table | J1's shunt fitted (659 ms) |
+| 4 | blinks two thirds slower than the table | J1's shunt fitted (823 ms) |
 | 4 | widths short, edges round | the probe on 1X, or its menu on 1X; the long ground lead in place of the spring |
 | 4 | the scope never triggers | the Level is another channel's: set it again after the Source |
 | 5 | no blinks at all | U2 (it holds zero page and the stack): in backwards, or its socket |

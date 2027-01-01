@@ -65,7 +65,7 @@ which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/Hopp
 | CompactFlash | 3 or 4 | 4 or 5 |
 | UART | 2 or 3 | 2 or 3 |
 | VIA | 1 or 2 | 1 or 2 |
-| ROM (reads, during the copy) | 2 or 3 | 1 or 2 |
+| ROM (reads, during the copy) | 3 or 4 | 1 or 2 |
 
 A v2 BIOS is built with `CPU_14MHZ` (the 14.7456 MHz can; `CPU_16MHZ` for a 16 MHz can, `CPU_10MHZ` for slower parts, `CPU_8MHZ` for bring-up), `W65C22_VIA` and
 `UART_16C550`. The VIA timer interrupt is 1 ms: 16000 cycles at 16 MHz, 14746 at 14.7456 MHz, 10000 at 10 MHz, 8000 at 8 MHz.

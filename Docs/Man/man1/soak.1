@@ -1,0 +1,95 @@
+.TH SOAK 1
+.SH NAME
+soak \- test the board over and over
+.SH SYNOPSIS
+.B soak
+[\fB\-r\fR] [\fIpasses\fR]
+.SH DESCRIPTION
+.B soak
+tests the board until a key is pressed, or for
+.I passes
+passes, and counts the faults.
+Leave it running for hours, warm, to see whether a board holds at its
+clock.
+A pass takes about two seconds. Its tests, in order:
+.TP 8
+cpu
+a sum that uses most of the CPU's instructions, run from
+.B soak
+itself and from a copy in 16 other pages of RAM, other ones each pass
+.TP 8
+ram
+all the free memory, filled with patterns and read back
+.TP 8
+bios
+the BIOS's copy in RAM is as it was at the start
+.TP 8
+card
+sectors 0 to 320 are as they were at the start, and 32 sectors written
+and read back
+.TP 8
+serial
+the UART's scratch register, and 256 bytes it sends to itself
+.TP 8
+timer
+the VIA's interrupt enable register, and its timer 2 against the CPU
+.PP
+One line shows the pass, the time so far, the faults and the test that
+is running:
+.PP
+.nf
+pass 12  0:00:20  faults 0  ram
+.fi
+.PP
+The user LED changes at each pass.
+If the board freezes, the last word of the line is the test it was in.
+.PP
+The first three faults of a test in each pass are shown, a line each;
+all are counted.
+.SH OPTIONS
+.TP 4
+.B \-r
+only read the card
+.SH "THE CARD"
+No file is written.
+The file system ends at sector 65534;
+.B soak
+writes only sectors 65536 to 67583, and only if the card has them.
+It reads the sector's number back from the card before each write, and
+leaves the sector alone if the number is wrong.
+After any fault it only reads the card.
+.PP
+A board that fails can still do anything, such as run wild into a
+write, so keep a copy of what matters on the card, or use
+.BR \-r .
+.SH "EXIT STATUS"
+0 if there was no fault, else
+.B Failed
+(2).
+.SH DIAGNOSTICS
+The last line is
+.B "soak: passes 2, 0:00:04, no faults"
+or the count of each test's faults:
+.BR "soak: passes 2, 0:00:04, faults: ram 1 card 2" .
+.PP
+.B "ram 7123: wrote 55, read 54, then 55"
+.br
+The address, and what a second read gave: right means a bad read, wrong
+again a bad write or a bad chip.
+.PP
+.B "card: only read, it has no room past the file system"
+.br
+A small card. Its sectors are read, never written.
+.SH BUGS
+The ROM is read only at reset, before any program runs, so
+.B soak
+can not test it: reset the board a few dozen times instead.
+Nor does it test the I2C bus, the free GPIO pins or the cards of the v3
+board.
+.PP
+The time comes from the BIOS's clock: with the 14 MHz BIOS on a 16 MHz
+can it reads 8.5% fast.
+.SH "SEE ALSO"
+.BR diskerr (1),
+.BR rtctest (1),
+.BR time (1)
