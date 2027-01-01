@@ -41,6 +41,8 @@ public sealed class BoardView : UserControl
             ("Parts list (PDF)", "files/HopperSBCv2_BOM.pdf"),
             ("Schematic (PDF)", "files/HopperSBCv2.pdf"),
             ("Gerbers (zip)", "files/HopperSBCv2.zip"),
+            ("Decoder GAL", "HopperSBCv2_Decoder_GAL.png"),
+            ("Wait state GAL", "HopperSBCv2_Wait_State_GAL.png"),
             ("GAL files (zip)", "files/hopper-gal.zip"),
             ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
             ("BIOS, 14.7456 MHz (.bin)", "files/hopper-bios-14mhz.bin"),

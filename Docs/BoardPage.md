@@ -34,6 +34,7 @@ opens a tab.
 | Parts list (PDF) | The bill of materials on one A4 page: every part, with quantities, sockets, headers and what goes off the board | `Boards/HopperSBCv2/HopperSBCv2_BOM.pdf`, printed from its HTML beside it |
 | Schematic (PDF) | The schematic | `Boards/HopperSBCv2/HopperSBCv2.pdf` |
 | Gerbers (zip) | The board's Gerber and drill files, to order the PCB | `Boards/HopperSBCv2/HopperSBCv2.zip` |
+| Decoder GAL, Wait state GAL | An infosheet for each GAL, shown in the middle: its schematic, how it works, what is neat about it | `Boards/HopperSBCv2/Infographics` |
 | GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |
 | Bring-up ROMs (zip) | Blink, BlinkStack, Echo and the rest, for stages 4-6 | `Boards/HopperSBCv2/BringUp` |
 | BIOS, 14.7456 MHz / 16 MHz / 10 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14.7456 MHz can, a 16 MHz can (past the CPU's 14 MHz rating), a 10 MHz can (slower parts) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
