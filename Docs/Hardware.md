@@ -50,7 +50,7 @@ reset button brings the ROM back.
 
 ## Clock and wait states
 
-A socketed oscillator: 14.7456 MHz for use, 8 MHz for bring-up (10 MHz for slower parts: [HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md#slower-parts-and-other-clocks)). A jumper can take the clock from the
+A socketed oscillator: 14.7456 MHz for use, 8 MHz for bring-up (10 MHz for slower parts: [HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md#slower-parts-and-other-clocks); 16 MHz, past the W65C02S's 14 MHz rating: [Timing at 16 MHz](../Boards/HopperSBCv2/HopperSBCv2.md#timing-at-16-mhz)). A jumper can take the clock from the
 Teensy adapter instead (a 2-pin header, squared by a socketed 74AHCT14 fitted only for that), down
 to single steps. A 1 x 40 header carries the whole CPU bus and the wait-state strobes for
 monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). GAL 2 holds RDY low for slow devices
@@ -65,10 +65,10 @@ which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/Hopp
 | CompactFlash | 3 or 4 | 4 or 5 |
 | UART | 2 or 3 | 2 or 3 |
 | VIA | 1 or 2 | 1 or 2 |
-| ROM (reads, during the copy) | 2 or 3 | 1 or 2 |
+| ROM (reads, during the copy) | 3 or 4 | 1 or 2 |
 
-A v2 BIOS is built with `CPU_14MHZ` (the 14.7456 MHz can; `CPU_10MHZ` for slower parts, `CPU_8MHZ` for bring-up), `W65C22_VIA` and
-`UART_16C550`. The VIA timer interrupt is 1 ms: 14746 cycles at 14.7456 MHz, 10000 at 10 MHz, 8000 at 8 MHz.
+A v2 BIOS is built with `CPU_14MHZ` (the 14.7456 MHz can; `CPU_16MHZ` for a 16 MHz can, `CPU_10MHZ` for slower parts, `CPU_8MHZ` for bring-up), `W65C22_VIA` and
+`UART_16C550`. The VIA timer interrupt is 1 ms: 16000 cycles at 16 MHz, 14746 at 14.7456 MHz, 10000 at 10 MHz, 8000 at 8 MHz.
 
 ## Serial port
 

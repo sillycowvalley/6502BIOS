@@ -1,7 +1,7 @@
 Name     HSBC2_STB_CF7;
 PartNo   HSBC2-2;
-Date     2026-12-03;
-Revision A;
+Date     2027-01-01;
+Revision B;
 Designer Hopper SBC v2;
 Company  Hopper 6502;
 Assembly Hopper SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md);
@@ -25,8 +25,13 @@ Device   g22v10;
  *  rises, so that first rise may or may not count: a device gets W - 1
  *  or W wait states, and every count below is right either way.
  *
- *      W (FAST fitted)   CF 7, UART 3, VIA 2, ROM 3
+ *      W (FAST fitted)   CF 7, UART 3, VIA 2, ROM 4
  *      W (FAST open)     CF 5, UART 3, VIA 2, ROM 2
+ *
+ *  The ROM's 4 (FAST) is for a 16 MHz can: a fast GAL takes one of them
+ *  as the early rise, and the 28C64B-15 gets four whole cycles, 250 ns
+ *  (271 ns at 14.7456 MHz), where it needs 198.  Only the copy at reset
+ *  reads the ROM, so the count costs boot time and nothing else.
  *
  *  STROBES.  /IORD and /IOWR serve both the CF and the UART: A3 picks
  *  which answers (the CF's /CS0 and the UART's CS0 are A3).  They start
@@ -43,7 +48,7 @@ Device   g22v10;
  *  the 3k3 pull-up holds it, so WAI can pull it low.
  *
  *  The JEDEC beside this file (HSBC2_STB_CF7.jed) is this logic, run in the
- *  board's capture at 14 MHz and 8 MHz in TTLSim (HopperSBCv2.md).
+ *  board's capture at 14.7456, 16 and 8 MHz in TTLSim (HopperSBCv2.md).
  */
 
 PIN  1 = PHI2;
@@ -81,7 +86,7 @@ Q0.d = SLOW & !Q2 & !Q1 & Q0
      # SLOW & z & cf & FAST
      # SLOW & z & ua
      # SLOW & z & via
-     # SLOW & z & rom;
+     # SLOW & z & rom & !FAST;
 Q1.d = SLOW & !Q2 & Q0
      # SLOW & Q1 & !Q0
      # SLOW & z & cf & !FAST

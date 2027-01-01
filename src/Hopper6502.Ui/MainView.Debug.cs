@@ -1181,12 +1181,12 @@ public partial class MainView
     }
 
     private void OnClockChanged(object? sender, RoutedEventArgs e) =>
-        ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : ReferenceEquals(sender, Clock10Menu) ? 10 : 14);
+        ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : ReferenceEquals(sender, Clock10Menu) ? 10 : ReferenceEquals(sender, Clock16Menu) ? 16 : 14);
 
-    /// <summary>Debug → Clock: 14, 10 or 8 MHz.</summary>
+    /// <summary>Debug → Clock: 16, 14, 10 or 8 MHz.</summary>
     internal void ChooseClock(int megahertz)
     {
-        Settings.V2ClockMHz = megahertz is 8 or 10 ? megahertz : 14;
+        Settings.V2ClockMHz = megahertz is 8 or 10 or 16 ? megahertz : 14;
         ShowBoardChoice();
         if (session != null && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
             Report("The clock takes effect the next time the program starts.");
@@ -1194,7 +1194,7 @@ public partial class MainView
 
     private void OnFastJumper(object? sender, RoutedEventArgs e) => ChooseFastJumper(FastJumperMenu.IsChecked);
 
-    /// <summary>Debug → Clock → FAST Jumper Fitted (8 MHz only: 14 and 10 MHz always have it).</summary>
+    /// <summary>Debug → Clock → FAST Jumper Fitted (8 MHz only: the faster clocks always have it).</summary>
     internal void ChooseFastJumper(bool fitted)
     {
         Settings.V2FastJumper = fitted;
@@ -1208,7 +1208,8 @@ public partial class MainView
     {
         BoardV2Menu.IsChecked = !Settings.V3Board;
         BoardV3Menu.IsChecked = Settings.V3Board;
-        Clock14Menu.IsChecked = Settings.V2ClockMHz is not (8 or 10);
+        Clock16Menu.IsChecked = Settings.V2ClockMHz == 16;
+        Clock14Menu.IsChecked = Settings.V2ClockMHz is not (8 or 10 or 16);
         Clock10Menu.IsChecked = Settings.V2ClockMHz == 10;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
         FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;

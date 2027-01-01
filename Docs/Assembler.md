@@ -499,7 +499,7 @@ before the end of the method it opened in.
 | `FAST_Name` | With `SMALLCODE`: every method of the unit `Name` is packed as a `fast` one ([Small code](#small-code)) |
 
 Other symbols are the programs' own. The assembler predefines the board's symbols
-(`AssemblerOptions.HopperSbcV2DefinesFor`): `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz),
+(`AssemblerOptions.HopperSbcV2DefinesFor`): `CPU_14MHZ` (`CPU_16MHZ` at 16 MHz, `CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz),
 `W65C22_VIA` and `UART_16C550`.
 
 ### Reset code

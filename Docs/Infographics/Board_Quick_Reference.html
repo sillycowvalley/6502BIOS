@@ -150,6 +150,7 @@ ul.rules li::marker { color: var(--accent); }
         <table >
           <tr><th>Can</th><th>Build with</th><th>Timer, 1 ms</th></tr>
           <tr><td class="k"><b>14.7456 MHz</b> (J1 FAST fitted)</td><td><code>CPU_14MHZ</code></td><td>14746 cycles</td></tr>
+          <tr><td class="k"><b>16 MHz</b> (past the CPU's 14 MHz rating, J1 fitted)</td><td><code>CPU_16MHZ</code></td><td>16000 cycles</td></tr>
           <tr><td class="k"><b>10 MHz</b> (slower parts, J1 fitted)</td><td><code>CPU_10MHZ</code></td><td>10000 cycles</td></tr>
           <tr><td class="k"><b>8 MHz</b> (bring-up)</td><td><code>CPU_8MHZ</code></td><td>8000 cycles</td></tr>
         </table>
@@ -173,7 +174,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>W65C22</b></td><td><code>0xF0</code>–<code>0xFF</code> · ports, both timers, IRQ flags</td></tr>
           <tr><td class="k"><b>CompactFlash</b></td><td>32 MB image, kept in <code>CF.img</code></td></tr>
           <tr><td class="k"><b>Wait states</b></td><td>as GAL 2 counts them, in the cycle count</td></tr>
-          <tr><td class="k"><b>Clock</b></td><td>Debug → Clock: 14.7456, 10 or 8 MHz, or Debug → Full Speed</td></tr>
+          <tr><td class="k"><b>Clock</b></td><td>Debug → Clock: 16, 14.7456, 10 or 8 MHz, or Debug → Full Speed</td></tr>
         </table>
       </section>
 
@@ -229,7 +230,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>CompactFlash</b></td><td>3 or 4</td><td>4 or 5</td></tr>
           <tr><td class="k"><b>UART</b></td><td>2 or 3</td><td>2 or 3</td></tr>
           <tr><td class="k"><b>VIA</b></td><td>1 or 2</td><td>1 or 2</td></tr>
-          <tr><td class="k"><b>ROM reads</b> (the copy)</td><td>2 or 3</td><td>1 or 2</td></tr>
+          <tr><td class="k"><b>ROM reads</b> (the copy)</td><td>3 or 4</td><td>1 or 2</td></tr>
         </table>
         <div class="note" style="margin:4px 0 6px">The higher count for a slow cycle right after another.</div>
         <div class="stat">

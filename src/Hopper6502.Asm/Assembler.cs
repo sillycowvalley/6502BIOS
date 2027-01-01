@@ -8,14 +8,15 @@ public sealed class AssemblerOptions
 
     /// <summary>
     /// The symbols for the v2 board at a clock: <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c>
-    /// instead of <c>CPU_14MHZ</c> at the 8 MHz bring-up clock, and <c>CPU_10MHZ</c> at 10 MHz (slower
-    /// GALs or SRAMs).
+    /// instead of <c>CPU_14MHZ</c> at the 8 MHz bring-up clock, <c>CPU_10MHZ</c> at 10 MHz (slower
+    /// GALs or SRAMs) and <c>CPU_16MHZ</c> at 16 MHz.
     /// </summary>
     public static string[] HopperSbcV2DefinesFor(long clockHz)
     {
         var defines = (string[])HopperSbcV2Defines.Clone();
         if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
         else if (clockHz <= 10_000_000) defines[0] = "CPU_10MHZ";
+        else if (clockHz >= 16_000_000) defines[0] = "CPU_16MHZ";
         return defines;
     }
 

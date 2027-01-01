@@ -253,14 +253,16 @@ reset to 5 us, and set the video card's registers to 0 at power-up (the simulato
 
 | Clock | J1 (FAST) | Cards | Electrical faults | The board's own checks |
 |-------|-----------|-------|------:|---|
-| 14.7456 MHz | fitted | none, and all five in three slot orders | 0 | pass; copy and test 27.3 ms |
-| 10 MHz | fitted | none, and all five | 0 | pass; 37.8 ms |
+| 16 MHz | fitted | none | 0 | pass; copy and test 30.8 ms |
+| 14.7456 MHz | fitted | none, and all five in three slot orders | 0 | pass; 33.4 ms |
+| 10 MHz | fitted | none, and all five | 0 | pass; 46.9 ms |
 | 8 MHz | open | none, and all five | 0 | pass; 36.0 ms |
 
 The runs with cards at 10 and 8 MHz, and one of the slot orders at 14.7456 MHz, copy two pages in place
-of the whole ROM.
+of the whole ROM. The runs with cards had U6 counting 3 rises for a ROM read, not its present 4; the cards'
+waits are U11's, and without cards they are the same with either count.
 
-`HSBC3_STB_CF7` in U6 ran at 14.7456 MHz and at 8 MHz, without cards: the same results. Neither
+`HSBC3_STB_CF7` in U6 ran at 16, 14.7456 and 8 MHz, without cards: the same results. Neither
 version's CompactFlash timing is exercised.
 
 **What each card did:**

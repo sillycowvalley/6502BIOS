@@ -17,7 +17,7 @@ TTLSim's schematic guidelines. The design and its reasons are in
 | **Clock** | 14.7456 MHz can (8 MHz can for bring-up), same socket; or an external clock from the Teensy adapter (J3) |
 | **Monitor** | The whole CPU bus and the wait-state strobes on one 1 x 40 header (H8) |
 | **RAM** | No wait states at 14.7456 MHz |
-| **Boot copy** | ROM to RAM in **27.3 ms** at 14.7456 MHz (35.9 ms at 8 MHz) |
+| **Boot copy** | ROM to RAM in **33.4 ms** at 14.7456 MHz (35.9 ms at 8 MHz) |
 | **Disk** | CompactFlash, 8-bit True IDE, through a CF-to-IDE-44 adapter on H6 |
 | **Serial** | FTDI header, 115200 baud, RTS/CTS by the UART itself |
 | **Power** | 5 V from the FTDI cable (as today's board) or a USB-B socket, chosen by J2 |
@@ -27,7 +27,7 @@ TTLSim's schematic guidelines. The design and its reasons are in
 | Device | 14.7456 MHz (FAST fitted) | 8 MHz (FAST open) |
 |--------|---------------------:|------------------:|
 | RAM | 0 | 0 |
-| ROM (boot copy only) | 2 or 3 | 1 or 2 |
+| ROM (boot copy only) | 3 or 4 | 1 or 2 |
 | VIA | 1 or 2 | 1 or 2 |
 | UART | 2 or 3 | 2 or 3 |
 | CompactFlash | 3 or 4 (CF7: 6 or 7) | 4 or 5 |
@@ -159,7 +159,7 @@ mode 0 timing, for a card that cannot keep up with CF4's 4 ([open issue 13](#ope
 | CF (A3 low) | 4 (CF7: 7) | 5 | `/IORD` or `/IOWR` from the 2nd rise counted |
 | UART (A3 high) | 3 | 3 | `/IORD` or `/IOWR` from the 2nd rise counted |
 | VIA | 2 | 2 | `/VIACS` from the 1st rise counted |
-| ROM | 3 | 2 | `/ROMOE` through the cycle |
+| ROM | 4 | 2 | `/ROMOE` through the cycle |
 
 **Strobe windows:**
 
@@ -311,12 +311,34 @@ negative (TTLSim run at 14.7456 MHz; it boots, all eight checks pass, no electri
 | GAL 2 set-up of A3, A4 at PHI2's rise | 3.9 ns | 4.5 | **-0.6 ns** |
 | UART address hold after RD (th7) | 15 ns | 20 | **-5 ns** (open issue 3, as at 14 MHz) |
 | CPU read set-up (tDSR), RAM after a ROM read | 10.3 ns | 10 | 0.3 ns |
-| ROM read, 3 waits (computed) | 203 ns | 197.5 | 5.9 ns |
+| ROM read, fast GAL (3 waits, computed) | 271 ns | 197.5 | 74 ns |
 | CPU RDY set-up (tPCS) | 21.9 ns | 10 | 11.9 ns |
 
 The sheets' figures are the worst case over supply and temperature; typical parts are faster,
 which is why it runs. The risk is a hot board, a supply near 4.75 V or a slow batch of CPUs or
 GALs: if a board is flaky at 14.7456 MHz, try the 8 MHz can before anything else.
+
+## Timing at 16 MHz
+
+A 16 MHz can is past the W65C02S's 14 MHz rating and past every limit of
+[Slower parts](#slower-parts-and-other-clocks). The author's board boots at it and runs `int`,
+`cc` and `mku` correctly; how it does over hours is open issue 14. By the datasheets, every
+part at its slowest (TTLSim run at 16 MHz; it boots, all eight checks pass, no electrical
+fault):
+
+| Check | At 16 MHz | Needs | Spare |
+|-------|----------:|------:|------:|
+| CPU cycle (tCYC) | 62.5 ns | 70 | **-7.5 ns** |
+| PHI2 high and low (tPWH, tPWL), 50 % can | 31.3 ns | 35 | **-3.8 ns** |
+| CPU read set-up (tDSR), opcode fetch after an I/O read | 2.5 ns | 10 | **-7.5 ns** |
+| CPU read set-up (tDSR), RAM after a ROM read | 5.0 ns | 10 | **-5.0 ns** |
+| GAL 2 set-up of A3, A4 at PHI2's rise | 1.2 ns | 4.5 | **-3.3 ns** |
+| ROM read, fast GAL (3 waits, computed; the copy at reset) | 250 ns | 197.5 | 52 ns |
+| CPU RDY set-up (tPCS) | 17.5 ns | 10 | 7.5 ns |
+| CF read and write strobes | about 156 and 125 ns | 80 and 70 | PIO mode 3 and 4 still met |
+
+Nothing here is promised: it runs because typical parts beat their sheets, and heat or a low
+supply takes that away. 14.7456 MHz stays the board's clock.
 
 ## Timing at 14 MHz
 
@@ -408,6 +430,7 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
 | Can | Burn | J1 (FAST) | What else changes |
 |----:|------|-----------|-------------------|
 | 14.7456 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: the board's can |
+| 16 MHz | `hopper-bios-16mhz.bin` | fitted | past the CPU's rating: [Timing at 16 MHz](#timing-at-16-mhz). With the 14 MHz build it runs the same, but the 1 ms tick is 0.92 ms: time reads 8.5 % fast |
 | 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.23 ms: time reads 19 % slow |
 | 10 MHz | `hopper-bios-10mhz.bin` | fitted | nothing: its own build |
 | 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
@@ -416,7 +439,7 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
   (-10), and the CF's mode 0 strobe is short above 12 MHz. Fitted is safe at every clock, the CF at
   PIO mode 3 and 4 timing.
 - **Only the tick needs the build.** The BIOS knows the clock only for the VIA's 1 ms tick
-  (`BIOS/Time.asm`) and the CF time-out (2 s in the 14 and 10 MHz builds; the 8 MHz build's is
+  (`BIOS/Time.asm`) and the CF time-out (2 s in the 16, 14 and 10 MHz builds; the 8 MHz build's is
   longer). Serial keeps its
   own crystal (115200 at any clock); the wait counts are in cycles, so every strobe only grows.
 
@@ -434,14 +457,14 @@ the boot test ROM `BootTest.hex` in U4. The test ROM:
 
 | Run | Result | Electrical faults | Timing violations |
 |-----|--------|------------------:|------------------:|
-| 14.7456 MHz, FAST fitted | all 8 checks pass; copy 27.3 ms | 0 | 0 (warnings: the negative margins of [Timing at 14.7456 MHz](#timing-at-147456-mhz)) |
-| 14 MHz, FAST fitted | all 8 checks pass; copy 28.7 ms | 0 | 0 (4 warnings, above) |
+| 14.7456 MHz, FAST fitted | all 8 checks pass; copy 33.4 ms | 0 | 0 (warnings: the negative margins of [Timing at 14.7456 MHz](#timing-at-147456-mhz)) |
+| 16 MHz, FAST fitted (CF4 and CF7) | all 8 checks pass; copy 30.8 ms | 0 | 0 (warnings: the negative margins of [Timing at 16 MHz](#timing-at-16-mhz)) |
 | 8 MHz, FAST open | all 8 checks pass; copy 35.9 ms | 0 | 0 |
-| 8 MHz, FAST fitted | all 8 checks pass; copy 47.2 ms | 0 | 0 |
+| 8 MHz, FAST fitted | all 8 checks pass; copy 58.5 ms | 0 | 0 |
 
-The copy times are from a re-run of the CPU's bus trace on TTLSim's current W65C02S model (dummy
-reads as the sheet's Table 7-1, `claude/hopper-sbc-v2` at 7621fd1): reset to STP takes 402,167
-cycles at 14 MHz, 377,553 at 8 MHz with FAST fitted and 287,290 with it open, waits included. The
+The copy times are from the CPU's bus trace on TTLSim's W65C02S model (dummy
+reads as the sheet's Table 7-1, `main` at 8303abc): reset to STP takes 492,430
+cycles at 14.7456 and 16 MHz, 467,816 at 8 MHz with FAST fitted and 287,290 with it open, waits included. The
 emulator (`HopperSbcV2`) takes exactly these (`HopperSbcV2Tests`).
 
 The checks: STP reached; `0xE100` reads back the ROM's byte (`0x13`) after the `0x55` write;
@@ -555,8 +578,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
     registers could then start apart, and a start at DONE (`100`) gives a UART, VIA or ROM access
     no wait. The simulation (every part at its slowest) misses it at 14 and 14.7456 MHz and hits it at 12 MHz
     (-0.3 ns, [Slower parts](#slower-parts-and-other-clocks)). Closes when the design keeps the
-    decode out of the window at 14.7456 MHz, or the bench runs the CF, UART and boot copy for hours at
-    14.7456 MHz without a fault.
+    decode out of the window at 14.7456 MHz, or the bench runs the CF and UART for hours at 14.7456 MHz
+    without a fault (`soak`, [Shell.md](../../Docs/Shell.md)), and boots every time it is reset.
 
 13. **The CF at PIO mode 3 and 4 timing.** With GAL 2 CF4 the card must keep up with a 136 ns
     write strobe, and the board does not use IORDY, which the ATA standard expects a host to use for
@@ -568,6 +591,10 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
     `du /usr` 0.35 s quicker than on CF7, as the emulator predicts, and `mku` and the builds run
     clean. Closes when Part 10 of the board proof passes with CF4 on
     each card to hand.
+
+14. **16 MHz over time.** The author's board boots at 16 MHz and its first programs run correctly,
+    past the datasheets' limits ([Timing at 16 MHz](#timing-at-16-mhz)). Closes when `soak` has
+    run there for hours, warm, without a fault.
 
 ## Files
 

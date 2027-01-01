@@ -77,6 +77,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `df` | The free space on the disk, in bytes |
 | `date [yymmddhhmm[.ss]]` | Print the time the clock card keeps (`Sun Dec 27 17:45:00 2026`), or set the card and print it. It needs the v3 board with the card in a slot |
 | `rtctest` | Test the clock card: nine tests, each `ok` or `FAIL`, in about five seconds. It leaves the clock not set |
+| `soak [-r] [passes]` | Test the board over and over until a key is pressed, or for so many passes: the CPU, both RAMs, the BIOS's copy, the card, the UART and the VIA. Counts the faults and shows the first ones. It writes the card only past the end of the file system; `-r`: it only reads it |
 | `play file` | Play a sound file on the sound card, such as `/usr/lib/music/mountain.snd`; Control-C stops it. It needs the v3 board with the card in a slot |
 | `jukebox [file]` | Play a sound file and show what the sound chip is doing on the video card's screen; with no file, list the current folder's tunes and folders to choose from, with the keys or the mouse: `cd /usr/lib/music`, then `jukebox`. It needs the v3 board with the sound and video cards; the keyboard and mouse card brings the mouse (`man jukebox`) |
 | `soundtest` | Test the sound card by ear: a key a sound, `q` quits |

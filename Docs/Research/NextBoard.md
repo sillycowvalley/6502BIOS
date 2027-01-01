@@ -209,7 +209,7 @@ after another (back to back) and at 14 MHz at the slowest corner. Both are safe:
 | CompactFlash | 3 or 4 | 4 or 5 | PIO mode 3 and 4 with `FAST` (write strobe ≥ 80 and 70 ns: 143 ns at 14 MHz); mode 0 open at 8 MHz (≥ 290 ns: 375 ns) |
 | TL16C550C | 2 or 3 | 2 or 3 | strobe ≥ 40 ns, starting at the second rise counted |
 | W65C22S | 1 or 2 | 1 or 2 | its select is set up a whole cycle before the PHI2 rise it acts on |
-| ROM (only during the copy at start-up) | 2 or 3 | 1 or 2 | AT28C64B-15: 150 ns access |
+| ROM (only during the copy at start-up) | 3 or 4 | 1 or 2 | AT28C64B-15: 150 ns access |
 
 The 14 MHz counts are also safe at 8 MHz (only slower), so the jumper can simply stay fitted.
 
@@ -253,8 +253,8 @@ copy at start-up, so it runs with wait states. A ROM read needs
 | 8 MHz | 125 ns | **1** | 250 ns | 52.5 ns |
 | 14 MHz | 71.4 ns | **2** | 214 ns | 16.7 ns |
 
-GAL 2 counts 2 rises for the ROM, or 3 with the `FAST` jumper: 1 or 2 waits at 8 MHz, 2 or 3 at
-14 MHz (the first-rise race, GAL 2 above). Slower grades need more:
+GAL 2 counts 2 rises for the ROM, or 4 with the `FAST` jumper: 1 or 2 waits at 8 MHz, 3 or 4 with
+`FAST` (the first-rise race, GAL 2 above), one more than 14 MHz needs, so that a 16 MHz can has enough. Slower grades need more:
 
 | Part | Access | Waits at 8 MHz | Waits at 14 MHz |
 |------|-------:|---------------:|----------------:|

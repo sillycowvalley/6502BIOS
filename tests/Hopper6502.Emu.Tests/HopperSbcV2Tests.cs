@@ -33,7 +33,7 @@ public class HopperSbcV2Tests
         Assert.Equal("Hopper 6502 SBC v2", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(14_745_600, sbc.ClockHz);                     // the 14.7456 MHz can
-        Assert.Equal(new WaitCounts(4, 3, 2, 3), sbc.Counts);
+        Assert.Equal(new WaitCounts(4, 3, 2, 4), sbc.Counts);
         Assert.Equal(new WaitCounts(5, 3, 2, 2), new HopperSbcV2(8_000_000, fastJumper: false).Counts);
         Assert.False(sbc.FirstRiseCounted);                          // 14.7456 MHz: the slowest corner
         Assert.True(new HopperSbcV2(8_000_000).FirstRiseCounted);
@@ -138,8 +138,8 @@ public class HopperSbcV2Tests
     }
 
     [Theory]
-    [InlineData(14_000_000, true, 2 + 3 + 3)]
-    [InlineData(8_000_000, true, 2 + 3 + 3)]
+    [InlineData(14_000_000, true, 2 + 4 + 4)]
+    [InlineData(8_000_000, true, 2 + 4 + 4)]
     [InlineData(8_000_000, false, 2 + 2 + 2)]
     public void BackToBackRomCyclesEachWaitTheFullCount(long clockHz, bool fastJumper, int expected)
     {
@@ -197,8 +197,9 @@ public class HopperSbcV2Tests
     /// cycles completed plus cycles RDY held, from the CPU model's trace).
     /// </summary>
     [Theory]
-    [InlineData(14_000_000, true, 131_366 + 270_801)]
-    [InlineData(8_000_000, true, 131_366 + 246_187)]
+    [InlineData(14_000_000, true, 131_366 + 361_064)]
+    [InlineData(16_000_000, true, 131_366 + 361_064)]
+    [InlineData(8_000_000, true, 131_366 + 336_450)]
     [InlineData(8_000_000, false, 131_366 + 155_924)]
     public void BootTestRomTakesTheCyclesTtlSimSimulated(long clockHz, bool fastJumper, long expected)
     {

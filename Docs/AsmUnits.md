@@ -41,7 +41,7 @@ depend on where the IDE put anything.
 
 ```
 / $ mku /usr/include/system/float.asm
-/usr/lib/system/float.u: 4528 bytes
+/usr/lib/system/float.u: 4508 bytes
 /usr/lib/images: 31 bytes
 ```
 
@@ -80,13 +80,13 @@ card, is not trusted and is made again. At 14.7456 MHz:
 
 | Unit | Source | Image | mku |
 |---|---:|---:|---:|
-| `float.asm` | 26,325 | 4,519 | 19,441,618 cycles (1.32 s) |
-| `long.asm` | 13,316 | 2,266 | 12,161,164 (0.82 s) |
-| `screen.asm` | 16,323 | 5,146 | 15,521,440 (1.05 s) |
-| `zeropage.asm` | 12,303 | 3,754 | 9,500,891 (0.64 s) |
-| `cmath.asm` | 10,439 | 1,449 | 6,140,608 (0.42 s) |
-| `cmath32.asm` | 7,234 | 1,047 | 5,040,467 (0.34 s) |
-| `coled.asm` | 13,417 | 2,554 | 9,080,853 (0.62 s) |
+| `float.asm` | 26,325 | 4,508 | 19,741,558 cycles (1.34 s) |
+| `long.asm` | 13,316 | 2,255 | 12,121,000 (0.82 s) |
+| `screen.asm` | 16,323 | 5,146 | 15,681,217 (1.06 s) |
+| `zeropage.asm` | 11,600 | 3,767 | 9,280,734 (0.63 s) |
+| `cmath.asm` | 10,439 | 1,449 | 6,240,502 (0.42 s) |
+| `cmath32.asm` | 7,234 | 1,047 | 5,100,483 (0.35 s) |
+| `coled.asm` | 13,417 | 2,554 | 9,280,757 (0.63 s) |
 
 These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath, CMath32 and COled
 on `czp.asm`, screen and ZeroPage on no other unit.

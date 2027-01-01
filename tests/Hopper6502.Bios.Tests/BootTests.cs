@@ -13,7 +13,7 @@ public class BootTests
     [Fact]
     public void BiosFitsTheEightKRom()
     {
-        foreach (long clock in new[] { HopperSbcV2.FastClockHz, 10_000_000L, 8_000_000L })
+        foreach (long clock in new[] { HopperSbcV2.OverclockHz, HopperSbcV2.FastClockHz, 10_000_000L, 8_000_000L })
         {
             var bios = Builds.Bios(clock);
             log.WriteLine($"v2 BIOS ({clock / 1_000_000} MHz): 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes, {0xFFFA - bios.End} free");
@@ -56,11 +56,12 @@ public class BootTests
 
     [Theory]
     [InlineData(HopperSbcV2.FastClockHz)]
+    [InlineData(HopperSbcV2.OverclockHz)]
     [InlineData(10_000_000)]
     [InlineData(8_000_000)]
     public void EachClocksBuildTicksOnceAMillisecond(long clockHz)
     {
-        // the build for the clock (CPU_14MHZ, CPU_10MHZ, CPU_8MHZ) sets VIA timer 1 to 1 ms
+        // the build for the clock (CPU_16MHZ, CPU_14MHZ, CPU_10MHZ, CPU_8MHZ) sets VIA timer 1 to 1 ms
         var m = new BiosMachine(clockHz: clockHz, boot: false);
         Assert.Contains("disk 33389568 bytes free\n", m.Boot());
         uint Ticks() => (uint)(m.Sbc.PeekRam(0x24) | m.Sbc.PeekRam(0x25) << 8 | m.Sbc.PeekRam(0x26) << 16 | m.Sbc.PeekRam(0x27) << 24);

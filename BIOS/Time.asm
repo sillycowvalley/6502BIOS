@@ -18,7 +18,11 @@ unit Time
         #if defined(CPU_10MHZ)
     const uint period = 10000 - 2;      // v2 with slower GALs or SRAMs (HopperSBCv2.md)
         #else
+          #if defined(CPU_16MHZ)
+    const uint period = 16000 - 2;      // v2 past the W65C02S's rating (HopperSBCv2.md)
+          #else
     const uint period = 8000 - 2;       // CPU_8MHZ (v2 at bring-up)
+          #endif
         #endif
       #endif
     #endif

@@ -5,7 +5,7 @@ namespace Hopper6502;
 /// <summary>
 /// Writes the board page's release into a folder: bios.rom (BoardRelease.RomFile) and card.bin
 /// (the card packed, ImagePacking), which the page carries; and in files/ what the page's
-/// "Build your own" section offers: the BIOS ROM for 14, 10 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
+/// "Build your own" section offers: the BIOS ROM for 16, 14, 10 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
 /// files (zipped); and in docs/ the documents published as pages of their own (DocPage). With "programs" it writes programs.bin
 /// alone, which the IDE in the browser carries: packing the programs takes a browser too long. Exit code 1, with the reasons, if it does not build.
 /// </summary>
@@ -36,7 +36,9 @@ internal static class Program
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-14mhz.bin"), bios.Image);
         var slow = BiosAt(root, 8_000_000);
         var ten = BiosAt(root, 10_000_000);
-        if (slow == null || ten == null) return 1;
+        var sixteen = BiosAt(root, 16_000_000);
+        if (slow == null || ten == null || sixteen == null) return 1;
+        File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-16mhz.bin"), sixteen);
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-8mhz.bin"), slow);
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-10mhz.bin"), ten);
         string board = Path.Combine(root, "Boards", "HopperSBCv2");
@@ -46,6 +48,7 @@ internal static class Program
         var sink = new List<(string, byte[])>
         {
             ("README.txt", System.Text.Encoding.ASCII.GetBytes(KitchenSinkReadMe)),
+            ("hopper-bios-16mhz.bin", sixteen),
             ("hopper-bios-14mhz.bin", bios.Image),
             ("hopper-bios-10mhz.bin", ten),
             ("hopper-bios-8mhz.bin", slow),
@@ -69,7 +72,7 @@ internal static class Program
         foreach (string error in errors) Console.Error.WriteLine($"Hopper6502.BoardImage: error: {error}");
         if (errors.Count > 0 || programs.Count == 0) return 1;
         var sources = programs.Select(p => p.Source).Append(RomImage.FindApplet(Path.Combine("Hopper", "VM", "hvmd.asm"), root)!).Select(s => (s, (string[]?)null))
-            .Concat(new[] { 14_745_600L, 10_000_000L, 8_000_000L }.Select(hz => (RomImage.FindDefaultBios(root)!, (string[]?)AssemblerOptions.HopperSbcV2DefinesFor(hz)))).ToList();
+            .Concat(new[] { 16_000_000L, 14_745_600L, 10_000_000L, 8_000_000L }.Select(hz => (RomImage.FindDefaultBios(root)!, (string[]?)AssemblerOptions.HopperSbcV2DefinesFor(hz)))).ToList();
         byte[]? saved = BuiltPrograms.Save(root, sources, HostFiles.TryReadText);
         if (saved == null) return 1;
         Directory.CreateDirectory(output);
@@ -78,7 +81,7 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>The v2 BIOS ROM built for a clock (8 or 10 MHz), or null after reporting why not.</summary>
+    /// <summary>The v2 BIOS ROM built for a clock (8, 10 or 16 MHz), or null after reporting why not.</summary>
     private static byte[]? BiosAt(string root, long clockHz)
     {
         var result = Assembler.Assemble(RomImage.FindDefaultBios(root)!, new AssemblerOptions
@@ -105,6 +108,7 @@ internal static class Program
         hopper-bios-8mhz.bin               the BIOS ROM for the 8 MHz bring-up can (stage 7), 8K for 0xE000
         hopper-bios-10mhz.bin              the BIOS ROM for a 10 MHz can (slower GALs or SRAMs; HopperSBCv2.md), J1 fitted
         hopper-bios-14mhz.bin              the BIOS ROM for the 14 MHz can with J1 fitted, 8K for 0xE000
+        hopper-bios-16mhz.bin              the BIOS ROM for a 16 MHz can, past the CPU's 14 MHz rating (HopperSBCv2.md), J1 fitted
         HopperSBCv2.epro2                  the board in EasyEDA, to change it
 
         Fill the card from https://sillycowvalley.github.io/6502BIOS/ (Your own board: Install /bin,

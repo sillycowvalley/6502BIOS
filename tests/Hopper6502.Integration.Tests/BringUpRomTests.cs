@@ -109,8 +109,8 @@ public class BringUpRomTests
 
     [Theory]
     [InlineData(8_000_000, false, 3_950_727)]
-    [InlineData(8_000_000, true, 5_267_632)]
-    [InlineData(14_000_000, true, 5_267_632)]
+    [InlineData(8_000_000, true, 6_584_537)]
+    [InlineData(14_000_000, true, 6_584_537)]
     public void BlinkRunsWithNoRamAndNoUart(long clockHz, bool fastJumper, long expectedHalf)
     {
         var sbc = Boot("Blink", clockHz, fastJumper, ram: false, uart: false);
@@ -142,23 +142,23 @@ public class BringUpRomTests
         Assert.Equal(6, at.Count);
         long half = at[5] - at[4];
         log.WriteLine($"first {at[0]}, half period {half} cycles = {half * 1000.0 / clockHz:F3} ms");
-        Assert.Equal(700_689, half);                                     // 50.049 ms
+        Assert.Equal(701_979, half);                                     // 50.141 ms
         Assert.Equal(half, at[4] - at[3]);
     }
 
     /// <summary>
-    /// BlinkSlowClock: D2 flips every 29 cycles with J1 fitted, 2.9 s with X1 at 10 Hz, as TTLSim
+    /// BlinkSlowClock: D2 flips every 34 cycles with J1 fitted, 3.4 s with X1 at 10 Hz, as TTLSim
     /// measures it on HopperSBCv2.ttlproj.
     /// </summary>
     [Fact]
-    public void BlinkSlowClockFlipsEvery29Cycles()
+    public void BlinkSlowClockFlipsEvery34Cycles()
     {
         var sbc = Boot("BlinkSlowClock", 14_000_000, fastJumper: true, ram: false, uart: false);
         var at = LedChanges(sbc, 6, 1000);
         Assert.Equal(6, at.Count);
         log.WriteLine(string.Join(" ", at));
-        Assert.Equal(29, at[5] - at[4]);
-        Assert.Equal(29, at[4] - at[3]);
+        Assert.Equal(34, at[5] - at[4]);
+        Assert.Equal(34, at[4] - at[3]);
     }
 
     /// <summary>The TTLSim demos' hex files are the sources built, all 8K, addressed from 0: TTLSim's 28C64 reads them so.</summary>
@@ -189,8 +189,8 @@ public class BringUpRomTests
     /// </summary>
     [Theory]
     [InlineData(8_000_000, false, 493.8, 1855, 164.6)]
-    [InlineData(8_000_000, true, 658.5, 2458, 164.6)]
-    [InlineData(14_000_000, true, 376.3, 1463, 94.1)]
+    [InlineData(8_000_000, true, 823.1, 3061, 164.6)]
+    [InlineData(14_000_000, true, 470.3, 1808, 94.1)]
     public void BlinkStackShowsTheStagesAndRunsFastFromTheRamCopy(long clockHz, bool fastJumper, double slowMs, double testMs, double fastMs)
     {
         var sbc = Boot("BlinkStack", clockHz, fastJumper, ram: true, uart: false);

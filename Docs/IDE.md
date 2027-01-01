@@ -201,12 +201,12 @@ were there needs Tools → Install /bin on Card. Everything below is the same on
 
 | | Hopper 6502 SBC v2 |
 |---|---|
-| Clock | 14.7456 MHz (the board's can), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock → FAST Jumper Fitted**; 14.7456 and 10 MHz always have it) |
+| Clock | 14.7456 MHz (the board's can), 16 MHz (past the CPU's 14 MHz rating), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock → FAST Jumper Fitted**; the faster clocks always have it) |
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
-| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 3 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
-| Assembler symbols | `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 4, UART 3, VIA 2, ROM reads 4 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Assembler symbols | `CPU_14MHZ` (`CPU_16MHZ` at 16 MHz, `CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 
 Builds use the board's symbols for the chosen clock, and the BIOS for applets is built with them too. ROM programs are built with `#define ROM_8K`, as the ROM is 8K at 0xE000.
@@ -255,7 +255,7 @@ path (`bin/ls`).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `play`, `soundtest`, `gpiotest`, `chase`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `date`, `rtctest`, `soak`, `play`, `soundtest`, `gpiotest`, `chase`, `screen`, `df`, `diskerr`, `xd`, `time`, `man`) and the
 tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `vmd`, `hvm`, `hvmf`, `edit`, `receive`, `asm`, `mku`, `int`, `pas`, `turbo`, `gibl`, `folio`, `paint` and `jukebox` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:

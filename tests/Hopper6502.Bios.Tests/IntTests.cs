@@ -708,7 +708,7 @@ public abstract class IntTests
         start = m.Cycles;                                   // Ctrl+C ends it within a tenth of it
         Session(m, ("SLEEP 1000\r", "\n"));
         m.Run(20_000_000);
-        Session(m, ("\u0003", ">"));
+        Session(m, ("\u0003", ">\n>"));               // the line ends, and the next takes the Ctrl+C
         Assert.InRange(m.Cycles - start, 20_000_000, 45_000_000);
         string text = Session(m,
             ("SLEEP -1\r", "ERR\n\a>"),

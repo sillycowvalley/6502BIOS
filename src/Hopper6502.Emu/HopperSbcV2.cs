@@ -6,8 +6,8 @@ namespace Hopper6502.Emu;
 /// </summary>
 public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, int Rom)
 {
-    /// <summary>The FAST jumper fitted (the 14 MHz counts, also safe at 8 MHz): CF 4, UART 3, VIA 2, ROM 3.</summary>
-    public static WaitCounts FastFitted => new(4, 3, 2, 3);
+    /// <summary>The FAST jumper fitted (the counts for 10 MHz and up, also safe at 8 MHz): CF 4, UART 3, VIA 2, ROM 4.</summary>
+    public static WaitCounts FastFitted => new(4, 3, 2, 4);
 
     /// <summary>The FAST jumper open (8 MHz only): CF 5, UART 3, VIA 2, ROM 2.</summary>
     public static WaitCounts FastOpen => new(5, 3, 2, 2);
@@ -64,6 +64,9 @@ public sealed class HopperSbcV2 : HopperBoard
     /// 14 MHz rating, HopperSBCv2.md, Slower parts). The BIOS build for it is CPU_14MHZ.
     /// </summary>
     public const long FastClockHz = 14_745_600;
+
+    /// <summary>A 16 MHz can: past the W65C02S's 14 MHz rating and every datasheet margin (HopperSBCv2.md, Timing at 16 MHz).</summary>
+    public const long OverclockHz = 16_000_000;
 
     /// <summary>A clock in MHz as the IDE shows it: "14.7456", "10", "8".</summary>
     public static string Megahertz(long clockHz) => (clockHz / 1e6).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
