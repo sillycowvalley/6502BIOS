@@ -129,8 +129,11 @@ A save that fails (disk full, the 16 MB limit, a card error), is abandoned (anot
 FileStartLoad, FileStartSave, FileDelete, Close) or is cut off by a power failure
 leaves its chain recorded in the header; the next file call (at boot, the `MEM` line) frees
 the sectors whose links reached the card (the others are still free there) and clears the
-record. The directory never points to a half-saved file.
-A power cut between steps 3 and 4 can leave sectors allocated to no file; `format` recovers
+record. If the power went between steps 2 and 3, the directory entry has that chain: the file is
+whole, so the next file call keeps it, takes its sectors off the free count and clears the
+record (it looks through the directory for the entry, only when a save is recorded). So a power
+cut at any write leaves the old file or the new one, never half of each.
+A power cut after step 2 of a save that replaces a file can leave sectors allocated to no file; `format` recovers
 them. Replacing a file needs room for the old and the new copy at once.
 
 `FileDelete` clears the directory entry, frees the chain, then writes the header.

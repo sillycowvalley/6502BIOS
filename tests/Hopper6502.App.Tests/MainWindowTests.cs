@@ -296,7 +296,7 @@ public class MainWindowTests
             screenHost.KeyPressQwerty(key, RawInputModifiers.None);
             screenHost.KeyReleaseQwerty(key, RawInputModifiers.None);
         }
-        Pump(window, () => window.Console.ScreenText().Contains("BIOS 1.16"), 60000);
+        Pump(window, () => window.Console.ScreenText().Contains("BIOS 1.17"), 60000);
         screen.Refresh();
         var frame = screenHost.CaptureRenderedFrame()!;
         frame.Save(Path.Combine(ScreenshotFolder, "screen-v3.png"));
@@ -501,7 +501,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready 1.16", window.Console.RowText(0));
+        Assert.Equal("system ready 1.17", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -558,7 +558,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready 1.16", window.Console.ScreenText());
+        Assert.Contains("system ready 1.17", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

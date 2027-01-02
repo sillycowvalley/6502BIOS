@@ -228,7 +228,9 @@ public sealed class CfDisk
     /// chains, every allocated sector belongs to a file, the header's free count matches the
     /// table and no save is left in progress.
     /// </summary>
-    public void Check()
+    /// <param name="lostSectors">After a power cut while a file was replaced: sectors may be in no file, and the
+    /// header may count fewer free sectors than the table has (never more).</param>
+    public void Check(bool lostSectors = false)
     {
         if (image[0] != 'H' || image[1] != 'F' || image[2] != '4') throw new InvalidDataException("no signature");
         if (Pending != 0) throw new InvalidDataException($"a save in progress is recorded (sector {Pending})");
@@ -257,12 +259,12 @@ public sealed class CfDisk
         }
         for (int s = FirstData; s < Volume; s++)
         {
-            if (Table(s) != 0 && !owner.ContainsKey(s)) throw new InvalidDataException($"sector {s} allocated but in no file");
+            if (!lostSectors && Table(s) != 0 && !owner.ContainsKey(s)) throw new InvalidDataException($"sector {s} allocated but in no file");
         }
         for (int s = 0; s < 65536; s++)
         {
             if ((s < FirstData || s >= Volume) && Table(s) != EndOfChain) throw new InvalidDataException($"reserved sector {s} not marked");
         }
-        if (HeaderFree != FreeSectors) throw new InvalidDataException($"header says {HeaderFree} free sectors, the table {FreeSectors}");
+        if (lostSectors ? HeaderFree > FreeSectors : HeaderFree != FreeSectors) throw new InvalidDataException($"header says {HeaderFree} free sectors, the table {FreeSectors}");
     }
 }
