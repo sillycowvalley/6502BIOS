@@ -232,7 +232,8 @@ unit File
     // buffer is needed for another sector) and records its first sector in the header;
     // EndSave writes the directory entry (the table first), then the header without it. A save
     // that is abandoned, fails, or is cut off by a power failure is freed by the next file call:
-    // a link that never reached the card leaves its sector free there.
+    // a link that never reached the card leaves its sector free there. If its directory entry did
+    // reach the card, the file is whole: the next file call keeps it and finishes the header.
 
     const byte mode        = ZP.FS4;    // FileMode
     const byte sectorL     = ZP.FS5;    // load: the sector being read; save: the sector being filled
@@ -347,7 +348,8 @@ unit File
     }
 
     // Out: C set if the card is present and formatted, else EEPROMError. Unless a save is in
-    // progress, first frees the chain of a save that was abandoned, failed or cut off.
+    // progress, first frees the chain of a save that was abandoned, failed or cut off; one cut
+    // off after its directory entry was written is finished instead.
     ready()
     {
         LDA ZP.FLAGS
@@ -371,14 +373,68 @@ unit File
         STA chainL
         LDA pendingH
         STA chainH
-        STZ counting
-        freeChain();
-        if (NC) { return; }
+        firstEntry();                   // does an entry have that chain?
+        loop
+        {
+            belowEnd();
+            if (NC)                     // no: the save never finished
+            {
+                STZ counting
+                freeChain();
+                if (NC) { return; }
+                break;
+            }
+            loadFound();
+            if (NC) { return; }
+            LDA [ptr]
+            if (NZ)
+            {
+                LDY # firstAt
+                LDA [ptr], Y
+                CMP chainL
+                if (Z)
+                {
+                    INY
+                    LDA [ptr], Y
+                    CMP chainH
+                    if (Z)
+                    {
+                        // yes: only the header was not written. The file stays; its sectors,
+                        // (length + 511) / 512, come off the free count
+                        INY             // lengthAt
+                        CLC
+                        LDA [ptr], Y
+                        ADC #0xFF
+                        INY
+                        LDA [ptr], Y
+                        ADC #1
+                        TAX
+                        INY
+                        LDA [ptr], Y
+                        ADC #0
+                        ROR A
+                        STA chainH
+                        TXA
+                        ROR A
+                        STA chainL
+                        SEC
+                        LDA liveFreeL
+                        SBC chainL
+                        STA liveFreeL
+                        LDA liveFreeH
+                        SBC chainH
+                        STA liveFreeH
+                        break;
+                    }
+                }
+            }
+            nextEntry();
+        }
         STZ pendingL
         STZ pendingH
         evict();                        // the freed chain in the table first, then the header
         if (NC) { return; }
-        writeHeader();
+        commit();
     }
 
     // A = CompactFlash.Why: the last disk error (for the shell's message), EEPROMError.

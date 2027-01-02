@@ -181,7 +181,7 @@ td code { white-space: nowrap; }
         <table class="tight" style="margin-top:6px">
           <tr><th>If</th><th>Then</th></tr>
           <tr><td>a save fails, is abandoned or the power goes</td><td>the next file call frees its sectors</td></tr>
-          <tr><td>power goes between steps 3 and 4</td><td>sectors in no file: <code>format</code> gets them back</td></tr>
+          <tr><td>power goes in step 3 or 4</td><td>old file or new, whole; lost sectors: <code>format</code></td></tr>
           <tr><td>a file is replaced</td><td>room needed for old and new at once</td></tr>
         </table>
       </section>

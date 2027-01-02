@@ -163,6 +163,56 @@ public class FileSystemTests
         m.Disk.Check();
     }
 
+    [Theory]
+    [InlineData(0, 3)]          // pieces of 256 bytes: the old file (0: none), the new one
+    [InlineData(0, 4)]
+    [InlineData(5, 3)]
+    [InlineData(3, 8)]
+    [InlineData(5, 0)]
+    public void APowerCutAtAnyWriteOfASaveLeavesTheOldFileOrTheNewOne(int oldPieces, int newPieces)
+    {
+        byte[] old = Enumerable.Repeat((byte)'x', oldPieces * 256).ToArray();
+        var m = WithSysTest(d => { if (oldPieces > 0) d.Write("F.DAT", old, false); }, cardSectors: 1000);
+
+        // the card as it is before the save and after each sector the save writes
+        var card = m.Sbc.Card;
+        var cuts = new List<byte[]> { (byte[])card.Image.Clone() };
+        int written = card.SectorsWritten;
+        m.Mark();
+        m.Type($"systest FILL F.DAT {newPieces}\r");
+        for (int i = 0; i < 20_000 && !m.Output.EndsWith("W1\n/ $ "); i++)
+        {
+            m.Run(1000);                                            // a sector takes longer than this to write
+            if (card.SectorsWritten == written) continue;
+            Assert.Equal(++written, card.SectorsWritten);
+            cuts.Add((byte[])card.Image.Clone());
+        }
+        Assert.EndsWith("W1\n/ $ ", m.Output);
+        byte[] saved = m.Disk.Read("F.DAT");
+        Assert.Equal(newPieces * 256, saved.Length);
+
+        bool isSaved = false;
+        for (int i = 0; i < cuts.Count; i++)
+        {
+            var after = new BiosMachine(boot: false, cardSectors: 1000);
+            after.Sbc.Card.Load(cuts[i]);
+            after.Boot();                                           // mem at boot is the first file call
+            Assert.Equal(0, after.Disk.Pending);
+            after.Disk.Check(lostSectors: oldPieces > 0);
+            var file = after.Disk.Files().SingleOrDefault(f => f.Name == "F.DAT");
+            byte[]? now = file == null ? null : after.Disk.Read("F.DAT");
+            bool isNew = now != null && now.SequenceEqual(saved);
+            log.WriteLine($"cut after write {i}: {(isNew ? "new" : "old")}, {after.Disk.HeaderFree} free");
+            if (!isNew)
+            {
+                Assert.False(isSaved, $"cut after write {i}: the new file was there, and is gone");
+                if (oldPieces == 0) Assert.Null(now); else Assert.Equal(old, now);
+            }
+            isSaved = isNew;
+        }
+        Assert.True(isSaved);
+    }
+
     [Fact]
     public void AnAbandonedUploadLeavesNothingBehind()
     {

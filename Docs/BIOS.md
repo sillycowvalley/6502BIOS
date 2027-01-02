@@ -13,14 +13,14 @@ It is packed (`SMALLCODE`, [Assembler.md](Assembler.md#small-code)): 482 bytes s
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_16MHZ` for a 16 MHz can, `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,922 bytes | 264 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_16MHZ` for a 16 MHz can, `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 8,001 bytes | 185 bytes |
 
-**Version.** The v2 BIOS is version **1.16**, shown at boot as `system ready 1.16`. The version is
+**Version.** The v2 BIOS is version **1.17**, shown at boot as `system ready 1.17`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 There is no call for it: the `ver` program (`/bin/ver`) finds the banner text in the BIOS
-(0xE020-0xFFFF) and prints what follows it (`BIOS 1.16`). The IDE's Real Board Console shows the
-version the repository would build (`Repository BIOS 1.16`), and before Install /bin or Install
+(0xE020-0xFFFF) and prints what follows it (`BIOS 1.17`). The IDE's Real Board Console shows the
+version the repository would build (`Repository BIOS 1.17`), and before Install /bin or Install
 /usr it runs `ver` on the board and stops if the board's BIOS is older.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
@@ -29,23 +29,29 @@ folder calls), the shell in [Shell.md](Shell.md) and the file system with folder
 `Applets/System/Long.asm` and `Applets/System/Float.asm` are native code that an applet carries
 only if it uses them ([API.md](API.md#32-bit-integer-maths)).
 
-What the ROM holds (bytes, code and data; code that several units share is counted where it is kept):
+What the ROM holds, in bytes of code and data, by the source file in `BIOS/` they were written in
+(the assembler moves a method used once into its caller, and code found in several places into one
+of them: each is counted in its own file):
 
-| Unit | Bytes |
+| Source | Bytes |
 |------|------:|
-| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,135 |
-| `BIOS` (reset, IRQ, NMI, break delivery, and the code of other units used once, from there) | 1,299 |
-| `CFile` | 407 |
-| `Messages` | 426 |
-| `CompactFlash` (with its read loop, copied to RAM) | 285 |
-| `SysCalls` (with a break's delivery at a call's return) | 198 |
-| `Heap` | 408 |
-| `Shell` (its own methods and data) | 226 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 1,058 |
-| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 116 |
-| Runs of code that the packer made subroutines | 332 |
+| `File` (the file system, folders, paths, the directory filter and FileReadAt's last file) | 3,430 |
+| `Shell` | 767 |
+| `Heap` | 682 |
+| `CompactFlash` (with its read loop, copied to RAM) | 468 |
+| `Messages` | 467 |
+| `CFile` | 414 |
+| `Hex` | 330 |
+| `BIOS` (reset, IRQ, NMI, break delivery) | 235 |
+| `GPIO` | 233 |
+| `Args` (with the chain queue) | 212 |
+| `SysCalls` (with a break's delivery at a call's return) | 192 |
+| `Serial` | 180 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 153 |
+| `Time` | 127 |
+| `Print` | 79 |
 | The card window, empty | 32 |
-| **Total** | **7,922** (264 bytes left below the vectors) |
+| **Total** | **8,001** (185 bytes left below the vectors) |
 
 ## Source
 
@@ -327,7 +333,7 @@ It differs in these ways:
 - `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 16, 10 and 8 MHz, with the 1 ms tick at each; without a card, unformatted), the RAM copy's write protection,
   every shell command, `format`, `hex` uploads (including CC, larger than 32 KB, and the RTS/CTS pause
   with nothing lost), the file system's limits and failures (disk full, 1024 entries, half-sector
-  saves, a save cut off by a power failure and an abandoned upload freed at the next call, a card
+  saves, the power cut after every sector a save writes, an abandoned upload freed at the next call, a card
   that stays busy), every applet in `Applets/` end to end (EDIT edits and saves, VASM assembles the
   VM samples and the VM runs them by name, CC compiles `Tools/Type.c` and samples from `C/Samples`
   and the results run, dot and NRL run), FileLoad and FileSize, and the timer
